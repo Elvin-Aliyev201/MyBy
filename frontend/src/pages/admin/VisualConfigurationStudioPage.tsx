@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Code2,
+  Eye,
   GripVertical,
   LayoutGrid,
   Plus,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
+import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
 import { Modal, StatusPill } from '@/components/ui/Primitives';
 import {
   configStatusLabel,
@@ -264,6 +266,7 @@ export function VisualConfigurationStudioPage() {
   const [rawJson, setRawJson] = useState('');
   const [valPulse, setValPulse] = useState(false);
   const [liveValidationErrors, setLiveValidationErrors] = useState<ProblemValidationError[]>([]);
+  const [hoveredSlot, setHoveredSlot] = useState<ConfigPlacementSlot | null>(null);
 
   const [attrModalOpen, setAttrModalOpen] = useState(false);
   const [newAttrKey, setNewAttrKey] = useState('');
@@ -814,14 +817,22 @@ export function VisualConfigurationStudioPage() {
                 const isSlotActive = doc.layout.activeSlots.includes(slotKey);
                 const slotFilters = doc.filters.filter((f) => f.placementSlot === slotKey);
                 const slotSearches = doc.search.filter((s) => s.placementSlot === slotKey);
+                const isHovered = hoveredSlot === slotKey;
 
                 return (
                   <div
                     key={slotKey}
+                    onMouseEnter={() => setHoveredSlot(slotKey)}
+                    onMouseLeave={() =>
+                      setHoveredSlot((curr) => (curr === slotKey ? null : curr))
+                    }
+                    onFocus={() => setHoveredSlot(slotKey)}
                     className={`border rounded-lg p-3.5 flex flex-col gap-2.5 transition-colors ${
-                      isSlotActive
-                        ? 'border-outline bg-surface-container-low'
-                        : 'border-dashed border-outline bg-surface opacity-65'
+                      isHovered
+                        ? 'border-primary bg-surface-container-low'
+                        : isSlotActive
+                          ? 'border-outline bg-surface-container-low'
+                          : 'border-dashed border-outline bg-surface opacity-65'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -834,6 +845,16 @@ export function VisualConfigurationStudioPage() {
                             max {slotDef.maxWidgets} · {slotDef.layoutOrientation}
                           </span>
                         ) : null}
+                        <span
+                          className={`inline-flex items-center gap-1 font-mono text-[10px] px-1.5 py-0.5 rounded border transition-colors ${
+                            isHovered
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-surface text-on-surface-variant border-outline'
+                          }`}
+                        >
+                          <Eye className="w-2.5 h-2.5" />
+                          <span>Preview</span>
+                        </span>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -1213,6 +1234,24 @@ export function VisualConfigurationStudioPage() {
         subtitle="Configure custom-named Filter or Search widgets bound to your store attributes."
       >
         <div className="flex flex-col gap-4">
+          {widgetModalSlot ? (
+            <div className="p-3 bg-surface-container-low border border-outline rounded-lg">
+              <SlotPlacementPreview
+                slotKey={widgetModalSlot}
+                slotDisplayName={
+                  slotDefs.find((s) => s.slotKey === widgetModalSlot)?.displayName
+                }
+                layoutOrientation={
+                  slotDefs.find((s) => s.slotKey === widgetModalSlot)?.layoutOrientation
+                }
+                maxWidgets={
+                  slotDefs.find((s) => s.slotKey === widgetModalSlot)?.maxWidgets
+                }
+                compact
+              />
+            </div>
+          ) : null}
+
           <div className="grid grid-cols-2 gap-2 p-1 bg-surface-container rounded border border-outline">
             <button
               type="button"
@@ -1342,6 +1381,22 @@ export function VisualConfigurationStudioPage() {
           </div>
         </div>
       </Modal>
+
+      {hoveredSlot && !widgetModalSlot ? (
+        <div
+          aria-live="polite"
+          className="fixed bottom-6 right-6 z-40 w-[340px] glass-drawer border border-outline-strong rounded-xl p-4 shadow-sm pointer-events-none hidden md:block"
+        >
+          <SlotPlacementPreview
+            slotKey={hoveredSlot}
+            slotDisplayName={slotDefs.find((s) => s.slotKey === hoveredSlot)?.displayName}
+            layoutOrientation={
+              slotDefs.find((s) => s.slotKey === hoveredSlot)?.layoutOrientation
+            }
+            maxWidgets={slotDefs.find((s) => s.slotKey === hoveredSlot)?.maxWidgets}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
