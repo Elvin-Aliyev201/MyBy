@@ -17,6 +17,7 @@ using HPS.Modules.Identity.Presentation.DependencyInjection;
 using HPS.Modules.Orders.Application.DependencyInjection;
 using HPS.Modules.Orders.Infrastructure.DependencyInjection;
 using HPS.Modules.Orders.Presentation.DependencyInjection;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,6 +52,7 @@ app.UseMiddleware<RequestLoggingMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 
 app.UseAuthentication();
