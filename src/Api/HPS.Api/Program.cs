@@ -2,6 +2,9 @@ using HPS.Api.Extensions;
 using HPS.Api.Middlewares;
 using HPS.BuildingBlocks.Application.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
+using HPS.Modules.Catalog.Application.DependencyInjection;
+using HPS.Modules.Catalog.Infrastructure.DependencyInjection;
+using HPS.Modules.Catalog.Presentation.DependencyInjection;
 using HPS.Modules.Configuration.Application.DependencyInjection;
 using HPS.Modules.Configuration.Infrastructure.DependencyInjection;
 using HPS.Modules.Configuration.Presentation.DependencyInjection;
@@ -17,12 +20,15 @@ builder.Services.AddIdentityApplication();
 builder.Services.AddIdentityInfrastructure(builder.Configuration);
 builder.Services.AddConfigurationApplication();
 builder.Services.AddConfigurationInfrastructure(builder.Configuration);
+builder.Services.AddCatalogApplication();
+builder.Services.AddCatalogInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddControllers()
     .AddIdentityPresentation()
-    .AddConfigurationPresentation();
+    .AddConfigurationPresentation()
+    .AddCatalogPresentation();
 
 var app = builder.Build();
 
