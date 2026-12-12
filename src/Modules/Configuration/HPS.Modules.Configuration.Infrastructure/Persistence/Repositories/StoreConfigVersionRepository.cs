@@ -51,6 +51,17 @@ internal sealed class StoreConfigVersionRepository(ConfigurationDbContext dbCont
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<StoreConfigVersion>> GetHistoryAsNoTrackingByTenantAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        return await DbSet
+            .AsNoTracking()
+            .Where(v => v.TenantId == tenantId)
+            .OrderByDescending(v => v.VersionNumber)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<int> GetNextVersionNumberAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         var maxVersion = await DbSet

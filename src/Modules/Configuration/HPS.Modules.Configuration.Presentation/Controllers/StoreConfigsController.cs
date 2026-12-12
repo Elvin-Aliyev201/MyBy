@@ -73,6 +73,20 @@ public sealed class StoreConfigsController(ISender sender) : ApiControllerBase(s
         return ToActionResult(result, Ok);
     }
 
+    [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<StoreConfigVersionResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetVersions(
+        [FromRoute] Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetTenantConfigVersionsQuery(tenantId);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
     [HttpGet(ActiveRoute)]
     [ProducesResponseType(typeof(StoreConfigVersionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
