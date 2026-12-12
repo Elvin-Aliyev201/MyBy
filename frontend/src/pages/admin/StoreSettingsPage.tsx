@@ -73,7 +73,7 @@ export function StoreSettingsPage() {
   if (!tenant) {
     return (
       <div className="p-6 max-w-4xl mx-auto">
-        <div className="bg-surface border border-outline rounded-xl p-6 font-body text-[14px] text-on-surface-variant">
+        <div className="glass-surface border border-outline rounded-xl p-6 font-body text-[14px] text-on-surface-variant">
           {t.settings.loading}
         </div>
       </div>
@@ -100,7 +100,7 @@ export function StoreSettingsPage() {
         />
       </div>
 
-      <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-5">
+      <section className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-5">
         <h2 className="font-headline text-[16px] font-semibold text-on-surface pb-3 border-b border-outline">
           {t.settings.generalIdentity}
         </h2>
@@ -147,7 +147,7 @@ export function StoreSettingsPage() {
         </form>
       </section>
 
-      <section className="bg-surface border border-outline rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
+      <section className="glass-surface border border-outline rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1 max-w-xl">
           <h2 className="font-headline text-[16px] font-semibold text-on-surface">
             {t.settings.operationalState}

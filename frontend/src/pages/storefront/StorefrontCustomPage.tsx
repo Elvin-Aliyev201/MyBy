@@ -38,7 +38,7 @@ export function StorefrontCustomPage() {
   const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface-container-low text-on-surface">
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
       <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
         <Link
           to={`/s/${slug}`}
@@ -94,9 +94,9 @@ export function StorefrontCustomPage() {
         </Link>
 
         {configQuery.isLoading ? (
-          <div className="h-64 bg-surface border border-outline rounded-xl animate-pulse" />
+          <div className="h-64 glass-surface border border-outline rounded-xl animate-pulse" />
         ) : (
-          <article className="bg-surface border border-outline rounded-xl p-8 flex flex-col gap-5">
+          <article className="glass-surface border border-outline rounded-xl p-8 flex flex-col gap-5">
             <span className="font-mono text-[11px] text-on-surface-variant uppercase">
               /s/{slug}/page/{pageSlug}
             </span>

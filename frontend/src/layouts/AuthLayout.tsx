@@ -14,7 +14,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const { t } = useTranslation();
 
   return (
-    <div className="min-h-screen flex flex-col justify-between p-6 bg-surface-container-low text-on-surface subtle-grid-bg">
+    <div className="min-h-screen flex flex-col justify-between p-6 bg-transparent text-on-surface">
       <header className="flex items-center justify-between max-w-6xl w-full mx-auto gap-3">
         <Link to="/admin/stores" className="flex items-center gap-2">
           <div className="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center font-mono text-[11px] font-medium">

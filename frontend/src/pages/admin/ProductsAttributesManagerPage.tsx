@@ -362,7 +362,7 @@ export function ProductsAttributesManagerPage() {
             }
           />
         ) : (
-          <div className="bg-surface border border-outline rounded-xl overflow-hidden">
+          <div className="glass-surface border border-outline rounded-xl overflow-hidden">
             <table className="w-full text-left border-collapse">
               <thead className="bg-surface-container-low border-b border-outline">
                 <tr>
@@ -461,7 +461,7 @@ export function ProductsAttributesManagerPage() {
               handleFileUpload(e.dataTransfer.files);
             }}
             onClick={() => fileInputRef.current?.click()}
-            className="bg-surface border border-dashed border-outline-strong rounded-xl p-6 flex flex-col items-center justify-center gap-2 text-center hover:border-primary transition-colors cursor-pointer"
+            className="glass-surface border border-dashed border-outline-strong rounded-xl p-6 flex flex-col items-center justify-center gap-2 text-center hover:border-primary transition-colors cursor-pointer"
           >
             <input
               ref={fileInputRef}
@@ -513,7 +513,7 @@ export function ProductsAttributesManagerPage() {
         ) : null}
       </div>
 
-      <aside className="lg:col-span-5 bg-surface border-t lg:border-t-0 lg:border-l border-outline p-6 flex flex-col gap-5">
+      <aside className="lg:col-span-5 glass-sidebar border-t lg:border-t-0 lg:border-l border-outline p-6 flex flex-col gap-5">
         {!draft ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-12">
             <span className="font-mono text-[11px] text-on-surface-variant uppercase">

@@ -88,7 +88,7 @@ export function AdminLayout() {
     }`;
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface-container-low text-on-surface">
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
       <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-14 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <Link to="/admin/stores" className="flex items-center gap-2 shrink-0">
@@ -193,7 +193,7 @@ export function AdminLayout() {
       </header>
 
       <div className="flex-1 flex">
-        <aside className="w-56 shrink-0 bg-surface border-r border-outline p-4 hidden md:flex flex-col justify-between">
+        <aside className="w-56 shrink-0 glass-sidebar border-r border-outline/70 p-4 hidden md:flex flex-col justify-between">
           <nav className="flex flex-col gap-1">
             <span className="font-mono text-[11px] text-on-surface-variant uppercase px-2.5 mb-1.5">
               {t.admin.workspaceGroup}
@@ -256,7 +256,7 @@ export function AdminLayout() {
             </NavLink>
           </nav>
 
-          <div className="p-3 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-1">
+          <div className="p-3 glass-surface border border-outline/60 rounded-lg flex flex-col gap-1">
             <span className="font-mono text-[11px] text-on-surface-variant">
               {t.admin.engineLabel}
             </span>

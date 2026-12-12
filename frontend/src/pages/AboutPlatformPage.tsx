@@ -29,7 +29,7 @@ export function AboutPlatformPage() {
   const backLabel = accessToken ? t.about.backToStudio : t.about.backToLogin;
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface-container-low text-on-surface subtle-grid-bg">
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
       <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link to={backHref} className="flex items-center gap-2">
@@ -104,7 +104,7 @@ export function AboutPlatformPage() {
             {t.about.steps.map((step) => (
               <article
                 key={step.num}
-                className="bg-surface border border-outline rounded-xl p-5 flex flex-col gap-2.5 hover:border-outline-strong transition-colors"
+                className="glass-surface border border-outline rounded-xl p-5 flex flex-col gap-2.5 hover:border-outline-strong"
               >
                 <span className="font-mono text-[12px] font-semibold text-on-surface-variant">
                   STEP {step.num}
@@ -121,7 +121,7 @@ export function AboutPlatformPage() {
         </section>
 
         {/* Interactive 6-Slot Explorer */}
-        <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-6">
+        <section className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-6">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
@@ -192,7 +192,7 @@ export function AboutPlatformPage() {
             {t.about.pillars.map((pillar) => (
               <div
                 key={pillar.code}
-                className="bg-surface border border-outline rounded-xl p-5 flex flex-col gap-2"
+                className="glass-surface border border-outline rounded-xl p-5 flex flex-col gap-2"
               >
                 <span className="font-mono text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container border border-outline self-start text-on-surface">
                   {pillar.code}
@@ -209,7 +209,7 @@ export function AboutPlatformPage() {
         </section>
 
         {/* Keyboard Shortcuts */}
-        <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
+        <section className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
           <div className="flex items-center gap-2">
             <Keyboard className="w-4 h-4 text-on-surface" />
             <h2 className="font-headline text-[18px] font-semibold text-on-surface">

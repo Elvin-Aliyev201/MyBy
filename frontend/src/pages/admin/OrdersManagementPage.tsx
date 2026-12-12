@@ -112,7 +112,7 @@ export function OrdersManagementPage() {
           description={t.orders.emptyDesc}
         />
       ) : (
-        <div className="bg-surface border border-outline rounded-xl overflow-hidden">
+        <div className="glass-surface border border-outline rounded-xl overflow-hidden">
           <table className="w-full text-left border-collapse">
             <thead className="bg-surface-container-low border-b border-outline">
               <tr>
@@ -221,7 +221,7 @@ export function OrdersManagementPage() {
                 return (
                   <div
                     key={item.id}
-                    className="p-3 bg-surface border border-outline rounded-lg flex flex-col gap-1.5"
+                    className="p-3 glass-surface border border-outline rounded-lg flex flex-col gap-1.5"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div>

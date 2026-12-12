@@ -134,7 +134,7 @@ export function CategoriesManagerPage() {
           }
         />
       ) : (
-        <div className="bg-surface border border-outline rounded-xl overflow-hidden">
+        <div className="glass-surface border border-outline rounded-xl overflow-hidden">
           <table className="w-full text-left border-collapse">
             <thead className="bg-surface-container-low border-b border-outline">
               <tr>
