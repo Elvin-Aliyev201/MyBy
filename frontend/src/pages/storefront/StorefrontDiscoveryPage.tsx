@@ -511,7 +511,7 @@ export function StorefrontDiscoveryPage() {
                             e.preventDefault();
                             addToCartMutation.mutate(product.id);
                           }}
-                          className="hover-cta glass-cta absolute bottom-3 left-3 right-3 py-2 text-center border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:border-primary"
+                          className="hover-cta glass-cta absolute bottom-3 left-3 right-3 py-2 text-center border border-white/20 rounded-lg font-label text-[12px] font-medium text-white hover:opacity-95"
                         >
                           {t.storefront.addToCart}
                         </button>

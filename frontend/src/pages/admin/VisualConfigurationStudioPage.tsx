@@ -1779,7 +1779,7 @@ export function VisualConfigurationStudioPage() {
       {hoveredSlot && !widgetModalSlot ? (
         <div
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-40 w-[340px] glass-drawer border border-outline-strong rounded-xl p-4 shadow-sm pointer-events-none hidden md:block"
+          className="fixed bottom-6 right-6 z-40 w-[352px] glass-obsidian rounded-2xl p-4 pointer-events-none hidden md:block"
         >
           <SlotPlacementPreview
             slotKey={hoveredSlot}
@@ -1788,6 +1788,7 @@ export function VisualConfigurationStudioPage() {
               slotDefs.find((s) => s.slotKey === hoveredSlot)?.layoutOrientation
             }
             maxWidgets={slotDefs.find((s) => s.slotKey === hoveredSlot)?.maxWidgets}
+            darkShell
           />
         </div>
       ) : null}

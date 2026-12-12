@@ -87,11 +87,11 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/25 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/35 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} bg-surface border border-outline rounded-xl p-6 flex flex-col gap-5 shadow-sm`}
+        className={`w-full ${maxWidthClass} glass-card border border-outline-strong rounded-2xl p-6 flex flex-col gap-5`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 pb-3 border-b border-outline">

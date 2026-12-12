@@ -52,7 +52,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="fixed inset-0 bg-primary/20 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-primary/30 backdrop-blur-sm transition-opacity"
         onClick={closeDrawer}
       />
 

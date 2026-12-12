@@ -7,6 +7,7 @@ interface SlotPlacementPreviewProps {
   layoutOrientation?: string;
   maxWidgets?: number;
   compact?: boolean;
+  darkShell?: boolean;
 }
 
 export function SlotPlacementPreview({
@@ -15,6 +16,7 @@ export function SlotPlacementPreview({
   layoutOrientation,
   maxWidgets,
   compact = false,
+  darkShell = false,
 }: SlotPlacementPreviewProps) {
   const { t } = useTranslation();
   const meta = t.slots[slotKey];
@@ -39,11 +41,21 @@ export function SlotPlacementPreview({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-1.5 h-1.5 rounded-full bg-status-active dot-breathe shrink-0" />
-          <span className="font-mono text-[11px] font-medium text-on-surface truncate uppercase">
+          <span
+            className={`font-mono text-[11px] font-medium truncate uppercase ${
+              darkShell ? 'text-white' : 'text-on-surface'
+            }`}
+          >
             {slotDisplayName ? `${meta.title}` : meta.title}
           </span>
         </div>
-        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container border border-outline text-on-surface-variant shrink-0">
+        <span
+          className={`font-mono text-[10px] px-1.5 py-0.5 rounded border shrink-0 ${
+            darkShell
+              ? 'glass-obsidian-subtle text-white/85'
+              : 'bg-surface-container border-outline text-on-surface-variant'
+          }`}
+        >
           {orientationLabel}
           {maxWidgets ? ` · max ${maxWidgets}` : ''}
         </span>
@@ -239,7 +251,11 @@ export function SlotPlacementPreview({
         </div>
       </div>
 
-      <p className="font-body text-[11px] leading-[16px] text-on-surface-variant">
+      <p
+        className={`font-body text-[11px] leading-[16px] ${
+          darkShell ? 'text-white/75' : 'text-on-surface-variant'
+        }`}
+      >
         {meta.caption}
       </p>
     </div>
