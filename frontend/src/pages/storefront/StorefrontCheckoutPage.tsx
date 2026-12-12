@@ -85,7 +85,7 @@ export function StorefrontCheckoutPage() {
   const selectedPayment = watch('paymentMethod');
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface-container-low text-on-surface">
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
       <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
         <Link
           to={`/s/${slug}`}
@@ -108,7 +108,7 @@ export function StorefrontCheckoutPage() {
       <main className="flex-1 max-w-5xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <form
           onSubmit={handleSubmit((values) => checkoutMutation.mutate(values))}
-          className="lg:col-span-7 bg-surface border border-outline rounded-xl p-6 flex flex-col gap-6"
+          className="lg:col-span-7 glass-surface border border-outline rounded-xl p-6 flex flex-col gap-6"
         >
           <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em]">
             {t.checkout.title}
@@ -249,7 +249,7 @@ export function StorefrontCheckoutPage() {
           </button>
         </form>
 
-        <aside className="lg:col-span-5 bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4 sticky top-24">
+        <aside className="lg:col-span-5 glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4 sticky top-24">
           <h2 className="font-headline text-[18px] font-semibold pb-3 border-b border-outline">
             {t.checkout.orderSummary}
           </h2>

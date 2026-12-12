@@ -122,7 +122,7 @@ export function StoresDashboardPage() {
             return (
               <article
                 key={tenant.id}
-                className="bg-surface border border-outline rounded-xl p-6 flex flex-col justify-between gap-5 hover:border-outline-strong transition-colors"
+                className="glass-surface border border-outline rounded-xl p-6 flex flex-col justify-between gap-5 hover:border-outline-strong"
               >
                 <div className="flex flex-col gap-4">
                   <header className="flex items-start justify-between gap-3">

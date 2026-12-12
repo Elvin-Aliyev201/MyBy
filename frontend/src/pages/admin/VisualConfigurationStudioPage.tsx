@@ -753,7 +753,7 @@ export function VisualConfigurationStudioPage() {
   return (
     <div className="flex flex-col min-h-[calc(100vh-3.5rem)]">
       {/* Studio Action Subbar */}
-      <div className="bg-surface border-b border-outline px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="glass-bar border-b border-outline px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="font-headline text-[18px] font-semibold text-on-surface">
             {t.studio.title}
@@ -843,7 +843,7 @@ export function VisualConfigurationStudioPage() {
       {/* 3-Zone Workspace */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
         {/* LEFT ZONE: Module Switches & Custom Attribute Builder */}
-        <aside className="lg:col-span-3 bg-surface border-b lg:border-b-0 lg:border-r border-outline p-4 flex flex-col gap-6">
+        <aside className="lg:col-span-3 glass-sidebar border-b lg:border-b-0 lg:border-r border-outline p-4 flex flex-col gap-6">
           <section className="flex flex-col gap-3">
             <h2 className="font-headline text-[14px] font-semibold text-on-surface">
               {t.studio.moduleSwitches}
@@ -930,7 +930,7 @@ export function VisualConfigurationStudioPage() {
         </aside>
 
         {/* CENTER ZONE: 6-Slot Layout Configuration Map or Raw JSON */}
-        <section className="lg:col-span-6 p-6 flex flex-col gap-4 bg-surface-container-low">
+        <section className="lg:col-span-6 p-6 flex flex-col gap-4 bg-transparent">
           <div className="flex items-center justify-between">
             <h2 className="font-headline text-[16px] font-semibold text-on-surface">
               {jsonMode ? t.studio.rawJsonTitle : t.studio.mapTitle}
@@ -947,10 +947,10 @@ export function VisualConfigurationStudioPage() {
               value={rawJson}
               onChange={(e) => setRawJson(e.target.value)}
               spellCheck={false}
-              className="w-full min-h-[640px] p-4 bg-surface border border-outline rounded-xl font-mono text-[12px] text-on-surface focus:border-primary focus:outline-none"
+              className="w-full min-h-[640px] p-4 glass-surface border border-outline rounded-xl font-mono text-[12px] text-on-surface focus:border-primary focus:outline-none"
             />
           ) : (
-            <div className="bg-surface border border-outline rounded-xl p-4 flex flex-col gap-3">
+            <div className="glass-surface border border-outline rounded-xl p-4 flex flex-col gap-3">
               {PLACEMENT_SLOTS.map((slotKey, slotIdx) => {
                 const slotDef = slotDefs.find((s) => s.slotKey === slotKey);
                 const isSlotActive = doc.layout.activeSlots.includes(slotKey);
@@ -967,12 +967,12 @@ export function VisualConfigurationStudioPage() {
                       setHoveredSlot((curr) => (curr === slotKey ? null : curr))
                     }
                     onFocus={() => setHoveredSlot(slotKey)}
-                    className={`border rounded-lg p-3.5 flex flex-col gap-2.5 transition-colors ${
+                    className={`border rounded-lg p-3.5 flex flex-col gap-2.5 transition-all ${
                       isHovered
-                        ? 'border-primary bg-surface-container-low'
+                        ? 'border-primary bg-white/85 shadow-sm'
                         : isSlotActive
-                          ? 'border-outline bg-surface-container-low'
-                          : 'border-dashed border-outline bg-surface opacity-65'
+                          ? 'border-outline bg-white/60 backdrop-blur-sm'
+                          : 'border-dashed border-outline bg-white/35 opacity-70'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1166,7 +1166,7 @@ export function VisualConfigurationStudioPage() {
         </section>
 
         {/* RIGHT ZONE: Validation Logs & Version History */}
-        <aside className="lg:col-span-3 bg-surface border-t lg:border-t-0 lg:border-l border-outline p-4 flex flex-col gap-6">
+        <aside className="lg:col-span-3 glass-sidebar border-t lg:border-t-0 lg:border-l border-outline p-4 flex flex-col gap-6">
           <section className="flex flex-col gap-3">
             <h2 className="font-headline text-[14px] font-semibold text-on-surface">
               {t.studio.validationEngine}

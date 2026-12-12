@@ -68,7 +68,7 @@ export function StorefrontOrderTrackingPage() {
   const order = orderQuery.data;
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface-container-low text-on-surface">
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
       <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
         <Link
           to={`/s/${slug}`}
@@ -88,7 +88,7 @@ export function StorefrontOrderTrackingPage() {
       </header>
 
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
-        <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
+        <section className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="font-headline text-[24px] font-bold tracking-[-0.025em]">
               {t.tracking.title}
@@ -168,7 +168,7 @@ export function StorefrontOrderTrackingPage() {
         })() : null}
 
         {order ? (
-          <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-6">
+          <section className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-outline">
               <div className="flex items-center gap-3">
                 <CheckCircle2 className="w-6 h-6 text-status-active" />

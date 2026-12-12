@@ -26,7 +26,7 @@ export function StatusPill({
 }: StatusPillProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface border border-outline rounded-full ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/70 backdrop-blur-md border border-outline rounded-full ${className}`}
     >
       <span
         className={`w-1.5 h-1.5 rounded-full shrink-0 ${TONE_DOT_CLASS[tone]} ${
@@ -53,7 +53,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="bg-surface border border-dashed border-outline-strong rounded-xl p-10 flex flex-col items-center justify-center text-center gap-3">
+    <div className="glass-surface border border-dashed border-outline-strong rounded-xl p-10 flex flex-col items-center justify-center text-center gap-3">
       <div className="w-10 h-10 rounded-lg bg-surface-container border border-outline flex items-center justify-center text-on-surface-variant">
         {icon}
       </div>
@@ -87,7 +87,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/35 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/22 backdrop-blur-[3px]"
       onClick={onClose}
     >
       <div
@@ -124,7 +124,7 @@ export function LoadingCardSkeleton({ count = 3 }: { count?: number }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4 animate-pulse"
+          className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4 animate-pulse"
         >
           <div className="h-5 w-2/3 bg-surface-container rounded" />
           <div className="h-4 w-1/3 bg-surface-container rounded" />

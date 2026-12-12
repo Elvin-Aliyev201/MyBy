@@ -161,7 +161,7 @@ export function StorefrontDiscoveryPage() {
   const topBarNavs = configuredNavs.filter((n) => n.placementSlot === 'top_bar');
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
       <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
         <Link
           to={`/s/${slug}`}
@@ -250,7 +250,7 @@ export function StorefrontDiscoveryPage() {
       </header>
 
       {topBarSlot || categories.length > 0 ? (
-        <div className="border-b border-outline bg-surface px-6 py-3 flex items-center gap-3 overflow-x-auto">
+        <div className="border-b border-outline glass-bar px-6 py-3 flex items-center gap-3 overflow-x-auto">
           {topBarSlot ? (
             <span className="font-label text-[12px] font-medium text-on-surface-variant shrink-0">
               {topBarSlot.displayName}
@@ -333,7 +333,7 @@ export function StorefrontDiscoveryPage() {
         {leftSidebarSlot &&
         (leftSidebarSlot.filterWidgets.length > 0 ||
           leftSidebarSlot.searchWidgets.length > 0) ? (
-          <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-outline p-6 flex flex-col gap-5 bg-surface">
+          <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-outline p-6 flex flex-col gap-5 glass-sidebar">
             <h2 className="font-headline text-[15px] font-semibold text-on-surface">
               {leftSidebarSlot.displayName}
             </h2>
@@ -365,11 +365,11 @@ export function StorefrontDiscoveryPage() {
           </aside>
         ) : null}
 
-        <main className="flex-1 p-6 flex flex-col gap-6 bg-surface min-w-0">
+        <main className="flex-1 p-6 flex flex-col gap-6 bg-transparent min-w-0">
           {categoryHeaderSlot &&
           (categoryHeaderSlot.filterWidgets.length > 0 ||
             categoryHeaderSlot.searchWidgets.length > 0) ? (
-            <section className="p-4 bg-surface-container-low border border-outline rounded-xl flex flex-wrap items-center justify-between gap-4">
+            <section className="p-4 glass-surface border border-outline rounded-xl flex flex-wrap items-center justify-between gap-4">
               <span className="font-headline text-[14px] font-semibold text-on-surface">
                 {categoryHeaderSlot.displayName}
               </span>
@@ -492,10 +492,10 @@ export function StorefrontDiscoveryPage() {
                 return (
                   <article
                     key={product.id}
-                    className="product-card bg-surface border border-outline rounded-lg overflow-hidden flex flex-col justify-between"
+                    className="product-card glass-surface border border-outline rounded-lg overflow-hidden flex flex-col justify-between"
                   >
                     <Link to={`/s/${slug}/p/${product.slug}`} className="block flex-1">
-                      <div className="relative aspect-square bg-surface-container p-4 flex items-center justify-center overflow-hidden">
+                      <div className="relative aspect-square bg-white/45 p-4 flex items-center justify-center overflow-hidden">
                         {thumb ? (
                           <img
                             src={resolveMediaUrl(thumb)}
@@ -566,7 +566,7 @@ export function StorefrontDiscoveryPage() {
         {rightSidebarSlot &&
         (rightSidebarSlot.filterWidgets.length > 0 ||
           rightSidebarSlot.searchWidgets.length > 0) ? (
-          <aside className="w-full lg:w-64 shrink-0 border-t lg:border-t-0 lg:border-l border-outline p-6 flex flex-col gap-5 bg-surface">
+          <aside className="w-full lg:w-64 shrink-0 border-t lg:border-t-0 lg:border-l border-outline p-6 flex flex-col gap-5 glass-sidebar">
             <h2 className="font-headline text-[15px] font-semibold text-on-surface">
               {rightSidebarSlot.displayName}
             </h2>

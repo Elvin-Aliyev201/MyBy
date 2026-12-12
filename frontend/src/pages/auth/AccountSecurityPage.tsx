@@ -94,7 +94,7 @@ export function AccountSecurityPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
+        <section className="lg:col-span-5 glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
           <div className="flex items-center gap-2 pb-3 border-b border-outline">
             <ShieldCheck className="w-4 h-4 text-on-surface" />
             <h2 className="font-headline text-[16px] font-semibold text-on-surface">
@@ -151,7 +151,7 @@ export function AccountSecurityPage() {
           </button>
         </section>
 
-        <section className="lg:col-span-7 bg-surface border border-outline rounded-xl p-6 flex flex-col gap-5">
+        <section className="lg:col-span-7 glass-surface border border-outline rounded-xl p-6 flex flex-col gap-5">
           <div className="flex items-center gap-2 pb-3 border-b border-outline">
             <KeyRound className="w-4 h-4 text-on-surface" />
             <h2 className="font-headline text-[16px] font-semibold text-on-surface">

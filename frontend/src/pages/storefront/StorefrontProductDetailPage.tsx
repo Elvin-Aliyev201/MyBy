@@ -53,7 +53,7 @@ export function StorefrontProductDetailPage() {
   const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
       <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
         <Link
           to={`/s/${slug}`}
@@ -86,7 +86,7 @@ export function StorefrontProductDetailPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 flex flex-col gap-3">
-              <div className="aspect-square bg-surface-container border border-outline rounded-xl p-8 flex items-center justify-center overflow-hidden">
+              <div className="aspect-square glass-surface border border-outline rounded-xl p-8 flex items-center justify-center overflow-hidden">
                 {product.imageUrls[selectedImage] ? (
                   <img
                     src={resolveMediaUrl(product.imageUrls[selectedImage])}
@@ -186,11 +186,11 @@ export function StorefrontProductDetailPage() {
                   <h2 className="font-headline text-[15px] font-semibold text-on-surface">
                     {t.storefront.specifications}
                   </h2>
-                  <div className="border border-outline rounded-lg divide-y divide-outline">
+                  <div className="glass-surface border border-outline rounded-lg divide-y divide-outline overflow-hidden">
                     {product.attributes.map((attr) => (
                       <div
                         key={attr.key}
-                        className="px-3.5 py-2.5 flex items-center justify-between gap-4 bg-surface-container-low"
+                        className="px-3.5 py-2.5 flex items-center justify-between gap-4 bg-white/40"
                       >
                         <span className="font-label text-[12px] text-on-surface-variant">
                           {attr.displayName}

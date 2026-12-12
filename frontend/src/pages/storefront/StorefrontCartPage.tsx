@@ -38,7 +38,7 @@ export function StorefrontCartPage() {
   const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface-container-low text-on-surface">
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
       <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
         <Link
           to={`/s/${slug}`}
@@ -75,7 +75,7 @@ export function StorefrontCartPage() {
             }
           />
         ) : (
-          <div className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
+          <div className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
             {items.map((item) => (
               <div
                 key={item.id}
