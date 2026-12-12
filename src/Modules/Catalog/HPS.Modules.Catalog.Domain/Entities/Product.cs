@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Domain.Primitives;
+using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Catalog.Domain.Enums;
 
 namespace HPS.Modules.Catalog.Domain.Entities;
@@ -159,6 +160,19 @@ public sealed class Product : AggregateRoot, IAuditableEntity
     public void SetStatus(ProductStatus status)
     {
         Status = status;
+    }
+
+    public Result DeductStock(int quantity)
+    {
+        if (quantity <= 0 || StockQuantity < quantity)
+        {
+            return Error.Validation(
+                "Catalog.InsufficientStock",
+                $"Insufficient stock for product '{Sku}'. Requested: {quantity}, Available: {StockQuantity}.");
+        }
+
+        StockQuantity -= quantity;
+        return Result.Success();
     }
 
     public void SetAttributeValues(IEnumerable<ProductAttributeValue> values)
