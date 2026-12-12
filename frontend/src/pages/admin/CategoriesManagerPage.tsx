@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, FolderTree, Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
 import { EmptyState, Modal, StatusPill } from '@/components/ui/Primitives';
@@ -14,11 +14,11 @@ export function CategoriesManagerPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryResponse | null>(null);
-  const [name, setName] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [slug, setSlug] = useState('');
-  const [parentCategoryId, setParentCategoryId] = useState<string>('');
-  const [description, setDescription] = useState('');
+  const [parentId, setParentId] = useState<string>('');
   const [sortOrder, setSortOrder] = useState(1);
+  const [isActive, setIsActive] = useState(true);
 
   const categoriesQuery = useQuery({
     queryKey: ['categories', tenantId],
@@ -29,12 +29,11 @@ export function CategoriesManagerPage() {
   const saveMutation = useMutation({
     mutationFn: () => {
       const payload = {
-        parentCategoryId: parentCategoryId || null,
-        name: name.trim(),
+        parentId: parentId || null,
         slug: slug.trim(),
-        description: description.trim() || null,
+        displayName: displayName.trim(),
         sortOrder,
-        isActive: true,
+        isActive,
       };
       if (editing) {
         return catalogApi.updateCategory(tenantId!, editing.id, payload);
@@ -49,32 +48,41 @@ export function CategoriesManagerPage() {
     onError: (err) => toast.error(extractProblemMessage(err, 'Could not save category')),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (categoryId: string) => catalogApi.deleteCategory(tenantId!, categoryId),
-    onSuccess: () => {
-      toast.success('Category deleted');
+  const toggleActiveMutation = useMutation({
+    mutationFn: (cat: CategoryResponse) =>
+      catalogApi.updateCategory(tenantId!, cat.id, {
+        parentId: cat.parentId,
+        slug: cat.slug,
+        displayName: cat.displayName,
+        sortOrder: cat.sortOrder,
+        isActive: !cat.isActive,
+      }),
+    onSuccess: (updated) => {
+      toast.success(
+        `${updated.displayName} is now ${updated.isActive ? 'Active' : 'Hidden'}`,
+      );
       queryClient.invalidateQueries({ queryKey: ['categories', tenantId] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Could not delete category')),
+    onError: (err) => toast.error(extractProblemMessage(err, 'Could not update category')),
   });
 
   function openCreate() {
     setEditing(null);
-    setName('');
+    setDisplayName('');
     setSlug('');
-    setParentCategoryId('');
-    setDescription('');
+    setParentId('');
     setSortOrder((categoriesQuery.data?.length ?? 0) + 1);
+    setIsActive(true);
     setModalOpen(true);
   }
 
   function openEdit(category: CategoryResponse) {
     setEditing(category);
-    setName(category.name);
+    setDisplayName(category.displayName);
     setSlug(category.slug);
-    setParentCategoryId(category.parentCategoryId ?? '');
-    setDescription(category.description ?? '');
+    setParentId(category.parentId ?? '');
     setSortOrder(category.sortOrder);
+    setIsActive(category.isActive);
     setModalOpen(true);
   }
 
@@ -146,7 +154,7 @@ export function CategoriesManagerPage() {
             </thead>
             <tbody className="divide-y divide-outline">
               {categories.map((cat) => {
-                const parent = categories.find((c) => c.id === cat.parentCategoryId);
+                const parent = categories.find((c) => c.id === cat.parentId);
                 return (
                   <tr
                     key={cat.id}
@@ -156,11 +164,11 @@ export function CategoriesManagerPage() {
                       <div className="flex items-center gap-2">
                         {parent ? (
                           <span className="font-mono text-[11px] text-on-surface-variant">
-                            {parent.name} →
+                            {parent.displayName} →
                           </span>
                         ) : null}
                         <span className="font-label text-[13px] font-medium text-on-surface">
-                          {cat.name}
+                          {cat.displayName}
                         </span>
                       </div>
                     </td>
@@ -182,17 +190,24 @@ export function CategoriesManagerPage() {
                           type="button"
                           onClick={() => openEdit(cat)}
                           className="p-1.5 rounded border border-outline hover:bg-surface-container text-on-surface"
-                          aria-label={`Edit ${cat.name}`}
+                          aria-label={`Edit ${cat.displayName}`}
+                          title="Edit category"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => deleteMutation.mutate(cat.id)}
-                          className="p-1.5 rounded border border-outline hover:bg-rose-surface text-on-surface-variant hover:text-status-error"
-                          aria-label={`Delete ${cat.name}`}
+                          disabled={toggleActiveMutation.isPending}
+                          onClick={() => toggleActiveMutation.mutate(cat)}
+                          className="p-1.5 rounded border border-outline hover:bg-surface-container text-on-surface-variant hover:text-on-surface"
+                          aria-label={`Toggle ${cat.displayName} visibility`}
+                          title={cat.isActive ? 'Hide category' : 'Activate category'}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {cat.isActive ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
                         </button>
                       </div>
                     </td>
@@ -211,12 +226,12 @@ export function CategoriesManagerPage() {
       >
         <div className="flex flex-col gap-4">
           <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">Category Name</span>
+            <span className="font-label text-[12px] font-medium">Category Display Name</span>
             <input
               type="text"
-              value={name}
+              value={displayName}
               onChange={(e) => {
-                setName(e.target.value);
+                setDisplayName(e.target.value);
                 if (!editing) setSlug(slugify(e.target.value));
               }}
               placeholder="Workstation Laptops"
@@ -251,8 +266,8 @@ export function CategoriesManagerPage() {
               Parent Category (Optional)
             </span>
             <select
-              value={parentCategoryId}
-              onChange={(e) => setParentCategoryId(e.target.value)}
+              value={parentId}
+              onChange={(e) => setParentId(e.target.value)}
               className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] bg-surface"
             >
               <option value="">None (Top Level)</option>
@@ -260,20 +275,22 @@ export function CategoriesManagerPage() {
                 .filter((c) => c.id !== editing?.id)
                 .map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {c.displayName}
                   </option>
                 ))}
             </select>
           </label>
 
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">Description</span>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="w-4 h-4 rounded-sm border-outline-strong text-primary focus:ring-primary"
             />
+            <span className="font-label text-[13px] text-on-surface">
+              Visible on public storefront
+            </span>
           </label>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-outline">

@@ -57,8 +57,8 @@ export type ConfigFilterType =
   | 'dropdown'
   | 'range_slider'
   | 'toggle'
-  | 'swatch'
-  | 'pill_group';
+  | 'color_swatch'
+  | 'pill_select';
 
 export type ConfigPlacementSlot =
   | 'header'
@@ -68,7 +68,7 @@ export type ConfigPlacementSlot =
   | 'category_header'
   | 'above_product_grid';
 
-export type ConfigMatchStrategy = 'contains' | 'prefix' | 'exact';
+export type ConfigMatchStrategy = 'contains' | 'prefix';
 
 export interface AuthResponse {
   userId: string;
@@ -188,9 +188,11 @@ export interface StoreConfigDocument {
 
 export interface ConfigValidationErrorItem {
   code?: string;
+  description?: string;
   message?: string;
   path?: string;
   Code?: string;
+  Description?: string;
   Message?: string;
   Path?: string;
 }
@@ -219,10 +221,9 @@ export interface StorefrontConfigResponse {
 export interface CategoryResponse {
   id: string;
   tenantId: string;
-  parentCategoryId: string | null;
-  name: string;
+  parentId: string | null;
   slug: string;
-  description: string | null;
+  displayName: string;
   sortOrder: number;
   isActive: boolean;
   createdAtUtc: string;
@@ -259,23 +260,20 @@ export interface AttributeDefinitionResponse {
 }
 
 export interface ProductAttributeInput {
-  attributeKey: string;
-  stringValue?: string | null;
-  numberValue?: number | null;
-  boolValue?: boolean | null;
-  jsonValues?: string[] | null;
+  key: string;
+  value: string | number | boolean | string[];
 }
 
 export interface ProductAttributeValueResponse {
-  id: string;
-  attributeKey: string;
+  attributeDefinitionId: string;
+  key: string;
   displayName: string;
   dataType: CatalogAttributeDataTypeValue;
   unit: string | null;
-  stringValue: string | null;
-  numberValue: number | null;
-  boolValue: boolean | null;
-  jsonValues: string[] | null;
+  valueText: string | null;
+  valueNumber: number | null;
+  valueBoolean: boolean | null;
+  valueArray: string[] | null;
 }
 
 export interface ProductResponse {
@@ -326,7 +324,6 @@ export interface DiscoveryFilterWidgetResponse {
   placementSlot: string;
   sortOrder: number;
   collapsedByDefault: boolean;
-  dataType: string;
   unit: string | null;
   rangeMin: number | null;
   rangeMax: number | null;
@@ -391,11 +388,15 @@ export interface DiscoveryAppliedFilterResponse {
 }
 
 export interface DiscoveryProductAttributeSnapshot {
+  attributeDefinitionId: string;
   key: string;
   displayName: string;
   dataType: string;
   unit: string | null;
-  value: string;
+  valueText: string | null;
+  valueNumber: number | null;
+  valueBoolean: boolean | null;
+  valueArray: string[] | null;
 }
 
 export interface DiscoveryProductResponse {

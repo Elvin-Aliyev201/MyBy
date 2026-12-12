@@ -8,7 +8,12 @@ import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { StatusPill } from '@/components/ui/Primitives';
-import { extractProblemMessage, formatCurrency, resolveMediaUrl } from '@/lib/format';
+import {
+  extractProblemMessage,
+  formatAttributeValue,
+  formatCurrency,
+  resolveMediaUrl,
+} from '@/lib/format';
 
 export function StorefrontProductDetailPage() {
   const { slug, productSlug } = useParams<{ slug: string; productSlug: string }>();
@@ -187,8 +192,7 @@ export function StorefrontProductDetailPage() {
                           {attr.displayName}
                         </span>
                         <span className="font-mono text-[12px] text-on-surface text-right">
-                          {attr.value}
-                          {attr.unit ? ` ${attr.unit}` : ''}
+                          {formatAttributeValue(attr)}
                         </span>
                       </div>
                     ))}

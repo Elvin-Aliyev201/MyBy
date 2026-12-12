@@ -203,7 +203,7 @@ export function DynamicFilterWidget({
                 </option>
               ))}
             </select>
-          ) : widget.filterType === 'swatch' ? (
+          ) : widget.filterType === 'color_swatch' ? (
             <div className="flex flex-wrap items-center gap-2">
               {widget.options.map((opt) => {
                 const active = selectedValues.includes(opt.value);
@@ -224,7 +224,7 @@ export function DynamicFilterWidget({
                 );
               })}
             </div>
-          ) : widget.filterType === 'pill_group' ? (
+          ) : widget.filterType === 'pill_select' ? (
             <div className="flex flex-wrap gap-1.5">
               {widget.options.map((opt) => {
                 const active = selectedValues.includes(opt.value);

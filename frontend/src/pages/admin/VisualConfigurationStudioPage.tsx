@@ -21,8 +21,10 @@ import { Modal, StatusPill } from '@/components/ui/Primitives';
 import {
   configStatusLabel,
   extractProblemMessage,
+  extractProblemValidationErrors,
   formatDateTime,
   safeParseJson,
+  type ProblemValidationError,
 } from '@/lib/format';
 import {
   ConfigVersionStatus,
@@ -41,7 +43,7 @@ import {
 
 function buildEmptyConfig(storeId: string): StoreConfigDocument {
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: '1.0',
     storeId,
     modules: {
       products: true,
@@ -80,7 +82,7 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
 
 function buildElectronicsPreset(storeId: string): StoreConfigDocument {
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: '1.0',
     storeId,
     modules: {
       products: true,
@@ -153,7 +155,7 @@ function buildElectronicsPreset(storeId: string): StoreConfigDocument {
         id: 'storage-pill-filter',
         displayName: 'SSD Tier',
         targetAttributes: ['storage_ssd'],
-        filterType: 'pill_group',
+        filterType: 'pill_select',
         placementSlot: 'top_bar',
         sortOrder: 1,
         collapsedByDefault: false,
@@ -163,7 +165,7 @@ function buildElectronicsPreset(storeId: string): StoreConfigDocument {
         id: 'color-swatch-filter',
         displayName: 'Finish',
         targetAttributes: ['finish_color'],
-        filterType: 'swatch',
+        filterType: 'color_swatch',
         placementSlot: 'left_sidebar',
         sortOrder: 2,
         collapsedByDefault: false,
@@ -236,8 +238,8 @@ const FILTER_TYPE_OPTIONS: { value: ConfigFilterType; label: string }[] = [
   { value: 'dropdown', label: 'dropdown' },
   { value: 'range_slider', label: 'range_slider' },
   { value: 'toggle', label: 'toggle' },
-  { value: 'swatch', label: 'swatch' },
-  { value: 'pill_group', label: 'pill_group' },
+  { value: 'color_swatch', label: 'color_swatch' },
+  { value: 'pill_select', label: 'pill_select' },
 ];
 
 const PLACEMENT_SLOTS: ConfigPlacementSlot[] = [
@@ -261,6 +263,7 @@ export function VisualConfigurationStudioPage() {
   const [jsonMode, setJsonMode] = useState(false);
   const [rawJson, setRawJson] = useState('');
   const [valPulse, setValPulse] = useState(false);
+  const [liveValidationErrors, setLiveValidationErrors] = useState<ProblemValidationError[]>([]);
 
   const [attrModalOpen, setAttrModalOpen] = useState(false);
   const [newAttrKey, setNewAttrKey] = useState('');
@@ -328,6 +331,7 @@ export function VisualConfigurationStudioPage() {
     onSuccess: (saved) => {
       toast.success(`Draft v${saved.versionNumber} saved`);
       setSelectedVersion(saved);
+      setLiveValidationErrors([]);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err, 'Failed to save draft')),
@@ -337,6 +341,7 @@ export function VisualConfigurationStudioPage() {
     mutationFn: (versionId: string) => configApi.validateVersion(tenantId!, versionId),
     onSuccess: (updated) => {
       setSelectedVersion(updated);
+      setLiveValidationErrors([]);
       setValPulse(false);
       requestAnimationFrame(() => setValPulse(true));
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
@@ -346,20 +351,30 @@ export function VisualConfigurationStudioPage() {
         toast.error(`v${updated.versionNumber} has validation issues`);
       }
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Validation failed')),
+    onError: (err) => {
+      const parsedErrors = extractProblemValidationErrors(err);
+      setLiveValidationErrors(parsedErrors);
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+      toast.error(extractProblemMessage(err, 'Validation failed'));
+    },
   });
 
   const publishMutation = useMutation({
     mutationFn: (versionId: string) => configApi.publishVersion(tenantId!, versionId),
     onSuccess: (published) => {
       setSelectedVersion(published);
+      setLiveValidationErrors([]);
       toast.success(`v${published.versionNumber} is now Published Live`);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['config', 'active', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
       queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Publish failed')),
+    onError: (err) => {
+      const parsedErrors = extractProblemValidationErrors(err);
+      if (parsedErrors.length > 0) setLiveValidationErrors(parsedErrors);
+      toast.error(extractProblemMessage(err, 'Publish failed'));
+    },
   });
 
   function syncDoc(next: StoreConfigDocument) {
@@ -367,43 +382,36 @@ export function VisualConfigurationStudioPage() {
     setRawJson(JSON.stringify(next, null, 2));
   }
 
-  function handleSaveDraft(): StoreConfigDocument | null {
+  function resolveCurrentPayload(): StoreConfigDocument | null {
     if (jsonMode) {
       try {
         const parsed = JSON.parse(rawJson) as StoreConfigDocument;
         parsed.storeId = tenantId!;
         setDoc(parsed);
-        upsertMutation.mutate(parsed);
         return parsed;
       } catch {
         toast.error('Invalid JSON syntax in configuration editor');
         return null;
       }
     }
-    const payload = { ...doc, storeId: tenantId! };
+    return { ...doc, storeId: tenantId! };
+  }
+
+  function handleSaveDraft(): StoreConfigDocument | null {
+    const payload = resolveCurrentPayload();
+    if (!payload) return null;
     upsertMutation.mutate(payload);
     return payload;
   }
 
   async function handleValidateNow() {
-    const payload = jsonMode
-      ? (() => {
-          try {
-            const p = JSON.parse(rawJson) as StoreConfigDocument;
-            p.storeId = tenantId!;
-            return p;
-          } catch {
-            toast.error('Invalid JSON syntax');
-            return null;
-          }
-        })()
-      : { ...doc, storeId: tenantId! };
-
+    const payload = resolveCurrentPayload();
     if (!payload) return;
     try {
       const saved = await configApi.upsertDraft(tenantId!, payload);
       const validated = await configApi.validateVersion(tenantId!, saved.id);
       setSelectedVersion(validated);
+      setLiveValidationErrors([]);
       setValPulse(false);
       requestAnimationFrame(() => setValPulse(true));
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
@@ -413,16 +421,21 @@ export function VisualConfigurationStudioPage() {
         toast.error('Validation detected VAL-* rule errors');
       }
     } catch (err) {
-      toast.error(extractProblemMessage(err, 'Validation request failed'));
+      const parsedErrors = extractProblemValidationErrors(err);
+      setLiveValidationErrors(parsedErrors);
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+      toast.error(extractProblemMessage(err, 'Validation detected VAL-* rule errors'));
     }
   }
 
   async function handlePublishNow() {
-    const payload = { ...doc, storeId: tenantId! };
+    const payload = resolveCurrentPayload();
+    if (!payload) return;
     try {
       const saved = await configApi.upsertDraft(tenantId!, payload);
       const validated = await configApi.validateVersion(tenantId!, saved.id);
       setSelectedVersion(validated);
+      setLiveValidationErrors([]);
       if (validated.status !== ConfigVersionStatus.Validated) {
         toast.error('Fix validation errors before publishing live');
         queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
@@ -436,6 +449,9 @@ export function VisualConfigurationStudioPage() {
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
       queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
     } catch (err) {
+      const parsedErrors = extractProblemValidationErrors(err);
+      if (parsedErrors.length > 0) setLiveValidationErrors(parsedErrors);
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
       toast.error(extractProblemMessage(err, 'Publish failed'));
     }
   }
@@ -824,12 +840,22 @@ export function VisualConfigurationStudioPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            setWidgetKind(
-                              slotDef?.allowedWidgetTypes.includes('filter')
-                                ? 'filter'
-                                : 'search',
+                            const allowedFilters = (slotDef?.allowedWidgetTypes ?? []).filter(
+                              (w) => w !== 'search',
                             );
-                            setWidgetAttrKey(doc.attributes[0]?.key ?? '');
+                            const canFilter = allowedFilters.length > 0;
+                            const canSearch = (slotDef?.allowedWidgetTypes ?? []).includes('search');
+                            setWidgetKind(
+                              slotKey === 'header' && canSearch
+                                ? 'search'
+                                : canFilter
+                                  ? 'filter'
+                                  : 'search',
+                            );
+                            if (allowedFilters.length > 0) {
+                              setWidgetFilterType(allowedFilters[0] as ConfigFilterType);
+                            }
+                            setWidgetAttrKey(doc.attributes[0]?.key ?? 'built_in:price');
                             setWidgetModalSlot(slotKey);
                           }}
                           className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:border-primary"
@@ -948,23 +974,30 @@ export function VisualConfigurationStudioPage() {
                 valPulse ? 'val-pulse-once' : ''
               }`}
             >
-              {validationErrors.length > 0 ? (
-                validationErrors.map((err, idx) => (
-                  <div
-                    key={idx}
-                    className="p-2 bg-rose-surface border border-outline rounded flex items-start gap-2"
-                  >
-                    <ShieldAlert className="w-3.5 h-3.5 text-status-error shrink-0 mt-0.5" />
-                    <div className="min-w-0">
-                      <p className="font-mono text-[11px] font-medium text-on-rose-surface">
-                        {err.code ?? err.Code ?? 'VAL-ERR'}
-                      </p>
-                      <p className="font-body text-[11px] text-on-rose-surface">
-                        {err.message ?? err.Message}
-                      </p>
+              {(liveValidationErrors.length > 0 ? liveValidationErrors : validationErrors).length >
+              0 ? (
+                (liveValidationErrors.length > 0 ? liveValidationErrors : validationErrors).map(
+                  (err, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2 bg-rose-surface border border-outline rounded flex items-start gap-2"
+                    >
+                      <ShieldAlert className="w-3.5 h-3.5 text-status-error shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <p className="font-mono text-[11px] font-medium text-on-rose-surface">
+                          {'code' in err ? (err.code ?? 'VAL-ERR') : ((err as ConfigValidationErrorItem).Code ?? 'VAL-ERR')}
+                        </p>
+                        <p className="font-body text-[11px] text-on-rose-surface">
+                          {'description' in err
+                            ? err.description
+                            : (err as ConfigValidationErrorItem).Description ??
+                              (err as ConfigValidationErrorItem).message ??
+                              (err as ConfigValidationErrorItem).Message}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  ),
+                )
               ) : selectedVersion?.status === ConfigVersionStatus.Validated ||
                 selectedVersion?.status === ConfigVersionStatus.Published ? (
                 <>
@@ -1234,6 +1267,12 @@ export function VisualConfigurationStudioPage() {
               className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
             >
               <option value="">-- Select attribute --</option>
+              {widgetKind === 'filter' ? (
+                <>
+                  <option value="built_in:price">built_in:price (range)</option>
+                  <option value="built_in:category">built_in:category (category)</option>
+                </>
+              ) : null}
               {doc.attributes.map((attr) => (
                 <option key={attr.key} value={attr.key}>
                   {attr.key} ({attr.dataType})
@@ -1250,7 +1289,10 @@ export function VisualConfigurationStudioPage() {
                 onChange={(e) => setWidgetFilterType(e.target.value as ConfigFilterType)}
                 className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
               >
-                {FILTER_TYPE_OPTIONS.map((ft) => (
+                {FILTER_TYPE_OPTIONS.filter((ft) => {
+                  const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes;
+                  return !allowed || allowed.includes(ft.value);
+                }).map((ft) => (
                   <option key={ft.value} value={ft.value}>
                     {ft.label}
                   </option>
@@ -1277,7 +1319,6 @@ export function VisualConfigurationStudioPage() {
                 >
                   <option value="contains">contains</option>
                   <option value="prefix">prefix</option>
-                  <option value="exact">exact</option>
                 </select>
               </label>
             </div>

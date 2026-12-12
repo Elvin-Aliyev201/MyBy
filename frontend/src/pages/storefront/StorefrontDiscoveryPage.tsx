@@ -9,8 +9,17 @@ import { useCartUiStore } from '@/stores/cartUiStore';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
 import { EmptyState } from '@/components/ui/Primitives';
-import { extractProblemMessage, formatCurrency, resolveMediaUrl } from '@/lib/format';
-import type { DiscoveryFilterInput, DiscoverySlotResponse } from '@/types/api';
+import {
+  extractProblemMessage,
+  formatAttributeValue,
+  formatCurrency,
+  resolveMediaUrl,
+} from '@/lib/format';
+import type {
+  DiscoveryFilterInput,
+  DiscoveryFilterWidgetResponse,
+  DiscoverySlotResponse,
+} from '@/types/api';
 
 export function StorefrontDiscoveryPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -110,7 +119,10 @@ export function StorefrontDiscoveryPage() {
     });
   }
 
-  function resolveWidget(widgetId: string, fallback: any) {
+  function resolveWidget(
+    widgetId: string,
+    fallback: DiscoveryFilterWidgetResponse,
+  ): DiscoveryFilterWidgetResponse {
     return facetsById.get(widgetId) ?? fallback;
   }
 
@@ -154,6 +166,17 @@ export function StorefrontDiscoveryPage() {
             />
           </div>
         ) : null}
+
+        {(headerSlot?.filterWidgets ?? []).map((fw) => (
+          <div key={fw.id} className="hidden lg:block shrink-0">
+            <DynamicFilterWidget
+              widget={resolveWidget(fw.id, fw)}
+              value={filterInputs[fw.id]}
+              onChange={(next) => updateFilter(fw.id, next)}
+              compact
+            />
+          </div>
+        ))}
 
         <nav className="hidden md:flex items-center gap-6">
           <Link to={`/s/${slug}`} className="font-label text-[13px] font-medium text-on-surface">
@@ -217,8 +240,24 @@ export function StorefrontDiscoveryPage() {
                     : 'bg-surface text-on-surface border-outline hover:border-primary'
                 }`}
               >
-                {cat.name}
+                {cat.displayName}
               </button>
+            ))}
+
+            {(topBarSlot?.searchWidgets ?? []).map((sw) => (
+              <div key={sw.id} className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => {
+                    setActiveSearchId(sw.id);
+                    setSearchInput(e.target.value);
+                  }}
+                  placeholder={sw.placeholder}
+                  className="w-48 pl-8 pr-2.5 py-1 bg-surface-container-low border border-outline rounded-full font-body text-[12px]"
+                />
+              </div>
             ))}
 
             {(topBarSlot?.filterWidgets ?? []).map((fw) => (
@@ -283,6 +322,21 @@ export function StorefrontDiscoveryPage() {
                 {categoryHeaderSlot.displayName}
               </span>
               <div className="flex flex-wrap items-center gap-3">
+                {categoryHeaderSlot.searchWidgets.map((sw) => (
+                  <div key={sw.id} className="relative flex items-center">
+                    <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={searchInput}
+                      onChange={(e) => {
+                        setActiveSearchId(sw.id);
+                        setSearchInput(e.target.value);
+                      }}
+                      placeholder={sw.placeholder}
+                      className="w-52 pl-8 pr-3 py-1.5 bg-surface border border-outline rounded-sm font-body text-[12px]"
+                    />
+                  </div>
+                ))}
                 {categoryHeaderSlot.filterWidgets.map((fw) => (
                   <DynamicFilterWidget
                     key={fw.id}
@@ -420,7 +474,7 @@ export function StorefrontDiscoveryPage() {
                             {highlights
                               .map(
                                 (a) =>
-                                  `${a.value}${a.unit ? ` ${a.unit}` : ''} ${a.displayName}`,
+                                  `${formatAttributeValue(a)} ${a.displayName}`,
                               )
                               .join(' · ')}
                           </p>
@@ -466,6 +520,21 @@ export function StorefrontDiscoveryPage() {
             <h2 className="font-headline text-[15px] font-semibold text-on-surface">
               {rightSidebarSlot.displayName}
             </h2>
+            {rightSidebarSlot.searchWidgets.map((sw) => (
+              <div key={sw.id} className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => {
+                    setActiveSearchId(sw.id);
+                    setSearchInput(e.target.value);
+                  }}
+                  placeholder={sw.placeholder}
+                  className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px]"
+                />
+              </div>
+            ))}
             {rightSidebarSlot.filterWidgets.map((fw) => (
               <DynamicFilterWidget
                 key={fw.id}

@@ -53,11 +53,30 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+export interface ProblemValidationError {
+  code: string;
+  description: string;
+}
+
 interface ProblemDetailsPayload {
   title?: string;
   detail?: string;
-  errors?: Record<string, string[]>;
+  errors?: Record<string, string[]> | Array<{ code?: string; description?: string; Code?: string; Description?: string }>;
   errorCode?: string;
+}
+
+export function extractProblemValidationErrors(error: unknown): ProblemValidationError[] {
+  if (!(error instanceof AxiosError)) return [];
+  const data = error.response?.data as ProblemDetailsPayload | undefined;
+  if (!data || typeof data !== 'object' || !Array.isArray(data.errors)) {
+    return [];
+  }
+  return data.errors
+    .map((item) => ({
+      code: item.code ?? item.Code ?? 'VAL-ERR',
+      description: item.description ?? item.Description ?? 'Validation rule failed',
+    }))
+    .filter((item) => item.description.length > 0);
 }
 
 export function extractProblemMessage(error: unknown, fallback = 'Operation failed'): string {
@@ -67,7 +86,13 @@ export function extractProblemMessage(error: unknown, fallback = 'Operation fail
       return data;
     }
     if (data && typeof data === 'object') {
-      if (data.errors) {
+      if (Array.isArray(data.errors) && data.errors.length > 0) {
+        const first = data.errors[0];
+        const code = first.code ?? first.Code;
+        const desc = first.description ?? first.Description;
+        if (desc) return code ? `${code}: ${desc}` : desc;
+      }
+      if (data.errors && !Array.isArray(data.errors)) {
         const firstKey = Object.keys(data.errors)[0];
         if (firstKey && data.errors[firstKey]?.length) {
           return data.errors[firstKey][0];
@@ -80,6 +105,29 @@ export function extractProblemMessage(error: unknown, fallback = 'Operation fail
   }
   if (error instanceof Error) return error.message;
   return fallback;
+}
+
+export function formatAttributeValue(attr: {
+  valueText?: string | null;
+  valueNumber?: number | null;
+  valueBoolean?: boolean | null;
+  valueArray?: string[] | null;
+  unit?: string | null;
+}): string {
+  const unitSuffix = attr.unit ? ` ${attr.unit}` : '';
+  if (attr.valueArray && attr.valueArray.length > 0) {
+    return `${attr.valueArray.join(', ')}${unitSuffix}`;
+  }
+  if (attr.valueNumber !== null && attr.valueNumber !== undefined) {
+    return `${attr.valueNumber}${unitSuffix}`;
+  }
+  if (attr.valueBoolean !== null && attr.valueBoolean !== undefined) {
+    return attr.valueBoolean ? 'Yes' : 'No';
+  }
+  if (attr.valueText !== null && attr.valueText !== undefined && attr.valueText !== '') {
+    return `${attr.valueText}${unitSuffix}`;
+  }
+  return '—';
 }
 
 export function tenantStatusLabel(status: TenantStatusValue): string {
