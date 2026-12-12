@@ -4,5 +4,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\HPS.Modules.Discovery.Application\HPS.Modules.Discovery.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\HPS.BuildingBlocks.Presentation\HPS.BuildingBlocks.Presentation.csproj" />
   </ItemGroup>
 </Project>

@@ -3,14 +3,17 @@ using HPS.BuildingBlocks.Domain.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace HPS.Modules.Configuration.Presentation.Common;
+namespace HPS.BuildingBlocks.Presentation.Common;
 
-public abstract class ConfigurationApiControllerBase(ISender sender) : ControllerBase
+public abstract class ApiControllerBase(ISender sender) : ControllerBase
 {
     private const string ErrorCodeExtensionKey = "errorCode";
     private const string ErrorsExtensionKey = "errors";
 
     protected ISender Sender { get; } = sender;
+
+    protected IActionResult ToActionResult(Result result, Func<IActionResult> onSuccess) =>
+        result.IsSuccess ? onSuccess() : HandleFailure(result);
 
     protected IActionResult ToActionResult<TResponse>(
         Result<TResponse> result,
