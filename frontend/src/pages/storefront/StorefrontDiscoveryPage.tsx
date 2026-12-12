@@ -1,0 +1,484 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Package, Search, ShoppingBag, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { storefrontApi } from '@/api/storefrontApi';
+import { ordersApi } from '@/api/ordersApi';
+import { useCartUiStore } from '@/stores/cartUiStore';
+import { CartDrawer } from '@/components/storefront/CartDrawer';
+import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
+import { EmptyState } from '@/components/ui/Primitives';
+import { extractProblemMessage, formatCurrency, resolveMediaUrl } from '@/lib/format';
+import type { DiscoveryFilterInput, DiscoverySlotResponse } from '@/types/api';
+
+export function StorefrontDiscoveryPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const queryClient = useQueryClient();
+  const openDrawer = useCartUiStore((s) => s.openDrawer);
+
+  const [categorySlug, setCategorySlug] = useState<string | null>(null);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [activeSearchId, setActiveSearchId] = useState<string | null>(null);
+  const [filterInputs, setFilterInputs] = useState<Record<string, DiscoveryFilterInput>>({});
+  const [sortBy, setSortBy] = useState<string>('newest');
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const layoutQuery = useQuery({
+    queryKey: ['storefront', 'layout', slug, categorySlug],
+    queryFn: () => storefrontApi.getDiscoveryLayout(slug!, categorySlug),
+    enabled: Boolean(slug),
+  });
+
+  const categoriesQuery = useQuery({
+    queryKey: ['storefront', 'categories', slug],
+    queryFn: () => storefrontApi.getCategories(slug!),
+    enabled: Boolean(slug),
+  });
+
+  const cartQuery = useQuery({
+    queryKey: ['cart', slug],
+    queryFn: () => ordersApi.getCart(slug!),
+    enabled: Boolean(slug),
+  });
+
+  const filtersArray = Object.values(filterInputs);
+
+  const searchQuery = useQuery({
+    queryKey: [
+      'storefront',
+      'search',
+      slug,
+      categorySlug,
+      debouncedSearch,
+      activeSearchId,
+      filtersArray,
+      sortBy,
+      page,
+    ],
+    queryFn: () =>
+      storefrontApi.searchDiscovery(slug!, {
+        categorySlug,
+        searchId: activeSearchId,
+        searchTerm: debouncedSearch || null,
+        filters: filtersArray.length > 0 ? filtersArray : null,
+        sortBy,
+        page,
+        pageSize: 20,
+      }),
+    enabled: Boolean(slug),
+  });
+
+  const addToCartMutation = useMutation({
+    mutationFn: (productId: string) =>
+      ordersApi.addCartItem(slug!, { productId, quantity: 1 }),
+    onSuccess: (updatedCart) => {
+      queryClient.setQueryData(['cart', slug], updatedCart);
+      toast.success('Added to cart');
+      openDrawer();
+    },
+    onError: (err) => toast.error(extractProblemMessage(err, 'Could not add item')),
+  });
+
+  const layout = layoutQuery.data;
+  const searchData = searchQuery.data;
+  const categories = categoriesQuery.data ?? [];
+  const facetsById = new Map(
+    (searchData?.facets ?? []).map((f) => [f.id, f]),
+  );
+
+  const slotsByKey = new Map<string, DiscoverySlotResponse>(
+    (layout?.slots ?? []).map((s) => [s.slotKey, s]),
+  );
+
+  function updateFilter(filterId: string, next: DiscoveryFilterInput | null) {
+    setPage(1);
+    setFilterInputs((prev) => {
+      const copy = { ...prev };
+      if (!next) delete copy[filterId];
+      else copy[filterId] = next;
+      return copy;
+    });
+  }
+
+  function resolveWidget(widgetId: string, fallback: any) {
+    return facetsById.get(widgetId) ?? fallback;
+  }
+
+  const headerSlot = slotsByKey.get('header');
+  const topBarSlot = slotsByKey.get('top_bar');
+  const leftSidebarSlot = slotsByKey.get('left_sidebar');
+  const rightSidebarSlot = slotsByKey.get('right_sidebar');
+  const categoryHeaderSlot = slotsByKey.get('category_header');
+  const aboveGridSlot = slotsByKey.get('above_product_grid');
+
+  const cartItemCount = (cartQuery.data?.items ?? []).reduce(
+    (sum, item) => sum + item.quantity,
+    0,
+  );
+
+  const headerSearchWidget = headerSlot?.searchWidgets[0];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+      {/* SLOT 1: HEADER */}
+      <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
+        <Link
+          to={`/s/${slug}`}
+          className="font-headline text-[16px] font-bold text-on-surface tracking-tight uppercase shrink-0"
+        >
+          {layout?.storeName ?? slug}
+        </Link>
+
+        {headerSearchWidget ? (
+          <div className="flex-1 max-w-md relative flex items-center">
+            <Search className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => {
+                setActiveSearchId(headerSearchWidget.id);
+                setSearchInput(e.target.value);
+              }}
+              placeholder={headerSearchWidget.placeholder || 'Search products...'}
+              className="w-full pl-9 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:bg-surface focus:border-primary focus:outline-none"
+            />
+          </div>
+        ) : null}
+
+        <nav className="hidden md:flex items-center gap-6">
+          <Link to={`/s/${slug}`} className="font-label text-[13px] font-medium text-on-surface">
+            Catalog
+          </Link>
+          <Link
+            to={`/s/${slug}/track`}
+            className="font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
+          >
+            Track Order
+          </Link>
+        </nav>
+
+        <button
+          type="button"
+          onClick={openDrawer}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
+        >
+          <ShoppingBag className="w-4 h-4 text-on-surface" />
+          <span className="font-mono text-[12px] text-on-surface tabular-nums">
+            ({cartItemCount})
+          </span>
+        </button>
+      </header>
+
+      {/* SLOT 2: TOP_BAR */}
+      {(topBarSlot || categories.length > 0) ? (
+        <div className="border-b border-outline bg-surface px-6 py-3 flex items-center gap-3 overflow-x-auto">
+          {topBarSlot ? (
+            <span className="font-label text-[12px] font-medium text-on-surface-variant shrink-0">
+              {topBarSlot.displayName}
+            </span>
+          ) : null}
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setCategorySlug(null);
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
+                categorySlug === null
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'bg-surface text-on-surface border-outline hover:border-primary'
+              }`}
+            >
+              All Categories
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setCategorySlug(cat.slug);
+                  setPage(1);
+                }}
+                className={`px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
+                  categorySlug === cat.slug
+                    ? 'bg-primary text-on-primary border-primary'
+                    : 'bg-surface text-on-surface border-outline hover:border-primary'
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+
+            {(topBarSlot?.filterWidgets ?? []).map((fw) => (
+              <DynamicFilterWidget
+                key={fw.id}
+                widget={resolveWidget(fw.id, fw)}
+                value={filterInputs[fw.id]}
+                onChange={(next) => updateFilter(fw.id, next)}
+                compact
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Main Layout */}
+      <div className="flex-1 flex flex-col lg:flex-row">
+        {/* SLOT 3: LEFT_SIDEBAR */}
+        {leftSidebarSlot &&
+        (leftSidebarSlot.filterWidgets.length > 0 ||
+          leftSidebarSlot.searchWidgets.length > 0) ? (
+          <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-outline p-6 flex flex-col gap-5 bg-surface">
+            <h2 className="font-headline text-[15px] font-semibold text-on-surface">
+              {leftSidebarSlot.displayName}
+            </h2>
+
+            {leftSidebarSlot.searchWidgets.map((sw) => (
+              <div key={sw.id} className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => {
+                    setActiveSearchId(sw.id);
+                    setSearchInput(e.target.value);
+                  }}
+                  placeholder={sw.placeholder}
+                  className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px]"
+                />
+              </div>
+            ))}
+
+            {leftSidebarSlot.filterWidgets.map((fw) => (
+              <DynamicFilterWidget
+                key={fw.id}
+                widget={resolveWidget(fw.id, fw)}
+                value={filterInputs[fw.id]}
+                onChange={(next) => updateFilter(fw.id, next)}
+              />
+            ))}
+          </aside>
+        ) : null}
+
+        {/* CENTER CONTENT */}
+        <main className="flex-1 p-6 flex flex-col gap-6 bg-surface min-w-0">
+          {/* SLOT 5: CATEGORY_HEADER */}
+          {categoryHeaderSlot &&
+          (categoryHeaderSlot.filterWidgets.length > 0 ||
+            categoryHeaderSlot.searchWidgets.length > 0) ? (
+            <section className="p-4 bg-surface-container-low border border-outline rounded-xl flex flex-wrap items-center justify-between gap-4">
+              <span className="font-headline text-[14px] font-semibold text-on-surface">
+                {categoryHeaderSlot.displayName}
+              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                {categoryHeaderSlot.filterWidgets.map((fw) => (
+                  <DynamicFilterWidget
+                    key={fw.id}
+                    widget={resolveWidget(fw.id, fw)}
+                    value={filterInputs[fw.id]}
+                    onChange={(next) => updateFilter(fw.id, next)}
+                    compact
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {/* SLOT 6: ABOVE_PRODUCT_GRID */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-label text-[13px] font-medium text-on-surface tabular-nums">
+                {searchData?.totalCount ?? 0} Products
+              </span>
+
+              {(searchData?.appliedFilters ?? []).map((af) => (
+                <button
+                  key={af.filterId}
+                  type="button"
+                  onClick={() => updateFilter(af.filterId, null)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container border border-outline font-mono text-[11px] text-on-surface hover:border-primary"
+                >
+                  <span>{af.displayName}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              ))}
+
+              {aboveGridSlot?.filterWidgets.map((fw) => (
+                <DynamicFilterWidget
+                  key={fw.id}
+                  widget={resolveWidget(fw.id, fw)}
+                  value={filterInputs[fw.id]}
+                  onChange={(next) => updateFilter(fw.id, next)}
+                  compact
+                />
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="font-body text-[12px] text-on-surface-variant">Sort by</span>
+              <select
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 bg-surface border border-outline rounded-sm font-label text-[12px] font-medium text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="newest">Newest</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="title_asc">Title: A to Z</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Product Grid */}
+          {searchQuery.isLoading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="aspect-[3/4] bg-surface-container rounded-lg animate-pulse"
+                />
+              ))}
+            </div>
+          ) : (searchData?.products ?? []).length === 0 ? (
+            <EmptyState
+              icon={<Package className="w-5 h-5" />}
+              title="No matching products"
+              description="Adjust your active filters or search query to view available inventory."
+              action={
+                filtersArray.length > 0 || debouncedSearch || categorySlug ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilterInputs({});
+                      setSearchInput('');
+                      setDebouncedSearch('');
+                      setCategorySlug(null);
+                    }}
+                    className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[12px] font-medium"
+                  >
+                    Clear All Filters
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+              {(searchData?.products ?? []).map((product) => {
+                const thumb = product.imageUrls[0];
+                const highlights = product.attributes.slice(0, 2);
+                return (
+                  <article
+                    key={product.id}
+                    className="product-card bg-surface border border-outline rounded-lg overflow-hidden flex flex-col justify-between"
+                  >
+                    <Link to={`/s/${slug}/p/${product.slug}`} className="block flex-1">
+                      <div className="relative aspect-square bg-surface-container p-4 flex items-center justify-center overflow-hidden">
+                        {thumb ? (
+                          <img
+                            src={resolveMediaUrl(thumb)}
+                            alt={product.title}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <Package className="w-10 h-10 text-on-surface-variant" />
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            addToCartMutation.mutate(product.id);
+                          }}
+                          className="hover-cta glass-cta absolute bottom-3 left-3 right-3 py-2 text-center border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:border-primary"
+                        >
+                          Add to Cart
+                        </button>
+                      </div>
+                      <div className="p-3.5 flex flex-col gap-1">
+                        <h3 className="font-title text-[14px] font-semibold text-on-surface truncate">
+                          {product.title}
+                        </h3>
+                        <p className="font-mono text-[13px] font-medium text-on-surface tabular-nums">
+                          {formatCurrency(product.price, product.currency)}
+                        </p>
+                        {highlights.length > 0 ? (
+                          <p className="font-mono text-[11px] text-on-surface-variant truncate">
+                            {highlights
+                              .map(
+                                (a) =>
+                                  `${a.value}${a.unit ? ` ${a.unit}` : ''} ${a.displayName}`,
+                              )
+                              .join(' · ')}
+                          </p>
+                        ) : null}
+                      </div>
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {searchData && searchData.totalPages > 1 ? (
+            <div className="flex items-center justify-center gap-2 pt-4 border-t border-outline">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 border border-outline rounded font-label text-[12px] disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <span className="font-mono text-[12px] text-on-surface-variant tabular-nums">
+                Page {searchData.page} / {searchData.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= searchData.totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-3 py-1.5 border border-outline rounded font-label text-[12px] disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          ) : null}
+        </main>
+
+        {/* SLOT 4: RIGHT_SIDEBAR */}
+        {rightSidebarSlot &&
+        (rightSidebarSlot.filterWidgets.length > 0 ||
+          rightSidebarSlot.searchWidgets.length > 0) ? (
+          <aside className="w-full lg:w-64 shrink-0 border-t lg:border-t-0 lg:border-l border-outline p-6 flex flex-col gap-5 bg-surface">
+            <h2 className="font-headline text-[15px] font-semibold text-on-surface">
+              {rightSidebarSlot.displayName}
+            </h2>
+            {rightSidebarSlot.filterWidgets.map((fw) => (
+              <DynamicFilterWidget
+                key={fw.id}
+                widget={resolveWidget(fw.id, fw)}
+                value={filterInputs[fw.id]}
+                onChange={(next) => updateFilter(fw.id, next)}
+              />
+            ))}
+          </aside>
+        ) : null}
+      </div>
+
+      {slug ? <CartDrawer slug={slug} storeName={layout?.storeName} /> : null}
+    </div>
+  );
+}

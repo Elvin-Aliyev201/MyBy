@@ -1,0 +1,1306 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  CheckCircle2,
+  Code2,
+  GripVertical,
+  LayoutGrid,
+  Plus,
+  Rocket,
+  Save,
+  Search,
+  ShieldAlert,
+  Sliders,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { configApi } from '@/api/configApi';
+import { Modal, StatusPill } from '@/components/ui/Primitives';
+import {
+  configStatusLabel,
+  extractProblemMessage,
+  formatDateTime,
+  safeParseJson,
+} from '@/lib/format';
+import {
+  ConfigVersionStatus,
+  type AttributeDefinitionConfig,
+  type ConfigAttributeDataType,
+  type ConfigFilterType,
+  type ConfigMatchStrategy,
+  type ConfigPlacementSlot,
+  type ConfigValidationErrorItem,
+  type FilterWidgetConfig,
+  type ModulesConfig,
+  type SearchWidgetConfig,
+  type StoreConfigDocument,
+  type StoreConfigVersionResponse,
+} from '@/types/api';
+
+function buildEmptyConfig(storeId: string): StoreConfigDocument {
+  return {
+    schemaVersion: '1.0.0',
+    storeId,
+    modules: {
+      products: true,
+      categories: true,
+      brands: false,
+      attributes: true,
+      filters: true,
+      search: true,
+      cart: true,
+      orders: true,
+    },
+    attributes: [],
+    filters: [],
+    search: [
+      {
+        id: 'main-search',
+        displayName: 'Catalog Search',
+        placeholder: 'Search products...',
+        builtInFields: ['title', 'sku', 'description'],
+        targetAttributes: [],
+        placementSlot: 'header',
+        matchStrategy: 'contains',
+        minChars: 2,
+        sortOrder: 1,
+        enabled: true,
+      },
+    ],
+    layout: {
+      activeSlots: ['header', 'left_sidebar', 'above_product_grid'],
+      slotTitles: {
+        left_sidebar: 'Filters',
+      },
+    },
+  };
+}
+
+function buildElectronicsPreset(storeId: string): StoreConfigDocument {
+  return {
+    schemaVersion: '1.0.0',
+    storeId,
+    modules: {
+      products: true,
+      categories: true,
+      brands: true,
+      attributes: true,
+      filters: true,
+      search: true,
+      cart: true,
+      orders: true,
+    },
+    attributes: [
+      {
+        key: 'ram_gb',
+        displayName: 'RAM Capacity',
+        dataType: 'range',
+        unit: 'GB',
+        rangeBounds: { min: 8, max: 128, step: 8 },
+        required: true,
+        filterable: true,
+        searchable: true,
+      },
+      {
+        key: 'storage_ssd',
+        displayName: 'SSD Storage',
+        dataType: 'select',
+        options: [
+          { value: '256gb', label: '256 GB' },
+          { value: '512gb', label: '512 GB' },
+          { value: '1tb', label: '1 TB' },
+        ],
+        required: false,
+        filterable: true,
+        searchable: true,
+      },
+      {
+        key: 'finish_color',
+        displayName: 'Chassis Finish',
+        dataType: 'select',
+        options: [
+          { value: 'obsidian', label: 'Obsidian Black', meta: { hex: '#0A0A0B' } },
+          { value: 'titanium', label: 'Natural Titanium', meta: { hex: '#8E8E93' } },
+          { value: 'silver', label: 'Studio Silver', meta: { hex: '#E5E5E7' } },
+        ],
+        required: false,
+        filterable: true,
+        searchable: false,
+      },
+      {
+        key: 'in_stock_ready',
+        displayName: 'Express Dispatch',
+        dataType: 'boolean',
+        required: false,
+        filterable: true,
+        searchable: false,
+      },
+    ],
+    filters: [
+      {
+        id: 'ram-range-filter',
+        displayName: 'Memory (RAM)',
+        targetAttributes: ['ram_gb'],
+        filterType: 'range_slider',
+        placementSlot: 'left_sidebar',
+        sortOrder: 1,
+        collapsedByDefault: false,
+        enabled: true,
+      },
+      {
+        id: 'storage-pill-filter',
+        displayName: 'SSD Tier',
+        targetAttributes: ['storage_ssd'],
+        filterType: 'pill_group',
+        placementSlot: 'top_bar',
+        sortOrder: 1,
+        collapsedByDefault: false,
+        enabled: true,
+      },
+      {
+        id: 'color-swatch-filter',
+        displayName: 'Finish',
+        targetAttributes: ['finish_color'],
+        filterType: 'swatch',
+        placementSlot: 'left_sidebar',
+        sortOrder: 2,
+        collapsedByDefault: false,
+        enabled: true,
+      },
+      {
+        id: 'dispatch-toggle',
+        displayName: 'Express Dispatch',
+        targetAttributes: ['in_stock_ready'],
+        filterType: 'toggle',
+        placementSlot: 'left_sidebar',
+        sortOrder: 3,
+        collapsedByDefault: false,
+        enabled: true,
+      },
+    ],
+    search: [
+      {
+        id: 'header-tech-search',
+        displayName: 'Technical Specs Search',
+        placeholder: 'Search SKU, title, or RAM specs...',
+        builtInFields: ['title', 'sku', 'description'],
+        targetAttributes: ['ram_gb', 'storage_ssd'],
+        placementSlot: 'header',
+        matchStrategy: 'contains',
+        minChars: 2,
+        sortOrder: 1,
+        enabled: true,
+      },
+    ],
+    layout: {
+      activeSlots: [
+        'header',
+        'top_bar',
+        'left_sidebar',
+        'right_sidebar',
+        'category_header',
+        'above_product_grid',
+      ],
+      slotTitles: {
+        top_bar: 'Quick Spec Filters',
+        left_sidebar: 'Technical Facets',
+      },
+    },
+  };
+}
+
+const MODULE_ITEMS: { key: keyof ModulesConfig; label: string }[] = [
+  { key: 'products', label: 'Products' },
+  { key: 'categories', label: 'Categories' },
+  { key: 'attributes', label: 'Attributes' },
+  { key: 'filters', label: 'Filter Widgets' },
+  { key: 'search', label: 'Search' },
+  { key: 'cart', label: 'Cart' },
+  { key: 'orders', label: 'Orders' },
+  { key: 'brands', label: 'Brands' },
+];
+
+const DATA_TYPE_OPTIONS: { value: ConfigAttributeDataType; label: string }[] = [
+  { value: 'select', label: 'select' },
+  { value: 'multi-select', label: 'multi-select' },
+  { value: 'range', label: 'range' },
+  { value: 'boolean', label: 'boolean' },
+  { value: 'text', label: 'text' },
+];
+
+const FILTER_TYPE_OPTIONS: { value: ConfigFilterType; label: string }[] = [
+  { value: 'checkbox', label: 'checkbox' },
+  { value: 'radio', label: 'radio' },
+  { value: 'dropdown', label: 'dropdown' },
+  { value: 'range_slider', label: 'range_slider' },
+  { value: 'toggle', label: 'toggle' },
+  { value: 'swatch', label: 'swatch' },
+  { value: 'pill_group', label: 'pill_group' },
+];
+
+const PLACEMENT_SLOTS: ConfigPlacementSlot[] = [
+  'header',
+  'top_bar',
+  'left_sidebar',
+  'right_sidebar',
+  'category_header',
+  'above_product_grid',
+];
+
+export function VisualConfigurationStudioPage() {
+  const { tenantId } = useParams<{ tenantId: string }>();
+  const queryClient = useQueryClient();
+
+  const [doc, setDoc] = useState<StoreConfigDocument>(() =>
+    buildEmptyConfig(tenantId ?? ''),
+  );
+  const [selectedVersion, setSelectedVersion] =
+    useState<StoreConfigVersionResponse | null>(null);
+  const [jsonMode, setJsonMode] = useState(false);
+  const [rawJson, setRawJson] = useState('');
+  const [valPulse, setValPulse] = useState(false);
+
+  const [attrModalOpen, setAttrModalOpen] = useState(false);
+  const [newAttrKey, setNewAttrKey] = useState('');
+  const [newAttrName, setNewAttrName] = useState('');
+  const [newAttrType, setNewAttrType] = useState<ConfigAttributeDataType>('select');
+  const [newAttrUnit, setNewAttrUnit] = useState('');
+  const [newAttrOptionsRaw, setNewAttrOptionsRaw] = useState('s:Small, m:Medium, l:Large');
+  const [newAttrMin, setNewAttrMin] = useState(0);
+  const [newAttrMax, setNewAttrMax] = useState(100);
+  const [newAttrStep, setNewAttrStep] = useState(1);
+
+  const [widgetModalSlot, setWidgetModalSlot] = useState<ConfigPlacementSlot | null>(null);
+  const [widgetKind, setWidgetKind] = useState<'filter' | 'search'>('filter');
+  const [widgetId, setWidgetId] = useState('');
+  const [widgetDisplayName, setWidgetDisplayName] = useState('');
+  const [widgetAttrKey, setWidgetAttrKey] = useState('');
+  const [widgetFilterType, setWidgetFilterType] = useState<ConfigFilterType>('checkbox');
+  const [widgetPlaceholder, setWidgetPlaceholder] = useState('Search catalog...');
+  const [widgetMatchStrategy, setWidgetMatchStrategy] =
+    useState<ConfigMatchStrategy>('contains');
+
+  const slotsQuery = useQuery({
+    queryKey: ['layout-slots'],
+    queryFn: configApi.getLayoutSlots,
+  });
+
+  const versionsQuery = useQuery({
+    queryKey: ['configs', tenantId],
+    queryFn: () => configApi.getVersions(tenantId!),
+    enabled: Boolean(tenantId),
+  });
+
+  useEffect(() => {
+    const versions = versionsQuery.data;
+    if (!versions || versions.length === 0) {
+      if (tenantId) {
+        const empty = buildEmptyConfig(tenantId);
+        setDoc(empty);
+        setRawJson(JSON.stringify(empty, null, 2));
+      }
+      return;
+    }
+
+    const latest = versions[0];
+    setSelectedVersion(latest);
+    const parsed = safeParseJson<StoreConfigDocument>(
+      latest.configJson,
+      buildEmptyConfig(tenantId!),
+    );
+    setDoc(parsed);
+    setRawJson(JSON.stringify(parsed, null, 2));
+  }, [versionsQuery.data, tenantId]);
+
+  const validationErrors = useMemo<ConfigValidationErrorItem[]>(() => {
+    if (!selectedVersion?.validationErrorsJson) return [];
+    return safeParseJson<ConfigValidationErrorItem[]>(
+      selectedVersion.validationErrorsJson,
+      [],
+    );
+  }, [selectedVersion]);
+
+  const upsertMutation = useMutation({
+    mutationFn: (payload: StoreConfigDocument) =>
+      configApi.upsertDraft(tenantId!, payload),
+    onSuccess: (saved) => {
+      toast.success(`Draft v${saved.versionNumber} saved`);
+      setSelectedVersion(saved);
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err, 'Failed to save draft')),
+  });
+
+  const validateMutation = useMutation({
+    mutationFn: (versionId: string) => configApi.validateVersion(tenantId!, versionId),
+    onSuccess: (updated) => {
+      setSelectedVersion(updated);
+      setValPulse(false);
+      requestAnimationFrame(() => setValPulse(true));
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+      if (updated.status === ConfigVersionStatus.Validated) {
+        toast.success(`v${updated.versionNumber} passed all VAL-* checks`);
+      } else {
+        toast.error(`v${updated.versionNumber} has validation issues`);
+      }
+    },
+    onError: (err) => toast.error(extractProblemMessage(err, 'Validation failed')),
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: (versionId: string) => configApi.publishVersion(tenantId!, versionId),
+    onSuccess: (published) => {
+      setSelectedVersion(published);
+      toast.success(`v${published.versionNumber} is now Published Live`);
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['config', 'active', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
+      queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err, 'Publish failed')),
+  });
+
+  function syncDoc(next: StoreConfigDocument) {
+    setDoc(next);
+    setRawJson(JSON.stringify(next, null, 2));
+  }
+
+  function handleSaveDraft(): StoreConfigDocument | null {
+    if (jsonMode) {
+      try {
+        const parsed = JSON.parse(rawJson) as StoreConfigDocument;
+        parsed.storeId = tenantId!;
+        setDoc(parsed);
+        upsertMutation.mutate(parsed);
+        return parsed;
+      } catch {
+        toast.error('Invalid JSON syntax in configuration editor');
+        return null;
+      }
+    }
+    const payload = { ...doc, storeId: tenantId! };
+    upsertMutation.mutate(payload);
+    return payload;
+  }
+
+  async function handleValidateNow() {
+    const payload = jsonMode
+      ? (() => {
+          try {
+            const p = JSON.parse(rawJson) as StoreConfigDocument;
+            p.storeId = tenantId!;
+            return p;
+          } catch {
+            toast.error('Invalid JSON syntax');
+            return null;
+          }
+        })()
+      : { ...doc, storeId: tenantId! };
+
+    if (!payload) return;
+    try {
+      const saved = await configApi.upsertDraft(tenantId!, payload);
+      const validated = await configApi.validateVersion(tenantId!, saved.id);
+      setSelectedVersion(validated);
+      setValPulse(false);
+      requestAnimationFrame(() => setValPulse(true));
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+      if (validated.status === ConfigVersionStatus.Validated) {
+        toast.success(`v${validated.versionNumber} validated — ready to publish`);
+      } else {
+        toast.error('Validation detected VAL-* rule errors');
+      }
+    } catch (err) {
+      toast.error(extractProblemMessage(err, 'Validation request failed'));
+    }
+  }
+
+  async function handlePublishNow() {
+    const payload = { ...doc, storeId: tenantId! };
+    try {
+      const saved = await configApi.upsertDraft(tenantId!, payload);
+      const validated = await configApi.validateVersion(tenantId!, saved.id);
+      setSelectedVersion(validated);
+      if (validated.status !== ConfigVersionStatus.Validated) {
+        toast.error('Fix validation errors before publishing live');
+        queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+        return;
+      }
+      const published = await configApi.publishVersion(tenantId!, validated.id);
+      setSelectedVersion(published);
+      toast.success(`Published v${published.versionNumber} live + synced catalog attributes`);
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['config', 'active', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
+      queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
+    } catch (err) {
+      toast.error(extractProblemMessage(err, 'Publish failed'));
+    }
+  }
+
+  function handleToggleModule(key: keyof ModulesConfig) {
+    syncDoc({
+      ...doc,
+      modules: { ...doc.modules, [key]: !doc.modules[key] },
+    });
+  }
+
+  function handleAddAttribute() {
+    const cleanKey = newAttrKey
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_');
+    if (!cleanKey || !newAttrName.trim()) {
+      toast.error('Attribute key and display name are required');
+      return;
+    }
+
+    const nextAttr: AttributeDefinitionConfig = {
+      key: cleanKey,
+      displayName: newAttrName.trim(),
+      dataType: newAttrType,
+      unit: newAttrUnit.trim() || null,
+      required: false,
+      filterable: true,
+      searchable: true,
+    };
+
+    if (newAttrType === 'select' || newAttrType === 'multi-select') {
+      nextAttr.options = newAttrOptionsRaw
+        .split(',')
+        .map((chunk) => chunk.trim())
+        .filter(Boolean)
+        .map((chunk) => {
+          const [val, label] = chunk.split(':').map((s) => s.trim());
+          return {
+            value: val.toLowerCase().replace(/[^a-z0-9_-]/g, '_'),
+            label: label || val,
+          };
+        });
+    } else if (newAttrType === 'range') {
+      nextAttr.rangeBounds = {
+        min: Number(newAttrMin),
+        max: Number(newAttrMax),
+        step: Number(newAttrStep) || 1,
+      };
+    }
+
+    syncDoc({
+      ...doc,
+      attributes: [...doc.attributes.filter((a) => a.key !== cleanKey), nextAttr],
+    });
+    setNewAttrKey('');
+    setNewAttrName('');
+    setNewAttrUnit('');
+    setAttrModalOpen(false);
+    toast.success(`Attribute "${cleanKey}" added to draft`);
+  }
+
+  function handleRemoveAttribute(key: string) {
+    syncDoc({
+      ...doc,
+      attributes: doc.attributes.filter((a) => a.key !== key),
+    });
+  }
+
+  function handleToggleSlot(slotKey: string) {
+    const exists = doc.layout.activeSlots.includes(slotKey);
+    const activeSlots = exists
+      ? doc.layout.activeSlots.filter((s) => s !== slotKey)
+      : [...doc.layout.activeSlots, slotKey];
+    syncDoc({
+      ...doc,
+      layout: { ...doc.layout, activeSlots },
+    });
+  }
+
+  function handleAddWidget() {
+    if (!widgetModalSlot || !widgetDisplayName.trim()) {
+      toast.error('Display name is required');
+      return;
+    }
+    const cleanId =
+      widgetId.trim() ||
+      widgetDisplayName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-');
+
+    const activeSlots = doc.layout.activeSlots.includes(widgetModalSlot)
+      ? doc.layout.activeSlots
+      : [...doc.layout.activeSlots, widgetModalSlot];
+
+    if (widgetKind === 'filter') {
+      if (!widgetAttrKey) {
+        toast.error('Select a target attribute for the filter widget');
+        return;
+      }
+      const nextFilter: FilterWidgetConfig = {
+        id: cleanId,
+        displayName: widgetDisplayName.trim(),
+        targetAttributes: [widgetAttrKey],
+        filterType: widgetFilterType,
+        placementSlot: widgetModalSlot,
+        sortOrder: doc.filters.filter((f) => f.placementSlot === widgetModalSlot).length + 1,
+        collapsedByDefault: false,
+        enabled: true,
+      };
+      syncDoc({
+        ...doc,
+        filters: [...doc.filters.filter((f) => f.id !== cleanId), nextFilter],
+        layout: { ...doc.layout, activeSlots },
+      });
+    } else {
+      const nextSearch: SearchWidgetConfig = {
+        id: cleanId,
+        displayName: widgetDisplayName.trim(),
+        placeholder: widgetPlaceholder.trim() || 'Search...',
+        builtInFields: ['title', 'sku', 'description'],
+        targetAttributes: widgetAttrKey ? [widgetAttrKey] : [],
+        placementSlot: widgetModalSlot,
+        matchStrategy: widgetMatchStrategy,
+        minChars: 2,
+        sortOrder: doc.search.filter((s) => s.placementSlot === widgetModalSlot).length + 1,
+        enabled: true,
+      };
+      syncDoc({
+        ...doc,
+        search: [...doc.search.filter((s) => s.id !== cleanId), nextSearch],
+        layout: { ...doc.layout, activeSlots },
+      });
+    }
+
+    setWidgetId('');
+    setWidgetDisplayName('');
+    setWidgetModalSlot(null);
+  }
+
+  function handleMoveFilterSlot(filterId: string, targetSlot: ConfigPlacementSlot) {
+    const activeSlots = doc.layout.activeSlots.includes(targetSlot)
+      ? doc.layout.activeSlots
+      : [...doc.layout.activeSlots, targetSlot];
+    syncDoc({
+      ...doc,
+      filters: doc.filters.map((f) =>
+        f.id === filterId ? { ...f, placementSlot: targetSlot } : f,
+      ),
+      layout: { ...doc.layout, activeSlots },
+    });
+  }
+
+  function handleRemoveFilter(filterId: string) {
+    syncDoc({ ...doc, filters: doc.filters.filter((f) => f.id !== filterId) });
+  }
+
+  function handleRemoveSearch(searchId: string) {
+    syncDoc({ ...doc, search: doc.search.filter((s) => s.id !== searchId) });
+  }
+
+  const slotDefs = slotsQuery.data ?? [];
+
+  return (
+    <div className="flex flex-col min-h-[calc(100vh-3.5rem)]">
+      {/* Studio Action Subbar */}
+      <div className="bg-surface border-b border-outline px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="font-headline text-[18px] font-semibold text-on-surface">
+            Visual Configuration Studio
+          </h1>
+          {selectedVersion ? (
+            <StatusPill
+              tone={
+                selectedVersion.status === ConfigVersionStatus.Published
+                  ? 'active'
+                  : validationErrors.length > 0
+                    ? 'error'
+                    : 'draft'
+              }
+              label={`v${selectedVersion.versionNumber} · ${configStatusLabel(
+                selectedVersion.status,
+              )}`}
+              mono
+            />
+          ) : (
+            <StatusPill tone="draft" label="New Draft" mono />
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              syncDoc(buildElectronicsPreset(tenantId!));
+              toast.info('Loaded sample schema — click Save & Validate or Publish Live');
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Load Sample Schema</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setJsonMode((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 border rounded font-label text-[12px] font-medium ${
+              jsonMode
+                ? 'bg-primary text-on-primary border-primary'
+                : 'bg-surface text-on-surface border-outline hover:bg-surface-container'
+            }`}
+          >
+            {jsonMode ? <LayoutGrid className="w-3.5 h-3.5" /> : <Code2 className="w-3.5 h-3.5" />}
+            <span>{jsonMode ? 'Visual Map' : 'Raw JSON'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSaveDraft}
+            disabled={upsertMutation.isPending}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Save Draft</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleValidateNow}
+            disabled={validateMutation.isPending}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Validate</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePublishNow}
+            disabled={publishMutation.isPending}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 active:scale-[0.98] transition-all"
+          >
+            <Rocket className="w-3.5 h-3.5" />
+            <span>Publish Live</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 3-Zone Workspace */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
+        {/* LEFT ZONE: Module Switches & Custom Attribute Builder */}
+        <aside className="lg:col-span-3 bg-surface border-b lg:border-b-0 lg:border-r border-outline p-4 flex flex-col gap-6">
+          <section className="flex flex-col gap-3">
+            <h2 className="font-headline text-[14px] font-semibold text-on-surface">
+              Module Switches
+            </h2>
+            <div className="flex flex-col gap-1.5">
+              {MODULE_ITEMS.map((item) => {
+                const enabled = doc.modules[item.key];
+                return (
+                  <div
+                    key={item.key}
+                    className="flex items-center justify-between px-3 py-2 rounded border border-outline bg-surface-container-low"
+                  >
+                    <span className="font-label text-[12px] font-medium text-on-surface">
+                      {item.label}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={enabled}
+                      onClick={() => handleToggleModule(item.key)}
+                      className={`w-9 h-5 rounded-full p-0.5 flex items-center transition-colors ${
+                        enabled
+                          ? 'bg-primary justify-end'
+                          : 'bg-outline-strong justify-start'
+                      }`}
+                    >
+                      <span className="w-4 h-4 rounded-full bg-on-primary" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-[14px] font-semibold text-on-surface">
+                Custom Attributes
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAttrModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Add</span>
+              </button>
+            </div>
+
+            {doc.attributes.length === 0 ? (
+              <p className="font-body text-[12px] text-on-surface-variant">
+                No attributes defined yet. Add custom attributes like ram_gb, body_size, or material.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {doc.attributes.map((attr) => (
+                  <div
+                    key={attr.key}
+                    className="p-2.5 rounded border border-outline bg-surface-container-low flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-label text-[12px] font-medium text-on-surface truncate">
+                        {attr.displayName}
+                      </p>
+                      <p className="font-mono text-[11px] text-on-surface-variant truncate">
+                        {attr.key} · {attr.dataType}
+                        {attr.unit ? ` (${attr.unit})` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAttribute(attr.key)}
+                      aria-label={`Delete ${attr.key}`}
+                      className="text-on-surface-variant hover:text-status-error p-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </aside>
+
+        {/* CENTER ZONE: 6-Slot Layout Configuration Map or Raw JSON */}
+        <section className="lg:col-span-6 p-6 flex flex-col gap-4 bg-surface-container-low">
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-[16px] font-semibold text-on-surface">
+              {jsonMode ? 'Declarative StoreConfigDocument JSON' : '6-Slot Layout Configuration Map'}
+            </h2>
+            <span className="font-mono text-[11px] text-on-surface-variant">
+              {jsonMode ? 'LIVE SCHEMA' : `${doc.layout.activeSlots.length} / 6 SLOTS ACTIVE`}
+            </span>
+          </div>
+
+          {jsonMode ? (
+            <textarea
+              value={rawJson}
+              onChange={(e) => setRawJson(e.target.value)}
+              spellCheck={false}
+              className="w-full min-h-[640px] p-4 bg-surface border border-outline rounded-xl font-mono text-[12px] text-on-surface focus:border-primary focus:outline-none"
+            />
+          ) : (
+            <div className="bg-surface border border-outline rounded-xl p-4 flex flex-col gap-3">
+              {PLACEMENT_SLOTS.map((slotKey) => {
+                const slotDef = slotDefs.find((s) => s.slotKey === slotKey);
+                const isSlotActive = doc.layout.activeSlots.includes(slotKey);
+                const slotFilters = doc.filters.filter((f) => f.placementSlot === slotKey);
+                const slotSearches = doc.search.filter((s) => s.placementSlot === slotKey);
+
+                return (
+                  <div
+                    key={slotKey}
+                    className={`border rounded-lg p-3.5 flex flex-col gap-2.5 transition-colors ${
+                      isSlotActive
+                        ? 'border-outline bg-surface-container-low'
+                        : 'border-dashed border-outline bg-surface opacity-65'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] font-medium text-on-surface-variant uppercase">
+                          SLOT: {slotKey}
+                        </span>
+                        {slotDef ? (
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface border border-outline text-on-surface-variant">
+                            max {slotDef.maxWidgets} · {slotDef.layoutOrientation}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWidgetKind(
+                              slotDef?.allowedWidgetTypes.includes('filter')
+                                ? 'filter'
+                                : 'search',
+                            );
+                            setWidgetAttrKey(doc.attributes[0]?.key ?? '');
+                            setWidgetModalSlot(slotKey);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:border-primary"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Add Widget</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSlot(slotKey)}
+                          className={`px-2 py-1 rounded font-mono text-[10px] border ${
+                            isSlotActive
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-surface text-on-surface-variant border-outline'
+                          }`}
+                        >
+                          {isSlotActive ? 'ACTIVE' : 'DISABLED'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {slotSearches.length === 0 && slotFilters.length === 0 ? (
+                      <div className="border border-dashed border-outline-strong rounded p-3 text-center font-mono text-[11px] text-on-surface-variant">
+                        No widgets mapped to {slotKey}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {slotSearches.map((sw) => (
+                          <div
+                            key={sw.id}
+                            className="p-2.5 bg-surface border border-outline rounded flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Search className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
+                              <div className="min-w-0">
+                                <p className="font-label text-[12px] font-medium text-on-surface truncate">
+                                  {sw.displayName}
+                                </p>
+                                <p className="font-mono text-[10px] text-on-surface-variant truncate">
+                                  search · {sw.matchStrategy}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSearch(sw.id)}
+                              className="text-on-surface-variant hover:text-status-error p-1"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+
+                        {slotFilters.map((fw) => (
+                          <div
+                            key={fw.id}
+                            className="p-2.5 bg-surface border border-outline rounded flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <GripVertical className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
+                              <div className="min-w-0">
+                                <p className="font-label text-[12px] font-medium text-on-surface truncate">
+                                  {fw.displayName}
+                                </p>
+                                <p className="font-mono text-[10px] text-on-surface-variant truncate">
+                                  {fw.filterType} → {fw.targetAttributes.join(', ')}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <select
+                                value={fw.placementSlot}
+                                onChange={(e) =>
+                                  handleMoveFilterSlot(
+                                    fw.id,
+                                    e.target.value as ConfigPlacementSlot,
+                                  )
+                                }
+                                aria-label={`Move ${fw.displayName} slot`}
+                                className="px-1.5 py-0.5 bg-surface-container-low border border-outline rounded font-mono text-[10px]"
+                              >
+                                {PLACEMENT_SLOTS.map((s) => (
+                                  <option key={s} value={s}>
+                                    {s}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveFilter(fw.id)}
+                                className="text-on-surface-variant hover:text-status-error p-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* RIGHT ZONE: Validation Logs & Version History */}
+        <aside className="lg:col-span-3 bg-surface border-t lg:border-t-0 lg:border-l border-outline p-4 flex flex-col gap-6">
+          <section className="flex flex-col gap-3">
+            <h2 className="font-headline text-[14px] font-semibold text-on-surface">
+              Validation Engine (VAL-*)
+            </h2>
+
+            <div
+              className={`p-3.5 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-2 ${
+                valPulse ? 'val-pulse-once' : ''
+              }`}
+            >
+              {validationErrors.length > 0 ? (
+                validationErrors.map((err, idx) => (
+                  <div
+                    key={idx}
+                    className="p-2 bg-rose-surface border border-outline rounded flex items-start gap-2"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 text-status-error shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="font-mono text-[11px] font-medium text-on-rose-surface">
+                        {err.code ?? err.Code ?? 'VAL-ERR'}
+                      </p>
+                      <p className="font-body text-[11px] text-on-rose-surface">
+                        {err.message ?? err.Message}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              ) : selectedVersion?.status === ConfigVersionStatus.Validated ||
+                selectedVersion?.status === ConfigVersionStatus.Published ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-status-active dot-breathe" />
+                    <span className="font-mono text-[11px] text-on-surface">
+                      VAL-SAFE-001: Schema Passed
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-status-active" />
+                    <span className="font-mono text-[11px] text-on-surface">
+                      VAL-LAY-001: Slot Capacities Valid
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-status-draft" />
+                  <span className="font-mono text-[11px] text-on-surface-variant">
+                    Click Validate to run VAL-* checks
+                  </span>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
+            <h2 className="font-headline text-[14px] font-semibold text-on-surface">
+              Version History
+            </h2>
+
+            <div className="flex flex-col gap-2 max-h-96 overflow-y-auto">
+              {(versionsQuery.data ?? []).map((version) => {
+                const isSelected = selectedVersion?.id === version.id;
+                const dotColor =
+                  version.status === ConfigVersionStatus.Published
+                    ? 'bg-status-active dot-breathe'
+                    : version.status === ConfigVersionStatus.Validated
+                      ? 'bg-primary'
+                      : version.status === ConfigVersionStatus.Draft
+                        ? 'bg-status-draft'
+                        : 'bg-outline-strong';
+
+                return (
+                  <button
+                    key={version.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedVersion(version);
+                      const parsed = safeParseJson<StoreConfigDocument>(
+                        version.configJson,
+                        buildEmptyConfig(tenantId!),
+                      );
+                      syncDoc(parsed);
+                    }}
+                    className={`w-full text-left p-2.5 rounded-lg border transition-colors flex items-start gap-2.5 ${
+                      isSelected
+                        ? 'border-primary bg-surface-container-low'
+                        : 'border-outline bg-surface hover:bg-surface-container-low'
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotColor}`} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[12px] font-medium text-on-surface tabular-nums">
+                          v{version.versionNumber}.0
+                        </span>
+                        <span className="font-label text-[11px] text-on-surface-variant">
+                          {configStatusLabel(version.status)}
+                        </span>
+                      </div>
+                      <p className="font-mono text-[10px] text-on-surface-variant truncate mt-0.5">
+                        {formatDateTime(version.publishedAtUtc ?? version.createdAtUtc)}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      {/* Add Attribute Modal */}
+      <Modal
+        open={attrModalOpen}
+        onClose={() => setAttrModalOpen(false)}
+        title="Add Custom Attribute"
+        subtitle="Attributes become product fields and filter/search targets upon publish."
+      >
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Attribute Key</span>
+              <input
+                type="text"
+                placeholder="ram_gb"
+                value={newAttrKey}
+                onChange={(e) => setNewAttrKey(e.target.value)}
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Display Name</span>
+              <input
+                type="text"
+                placeholder="RAM Capacity"
+                value={newAttrName}
+                onChange={(e) => setNewAttrName(e.target.value)}
+                className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Data Type</span>
+              <select
+                value={newAttrType}
+                onChange={(e) => setNewAttrType(e.target.value as ConfigAttributeDataType)}
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface focus:border-primary focus:outline-none"
+              >
+                {DATA_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Unit (Optional)</span>
+              <input
+                type="text"
+                placeholder="GB, cm, kg..."
+                value={newAttrUnit}
+                onChange={(e) => setNewAttrUnit(e.target.value)}
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {(newAttrType === 'select' || newAttrType === 'multi-select') && (
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">
+                Options (value:Label, comma-separated)
+              </span>
+              <input
+                type="text"
+                value={newAttrOptionsRaw}
+                onChange={(e) => setNewAttrOptionsRaw(e.target.value)}
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[12px] focus:border-primary focus:outline-none"
+              />
+            </label>
+          )}
+
+          {newAttrType === 'range' && (
+            <div className="grid grid-cols-3 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium">Min</span>
+                <input
+                  type="number"
+                  value={newAttrMin}
+                  onChange={(e) => setNewAttrMin(Number(e.target.value))}
+                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium">Max</span>
+                <input
+                  type="number"
+                  value={newAttrMax}
+                  onChange={(e) => setNewAttrMax(Number(e.target.value))}
+                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium">Step</span>
+                <input
+                  type="number"
+                  value={newAttrStep}
+                  onChange={(e) => setNewAttrStep(Number(e.target.value))}
+                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
+                />
+              </label>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
+            <button
+              type="button"
+              onClick={() => setAttrModalOpen(false)}
+              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleAddAttribute}
+              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
+            >
+              Add Attribute
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Add Widget to Slot Modal */}
+      <Modal
+        open={Boolean(widgetModalSlot)}
+        onClose={() => setWidgetModalSlot(null)}
+        title={`Add Widget to ${widgetModalSlot ?? ''}`}
+        subtitle="Configure custom-named Filter or Search widgets bound to your store attributes."
+      >
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-2 p-1 bg-surface-container rounded border border-outline">
+            <button
+              type="button"
+              onClick={() => setWidgetKind('filter')}
+              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 ${
+                widgetKind === 'filter' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
+              }`}
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Filter Widget</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setWidgetKind('search')}
+              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 ${
+                widgetKind === 'search' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Search Widget</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Custom Display Name</span>
+              <input
+                type="text"
+                placeholder={widgetKind === 'filter' ? 'Technical Specs' : 'Quick Search'}
+                value={widgetDisplayName}
+                onChange={(e) => setWidgetDisplayName(e.target.value)}
+                className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Widget ID (Optional)</span>
+              <input
+                type="text"
+                placeholder="auto-generated"
+                value={widgetId}
+                onChange={(e) => setWidgetId(e.target.value)}
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
+              />
+            </label>
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-[12px] font-medium">Target Attribute</span>
+            <select
+              value={widgetAttrKey}
+              onChange={(e) => setWidgetAttrKey(e.target.value)}
+              className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
+            >
+              <option value="">-- Select attribute --</option>
+              {doc.attributes.map((attr) => (
+                <option key={attr.key} value={attr.key}>
+                  {attr.key} ({attr.dataType})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {widgetKind === 'filter' ? (
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Filter UI Type</span>
+              <select
+                value={widgetFilterType}
+                onChange={(e) => setWidgetFilterType(e.target.value as ConfigFilterType)}
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
+              >
+                {FILTER_TYPE_OPTIONS.map((ft) => (
+                  <option key={ft.value} value={ft.value}>
+                    {ft.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium">Placeholder</span>
+                <input
+                  type="text"
+                  value={widgetPlaceholder}
+                  onChange={(e) => setWidgetPlaceholder(e.target.value)}
+                  className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium">Match Strategy</span>
+                <select
+                  value={widgetMatchStrategy}
+                  onChange={(e) => setWidgetMatchStrategy(e.target.value as ConfigMatchStrategy)}
+                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
+                >
+                  <option value="contains">contains</option>
+                  <option value="prefix">prefix</option>
+                  <option value="exact">exact</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
+            <button
+              type="button"
+              onClick={() => setWidgetModalSlot(null)}
+              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleAddWidget}
+              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
+            >
+              Place in Slot
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

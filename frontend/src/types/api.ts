@@ -1,0 +1,489 @@
+export const TenantStatus = {
+  Active: 1,
+  Suspended: 2,
+} as const;
+export type TenantStatusValue = (typeof TenantStatus)[keyof typeof TenantStatus];
+
+export const ConfigVersionStatus = {
+  Draft: 1,
+  Validated: 2,
+  Published: 3,
+  Archived: 4,
+} as const;
+export type ConfigVersionStatusValue =
+  (typeof ConfigVersionStatus)[keyof typeof ConfigVersionStatus];
+
+export const CatalogAttributeDataType = {
+  Select: 1,
+  MultiSelect: 2,
+  Range: 3,
+  Boolean: 4,
+  Text: 5,
+} as const;
+export type CatalogAttributeDataTypeValue =
+  (typeof CatalogAttributeDataType)[keyof typeof CatalogAttributeDataType];
+
+export const ProductStatus = {
+  Draft: 1,
+  Active: 2,
+  Archived: 3,
+} as const;
+export type ProductStatusValue = (typeof ProductStatus)[keyof typeof ProductStatus];
+
+export const PaymentMethod = {
+  CashOnDelivery: 1,
+  ManualTransfer: 2,
+} as const;
+export type PaymentMethodValue = (typeof PaymentMethod)[keyof typeof PaymentMethod];
+
+export const OrderStatus = {
+  Pending: 1,
+  Confirmed: 2,
+  Completed: 3,
+  Cancelled: 4,
+} as const;
+export type OrderStatusValue = (typeof OrderStatus)[keyof typeof OrderStatus];
+
+export type ConfigAttributeDataType =
+  | 'select'
+  | 'multi-select'
+  | 'range'
+  | 'boolean'
+  | 'text';
+
+export type ConfigFilterType =
+  | 'checkbox'
+  | 'radio'
+  | 'dropdown'
+  | 'range_slider'
+  | 'toggle'
+  | 'swatch'
+  | 'pill_group';
+
+export type ConfigPlacementSlot =
+  | 'header'
+  | 'top_bar'
+  | 'left_sidebar'
+  | 'right_sidebar'
+  | 'category_header'
+  | 'above_product_grid';
+
+export type ConfigMatchStrategy = 'contains' | 'prefix' | 'exact';
+
+export interface AuthResponse {
+  userId: string;
+  email: string;
+  fullName: string;
+  accessToken: string;
+  accessTokenExpiresAtUtc: string;
+  refreshToken: string;
+  refreshTokenExpiresAtUtc: string;
+}
+
+export interface UserProfileResponse {
+  userId: string;
+  email: string;
+  fullName: string;
+  status: number;
+  primaryProvider: number;
+  defaultTenantId: string | null;
+  createdAtUtc: string;
+}
+
+export interface TenantResponse {
+  id: string;
+  ownerUserId: string;
+  slug: string;
+  name: string;
+  status: TenantStatusValue;
+  activeConfigVersionId: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface LayoutSlotResponse {
+  slotKey: string;
+  displayName: string;
+  allowedWidgetTypes: string[];
+  maxWidgets: number;
+  layoutOrientation: string;
+  responsiveBehavior: string;
+}
+
+export interface ModulesConfig {
+  products: boolean;
+  categories: boolean;
+  brands: boolean;
+  attributes: boolean;
+  filters: boolean;
+  search: boolean;
+  cart: boolean;
+  orders: boolean;
+}
+
+export interface AttributeOptionConfig {
+  value: string;
+  label: string;
+  meta?: Record<string, string> | null;
+}
+
+export interface RangeBoundsConfig {
+  min: number;
+  max: number;
+  step: number;
+}
+
+export interface AttributeDefinitionConfig {
+  key: string;
+  displayName: string;
+  dataType: ConfigAttributeDataType;
+  unit?: string | null;
+  options?: AttributeOptionConfig[] | null;
+  rangeBounds?: RangeBoundsConfig | null;
+  categoryScope?: string[] | null;
+  required: boolean;
+  filterable: boolean;
+  searchable: boolean;
+}
+
+export interface FilterWidgetConfig {
+  id: string;
+  displayName: string;
+  targetAttributes: string[];
+  filterType: ConfigFilterType;
+  placementSlot: ConfigPlacementSlot;
+  categoryScope?: string[] | null;
+  sortOrder: number;
+  collapsedByDefault: boolean;
+  enabled: boolean;
+}
+
+export interface SearchWidgetConfig {
+  id: string;
+  displayName: string;
+  placeholder: string;
+  builtInFields: string[];
+  targetAttributes: string[];
+  placementSlot: ConfigPlacementSlot;
+  matchStrategy: ConfigMatchStrategy;
+  minChars: number;
+  sortOrder: number;
+  enabled: boolean;
+}
+
+export interface LayoutConfig {
+  activeSlots: string[];
+  slotTitles?: Record<string, string> | null;
+}
+
+export interface StoreConfigDocument {
+  schemaVersion: string;
+  storeId: string;
+  modules: ModulesConfig;
+  attributes: AttributeDefinitionConfig[];
+  filters: FilterWidgetConfig[];
+  search: SearchWidgetConfig[];
+  layout: LayoutConfig;
+}
+
+export interface ConfigValidationErrorItem {
+  code?: string;
+  message?: string;
+  path?: string;
+  Code?: string;
+  Message?: string;
+  Path?: string;
+}
+
+export interface StoreConfigVersionResponse {
+  id: string;
+  tenantId: string;
+  versionNumber: number;
+  status: ConfigVersionStatusValue;
+  configJson: string;
+  validationErrorsJson: string | null;
+  publishedAtUtc: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface StorefrontConfigResponse {
+  tenantId: string;
+  slug: string;
+  storeName: string;
+  versionNumber: number;
+  publishedAtUtc: string | null;
+  config: StoreConfigDocument;
+}
+
+export interface CategoryResponse {
+  id: string;
+  tenantId: string;
+  parentCategoryId: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface AttributeOptionDto {
+  value: string;
+  label: string;
+  meta?: Record<string, string> | null;
+}
+
+export interface RangeBoundsDto {
+  min: number;
+  max: number;
+  step: number;
+}
+
+export interface AttributeDefinitionResponse {
+  id: string;
+  tenantId: string;
+  key: string;
+  displayName: string;
+  dataType: CatalogAttributeDataTypeValue;
+  unit: string | null;
+  options: AttributeOptionDto[] | null;
+  rangeBounds: RangeBoundsDto | null;
+  categoryScope: string[] | null;
+  isFilterable: boolean;
+  isSearchable: boolean;
+  isRequired: boolean;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface ProductAttributeInput {
+  attributeKey: string;
+  stringValue?: string | null;
+  numberValue?: number | null;
+  boolValue?: boolean | null;
+  jsonValues?: string[] | null;
+}
+
+export interface ProductAttributeValueResponse {
+  id: string;
+  attributeKey: string;
+  displayName: string;
+  dataType: CatalogAttributeDataTypeValue;
+  unit: string | null;
+  stringValue: string | null;
+  numberValue: number | null;
+  boolValue: boolean | null;
+  jsonValues: string[] | null;
+}
+
+export interface ProductResponse {
+  id: string;
+  tenantId: string;
+  categoryId: string;
+  sku: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  price: number;
+  currency: string;
+  stockQuantity: number;
+  status: ProductStatusValue;
+  imageUrls: string[];
+  attributes: ProductAttributeValueResponse[];
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface CatalogPagedResponse<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+export interface UploadedMediaResponse {
+  url: string;
+  fileName: string;
+  sizeBytes: number;
+  contentType: string;
+}
+
+export interface DiscoveryFacetOptionResponse {
+  value: string;
+  label: string;
+  count: number;
+  meta?: Record<string, string> | null;
+}
+
+export interface DiscoveryFilterWidgetResponse {
+  id: string;
+  displayName: string;
+  targetAttributes: string[];
+  filterType: string;
+  placementSlot: string;
+  sortOrder: number;
+  collapsedByDefault: boolean;
+  dataType: string;
+  unit: string | null;
+  rangeMin: number | null;
+  rangeMax: number | null;
+  rangeStep: number | null;
+  options: DiscoveryFacetOptionResponse[];
+}
+
+export interface DiscoverySearchWidgetResponse {
+  id: string;
+  displayName: string;
+  placeholder: string;
+  placementSlot: string;
+  matchStrategy: string;
+  minChars: number;
+  sortOrder: number;
+}
+
+export interface DiscoverySlotResponse {
+  slotKey: string;
+  displayName: string;
+  layoutOrientation: string;
+  responsiveBehavior: string;
+  maxWidgets: number;
+  searchWidgets: DiscoverySearchWidgetResponse[];
+  filterWidgets: DiscoveryFilterWidgetResponse[];
+}
+
+export interface DiscoveryLayoutResponse {
+  tenantId: string;
+  storeSlug: string;
+  storeName: string;
+  configVersionNumber: number;
+  categorySlug: string | null;
+  slots: DiscoverySlotResponse[];
+}
+
+export interface DiscoveryFilterInput {
+  filterId: string;
+  values?: string[] | null;
+  min?: number | null;
+  max?: number | null;
+  boolValue?: boolean | null;
+}
+
+export interface DiscoverySearchRequest {
+  categorySlug?: string | null;
+  searchId?: string | null;
+  searchTerm?: string | null;
+  filters?: DiscoveryFilterInput[] | null;
+  sortBy?: string | null;
+  page: number;
+  pageSize: number;
+}
+
+export interface DiscoveryAppliedFilterResponse {
+  filterId: string;
+  displayName: string;
+  values: string[] | null;
+  min: number | null;
+  max: number | null;
+  boolValue: boolean | null;
+}
+
+export interface DiscoveryProductAttributeSnapshot {
+  key: string;
+  displayName: string;
+  dataType: string;
+  unit: string | null;
+  value: string;
+}
+
+export interface DiscoveryProductResponse {
+  id: string;
+  categoryId: string;
+  categorySlug: string;
+  sku: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  price: number;
+  currency: string;
+  stockQuantity: number;
+  imageUrls: string[];
+  attributes: DiscoveryProductAttributeSnapshot[];
+  createdAtUtc: string;
+}
+
+export interface DiscoverySearchResponse {
+  tenantId: string;
+  storeSlug: string;
+  categorySlug: string | null;
+  searchTerm: string | null;
+  sortBy: string;
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  appliedFilters: DiscoveryAppliedFilterResponse[];
+  facets: DiscoveryFilterWidgetResponse[];
+  products: DiscoveryProductResponse[];
+}
+
+export interface CartItemResponse {
+  id: string;
+  productId: string;
+  productTitleSnapshot: string;
+  skuSnapshot: string;
+  quantity: number;
+  unitPriceSnapshot: number;
+  currency: string;
+  lineTotal: number;
+}
+
+export interface CartResponse {
+  id: string;
+  tenantId: string;
+  sessionToken: string;
+  status: number;
+  expiresAtUtc: string;
+  currency: string | null;
+  totalAmount: number;
+  items: CartItemResponse[];
+}
+
+export interface OrderItemResponse {
+  id: string;
+  productId: string;
+  productTitleSnapshot: string;
+  skuSnapshot: string;
+  attributesSnapshotJson: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface OrderResponse {
+  id: string;
+  tenantId: string;
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  shippingAddress: string;
+  notes: string | null;
+  status: OrderStatusValue;
+  paymentMethod: PaymentMethodValue;
+  currency: string;
+  totalAmount: number;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+  items: OrderItemResponse[];
+}
+
+export interface OrdersPagedResponse<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}

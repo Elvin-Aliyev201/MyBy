@@ -1,0 +1,254 @@
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { ArrowLeft } from 'lucide-react';
+import { toast } from 'sonner';
+import { ordersApi } from '@/api/ordersApi';
+import { extractProblemMessage, formatCurrency } from '@/lib/format';
+import { PaymentMethod, type PaymentMethodValue } from '@/types/api';
+
+const checkoutSchema = z.object({
+  customerName: z.string().min(2, 'Full name is required'),
+  customerPhone: z.string().min(6, 'Valid phone number is required'),
+  customerEmail: z.string().email('Enter a valid email').or(z.literal('')),
+  shippingAddress: z.string().min(5, 'Delivery address is required'),
+  notes: z.string().optional(),
+  paymentMethod: z.number(),
+});
+
+type CheckoutValues = z.infer<typeof checkoutSchema>;
+
+export function StorefrontCheckoutPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const cartQuery = useQuery({
+    queryKey: ['cart', slug],
+    queryFn: () => ordersApi.getCart(slug!),
+    enabled: Boolean(slug),
+  });
+
+  const {
+    register,
+    watch,
+    setValue,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<CheckoutValues>({
+    resolver: zodResolver(checkoutSchema),
+    defaultValues: {
+      customerName: '',
+      customerPhone: '',
+      customerEmail: '',
+      shippingAddress: '',
+      notes: '',
+      paymentMethod: PaymentMethod.CashOnDelivery,
+    },
+  });
+
+  const checkoutMutation = useMutation({
+    mutationFn: (values: CheckoutValues) =>
+      ordersApi.checkout(slug!, {
+        customerName: values.customerName,
+        customerPhone: values.customerPhone,
+        customerEmail: values.customerEmail || null,
+        shippingAddress: values.shippingAddress,
+        notes: values.notes || null,
+        paymentMethod: values.paymentMethod as PaymentMethodValue,
+      }),
+    onSuccess: (order) => {
+      toast.success(`Order ${order.orderNumber} placed!`);
+      queryClient.invalidateQueries({ queryKey: ['cart', slug] });
+      navigate(
+        `/s/${slug}/orders/${encodeURIComponent(order.orderNumber)}?phone=${encodeURIComponent(
+          order.customerPhone,
+        )}`,
+      );
+    },
+    onError: (err) => toast.error(extractProblemMessage(err, 'Checkout failed')),
+  });
+
+  const cart = cartQuery.data;
+  const items = cart?.items ?? [];
+  const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
+  const selectedPayment = watch('paymentMethod');
+
+  return (
+    <div className="min-h-screen flex flex-col bg-surface-container-low text-on-surface">
+      <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
+        <Link
+          to={`/s/${slug}`}
+          className="font-headline text-[16px] font-bold tracking-tight uppercase"
+        >
+          {slug}
+        </Link>
+        <Link
+          to={`/s/${slug}/cart`}
+          className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Return to Cart</span>
+        </Link>
+      </header>
+
+      <main className="flex-1 max-w-5xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <form
+          onSubmit={handleSubmit((values) => checkoutMutation.mutate(values))}
+          className="lg:col-span-7 bg-surface border border-outline rounded-xl p-6 flex flex-col gap-6"
+        >
+          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em]">
+            Checkout
+          </h1>
+
+          <section className="flex flex-col gap-4">
+            <h2 className="font-headline text-[15px] font-semibold">Shipping & Contact</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium">Full Name</span>
+                <input
+                  type="text"
+                  placeholder="Rashad Mammadov"
+                  {...register('customerName')}
+                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                />
+                {errors.customerName ? (
+                  <span className="font-mono text-[11px] text-status-error">
+                    {errors.customerName.message}
+                  </span>
+                ) : null}
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium">Phone Number</span>
+                <input
+                  type="tel"
+                  placeholder="+994 50 412 88 10"
+                  {...register('customerPhone')}
+                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+                />
+                {errors.customerPhone ? (
+                  <span className="font-mono text-[11px] text-status-error">
+                    {errors.customerPhone.message}
+                  </span>
+                ) : null}
+              </label>
+            </div>
+
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Email (Optional)</span>
+              <input
+                type="email"
+                placeholder="rashad@example.com"
+                {...register('customerEmail')}
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Delivery Address</span>
+              <input
+                type="text"
+                placeholder="28 May St, Apt 14, Baku"
+                {...register('shippingAddress')}
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+              />
+              {errors.shippingAddress ? (
+                <span className="font-mono text-[11px] text-status-error">
+                  {errors.shippingAddress.message}
+                </span>
+              ) : null}
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Delivery Notes</span>
+              <textarea
+                rows={2}
+                {...register('notes')}
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+              />
+            </label>
+          </section>
+
+          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
+            <h2 className="font-headline text-[15px] font-semibold">Payment Method</h2>
+
+            <button
+              type="button"
+              onClick={() => setValue('paymentMethod', PaymentMethod.CashOnDelivery)}
+              className={`p-3.5 rounded-lg border flex items-center justify-between text-left transition-colors ${
+                selectedPayment === PaymentMethod.CashOnDelivery
+                  ? 'border-primary bg-surface-container-low'
+                  : 'border-outline bg-surface'
+              }`}
+            >
+              <span className="font-label text-[13px] font-medium">Cash on Delivery</span>
+              <span className="font-mono text-[11px] text-on-surface-variant">
+                Courier Settlement
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setValue('paymentMethod', PaymentMethod.ManualTransfer)}
+              className={`p-3.5 rounded-lg border flex items-center justify-between text-left transition-colors ${
+                selectedPayment === PaymentMethod.ManualTransfer
+                  ? 'border-primary bg-surface-container-low'
+                  : 'border-outline bg-surface'
+              }`}
+            >
+              <span className="font-label text-[13px] font-medium">
+                Manual Bank Transfer
+              </span>
+              <span className="font-mono text-[11px] text-on-surface-variant">Invoice</span>
+            </button>
+          </section>
+
+          <button
+            type="submit"
+            disabled={items.length === 0 || checkoutMutation.isPending}
+            className="w-full py-3 px-6 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
+          >
+            {checkoutMutation.isPending
+              ? 'Placing Order...'
+              : `Complete Order — ${formatCurrency(cart?.totalAmount ?? 0, currency)}`}
+          </button>
+        </form>
+
+        <aside className="lg:col-span-5 bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4 sticky top-24">
+          <h2 className="font-headline text-[18px] font-semibold pb-3 border-b border-outline">
+            Order Summary
+          </h2>
+
+          {items.length === 0 ? (
+            <p className="font-body text-[13px] text-on-surface-variant">
+              Cart is empty.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {items.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-2">
+                  <span className="font-body text-[13px] text-on-surface truncate">
+                    {item.productTitleSnapshot} × {item.quantity}
+                  </span>
+                  <span className="font-mono text-[13px] text-on-surface tabular-nums shrink-0">
+                    {formatCurrency(item.lineTotal, item.currency)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-outline flex items-center justify-between">
+            <span className="font-title text-[15px] font-semibold">Total</span>
+            <span className="font-mono text-[18px] font-semibold tabular-nums">
+              {formatCurrency(cart?.totalAmount ?? 0, currency)}
+            </span>
+          </div>
+        </aside>
+      </main>
+    </div>
+  );
+}

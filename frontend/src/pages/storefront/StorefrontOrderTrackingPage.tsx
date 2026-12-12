@@ -1,0 +1,236 @@
+import { useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, CheckCircle2, Search } from 'lucide-react';
+import { ordersApi } from '@/api/ordersApi';
+import { StatusPill } from '@/components/ui/Primitives';
+import {
+  extractProblemMessage,
+  formatCurrency,
+  formatDateTime,
+  orderStatusLabel,
+  paymentMethodLabel,
+  safeParseJson,
+} from '@/lib/format';
+import { OrderStatus } from '@/types/api';
+
+export function StorefrontOrderTrackingPage() {
+  const { slug, orderNumber: paramOrderNumber } = useParams<{
+    slug: string;
+    orderNumber: string;
+  }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const initialOrder = paramOrderNumber ?? searchParams.get('orderNumber') ?? '';
+  const initialPhone = searchParams.get('phone') ?? '';
+
+  const [orderNumberInput, setOrderNumberInput] = useState(initialOrder);
+  const [phoneInput, setPhoneInput] = useState(initialPhone);
+  const [queryTarget, setQueryTarget] = useState<{
+    orderNumber: string;
+    phone: string;
+  } | null>(
+    initialOrder && initialPhone
+      ? { orderNumber: initialOrder, phone: initialPhone }
+      : null,
+  );
+
+  const orderQuery = useQuery({
+    queryKey: ['storefront', 'order', slug, queryTarget],
+    queryFn: () =>
+      ordersApi.getStorefrontOrder(
+        slug!,
+        queryTarget!.orderNumber,
+        queryTarget!.phone,
+      ),
+    enabled: Boolean(slug && queryTarget),
+    retry: false,
+  });
+
+  function handleLookup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!orderNumberInput.trim() || !phoneInput.trim()) return;
+    setSearchParams({
+      orderNumber: orderNumberInput.trim(),
+      phone: phoneInput.trim(),
+    });
+    setQueryTarget({
+      orderNumber: orderNumberInput.trim(),
+      phone: phoneInput.trim(),
+    });
+  }
+
+  const order = orderQuery.data;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-surface-container-low text-on-surface">
+      <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
+        <Link
+          to={`/s/${slug}`}
+          className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to {slug}</span>
+        </Link>
+        <span className="font-mono text-[12px] text-on-surface-variant uppercase">
+          Order Tracking
+        </span>
+      </header>
+
+      <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
+        <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="font-headline text-[24px] font-bold tracking-[-0.025em]">
+              Order Confirmation & Tracking
+            </h1>
+            <p className="font-body text-[13px] text-on-surface-variant">
+              Enter your order number and checkout phone number to inspect live fulfillment status.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleLookup}
+            className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
+          >
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Order Number</span>
+              <input
+                type="text"
+                required
+                placeholder="HPS-20261212-..."
+                value={orderNumberInput}
+                onChange={(e) => setOrderNumberInput(e.target.value)}
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px]"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Phone Number</span>
+              <input
+                type="tel"
+                required
+                placeholder="+994 50 412 88 10"
+                value={phoneInput}
+                onChange={(e) => setPhoneInput(e.target.value)}
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px]"
+              />
+            </label>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+            >
+              <Search className="w-4 h-4" />
+              <span>Track Order</span>
+            </button>
+          </form>
+        </section>
+
+        {orderQuery.isError ? (
+          <div className="p-4 bg-rose-surface border border-outline rounded-xl font-body text-[13px] text-on-rose-surface">
+            {extractProblemMessage(orderQuery.error, 'Order not found for that phone number')}
+          </div>
+        ) : null}
+
+        {order ? (
+          <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-outline">
+              <div className="flex items-center gap-3">
+                <CheckCircle2 className="w-6 h-6 text-status-active" />
+                <div>
+                  <span className="font-mono text-[12px] text-on-surface-variant block">
+                    {formatDateTime(order.createdAtUtc)}
+                  </span>
+                  <h2 className="font-mono text-[20px] font-semibold text-on-surface">
+                    {order.orderNumber}
+                  </h2>
+                </div>
+              </div>
+
+              <StatusPill
+                tone={
+                  order.status === OrderStatus.Completed
+                    ? 'active'
+                    : order.status === OrderStatus.Cancelled
+                      ? 'error'
+                      : 'draft'
+                }
+                label={orderStatusLabel(order.status)}
+                breathe={order.status !== OrderStatus.Cancelled}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-surface-container-low border border-outline rounded-lg">
+              <div>
+                <span className="font-label text-[11px] text-on-surface-variant block">
+                  Recipient
+                </span>
+                <span className="font-label text-[13px] font-medium text-on-surface">
+                  {order.customerName}
+                </span>
+              </div>
+              <div>
+                <span className="font-label text-[11px] text-on-surface-variant block">
+                  Address
+                </span>
+                <span className="font-body text-[13px] text-on-surface">
+                  {order.shippingAddress}
+                </span>
+              </div>
+              <div>
+                <span className="font-label text-[11px] text-on-surface-variant block">
+                  Payment
+                </span>
+                <span className="font-body text-[13px] text-on-surface">
+                  {paymentMethodLabel(order.paymentMethod)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <span className="font-mono text-[11px] text-on-surface-variant uppercase">
+                Order Items
+              </span>
+              {order.items.map((item) => {
+                const attrs = safeParseJson<Record<string, unknown>>(
+                  item.attributesSnapshotJson,
+                  {},
+                );
+                return (
+                  <div
+                    key={item.id}
+                    className="p-3.5 border border-outline rounded-lg flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-label text-[13px] font-medium text-on-surface">
+                        {item.productTitleSnapshot} × {item.quantity}
+                      </p>
+                      <p className="font-mono text-[11px] text-on-surface-variant">
+                        {item.skuSnapshot}
+                      </p>
+                      {Object.keys(attrs).length > 0 ? (
+                        <p className="font-mono text-[11px] text-on-surface-variant mt-1">
+                          {Object.entries(attrs)
+                            .map(([k, v]) => `${k}: ${String(v)}`)
+                            .join(' · ')}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span className="font-mono text-[14px] font-medium tabular-nums">
+                      {formatCurrency(item.lineTotal, order.currency)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between pt-4 border-t border-outline">
+              <span className="font-title text-[15px] font-semibold">Total Paid / Due</span>
+              <span className="font-mono text-[20px] font-semibold tabular-nums">
+                {formatCurrency(order.totalAmount, order.currency)}
+              </span>
+            </div>
+          </section>
+        ) : null}
+      </main>
+    </div>
+  );
+}
