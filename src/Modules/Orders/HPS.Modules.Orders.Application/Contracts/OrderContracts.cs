@@ -49,7 +49,8 @@ public sealed record CheckoutCartCommand(
 
 public sealed record GetStorefrontOrderByNumberQuery(
     string StoreSlug,
-    string OrderNumber) : IQuery<OrderResponse>;
+    string OrderNumber,
+    string CustomerPhone) : IQuery<OrderResponse>;
 
 public sealed record GetTenantOrdersQuery(
     Guid TenantId,

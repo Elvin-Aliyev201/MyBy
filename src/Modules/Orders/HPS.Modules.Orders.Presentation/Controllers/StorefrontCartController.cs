@@ -1,18 +1,19 @@
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
+using HPS.BuildingBlocks.Presentation.Common;
 using HPS.Modules.Orders.Application.Contracts;
-using HPS.Modules.Orders.Presentation.Common;
 using HPS.Modules.Orders.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HPS.Modules.Orders.Presentation.Controllers;
 
 [ApiController]
 [AllowAnonymous]
 [Route(BaseRoute)]
-public sealed class StorefrontCartController(ISender sender) : OrdersApiControllerBase(sender)
+public sealed class StorefrontCartController(ISender sender) : ApiControllerBase(sender)
 {
     private const string BaseRoute = "api/v1/storefront/{slug}/cart";
     private const string ItemsRoute = "items";
@@ -99,6 +100,7 @@ public sealed class StorefrontCartController(ISender sender) : OrdersApiControll
     }
 
     [HttpPost(CheckoutRoute)]
+    [EnableRateLimiting("sensitive")]
     [ProducesResponseType(typeof(OrderResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -128,7 +130,7 @@ public sealed class StorefrontCartController(ISender sender) : OrdersApiControll
             response => CreatedAtAction(
                 nameof(StorefrontOrdersController.GetByOrderNumber),
                 "StorefrontOrders",
-                new { slug, orderNumber = response.OrderNumber },
+                new { slug, orderNumber = response.OrderNumber, phone = response.CustomerPhone },
                 response));
     }
 

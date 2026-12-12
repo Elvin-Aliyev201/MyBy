@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
@@ -35,10 +36,12 @@ public sealed class CheckoutCartCommandHandler(
             return guardResult.Error;
         }
 
+        var utcNow = dateTimeProvider.UtcNow;
         var tenantId = guardResult.Value;
         var cart = await cartRepository.GetActiveBySessionAsync(
             tenantId,
             command.SessionToken.Trim(),
+            utcNow,
             cancellationToken);
 
         if (cart is null)
@@ -79,7 +82,6 @@ public sealed class CheckoutCartCommandHandler(
             return reserveResult.Error;
         }
 
-        var utcNow = dateTimeProvider.UtcNow;
         var orderNumber = GenerateOrderNumber(utcNow);
 
         var order = OrderEntity.Create(
@@ -97,7 +99,18 @@ public sealed class CheckoutCartCommandHandler(
         orderRepository.Add(order);
         cart.MarkConverted();
 
-        await ordersUnitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await ordersUnitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            await catalogCheckoutService.ReleaseStockAsync(
+                tenantId,
+                quantitiesByProductId,
+                CancellationToken.None);
+            throw;
+        }
 
         return order.ToOrderResponse();
     }
@@ -153,7 +166,9 @@ public sealed class CheckoutCartCommandHandler(
 
     private static string GenerateOrderNumber(DateTime utcNow)
     {
-        var randomSuffix = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        var randomSuffix = new string(RandomNumberGenerator.GetItems(
+            OrdersApplicationConstants.OrderNumberRandomAlphabet.AsSpan(),
+            OrdersApplicationConstants.OrderNumberRandomLength));
         return $"{OrdersApplicationConstants.OrderNumberPrefix}-{utcNow:yyyyMMdd}-{randomSuffix}";
     }
 }

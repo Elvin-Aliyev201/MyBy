@@ -4,6 +4,7 @@ using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Orders.Application.Abstractions;
 using HPS.Modules.Orders.Application.Contracts;
 using HPS.Modules.Orders.Application.Features.Common;
+using HPS.Modules.Orders.Domain.Enums;
 using HPS.Modules.Orders.Domain.Errors;
 
 namespace HPS.Modules.Orders.Application.Features.Orders.Commands.UpdateOrderStatus;
@@ -11,6 +12,7 @@ namespace HPS.Modules.Orders.Application.Features.Orders.Commands.UpdateOrderSta
 public sealed class UpdateOrderStatusCommandHandler(
     ITenantLookupService tenantLookupService,
     ICurrentUserContext currentUserContext,
+    ICatalogCheckoutService catalogCheckoutService,
     IOrderRepository orderRepository,
     IOrdersUnitOfWork ordersUnitOfWork)
     : ICommandHandler<UpdateOrderStatusCommand, OrderResponse>
@@ -47,6 +49,21 @@ public sealed class UpdateOrderStatusCommandHandler(
         }
 
         await ordersUnitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (command.Status == OrderStatus.Cancelled)
+        {
+            var quantitiesByProductId = order.Items
+                .GroupBy(i => i.ProductId)
+                .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+
+            if (quantitiesByProductId.Count > 0)
+            {
+                await catalogCheckoutService.ReleaseStockAsync(
+                    command.TenantId,
+                    quantitiesByProductId,
+                    cancellationToken);
+            }
+        }
 
         return order.ToOrderResponse();
     }

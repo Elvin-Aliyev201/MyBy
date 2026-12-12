@@ -1,7 +1,7 @@
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Presentation.Common;
 using HPS.Modules.Orders.Application.Contracts;
 using HPS.Modules.Orders.Domain.Enums;
-using HPS.Modules.Orders.Presentation.Common;
 using HPS.Modules.Orders.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -12,7 +12,7 @@ namespace HPS.Modules.Orders.Presentation.Controllers;
 [ApiController]
 [Authorize]
 [Route(BaseRoute)]
-public sealed class OrdersController(ISender sender) : OrdersApiControllerBase(sender)
+public sealed class OrdersController(ISender sender) : ApiControllerBase(sender)
 {
     private const string BaseRoute = "api/v1/tenants/{tenantId:guid}/orders";
     private const string OrderByIdRoute = "{orderId:guid}";

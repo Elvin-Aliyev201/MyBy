@@ -33,9 +33,11 @@ public sealed class GetCartQueryHandler(
         var tenantId = guardResult.Value;
         var sessionToken = query.SessionToken.Trim();
 
+        var utcNow = dateTimeProvider.UtcNow;
         var cart = await cartRepository.GetActiveBySessionAsNoTrackingAsync(
             tenantId,
             sessionToken,
+            utcNow,
             cancellationToken);
 
         if (cart is null)
@@ -45,7 +47,7 @@ public sealed class GetCartQueryHandler(
                 tenantId,
                 sessionToken,
                 CartStatus.Active,
-                dateTimeProvider.UtcNow.AddDays(OrdersApplicationConstants.CartExpirationDays),
+                utcNow.AddDays(OrdersApplicationConstants.CartExpirationDays),
                 null,
                 0m,
                 []);
