@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\HPS.Modules.Orders.Domain\HPS.Modules.Orders.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\HPS.BuildingBlocks.Application\HPS.BuildingBlocks.Application.csproj" />
+  </ItemGroup>
+</Project>

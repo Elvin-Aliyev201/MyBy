@@ -32,4 +32,10 @@
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Infrastructure/HPS.Modules.Identity.Infrastructure.csproj" />
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Presentation/HPS.Modules.Identity.Presentation.csproj" />
   </Folder>
+  <Folder Name="/Modules/Orders/">
+    <Project Path="src/Modules/Orders/HPS.Modules.Orders.Application/HPS.Modules.Orders.Application.csproj" />
+    <Project Path="src/Modules/Orders/HPS.Modules.Orders.Domain/HPS.Modules.Orders.Domain.csproj" />
+    <Project Path="src/Modules/Orders/HPS.Modules.Orders.Infrastructure/HPS.Modules.Orders.Infrastructure.csproj" />
+    <Project Path="src/Modules/Orders/HPS.Modules.Orders.Presentation/HPS.Modules.Orders.Presentation.csproj" />
+  </Folder>
 </Solution>

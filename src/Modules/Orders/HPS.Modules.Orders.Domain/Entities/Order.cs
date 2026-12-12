@@ -1,0 +1,141 @@
+using HPS.BuildingBlocks.Domain.Primitives;
+using HPS.BuildingBlocks.Domain.Results;
+using HPS.Modules.Orders.Domain.Enums;
+using HPS.Modules.Orders.Domain.Errors;
+
+namespace HPS.Modules.Orders.Domain.Entities;
+
+public sealed record OrderItemInput(
+    Guid ProductId,
+    string ProductTitleSnapshot,
+    string SkuSnapshot,
+    string AttributesSnapshotJson,
+    int Quantity,
+    decimal UnitPrice);
+
+public sealed class Order : AggregateRoot, IAuditableEntity
+{
+    private readonly List<OrderItem> _items = [];
+
+    private Order()
+    {
+    }
+
+    private Order(
+        Guid id,
+        Guid tenantId,
+        string orderNumber,
+        string customerName,
+        string customerPhone,
+        string? customerEmail,
+        string shippingAddress,
+        string? notes,
+        PaymentMethod paymentMethod,
+        string currency)
+        : base(id)
+    {
+        TenantId = tenantId;
+        OrderNumber = orderNumber;
+        CustomerName = customerName;
+        CustomerPhone = customerPhone;
+        CustomerEmail = customerEmail;
+        ShippingAddress = shippingAddress;
+        Notes = notes;
+        Status = OrderStatus.Pending;
+        PaymentMethod = paymentMethod;
+        Currency = currency;
+    }
+
+    public Guid TenantId { get; private set; }
+    public string OrderNumber { get; private set; } = string.Empty;
+    public string CustomerName { get; private set; } = string.Empty;
+    public string CustomerPhone { get; private set; } = string.Empty;
+    public string? CustomerEmail { get; private set; }
+    public string ShippingAddress { get; private set; } = string.Empty;
+    public string? Notes { get; private set; }
+    public OrderStatus Status { get; private set; }
+    public PaymentMethod PaymentMethod { get; private set; }
+    public string Currency { get; private set; } = string.Empty;
+    public decimal TotalAmount { get; private set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+
+    public IReadOnlyCollection<OrderItem> Items => _items.AsReadOnly();
+
+    public static Order Create(
+        Guid tenantId,
+        string orderNumber,
+        string customerName,
+        string customerPhone,
+        string? customerEmail,
+        string shippingAddress,
+        string? notes,
+        PaymentMethod paymentMethod,
+        string currency,
+        IEnumerable<OrderItemInput> items)
+    {
+        if (tenantId == Guid.Empty)
+        {
+            throw new ArgumentException("Tenant id cannot be empty.", nameof(tenantId));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
+        ArgumentException.ThrowIfNullOrWhiteSpace(customerName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(customerPhone);
+        ArgumentException.ThrowIfNullOrWhiteSpace(shippingAddress);
+        ArgumentException.ThrowIfNullOrWhiteSpace(currency);
+        ArgumentNullException.ThrowIfNull(items);
+
+        var order = new Order(
+            Guid.NewGuid(),
+            tenantId,
+            orderNumber.Trim(),
+            customerName.Trim(),
+            customerPhone.Trim(),
+            string.IsNullOrWhiteSpace(customerEmail) ? null : customerEmail.Trim().ToLowerInvariant(),
+            shippingAddress.Trim(),
+            string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
+            paymentMethod,
+            currency.Trim().ToUpperInvariant());
+
+        foreach (var item in items)
+        {
+            order._items.Add(OrderItem.Create(
+                order.Id,
+                item.ProductId,
+                item.ProductTitleSnapshot,
+                item.SkuSnapshot,
+                item.AttributesSnapshotJson,
+                item.Quantity,
+                item.UnitPrice));
+        }
+
+        if (order._items.Count == 0)
+        {
+            throw new InvalidOperationException("Order must contain at least one item.");
+        }
+
+        order.TotalAmount = order._items.Sum(i => i.LineTotal);
+        return order;
+    }
+
+    public Result TransitionStatus(OrderStatus nextStatus)
+    {
+        var isValid = (Status, nextStatus) switch
+        {
+            (OrderStatus.Pending, OrderStatus.Confirmed) => true,
+            (OrderStatus.Pending, OrderStatus.Cancelled) => true,
+            (OrderStatus.Confirmed, OrderStatus.Completed) => true,
+            (OrderStatus.Confirmed, OrderStatus.Cancelled) => true,
+            _ => false
+        };
+
+        if (!isValid)
+        {
+            return OrdersErrors.InvalidOrderStatusTransition;
+        }
+
+        Status = nextStatus;
+        return Result.Success();
+    }
+}
