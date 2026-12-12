@@ -1,0 +1,21 @@
+using HPS.BuildingBlocks.Domain.Results;
+
+namespace HPS.Modules.Catalog.Application.Features.Common;
+
+internal static class CatalogApplicationConstants
+{
+    public const string SlugPattern = "^[a-z0-9]+(?:-[a-z0-9]+)*$";
+    public const string AttributeKeyPattern = "^[a-z][a-z0-9_]{1,48}$";
+    public const string CurrencyPattern = "^[A-Z]{3}$";
+
+    public const int SlugMaxLength = 128;
+    public const int DisplayNameMaxLength = 100;
+    public const int UnitMaxLength = 24;
+    public const int SkuMaxLength = 64;
+    public const int TitleMaxLength = 200;
+    public const int MaxPageSize = 100;
+
+    public static readonly Error UnauthorizedError = Error.Unauthorized(
+        "Catalog.Unauthorized",
+        "Authentication is required to perform this action.");
+}
