@@ -309,6 +309,38 @@ const PLACEMENT_SLOTS: ConfigPlacementSlot[] = [
   'above_product_grid',
 ];
 
+const COMPATIBLE_FILTER_TYPES: Record<string, ConfigFilterType[]> = {
+  range: ['range_slider'],
+  category: ['checkbox', 'radio', 'dropdown', 'pill_select'],
+  select: ['checkbox', 'radio', 'dropdown', 'pill_select', 'color_swatch'],
+  'multi-select': ['checkbox', 'dropdown', 'pill_select', 'color_swatch'],
+  boolean: ['radio', 'toggle'],
+  text: [],
+};
+
+function resolveTargetDataType(
+  attrKey: string,
+  attributes: AttributeDefinitionConfig[],
+): string | null {
+  if (attrKey === 'built_in:price') return 'range';
+  if (attrKey === 'built_in:category') return 'category';
+  return attributes.find((a) => a.key === attrKey)?.dataType ?? null;
+}
+
+function getCompatibleFilterTypes(
+  attrKey: string,
+  slotAllowedMap: string[] | undefined,
+  attributes: AttributeDefinitionConfig[],
+): ConfigFilterType[] {
+  const slotFilters = FILTER_TYPE_OPTIONS.map((o) => o.value).filter(
+    (ft) => !slotAllowedMap || slotAllowedMap.includes(ft),
+  );
+  const dataType = resolveTargetDataType(attrKey, attributes);
+  if (!dataType) return slotFilters;
+  const byType = COMPATIBLE_FILTER_TYPES[dataType] ?? [];
+  return slotFilters.filter((ft) => byType.includes(ft));
+}
+
 export function VisualConfigurationStudioPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
@@ -617,6 +649,12 @@ export function VisualConfigurationStudioPage() {
         toast.error(t.studio.toastSelectTargetAttr);
         return;
       }
+      const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes;
+      const compat = getCompatibleFilterTypes(widgetAttrKey, allowed, doc.attributes);
+      if (compat.length === 0 || !compat.includes(widgetFilterType)) {
+        toast.error(t.studio.toastValIssues);
+        return;
+      }
       const nextFilter: FilterWidgetConfig = {
         id: cleanId,
         displayName: widgetDisplayName.trim(),
@@ -657,7 +695,8 @@ export function VisualConfigurationStudioPage() {
         displayName: widgetDisplayName.trim(),
         placeholder: widgetPlaceholder.trim() || 'Search...',
         builtInFields: ['title', 'sku', 'description'],
-        targetAttributes: widgetAttrKey ? [widgetAttrKey] : [],
+        targetAttributes:
+          widgetAttrKey && !widgetAttrKey.startsWith('built_in:') ? [widgetAttrKey] : [],
         placementSlot: widgetModalSlot,
         matchStrategy: widgetMatchStrategy,
         minChars: 2,
@@ -965,17 +1004,28 @@ export function VisualConfigurationStudioPage() {
                             );
                             const canFilter = allowedFilters.length > 0;
                             const canSearch = (slotDef?.allowedWidgetTypes ?? []).includes('search');
-                            setWidgetKind(
+                            const initialKind =
                               slotKey === 'header' && canSearch
                                 ? 'search'
                                 : canFilter
                                   ? 'filter'
-                                  : 'search',
+                                  : 'search';
+                            const initialAttr =
+                              initialKind === 'search'
+                                ? ''
+                                : doc.attributes[0]?.key ?? 'built_in:category';
+                            const compat = getCompatibleFilterTypes(
+                              initialAttr,
+                              slotDef?.allowedWidgetTypes,
+                              doc.attributes,
                             );
-                            if (allowedFilters.length > 0) {
+                            setWidgetKind(initialKind);
+                            if (compat.length > 0) {
+                              setWidgetFilterType(compat[0]);
+                            } else if (allowedFilters.length > 0) {
                               setWidgetFilterType(allowedFilters[0] as ConfigFilterType);
                             }
-                            setWidgetAttrKey(doc.attributes[0]?.key ?? 'built_in:price');
+                            setWidgetAttrKey(initialAttr);
                             setWidgetModalSlot(slotKey);
                           }}
                           className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:border-primary"
@@ -1394,7 +1444,16 @@ export function VisualConfigurationStudioPage() {
           >
             <button
               type="button"
-              onClick={() => setWidgetKind('filter')}
+              onClick={() => {
+                setWidgetKind('filter');
+                const nextAttr = widgetAttrKey || doc.attributes[0]?.key || 'built_in:category';
+                setWidgetAttrKey(nextAttr);
+                const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes;
+                const compat = getCompatibleFilterTypes(nextAttr, allowed, doc.attributes);
+                if (compat.length > 0 && !compat.includes(widgetFilterType)) {
+                  setWidgetFilterType(compat[0]);
+                }
+              }}
               className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 ${
                 widgetKind === 'filter' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
               }`}
@@ -1404,7 +1463,12 @@ export function VisualConfigurationStudioPage() {
             </button>
             <button
               type="button"
-              onClick={() => setWidgetKind('search')}
+              onClick={() => {
+                setWidgetKind('search');
+                if (widgetAttrKey.startsWith('built_in:')) {
+                  setWidgetAttrKey('');
+                }
+              }}
               className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 ${
                 widgetKind === 'search' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
               }`}
@@ -1604,10 +1668,20 @@ export function VisualConfigurationStudioPage() {
                 </span>
                 <select
                   value={widgetAttrKey}
-                  onChange={(e) => setWidgetAttrKey(e.target.value)}
+                  onChange={(e) => {
+                    const nextKey = e.target.value;
+                    setWidgetAttrKey(nextKey);
+                    const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes;
+                    const compat = getCompatibleFilterTypes(nextKey, allowed, doc.attributes);
+                    if (compat.length > 0 && !compat.includes(widgetFilterType)) {
+                      setWidgetFilterType(compat[0]);
+                    }
+                  }}
                   className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
                 >
-                  <option value="">{t.studio.selectAttribute}</option>
+                  <option value="">
+                    {widgetKind === 'search' ? 'title, sku, description' : t.studio.selectAttribute}
+                  </option>
                   {widgetKind === 'filter' ? (
                     <>
                       <option value="built_in:price">built_in:price (range)</option>
@@ -1622,27 +1696,37 @@ export function VisualConfigurationStudioPage() {
                 </select>
               </label>
 
-              {widgetKind === 'filter' ? (
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.studio.filterUiType}
-                  </span>
-                  <select
-                    value={widgetFilterType}
-                    onChange={(e) => setWidgetFilterType(e.target.value as ConfigFilterType)}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
-                  >
-                    {FILTER_TYPE_OPTIONS.filter((ft) => {
-                      const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes;
-                      return !allowed || allowed.includes(ft.value);
-                    }).map((ft) => (
-                      <option key={ft.value} value={ft.value}>
-                        {ft.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
+              {widgetKind === 'filter' ? (() => {
+                const compat = getCompatibleFilterTypes(
+                  widgetAttrKey,
+                  slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes,
+                  doc.attributes,
+                );
+                return (
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[12px] font-medium">
+                      {t.studio.filterUiType}
+                    </span>
+                    {compat.length === 0 && widgetAttrKey ? (
+                      <div className="p-2.5 bg-rose-surface border border-outline rounded font-mono text-[11px] text-on-rose-surface">
+                        VAL-FLT-003: {widgetAttrKey} ↔ {widgetModalSlot}
+                      </div>
+                    ) : (
+                      <select
+                        value={widgetFilterType}
+                        onChange={(e) => setWidgetFilterType(e.target.value as ConfigFilterType)}
+                        className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
+                      >
+                        {compat.map((ft) => (
+                          <option key={ft} value={ft}>
+                            {ft}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </label>
+                );
+              })() : (
                 <div className="grid grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1">
                     <span className="font-label text-[12px] font-medium">
