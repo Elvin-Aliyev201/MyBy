@@ -18,6 +18,8 @@ internal static class OrdersApplicationConstants
     public const int MaxPageSize = 100;
 
     public const string OrderNumberPrefix = "HPS";
+    public const string OrderNumberRandomAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    public const int OrderNumberRandomLength = 10;
     public const string ModulesJsonProperty = "modules";
     public const string CartModuleJsonProperty = "cart";
     public const string OrdersModuleJsonProperty = "orders";

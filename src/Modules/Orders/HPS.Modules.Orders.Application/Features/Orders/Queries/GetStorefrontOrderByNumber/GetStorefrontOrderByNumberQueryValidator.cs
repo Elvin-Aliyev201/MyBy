@@ -15,5 +15,9 @@ public sealed class GetStorefrontOrderByNumberQueryValidator : AbstractValidator
         RuleFor(x => x.OrderNumber)
             .NotEmpty()
             .MaximumLength(OrdersApplicationConstants.OrderNumberMaxLength);
+
+        RuleFor(x => x.CustomerPhone)
+            .NotEmpty()
+            .MaximumLength(OrdersApplicationConstants.CustomerPhoneMaxLength);
     }
 }

@@ -158,6 +158,11 @@ namespace HPS.Modules.Configuration.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StoreConfigVersions_TenantId_Published")
+                        .HasFilter("[Status] = 'Published'");
+
                     b.HasIndex("TenantId", "VersionNumber")
                         .IsUnique();
 

@@ -39,6 +39,25 @@ public sealed class GetStorefrontOrderByNumberQueryHandler(
             return OrdersErrors.OrderNotFound;
         }
 
+        var normalizedQueryPhone = NormalizePhoneDigits(query.CustomerPhone);
+        var normalizedOrderPhone = NormalizePhoneDigits(order.CustomerPhone);
+
+        if (string.IsNullOrEmpty(normalizedQueryPhone) ||
+            !string.Equals(normalizedQueryPhone, normalizedOrderPhone, StringComparison.Ordinal))
+        {
+            return OrdersErrors.OrderNotFound;
+        }
+
         return order.ToOrderResponse();
+    }
+
+    private static string NormalizePhoneDigits(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            return string.Empty;
+        }
+
+        return new string(phone.Where(char.IsDigit).ToArray());
     }
 }

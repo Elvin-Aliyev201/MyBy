@@ -23,6 +23,11 @@ internal sealed class StoreConfigVersionConfiguration : IEntityTypeConfiguration
         builder.HasIndex(v => new { v.TenantId, v.VersionNumber })
             .IsUnique();
 
+        builder.HasIndex(v => v.TenantId)
+            .IsUnique()
+            .HasFilter("[Status] = 'Published'")
+            .HasDatabaseName("UX_StoreConfigVersions_TenantId_Published");
+
         builder.Property(v => v.Status)
             .HasConversion<string>()
             .HasMaxLength(32)

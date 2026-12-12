@@ -12,6 +12,7 @@ internal sealed class CartRepository(OrdersDbContext dbContext)
     public async Task<Cart?> GetActiveBySessionAsync(
         Guid tenantId,
         string sessionToken,
+        DateTime utcNow,
         CancellationToken cancellationToken = default)
     {
         var normalizedToken = sessionToken.Trim();
@@ -21,13 +22,15 @@ internal sealed class CartRepository(OrdersDbContext dbContext)
             .FirstOrDefaultAsync(
                 c => c.TenantId == tenantId
                     && c.SessionToken == normalizedToken
-                    && c.Status == CartStatus.Active,
+                    && c.Status == CartStatus.Active
+                    && c.ExpiresAtUtc > utcNow,
                 cancellationToken);
     }
 
     public async Task<Cart?> GetActiveBySessionAsNoTrackingAsync(
         Guid tenantId,
         string sessionToken,
+        DateTime utcNow,
         CancellationToken cancellationToken = default)
     {
         var normalizedToken = sessionToken.Trim();
@@ -38,7 +41,8 @@ internal sealed class CartRepository(OrdersDbContext dbContext)
             .FirstOrDefaultAsync(
                 c => c.TenantId == tenantId
                     && c.SessionToken == normalizedToken
-                    && c.Status == CartStatus.Active,
+                    && c.Status == CartStatus.Active
+                    && c.ExpiresAtUtc > utcNow,
                 cancellationToken);
     }
 }

@@ -1,6 +1,6 @@
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Presentation.Common;
 using HPS.Modules.Catalog.Application.Contracts;
-using HPS.Modules.Catalog.Presentation.Common;
 using HPS.Modules.Catalog.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -11,7 +11,7 @@ namespace HPS.Modules.Catalog.Presentation.Controllers;
 [ApiController]
 [Authorize]
 [Route(BaseRoute)]
-public sealed class AttributesController(ISender sender) : CatalogApiControllerBase(sender)
+public sealed class AttributesController(ISender sender) : ApiControllerBase(sender)
 {
     private const string BaseRoute = "api/v1/tenants/{tenantId:guid}/attributes";
     private const string AttributeByIdRoute = "{attributeId:guid}";

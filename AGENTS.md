@@ -13,7 +13,7 @@ This document defines the mandatory architectural rules, coding standards, authe
   2. `HPS.Modules.<Module>.Application`: Commands, Queries, Handlers, FluentValidation Validators, DTOs, and Abstractions/Interfaces. Depends on `<Module>.Domain` and `HPS.BuildingBlocks.Application`.
   3. `HPS.Modules.<Module>.Infrastructure`: EF Core `DbContext` (module-scoped schema), Repositories, Unit of Work, External Services, and DI registration (`Add<Module>Infrastructure`). Depends on `<Module>.Application` and `HPS.BuildingBlocks.Infrastructure`.
   4. `HPS.Modules.<Module>.Presentation`: ASP.NET Core `ControllerBase` API Controllers using `ISender`. Depends ONLY on `<Module>.Application` and `<FrameworkReference Include="Microsoft.AspNetCore.App" />` (never references `Infrastructure`).
-- **Composition Root (`HPS.Api`):** Wires `BuildingBlocks.Application`, `BuildingBlocks.Infrastructure`, module `Infrastructure` + `Presentation` projects, ASP.NET Core Controllers, OpenAPI, JWT Bearer Authentication, and Middlewares (`GlobalExceptionMiddleware`, `CorrelationIdMiddleware`, `RequestLoggingMiddleware`, `TenantResolutionMiddleware`).
+- **Composition Root (`HPS.Api`):** Wires `BuildingBlocks.Application`, `BuildingBlocks.Infrastructure`, module `Infrastructure` + `Presentation` projects, ASP.NET Core Controllers, OpenAPI, JWT Bearer Authentication, and Middlewares (`GlobalExceptionMiddleware`, `CorrelationIdMiddleware`, `RequestLoggingMiddleware`).
 - **In-House CQRS + Validation Pipeline:**
   - Use `ISender`, `ICommand`, `ICommand<TResponse>`, `IQuery<TResponse>`, `ICommandHandler<TCommand>`, `ICommandHandler<TCommand, TResponse>`, `IQueryHandler<TQuery, TResponse>`, and `IPipelineBehavior<TRequest, TResponse>`.
   - No MediatR dependency; `Sender` resolves handlers and pipeline behaviors from `IServiceProvider`.
@@ -42,7 +42,7 @@ This document defines the mandatory architectural rules, coding standards, authe
 - **Step 1 Authentication:** Implements JWT Bearer Access Tokens + rotating hashed Refresh Tokens via `/api/v1/auth/*` (`register`, `login`, `refresh`, `logout`, `me`).
 - **OAuth Boundaries (Future-Ready):**
   - `AuthProvider` (`Local`, `Google`, `Microsoft`), `ExternalLogin` entity, and `IExternalAuthProvider` abstraction establish clean, non-invasive extension seams for future OAuth/SSO providers without shipping live OAuth flows in Step 1.
-  - `ICurrentUserContext` and `ITenantContext` decouple modules from HTTP/JWT claim parsing details.
+  - `ICurrentUserContext` decouples modules from HTTP/JWT claim parsing details.
 
 ---
 

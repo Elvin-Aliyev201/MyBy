@@ -51,7 +51,6 @@ public static class IdentityInfrastructureExtensions
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 
         services.AddScoped<ICurrentUserContext, HttpCurrentUserContext>();
-        services.AddScoped<ITenantContext, HttpTenantContext>();
 
         return services;
     }

@@ -32,10 +32,12 @@ public sealed class UpdateCartItemCommandHandler(
             return guardResult.Error;
         }
 
+        var utcNow = dateTimeProvider.UtcNow;
         var tenantId = guardResult.Value;
         var cart = await cartRepository.GetActiveBySessionAsync(
             tenantId,
             command.SessionToken.Trim(),
+            utcNow,
             cancellationToken);
 
         if (cart is null)

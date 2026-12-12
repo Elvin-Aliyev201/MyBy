@@ -6,5 +6,5 @@ namespace HPS.Modules.Configuration.Application.Abstractions;
 
 public interface IStoreConfigValidator
 {
-    IReadOnlyList<Error> Validate(StoreConfigDocument document, IReadOnlyList<LayoutSlot> layoutSlots);
+    IReadOnlyList<Error> Validate(Guid tenantId, StoreConfigDocument document, IReadOnlyList<LayoutSlot> layoutSlots);
 }

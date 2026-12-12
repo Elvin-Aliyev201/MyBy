@@ -114,6 +114,11 @@ internal sealed class ProductRepository(CatalogDbContext dbContext)
         if (status.HasValue)
         {
             query = query.Where(p => p.Status == status.Value);
+
+            if (status.Value == ProductStatus.Active)
+            {
+                query = query.Where(p => DbContext.Categories.Any(c => c.Id == p.CategoryId && c.IsActive));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(searchTerm))

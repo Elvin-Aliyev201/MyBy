@@ -29,6 +29,12 @@ public sealed class RefreshTokenCommandHandler(
 
         if (existingToken.IsRevoked)
         {
+            await refreshTokenRepository.RevokeAllActiveByUserIdAsync(
+                existingToken.UserId,
+                dateTimeProvider.UtcNow,
+                command.IpAddress,
+                cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             return IdentityErrors.RefreshTokenRevoked;
         }
 

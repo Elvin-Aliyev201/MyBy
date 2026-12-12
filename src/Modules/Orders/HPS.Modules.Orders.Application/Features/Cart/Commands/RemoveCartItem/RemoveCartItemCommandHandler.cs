@@ -12,7 +12,8 @@ public sealed class RemoveCartItemCommandHandler(
     ITenantLookupService tenantLookupService,
     IStoreConfigReader storeConfigReader,
     ICartRepository cartRepository,
-    IOrdersUnitOfWork ordersUnitOfWork)
+    IOrdersUnitOfWork ordersUnitOfWork,
+    IDateTimeProvider dateTimeProvider)
     : ICommandHandler<RemoveCartItemCommand, CartResponse>
 {
     public async Task<Result<CartResponse>> HandleAsync(
@@ -34,6 +35,7 @@ public sealed class RemoveCartItemCommandHandler(
         var cart = await cartRepository.GetActiveBySessionAsync(
             tenantId,
             command.SessionToken.Trim(),
+            dateTimeProvider.UtcNow,
             cancellationToken);
 
         if (cart is null)

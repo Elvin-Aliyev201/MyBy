@@ -8,7 +8,7 @@ namespace HPS.Modules.Configuration.Application.Validation;
 
 public sealed class StoreConfigValidator : IStoreConfigValidator
 {
-    public IReadOnlyList<Error> Validate(StoreConfigDocument document, IReadOnlyList<LayoutSlot> layoutSlots)
+    public IReadOnlyList<Error> Validate(Guid tenantId, StoreConfigDocument document, IReadOnlyList<LayoutSlot> layoutSlots)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(layoutSlots);
@@ -16,6 +16,7 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         var errors = new List<Error>();
 
         ValidateSchemaVersion(document, errors);
+        ValidateStoreId(tenantId, document, errors);
         ValidateModuleDependencies(document, errors);
         var attributesByKey = ValidateAttributes(document.Attributes ?? [], errors);
         ValidateFilters(document.Filters ?? [], attributesByKey, errors);
@@ -32,6 +33,16 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             errors.Add(ConfigurationErrors.ValidationRule(
                 StoreConfigValidationRules.ValSchema001Code,
                 $"Unsupported schemaVersion '{document.SchemaVersion}'. Expected '{StoreConfigValidationRules.SupportedSchemaVersion}'."));
+        }
+    }
+
+    private static void ValidateStoreId(Guid tenantId, StoreConfigDocument document, List<Error> errors)
+    {
+        if (document.StoreId != tenantId)
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                StoreConfigValidationRules.ValSchema002Code,
+                $"Configuration storeId '{document.StoreId}' does not match tenant '{tenantId}'."));
         }
     }
 
@@ -414,6 +425,21 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     slot.SlotKey,
                     slot.MaxWidgets,
                     activeCount));
+            }
+
+            if (string.Equals(slot.SlotKey, StoreConfigValidationRules.HeaderSlotKey, StringComparison.OrdinalIgnoreCase))
+            {
+                var activeDropdownCount = widgets.Count(w =>
+                    w.Enabled &&
+                    string.Equals(w.PlacementSlot.Trim(), slot.SlotKey, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(w.WidgetType.Trim(), StoreConfigValidationRules.FilterTypeDropdown, StringComparison.OrdinalIgnoreCase));
+
+                if (activeDropdownCount > StoreConfigValidationRules.HeaderMaxActiveDropdownFilters)
+                {
+                    errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                        slot.SlotKey,
+                        "Slot 'header' allows at most 1 active 'dropdown' filter."));
+                }
             }
         }
     }

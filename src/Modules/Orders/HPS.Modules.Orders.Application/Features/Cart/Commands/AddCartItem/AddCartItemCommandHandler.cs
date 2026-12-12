@@ -45,10 +45,12 @@ public sealed class AddCartItemCommandHandler(
             return OrdersErrors.ProductNotFoundOrInactive;
         }
 
+        var utcNow = dateTimeProvider.UtcNow;
         var sessionToken = command.SessionToken.Trim();
         var cart = await cartRepository.GetActiveBySessionAsync(
             tenantId,
             sessionToken,
+            utcNow,
             cancellationToken);
 
         var existingQuantity = cart?.Items
@@ -60,7 +62,7 @@ public sealed class AddCartItemCommandHandler(
             return OrdersErrors.InsufficientStock;
         }
 
-        var expiresAtUtc = dateTimeProvider.UtcNow.AddDays(OrdersApplicationConstants.CartExpirationDays);
+        var expiresAtUtc = utcNow.AddDays(OrdersApplicationConstants.CartExpirationDays);
         var isNewCart = cart is null;
         cart ??= CartEntity.Create(tenantId, sessionToken, expiresAtUtc);
 

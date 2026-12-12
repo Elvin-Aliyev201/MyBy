@@ -29,4 +29,9 @@ public interface ICatalogCheckoutService
         Guid tenantId,
         IReadOnlyDictionary<Guid, int> productQuantities,
         CancellationToken cancellationToken = default);
+
+    Task ReleaseStockAsync(
+        Guid tenantId,
+        IReadOnlyDictionary<Guid, int> productQuantities,
+        CancellationToken cancellationToken = default);
 }

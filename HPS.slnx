@@ -6,6 +6,7 @@
     <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Application/HPS.BuildingBlocks.Application.csproj" />
     <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Domain/HPS.BuildingBlocks.Domain.csproj" />
     <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Infrastructure/HPS.BuildingBlocks.Infrastructure.csproj" />
+    <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Presentation/HPS.BuildingBlocks.Presentation.csproj" />
   </Folder>
   <Folder Name="/Modules/" />
   <Folder Name="/Modules/Catalog/">
