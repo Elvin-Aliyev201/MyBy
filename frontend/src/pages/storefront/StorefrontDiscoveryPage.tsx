@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Package, Search, ShoppingBag, X } from 'lucide-react';
+import { BookOpen, Package, Search, ShoppingBag, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
@@ -9,6 +9,7 @@ import { useCartUiStore } from '@/stores/cartUiStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
+import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { EmptyState } from '@/components/ui/Primitives';
 import {
@@ -152,7 +153,11 @@ export function StorefrontDiscoveryPage() {
         </Link>
 
         {headerSearchWidget ? (
-          <div className="flex-1 max-w-md relative flex items-center">
+          <div
+            data-help-key="storefrontSearch"
+            data-help-label={headerSearchWidget.displayName}
+            className="flex-1 max-w-md relative flex items-center"
+          >
             <Search className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
             <input
               type="search"
@@ -190,13 +195,26 @@ export function StorefrontDiscoveryPage() {
           >
             {t.storefront.trackOrder}
           </Link>
+          <Link
+            to="/about"
+            data-help-key="aboutLink"
+            className="inline-flex items-center gap-1 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>{t.help.aboutLinkLabel}</span>
+          </Link>
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          <LanguageSwitcher />
+          <HelpTriggerButton />
+          <div data-help-key="languageSwitcher" data-help-label="AZ / EN">
+            <LanguageSwitcher />
+          </div>
           <button
             type="button"
             onClick={openDrawer}
+            data-help-key="storefrontCart"
+            data-help-label={t.cart.title}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
           >
             <ShoppingBag className="w-4 h-4 text-on-surface" />
@@ -385,6 +403,8 @@ export function StorefrontDiscoveryPage() {
               </span>
               <select
                 value={sortBy}
+                data-help-key="storefrontSort"
+                data-help-label={t.storefront.sortBy}
                 onChange={(e) => {
                   setSortBy(e.target.value);
                   setPage(1);

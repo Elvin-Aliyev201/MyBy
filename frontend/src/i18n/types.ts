@@ -396,4 +396,69 @@ export interface Dictionary {
     orderItems: string;
     totalLabel: string;
   };
+  help: {
+    triggerLabel: string;
+    bannerActive: string;
+    bannerHint: string;
+    fullGuideLink: string;
+    closeEsc: string;
+    legendTitle: string;
+    hoverPrompt: string;
+    aboutLinkLabel: string;
+    tips: {
+      storeSwitcher: string;
+      liveStorefront: string;
+      languageSwitcher: string;
+      signOut: string;
+      createStore: string;
+      openStudio: string;
+      loadSample: string;
+      rawJson: string;
+      saveDraft: string;
+      validateConfig: string;
+      publishLive: string;
+      addAttribute: string;
+      addWidget: string;
+      toggleSlot: string;
+      newCategory: string;
+      addProduct: string;
+      mediaUpload: string;
+      orderStatusFilter: string;
+      storefrontSearch: string;
+      storefrontCart: string;
+      storefrontSort: string;
+      f1Toggle: string;
+      aboutLink: string;
+    };
+  };
+  about: {
+    pageTitle: string;
+    backToStudio: string;
+    backToLogin: string;
+    heroTag: string;
+    heroTitle: string;
+    heroSubtitle: string;
+    tryF1Btn: string;
+    openStudioBtn: string;
+    workflowTitle: string;
+    workflowSubtitle: string;
+    steps: {
+      num: string;
+      title: string;
+      desc: string;
+    }[];
+    slotExplorerTitle: string;
+    slotExplorerSubtitle: string;
+    pillarsTitle: string;
+    pillarsSubtitle: string;
+    pillars: {
+      code: string;
+      title: string;
+      desc: string;
+    }[];
+    shortcutsTitle: string;
+    shortcutsSubtitle: string;
+    f1Desc: string;
+    escDesc: string;
+  };
 }

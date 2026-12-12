@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { BookOpen } from 'lucide-react';
+import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusPill } from '@/components/ui/Primitives';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -22,8 +24,17 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             {t.common.brandFull}
           </span>
         </Link>
-        <div className="flex items-center gap-3">
-          <StatusPill tone="active" label={t.auth.engineReady} breathe mono />
+        <div className="flex items-center gap-2.5">
+          <StatusPill tone="active" label={t.auth.engineReady} breathe mono className="hidden sm:inline-flex" />
+          <Link
+            to="/about"
+            data-help-key="aboutLink"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-on-surface-variant" />
+            <span>{t.help.aboutLinkLabel}</span>
+          </Link>
+          <HelpTriggerButton />
           <LanguageSwitcher />
         </div>
       </header>

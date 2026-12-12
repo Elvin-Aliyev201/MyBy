@@ -88,6 +88,7 @@ export function StoresDashboardPage() {
         </div>
         <button
           type="button"
+          data-help-key="createStore"
           onClick={() => setCreateOpen(true)}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 active:scale-[0.98] transition-all"
         >
@@ -116,7 +117,7 @@ export function StoresDashboardPage() {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-          {tenants.map((tenant) => {
+          {tenants.map((tenant, idx) => {
             const isActive = tenant.status === TenantStatus.Active;
             return (
               <article
@@ -178,6 +179,7 @@ export function StoresDashboardPage() {
                 <footer className="flex items-center gap-2 pt-3 border-t border-outline">
                   <Link
                     to={`/admin/stores/${tenant.id}/studio`}
+                    data-help-key={idx === 0 ? 'openStudio' : undefined}
                     onClick={() => setActiveTenantId(tenant.id)}
                     className="flex-1 inline-flex items-center justify-center py-2 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 transition-opacity"
                   >

@@ -651,6 +651,7 @@ export function VisualConfigurationStudioPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            data-help-key="loadSample"
             onClick={() => {
               syncDoc(buildElectronicsPreset(tenantId!));
               toast.info(t.studio.sampleLoadedToast);
@@ -663,6 +664,7 @@ export function VisualConfigurationStudioPage() {
 
           <button
             type="button"
+            data-help-key="rawJson"
             onClick={() => setJsonMode((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 border rounded font-label text-[12px] font-medium ${
               jsonMode
@@ -676,6 +678,7 @@ export function VisualConfigurationStudioPage() {
 
           <button
             type="button"
+            data-help-key="saveDraft"
             onClick={handleSaveDraft}
             disabled={upsertMutation.isPending}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
@@ -686,6 +689,7 @@ export function VisualConfigurationStudioPage() {
 
           <button
             type="button"
+            data-help-key="validateConfig"
             onClick={handleValidateNow}
             disabled={validateMutation.isPending}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
@@ -696,6 +700,7 @@ export function VisualConfigurationStudioPage() {
 
           <button
             type="button"
+            data-help-key="publishLive"
             onClick={handlePublishNow}
             disabled={publishMutation.isPending}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 active:scale-[0.98] transition-all"
@@ -751,6 +756,7 @@ export function VisualConfigurationStudioPage() {
               </h2>
               <button
                 type="button"
+                data-help-key="addAttribute"
                 onClick={() => setAttrModalOpen(true)}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
               >
@@ -816,7 +822,7 @@ export function VisualConfigurationStudioPage() {
             />
           ) : (
             <div className="bg-surface border border-outline rounded-xl p-4 flex flex-col gap-3">
-              {PLACEMENT_SLOTS.map((slotKey) => {
+              {PLACEMENT_SLOTS.map((slotKey, slotIdx) => {
                 const slotDef = slotDefs.find((s) => s.slotKey === slotKey);
                 const isSlotActive = doc.layout.activeSlots.includes(slotKey);
                 const slotFilters = doc.filters.filter((f) => f.placementSlot === slotKey);
@@ -864,6 +870,7 @@ export function VisualConfigurationStudioPage() {
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
+                          data-help-key={slotIdx === 0 ? 'addWidget' : undefined}
                           onClick={() => {
                             const allowedFilters = (slotDef?.allowedWidgetTypes ?? []).filter(
                               (w) => w !== 'search',
@@ -890,6 +897,7 @@ export function VisualConfigurationStudioPage() {
                         </button>
                         <button
                           type="button"
+                          data-help-key={slotIdx === 0 ? 'toggleSlot' : undefined}
                           onClick={() => handleToggleSlot(slotKey)}
                           className={`px-2 py-1 rounded font-mono text-[10px] border ${
                             isSlotActive
