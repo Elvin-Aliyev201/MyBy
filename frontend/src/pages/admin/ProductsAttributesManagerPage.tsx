@@ -336,6 +336,7 @@ export function ProductsAttributesManagerPage() {
           </div>
           <button
             type="button"
+            data-help-key="addProduct"
             onClick={startNewProduct}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
           >
@@ -452,6 +453,8 @@ export function ProductsAttributesManagerPage() {
 
         {draft ? (
           <section
+            data-help-key="mediaUpload"
+            data-help-label={t.products.dropzoneTitle}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();

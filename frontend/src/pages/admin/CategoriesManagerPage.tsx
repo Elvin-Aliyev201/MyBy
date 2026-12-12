@@ -108,6 +108,7 @@ export function CategoriesManagerPage() {
         </div>
         <button
           type="button"
+          data-help-key="newCategory"
           onClick={openCreate}
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
         >

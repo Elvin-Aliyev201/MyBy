@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  BookOpen,
   ChevronDown,
   ExternalLink,
   FolderTree,
@@ -19,6 +20,7 @@ import { authApi } from '@/api/authApi';
 import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useTranslation } from '@/i18n/useTranslation';
+import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusPill } from '@/components/ui/Primitives';
 import { configStatusLabel } from '@/lib/format';
@@ -104,6 +106,7 @@ export function AdminLayout() {
                 value={activeTenant?.id ?? ''}
                 onChange={(e) => handleStoreSwitch(e.target.value)}
                 aria-label={t.admin.storePrefix}
+                data-help-key="storeSwitcher"
                 className="appearance-none pl-3 pr-8 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface focus:border-primary focus:outline-none cursor-pointer"
               >
                 {tenants.map((tenant) => (
@@ -144,6 +147,7 @@ export function AdminLayout() {
             <Link
               to={`/s/${activeTenant.slug}`}
               target="_blank"
+              data-help-key="liveStorefront"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
             >
               <span className="hidden sm:inline">{t.admin.viewLiveStorefront}</span>
@@ -151,7 +155,19 @@ export function AdminLayout() {
             </Link>
           ) : null}
 
-          <LanguageSwitcher />
+          <Link
+            to="/about"
+            data-help-key="aboutLink"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-on-surface-variant" />
+            <span className="hidden xl:inline">{t.help.aboutLinkLabel}</span>
+          </Link>
+
+          <HelpTriggerButton />
+          <div data-help-key="languageSwitcher" data-help-label="AZ / EN">
+            <LanguageSwitcher />
+          </div>
 
           <Link
             to="/admin/security"
@@ -167,6 +183,8 @@ export function AdminLayout() {
             type="button"
             onClick={handleLogout}
             title={t.admin.signOutTitle}
+            aria-label={t.admin.signOutTitle}
+            data-help-key="signOut"
             className="inline-flex items-center justify-center w-8 h-8 bg-surface border border-outline rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -231,6 +249,10 @@ export function AdminLayout() {
             <NavLink to="/admin/security" className={navItemClass}>
               <ShieldCheck className="w-4 h-4" />
               <span>{t.admin.navSecurity}</span>
+            </NavLink>
+            <NavLink to="/about" className={navItemClass}>
+              <BookOpen className="w-4 h-4" />
+              <span>{t.help.aboutLinkLabel}</span>
             </NavLink>
           </nav>
 

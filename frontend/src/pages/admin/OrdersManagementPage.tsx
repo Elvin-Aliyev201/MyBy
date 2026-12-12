@@ -83,7 +83,11 @@ export function OrdersManagementPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          data-help-key="orderStatusFilter"
+          data-help-label={t.orders.allOrders}
+          className="flex flex-wrap items-center gap-1.5"
+        >
           {filterTabs.map((tab) => (
             <button
               key={String(tab.value)}
