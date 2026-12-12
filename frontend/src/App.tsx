@@ -18,6 +18,7 @@ import { StorefrontProductDetailPage } from '@/pages/storefront/StorefrontProduc
 import { StorefrontCartPage } from '@/pages/storefront/StorefrontCartPage';
 import { StorefrontCheckoutPage } from '@/pages/storefront/StorefrontCheckoutPage';
 import { StorefrontOrderTrackingPage } from '@/pages/storefront/StorefrontOrderTrackingPage';
+import { StorefrontCustomPage } from '@/pages/storefront/StorefrontCustomPage';
 import { AboutPlatformPage } from '@/pages/AboutPlatformPage';
 
 const queryClient = new QueryClient({
@@ -73,6 +74,7 @@ export function App() {
 
           <Route path="/s/:slug" element={<StorefrontDiscoveryPage />} />
           <Route path="/s/:slug/p/:productSlug" element={<StorefrontProductDetailPage />} />
+          <Route path="/s/:slug/page/:pageSlug" element={<StorefrontCustomPage />} />
           <Route path="/s/:slug/cart" element={<StorefrontCartPage />} />
           <Route path="/s/:slug/checkout" element={<StorefrontCheckoutPage />} />
           <Route path="/s/:slug/track" element={<StorefrontOrderTrackingPage />} />

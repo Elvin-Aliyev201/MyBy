@@ -227,6 +227,25 @@ export interface Dictionary {
     toastAttrAdded: string;
     toastWidgetNameReq: string;
     toastSelectTargetAttr: string;
+    navWidget: string;
+    navQuickPresets: string;
+    navLabel: string;
+    navTargetType: string;
+    navTargetValue: string;
+    navPageTitle: string;
+    navPageContent: string;
+    navTargetTypes: {
+      home: string;
+      track_order: string;
+      page: string;
+      category: string;
+      url: string;
+    };
+    navPresetHome: string;
+    navPresetAbout: string;
+    navPresetContact: string;
+    navPresetTrack: string;
+    navAddedToast: string;
   };
   slots: Record<
     ConfigPlacementSlot,
