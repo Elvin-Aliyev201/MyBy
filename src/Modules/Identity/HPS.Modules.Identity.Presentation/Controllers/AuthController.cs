@@ -1,17 +1,19 @@
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
+using HPS.BuildingBlocks.Presentation.Common;
 using HPS.Modules.Identity.Application.Contracts;
 using HPS.Modules.Identity.Domain.Errors;
-using HPS.Modules.Identity.Presentation.Common;
 using HPS.Modules.Identity.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HPS.Modules.Identity.Presentation.Controllers;
 
 [ApiController]
+[EnableRateLimiting("sensitive")]
 [Route(BaseRoute)]
 public sealed class AuthController(
     ISender sender,

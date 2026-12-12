@@ -20,4 +20,20 @@ internal sealed class RefreshTokenRepository(IdentityDbContext dbContext)
             .Where(rt => rt.UserId == userId && rt.RevokedAtUtc == null && rt.ExpiresAtUtc > utcNow)
             .OrderByDescending(rt => rt.CreatedAtUtc)
             .ToListAsync(cancellationToken);
+
+    public async Task RevokeAllActiveByUserIdAsync(
+        Guid userId,
+        DateTime revokedAtUtc,
+        string? revokedByIp,
+        CancellationToken cancellationToken = default)
+    {
+        var activeTokens = await DbSet
+            .Where(t => t.UserId == userId && t.RevokedAtUtc == null && t.ExpiresAtUtc > revokedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        foreach (var token in activeTokens)
+        {
+            token.Revoke(revokedAtUtc, revokedByIp);
+        }
+    }
 }
