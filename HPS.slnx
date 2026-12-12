@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/Api/">
+    <Project Path="src/Api/HPS.Api/HPS.Api.csproj" />
+  </Folder>
+  <Folder Name="/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Application/HPS.BuildingBlocks.Application.csproj" />
+    <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Domain/HPS.BuildingBlocks.Domain.csproj" />
+    <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Infrastructure/HPS.BuildingBlocks.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Identity/">
+    <Project Path="src/Modules/Identity/HPS.Modules.Identity.Application/HPS.Modules.Identity.Application.csproj" />
+    <Project Path="src/Modules/Identity/HPS.Modules.Identity.Domain/HPS.Modules.Identity.Domain.csproj" />
+    <Project Path="src/Modules/Identity/HPS.Modules.Identity.Infrastructure/HPS.Modules.Identity.Infrastructure.csproj" />
+    <Project Path="src/Modules/Identity/HPS.Modules.Identity.Presentation/HPS.Modules.Identity.Presentation.csproj" />
+  </Folder>
+</Solution>

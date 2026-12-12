@@ -1,0 +1,23 @@
+## .NET build & publish outputs
+bin/
+obj/
+publish/
+artifacts/
+
+## Visual Studio / Rider / IDE
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+## Logs & local configuration
+*.log
+appsettings.Local.json
+
+## OS generated files
+.DS_Store
+Thumbs.db
+[Tt]humbs.db
