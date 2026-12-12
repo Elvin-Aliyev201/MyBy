@@ -9,5 +9,6 @@ public interface IStoreConfigVersionRepository : IRepository<StoreConfigVersion>
     Task<StoreConfigVersion?> GetLatestDraftByTenantAsync(Guid tenantId, CancellationToken cancellationToken = default);
     Task<StoreConfigVersion?> GetPublishedByTenantAsync(Guid tenantId, CancellationToken cancellationToken = default);
     Task<StoreConfigVersion?> GetPublishedAsNoTrackingByTenantAsync(Guid tenantId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StoreConfigVersion>> GetHistoryAsNoTrackingByTenantAsync(Guid tenantId, CancellationToken cancellationToken = default);
     Task<int> GetNextVersionNumberAsync(Guid tenantId, CancellationToken cancellationToken = default);
 }

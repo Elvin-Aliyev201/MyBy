@@ -15,6 +15,8 @@ public sealed class TenantsController(ISender sender) : ApiControllerBase(sender
 {
     private const string BaseRoute = "api/v1/tenants";
     private const string MineRoute = "mine";
+    private const string TenantByIdRoute = "{tenantId:guid}";
+    private const string TenantStatusRoute = "{tenantId:guid}/status";
 
     [HttpPost]
     [ProducesResponseType(typeof(TenantResponse), StatusCodes.Status201Created)]
@@ -36,6 +38,38 @@ public sealed class TenantsController(ISender sender) : ApiControllerBase(sender
     public async Task<IActionResult> GetMyTenants(CancellationToken cancellationToken)
     {
         var result = await Sender.SendAsync(new GetMyTenantsQuery(), cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPut(TenantByIdRoute)]
+    [ProducesResponseType(typeof(TenantResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateTenant(
+        [FromRoute] Guid tenantId,
+        [FromBody] UpdateTenantRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateTenantCommand(tenantId, request.Name);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPatch(TenantStatusRoute)]
+    [ProducesResponseType(typeof(TenantResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ChangeTenantStatus(
+        [FromRoute] Guid tenantId,
+        [FromBody] ChangeTenantStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new ChangeTenantStatusCommand(tenantId, request.Status);
+        var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
     }
 }
