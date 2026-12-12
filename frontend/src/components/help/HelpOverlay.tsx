@@ -141,23 +141,23 @@ export function HelpOverlay() {
 
   return (
     <>
-      {/* Top Status & Quick Controls Pill */}
-      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 glass-drawer border border-primary/25 rounded-full px-4 py-2 flex flex-wrap items-center gap-3 shadow-sm max-w-[95vw]">
+      {/* Top Status & Quick Controls Pill (Smoked Obsidian Glass) */}
+      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 glass-obsidian rounded-full px-4 py-2 flex flex-wrap items-center gap-3 max-w-[95vw]">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-status-active dot-breathe shrink-0" />
-          <span className="font-mono text-[11px] font-medium text-on-surface">
+          <span className="font-mono text-[11px] font-medium text-white">
             {t.help.bannerActive}
           </span>
         </div>
 
-        <span className="hidden md:inline font-body text-[12px] text-on-surface-variant">
+        <span className="hidden md:inline font-body text-[12px] text-white/70">
           {t.help.bannerHint}
         </span>
 
         <Link
           to="/about"
           onClick={() => setEnabled(false)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface border border-outline font-label text-[11px] font-medium text-on-surface hover:border-primary"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full glass-obsidian-subtle font-label text-[11px] font-medium text-white hover:bg-white/15 transition-colors"
         >
           <BookOpen className="w-3 h-3" />
           <span>{t.help.fullGuideLink}</span>
@@ -166,7 +166,7 @@ export function HelpOverlay() {
         <button
           type="button"
           onClick={() => setEnabled(false)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary text-on-primary font-mono text-[11px] hover:opacity-90"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-primary font-mono text-[11px] font-medium hover:bg-white/90 transition-colors"
         >
           <X className="w-3 h-3" />
           <span>{t.help.closeEsc}</span>
@@ -204,7 +204,7 @@ export function HelpOverlay() {
         );
       })}
 
-      {/* Floating Tooltip for Hovered Control */}
+      {/* Floating Tooltip for Hovered Control (Smoked Obsidian Glass) */}
       {hoveredTarget ? (
         <div
           style={{
@@ -220,38 +220,38 @@ export function HelpOverlay() {
             ),
             transform: hoveredTarget.top > 130 ? 'translateY(-100%)' : 'none',
           }}
-          className="fixed z-50 w-72 glass-drawer border border-primary/30 rounded-xl p-3 shadow-sm pointer-events-none"
+          className="fixed z-50 w-72 glass-obsidian rounded-xl p-3.5 pointer-events-none"
         >
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-4 h-4 rounded-full bg-primary text-on-primary font-mono text-[10px] flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="w-4 h-4 rounded-full bg-white text-primary font-mono text-[10px] font-semibold flex items-center justify-center shrink-0">
               {hoveredTarget.index}
             </span>
-            <span className="font-label text-[12px] font-semibold text-on-surface truncate">
+            <span className="font-label text-[12px] font-semibold text-white truncate">
               {hoveredTarget.label}
             </span>
           </div>
-          <p className="font-body text-[12px] leading-[17px] text-on-surface-variant">
+          <p className="font-body text-[12px] leading-[17px] text-white/75">
             {hoveredTarget.text}
           </p>
         </div>
       ) : null}
 
-      {/* Legend Drawer (Bottom Left) */}
+      {/* Legend Drawer (Bottom Left Smoked Obsidian Glass) */}
       {targets.length > 0 ? (
-        <aside className="fixed bottom-5 left-5 z-40 w-80 max-h-72 overflow-y-auto glass-drawer border border-outline-strong rounded-xl p-3.5 shadow-sm hidden sm:flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline">
+        <aside className="fixed bottom-5 left-5 z-40 w-80 max-h-80 overflow-y-auto glass-obsidian rounded-2xl p-4 hidden sm:flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/15">
             <div className="flex items-center gap-1.5">
-              <HelpCircle className="w-3.5 h-3.5 text-on-surface" />
-              <span className="font-headline text-[12px] font-semibold text-on-surface">
+              <HelpCircle className="w-3.5 h-3.5 text-white" />
+              <span className="font-headline text-[13px] font-semibold text-white">
                 {t.help.legendTitle}
               </span>
             </div>
-            <span className="font-mono text-[10px] text-on-surface-variant">
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-white/15 text-white tabular-nums">
               {targets.length}
             </span>
           </div>
 
-          <p className="font-body text-[11px] text-on-surface-variant">
+          <p className="font-body text-[11px] text-white/65">
             {t.help.hoverPrompt}
           </p>
 
@@ -261,20 +261,34 @@ export function HelpOverlay() {
                 key={item.index}
                 onMouseEnter={() => setHoveredIndex(item.index)}
                 onMouseLeave={() => setHoveredIndex(null)}
-                className={`p-2 rounded-lg border transition-colors cursor-default flex items-start gap-2 ${
+                className={`p-2 rounded-lg transition-colors cursor-default flex items-start gap-2 ${
                   hoveredIndex === item.index
-                    ? 'border-primary bg-surface'
-                    : 'border-outline bg-surface/70'
+                    ? 'bg-white text-primary'
+                    : 'glass-obsidian-subtle text-white'
                 }`}
               >
-                <span className="w-4 h-4 rounded-full bg-primary text-on-primary font-mono text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                <span
+                  className={`w-4 h-4 rounded-full font-mono text-[10px] font-semibold flex items-center justify-center shrink-0 mt-0.5 ${
+                    hoveredIndex === item.index
+                      ? 'bg-primary text-white'
+                      : 'bg-white text-primary'
+                  }`}
+                >
                   {item.index}
                 </span>
                 <div className="min-w-0">
-                  <p className="font-label text-[11px] font-semibold text-on-surface truncate">
+                  <p
+                    className={`font-label text-[11px] font-semibold truncate ${
+                      hoveredIndex === item.index ? 'text-primary' : 'text-white'
+                    }`}
+                  >
                     {item.label}
                   </p>
-                  <p className="font-body text-[11px] leading-[15px] text-on-surface-variant">
+                  <p
+                    className={`font-body text-[11px] leading-[15px] ${
+                      hoveredIndex === item.index ? 'text-on-surface-variant' : 'text-white/70'
+                    }`}
+                  >
                     {item.text}
                   </p>
                 </div>
