@@ -1,5 +1,6 @@
 import { AxiosError } from 'axios';
 import { getDictionary } from '@/i18n/useTranslation';
+import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
 import { useLocaleStore } from '@/i18n/localeStore';
 import {
   CatalogAttributeDataType,
@@ -61,6 +62,14 @@ export interface ProblemValidationError {
   description: string;
 }
 
+export interface ResolvedProblemDetails {
+  code?: string;
+  title: string;
+  summary: string;
+  fix?: string;
+  rawDetail?: string;
+}
+
 interface ProblemDetailsPayload {
   title?: string;
   detail?: string;
@@ -82,32 +91,97 @@ export function extractProblemValidationErrors(error: unknown): ProblemValidatio
     .filter((item) => item.description.length > 0);
 }
 
-export function extractProblemMessage(error: unknown, fallback = 'Operation failed'): string {
+export function extractProblemDetails(
+  error: unknown,
+  fallback?: string,
+): ResolvedProblemDetails {
+  const locale = useLocaleStore.getState().locale;
+  const defaultFallback =
+    fallback ?? (locale === 'en' ? 'Operation failed' : 'Əməliyyat uğursuz oldu');
+
   if (error instanceof AxiosError) {
-    const data = error.response?.data as ProblemDetailsPayload | string | undefined;
-    if (typeof data === 'string' && data.trim().length > 0) {
-      return data;
+    if (!error.response) {
+      const net = getErrorGuidance('NETWORK_ERROR', locale);
+      if (net) {
+        return {
+          code: 'NETWORK_ERROR',
+          title: net.title,
+          summary: net.summary,
+          fix: net.fix,
+          rawDetail: error.message,
+        };
+      }
     }
-    if (data && typeof data === 'object') {
+
+    const httpStatus = error.response?.status;
+    const data = error.response?.data as ProblemDetailsPayload | string | undefined;
+
+    let code: string | undefined;
+    let rawDetail: string | undefined;
+
+    if (typeof data === 'string' && data.trim().length > 0) {
+      rawDetail = data.trim();
+    } else if (data && typeof data === 'object') {
       if (Array.isArray(data.errors) && data.errors.length > 0) {
         const first = data.errors[0];
-        const code = first.code ?? first.Code;
-        const desc = first.description ?? first.Description;
-        if (desc) return code ? `${code}: ${desc}` : desc;
-      }
-      if (data.errors && !Array.isArray(data.errors)) {
+        code = first.code ?? first.Code ?? data.errorCode;
+        rawDetail = first.description ?? first.Description ?? data.detail ?? data.title;
+      } else if (data.errors && !Array.isArray(data.errors)) {
+        code = data.errorCode;
         const firstKey = Object.keys(data.errors)[0];
         if (firstKey && data.errors[firstKey]?.length) {
-          return data.errors[firstKey][0];
+          rawDetail = data.errors[firstKey][0];
+        } else {
+          rawDetail = data.detail ?? data.title;
         }
+      } else {
+        code = data.errorCode;
+        rawDetail = data.detail ?? data.title;
       }
-      if (data.detail) return data.detail;
-      if (data.title) return data.title;
     }
-    if (error.message) return error.message;
+
+    const guidance = getErrorGuidance(code, locale, httpStatus);
+    if (guidance) {
+      return {
+        code,
+        title: guidance.title,
+        summary: guidance.summary,
+        fix: guidance.fix,
+        rawDetail,
+      };
+    }
+
+    return {
+      code,
+      title: rawDetail || error.message || defaultFallback,
+      summary: rawDetail && rawDetail !== error.message ? rawDetail : defaultFallback,
+      rawDetail: rawDetail || error.message,
+    };
   }
-  if (error instanceof Error) return error.message;
-  return fallback;
+
+  if (error instanceof Error) {
+    return {
+      title: error.message || defaultFallback,
+      summary: error.message || defaultFallback,
+      rawDetail: error.message,
+    };
+  }
+
+  return {
+    title: defaultFallback,
+    summary: defaultFallback,
+  };
+}
+
+export function extractProblemMessage(error: unknown, fallback?: string): string {
+  const details = extractProblemDetails(error, fallback);
+  const { fixLabel } = getErrorHelpLabels();
+  const headline = details.code ? `[${details.code}] ${details.title}` : details.title;
+  if (details.fix) {
+    const body = details.summary && details.summary !== details.title ? `\n${details.summary}` : '';
+    return `${headline}${body}\n${fixLabel}: ${details.fix}`;
+  }
+  return details.rawDetail ?? details.summary;
 }
 
 export function formatAttributeValue(attr: {

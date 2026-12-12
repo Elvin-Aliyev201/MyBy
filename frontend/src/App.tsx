@@ -83,7 +83,13 @@ export function App() {
           <Route path="*" element={<RootRedirect />} />
         </Routes>
       </BrowserRouter>
-      <Toaster position="bottom-right" richColors closeButton />
+      <Toaster
+        position="bottom-right"
+        richColors
+        closeButton
+        duration={6500}
+        toastOptions={{ className: 'whitespace-pre-line' }}
+      />
     </QueryClientProvider>
   );
 }

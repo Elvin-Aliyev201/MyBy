@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, Search } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Lightbulb, Search, ShieldAlert } from 'lucide-react';
 import { ordersApi } from '@/api/ordersApi';
 import { useTranslation } from '@/i18n/useTranslation';
+import { getErrorHelpLabels } from '@/i18n/errorHelp';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusPill } from '@/components/ui/Primitives';
 import {
-  extractProblemMessage,
+  extractProblemDetails,
   formatCurrency,
   formatDateTime,
   orderStatusLabel,
@@ -22,7 +23,8 @@ export function StorefrontOrderTrackingPage() {
     orderNumber: string;
   }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const helpLabels = getErrorHelpLabels(locale);
 
   const initialOrder = paramOrderNumber ?? searchParams.get('orderNumber') ?? '';
   const initialPhone = searchParams.get('phone') ?? '';
@@ -136,11 +138,34 @@ export function StorefrontOrderTrackingPage() {
           </form>
         </section>
 
-        {orderQuery.isError ? (
-          <div className="p-4 bg-rose-surface border border-outline rounded-xl font-body text-[13px] text-on-rose-surface">
-            {extractProblemMessage(orderQuery.error, t.tracking.notFoundFallback)}
-          </div>
-        ) : null}
+        {orderQuery.isError ? (() => {
+          const details = extractProblemDetails(orderQuery.error, t.tracking.notFoundFallback);
+          return (
+            <div className="p-4 bg-rose-surface border border-outline rounded-xl flex flex-col gap-2.5 text-on-rose-surface">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 text-status-error shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-headline text-[13px] font-semibold">
+                    {details.code ? `[${details.code}] ` : ''}
+                    {details.title}
+                  </p>
+                  {details.summary && details.summary !== details.title ? (
+                    <p className="font-body text-[12px] mt-0.5">{details.summary}</p>
+                  ) : null}
+                </div>
+              </div>
+              {details.fix ? (
+                <div className="p-2.5 rounded-lg bg-surface/90 border border-outline flex items-start gap-2 text-on-surface">
+                  <Lightbulb className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                  <p className="font-body text-[12px]">
+                    <span className="font-semibold">{helpLabels.fixLabel}: </span>
+                    {details.fix}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          );
+        })() : null}
 
         {order ? (
           <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-6">

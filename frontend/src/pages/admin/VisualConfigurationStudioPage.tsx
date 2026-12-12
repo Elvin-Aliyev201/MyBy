@@ -7,6 +7,7 @@ import {
   Eye,
   GripVertical,
   LayoutGrid,
+  Lightbulb,
   Link2,
   Plus,
   Rocket,
@@ -20,6 +21,7 @@ import {
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
 import { useTranslation } from '@/i18n/useTranslation';
+import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
 import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
 import { Modal, StatusPill } from '@/components/ui/Primitives';
 import {
@@ -344,7 +346,8 @@ function getCompatibleFilterTypes(
 export function VisualConfigurationStudioPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const helpLabels = getErrorHelpLabels(locale);
 
   const [doc, setDoc] = useState<StoreConfigDocument>(() =>
     buildEmptyConfig(tenantId ?? ''),
@@ -1177,26 +1180,66 @@ export function VisualConfigurationStudioPage() {
               {(liveValidationErrors.length > 0 ? liveValidationErrors : validationErrors).length >
               0 ? (
                 (liveValidationErrors.length > 0 ? liveValidationErrors : validationErrors).map(
-                  (err, idx) => (
-                    <div
-                      key={idx}
-                      className="p-2 bg-rose-surface border border-outline rounded flex items-start gap-2"
-                    >
-                      <ShieldAlert className="w-3.5 h-3.5 text-status-error shrink-0 mt-0.5" />
-                      <div className="min-w-0">
-                        <p className="font-mono text-[11px] font-medium text-on-rose-surface">
-                          {'code' in err ? (err.code ?? 'VAL-ERR') : ((err as ConfigValidationErrorItem).Code ?? 'VAL-ERR')}
-                        </p>
-                        <p className="font-body text-[11px] text-on-rose-surface">
-                          {'description' in err
-                            ? err.description
-                            : (err as ConfigValidationErrorItem).Description ??
-                              (err as ConfigValidationErrorItem).message ??
-                              (err as ConfigValidationErrorItem).Message}
-                        </p>
+                  (err, idx) => {
+                    const code =
+                      'code' in err
+                        ? (err.code ?? 'VAL-ERR')
+                        : ((err as ConfigValidationErrorItem).Code ?? 'VAL-ERR');
+                    const rawDesc =
+                      'description' in err
+                        ? err.description
+                        : (err as ConfigValidationErrorItem).Description ??
+                          (err as ConfigValidationErrorItem).message ??
+                          (err as ConfigValidationErrorItem).Message ??
+                          '';
+                    const guidance = getErrorGuidance(code, locale);
+
+                    return (
+                      <div
+                        key={idx}
+                        className="p-2.5 bg-rose-surface border border-outline rounded-lg flex flex-col gap-1.5"
+                      >
+                        <div className="flex items-start gap-2">
+                          <ShieldAlert className="w-3.5 h-3.5 text-status-error shrink-0 mt-0.5" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface/80 border border-outline text-on-rose-surface">
+                                {code}
+                              </span>
+                              {guidance ? (
+                                <span className="font-headline text-[11px] font-semibold text-on-rose-surface">
+                                  {guidance.title}
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="font-body text-[11px] text-on-rose-surface mt-1 leading-relaxed">
+                              {guidance ? guidance.summary : rawDesc}
+                            </p>
+                          </div>
+                        </div>
+
+                        {guidance ? (
+                          <div className="p-2 rounded-md bg-surface/90 border border-outline flex items-start gap-1.5">
+                            <Lightbulb className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                              <span className="font-label text-[10px] font-semibold uppercase tracking-[0.04em] text-on-surface block">
+                                {helpLabels.fixLabel}:
+                              </span>
+                              <p className="font-body text-[11px] text-on-surface leading-relaxed">
+                                {guidance.fix}
+                              </p>
+                            </div>
+                          </div>
+                        ) : null}
+
+                        {guidance && rawDesc ? (
+                          <p className="font-mono text-[10px] text-on-rose-surface/75 break-words pl-0.5">
+                            {helpLabels.technicalDetailLabel}: {rawDesc}
+                          </p>
+                        ) : null}
                       </div>
-                    </div>
-                  ),
+                    );
+                  },
                 )
               ) : selectedVersion?.status === ConfigVersionStatus.Validated ||
                 selectedVersion?.status === ConfigVersionStatus.Published ? (
