@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, FolderTree, Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
+import { useTranslation } from '@/i18n/useTranslation';
 import { EmptyState, Modal, StatusPill } from '@/components/ui/Primitives';
 import { extractProblemMessage, slugify } from '@/lib/format';
 import type { CategoryResponse } from '@/types/api';
@@ -11,6 +12,7 @@ import type { CategoryResponse } from '@/types/api';
 export function CategoriesManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryResponse | null>(null);
@@ -41,11 +43,11 @@ export function CategoriesManagerPage() {
       return catalogApi.createCategory(tenantId!, payload);
     },
     onSuccess: () => {
-      toast.success(editing ? 'Category updated' : 'Category created');
+      toast.success(editing ? t.categories.savedUpdate : t.categories.savedCreate);
       queryClient.invalidateQueries({ queryKey: ['categories', tenantId] });
       closeModal();
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Could not save category')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const toggleActiveMutation = useMutation({
@@ -59,11 +61,11 @@ export function CategoriesManagerPage() {
       }),
     onSuccess: (updated) => {
       toast.success(
-        `${updated.displayName} is now ${updated.isActive ? 'Active' : 'Hidden'}`,
+        `${updated.displayName}: ${updated.isActive ? t.statuses.active : t.statuses.hidden}`,
       );
       queryClient.invalidateQueries({ queryKey: ['categories', tenantId] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Could not update category')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   function openCreate() {
@@ -98,10 +100,10 @@ export function CategoriesManagerPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            Categories
+            {t.categories.title}
           </h1>
           <p className="font-body text-[14px] text-on-surface-variant">
-            Manage hierarchical storefront taxonomy nodes and display order.
+            {t.categories.subtitle}
           </p>
         </div>
         <button
@@ -110,15 +112,15 @@ export function CategoriesManagerPage() {
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
         >
           <Plus className="w-4 h-4" />
-          <span>New Category</span>
+          <span>{t.categories.newCategory}</span>
         </button>
       </div>
 
       {categories.length === 0 ? (
         <EmptyState
           icon={<FolderTree className="w-5 h-5" />}
-          title="No categories yet"
-          description="Create categories (e.g., Laptops, Cameras, Outerwear) before adding products."
+          title={t.categories.emptyTitle}
+          description={t.categories.emptyDesc}
           action={
             <button
               type="button"
@@ -126,7 +128,7 @@ export function CategoriesManagerPage() {
               className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
             >
               <Plus className="w-4 h-4" />
-              <span>Create Category</span>
+              <span>{t.categories.createCategory}</span>
             </button>
           }
         />
@@ -136,19 +138,19 @@ export function CategoriesManagerPage() {
             <thead className="bg-surface-container-low border-b border-outline">
               <tr>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Name & Hierarchy
+                  {t.categories.colNameHierarchy}
                 </th>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Slug
+                  {t.categories.colSlug}
                 </th>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Sort
+                  {t.categories.colSort}
                 </th>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Status
+                  {t.common.status}
                 </th>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant text-right">
-                  Actions
+                  {t.common.actions}
                 </th>
               </tr>
             </thead>
@@ -181,7 +183,7 @@ export function CategoriesManagerPage() {
                     <td className="px-4 py-3">
                       <StatusPill
                         tone={cat.isActive ? 'active' : 'neutral'}
-                        label={cat.isActive ? 'Active' : 'Hidden'}
+                        label={cat.isActive ? t.statuses.active : t.statuses.hidden}
                       />
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -190,8 +192,8 @@ export function CategoriesManagerPage() {
                           type="button"
                           onClick={() => openEdit(cat)}
                           className="p-1.5 rounded border border-outline hover:bg-surface-container text-on-surface"
-                          aria-label={`Edit ${cat.displayName}`}
-                          title="Edit category"
+                          aria-label={`${t.common.edit} ${cat.displayName}`}
+                          title={t.common.edit}
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -200,8 +202,7 @@ export function CategoriesManagerPage() {
                           disabled={toggleActiveMutation.isPending}
                           onClick={() => toggleActiveMutation.mutate(cat)}
                           className="p-1.5 rounded border border-outline hover:bg-surface-container text-on-surface-variant hover:text-on-surface"
-                          aria-label={`Toggle ${cat.displayName} visibility`}
-                          title={cat.isActive ? 'Hide category' : 'Activate category'}
+                          aria-label={`${cat.displayName} status`}
                         >
                           {cat.isActive ? (
                             <EyeOff className="w-3.5 h-3.5" />
@@ -222,11 +223,13 @@ export function CategoriesManagerPage() {
       <Modal
         open={modalOpen}
         onClose={closeModal}
-        title={editing ? 'Edit Category' : 'Create Category'}
+        title={editing ? t.categories.editTitle : t.categories.createTitle}
       >
         <div className="flex flex-col gap-4">
           <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">Category Display Name</span>
+            <span className="font-label text-[12px] font-medium">
+              {t.categories.displayNameLabel}
+            </span>
             <input
               type="text"
               value={displayName}
@@ -234,24 +237,28 @@ export function CategoriesManagerPage() {
                 setDisplayName(e.target.value);
                 if (!editing) setSlug(slugify(e.target.value));
               }}
-              placeholder="Workstation Laptops"
+              placeholder="Noutbuklar"
               className="px-3 py-2 border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
             />
           </label>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Slug</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.categories.slugLabel}
+              </span>
               <input
                 type="text"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                placeholder="workstation-laptops"
+                placeholder="noutbuklar"
                 className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Sort Order</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.categories.sortOrderLabel}
+              </span>
               <input
                 type="number"
                 value={sortOrder}
@@ -263,14 +270,14 @@ export function CategoriesManagerPage() {
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium">
-              Parent Category (Optional)
+              {t.categories.parentLabel}
             </span>
             <select
               value={parentId}
               onChange={(e) => setParentId(e.target.value)}
               className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] bg-surface"
             >
-              <option value="">None (Top Level)</option>
+              <option value="">{t.categories.topLevel}</option>
               {categories
                 .filter((c) => c.id !== editing?.id)
                 .map((c) => (
@@ -289,7 +296,7 @@ export function CategoriesManagerPage() {
               className="w-4 h-4 rounded-sm border-outline-strong text-primary focus:ring-primary"
             />
             <span className="font-label text-[13px] text-on-surface">
-              Visible on public storefront
+              {t.categories.visibleOnStorefront}
             </span>
           </label>
 
@@ -299,7 +306,7 @@ export function CategoriesManagerPage() {
               onClick={closeModal}
               className="px-4 py-2 border border-outline rounded font-label text-[13px]"
             >
-              Cancel
+              {t.common.cancel}
             </button>
             <button
               type="button"
@@ -307,7 +314,7 @@ export function CategoriesManagerPage() {
               onClick={() => saveMutation.mutate()}
               className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium disabled:opacity-50"
             >
-              {saveMutation.isPending ? 'Saving...' : 'Save Category'}
+              {saveMutation.isPending ? t.common.saving : t.categories.saveCategory}
             </button>
           </div>
         </div>

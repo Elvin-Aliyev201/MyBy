@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReceiptText } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
+import { useTranslation } from '@/i18n/useTranslation';
 import { EmptyState, Modal, StatusPill, type StatusTone } from '@/components/ui/Primitives';
 import {
   extractProblemMessage,
@@ -32,6 +33,7 @@ function orderStatusTone(status: OrderStatusValue): StatusTone {
 export function OrdersManagementPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   const [statusFilter, setStatusFilter] = useState<OrderStatusValue | 'all'>('all');
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null);
@@ -51,22 +53,22 @@ export function OrdersManagementPage() {
     mutationFn: ({ orderId, status }: { orderId: string; status: OrderStatusValue }) =>
       ordersApi.updateOrderStatus(tenantId!, orderId, status),
     onSuccess: (updated) => {
-      toast.success(`Order ${updated.orderNumber} → ${orderStatusLabel(updated.status)}`);
+      toast.success(`${updated.orderNumber} → ${orderStatusLabel(updated.status)}`);
       setSelectedOrder(updated);
       queryClient.invalidateQueries({ queryKey: ['orders', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Status transition failed')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const orders = ordersQuery.data?.items ?? [];
 
   const filterTabs: { label: string; value: OrderStatusValue | 'all' }[] = [
-    { label: 'All Orders', value: 'all' },
-    { label: 'Pending', value: OrderStatus.Pending },
-    { label: 'Confirmed', value: OrderStatus.Confirmed },
-    { label: 'Completed', value: OrderStatus.Completed },
-    { label: 'Cancelled', value: OrderStatus.Cancelled },
+    { label: t.orders.allOrders, value: 'all' },
+    { label: t.statuses.pending, value: OrderStatus.Pending },
+    { label: t.statuses.confirmed, value: OrderStatus.Confirmed },
+    { label: t.statuses.completed, value: OrderStatus.Completed },
+    { label: t.statuses.cancelled, value: OrderStatus.Cancelled },
   ];
 
   return (
@@ -74,10 +76,10 @@ export function OrdersManagementPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            Orders Management
+            {t.orders.title}
           </h1>
           <p className="font-body text-[14px] text-on-surface-variant">
-            Inspect immutable attribute snapshots at purchase time and advance fulfillment states.
+            {t.orders.subtitle}
           </p>
         </div>
 
@@ -102,8 +104,8 @@ export function OrdersManagementPage() {
       {orders.length === 0 ? (
         <EmptyState
           icon={<ReceiptText className="w-5 h-5" />}
-          title="No orders found"
-          description="Completed storefront checkouts will appear here with locked price and attribute snapshots."
+          title={t.orders.emptyTitle}
+          description={t.orders.emptyDesc}
         />
       ) : (
         <div className="bg-surface border border-outline rounded-xl overflow-hidden">
@@ -111,22 +113,22 @@ export function OrdersManagementPage() {
             <thead className="bg-surface-container-low border-b border-outline">
               <tr>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Order #
+                  {t.orders.colOrderNo}
                 </th>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Customer
+                  {t.orders.colCustomer}
                 </th>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Payment
+                  {t.orders.colPayment}
                 </th>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Total
+                  {t.orders.colTotal}
                 </th>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Status
+                  {t.common.status}
                 </th>
                 <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  Created
+                  {t.orders.colCreated}
                 </th>
               </tr>
             </thead>
@@ -173,7 +175,7 @@ export function OrdersManagementPage() {
       <Modal
         open={Boolean(selectedOrder)}
         onClose={() => setSelectedOrder(null)}
-        title={selectedOrder ? `Order ${selectedOrder.orderNumber}` : ''}
+        title={selectedOrder ? `${t.orders.orderPrefix} ${selectedOrder.orderNumber}` : ''}
         subtitle={
           selectedOrder
             ? `${selectedOrder.customerName} · ${selectedOrder.customerPhone}`
@@ -186,7 +188,7 @@ export function OrdersManagementPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-surface-container-low border border-outline rounded-lg">
               <div>
                 <span className="font-label text-[11px] text-on-surface-variant block">
-                  Shipping Address
+                  {t.orders.shippingAddress}
                 </span>
                 <span className="font-body text-[13px] text-on-surface">
                   {selectedOrder.shippingAddress}
@@ -194,7 +196,7 @@ export function OrdersManagementPage() {
               </div>
               <div>
                 <span className="font-label text-[11px] text-on-surface-variant block">
-                  Payment & Total
+                  {t.orders.paymentAndTotal}
                 </span>
                 <span className="font-mono text-[13px] text-on-surface tabular-nums">
                   {paymentMethodLabel(selectedOrder.paymentMethod)} ·{' '}
@@ -205,7 +207,7 @@ export function OrdersManagementPage() {
 
             <div className="flex flex-col gap-2">
               <span className="font-mono text-[11px] text-on-surface-variant uppercase">
-                Snapshot Items ({selectedOrder.items.length})
+                {t.orders.snapshotItems} ({selectedOrder.items.length})
               </span>
               {selectedOrder.items.map((item) => {
                 const attrs = safeParseJson<Record<string, unknown>>(
@@ -224,7 +226,8 @@ export function OrdersManagementPage() {
                         </p>
                         <p className="font-mono text-[11px] text-on-surface-variant">
                           {item.skuSnapshot} ·{' '}
-                          {formatCurrency(item.unitPrice, selectedOrder.currency)} each
+                          {formatCurrency(item.unitPrice, selectedOrder.currency)}{' '}
+                          {t.orders.each}
                         </p>
                       </div>
                       <span className="font-mono text-[13px] font-medium text-on-surface tabular-nums">
@@ -244,7 +247,7 @@ export function OrdersManagementPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-outline">
               <StatusPill
                 tone={orderStatusTone(selectedOrder.status)}
-                label={`Current: ${orderStatusLabel(selectedOrder.status)}`}
+                label={`${t.orders.currentStatusPrefix}: ${orderStatusLabel(selectedOrder.status)}`}
               />
 
               <div className="flex flex-wrap gap-2">
@@ -260,7 +263,7 @@ export function OrdersManagementPage() {
                     }
                     className="px-3.5 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium"
                   >
-                    Confirm Order
+                    {t.orders.confirmOrder}
                   </button>
                 ) : null}
                 {selectedOrder.status === OrderStatus.Confirmed ? (
@@ -275,7 +278,7 @@ export function OrdersManagementPage() {
                     }
                     className="px-3.5 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium"
                   >
-                    Mark Completed
+                    {t.orders.markCompleted}
                   </button>
                 ) : null}
                 {selectedOrder.status === OrderStatus.Pending ||
@@ -291,7 +294,7 @@ export function OrdersManagementPage() {
                     }
                     className="px-3.5 py-1.5 bg-rose-surface text-on-rose-surface border border-outline rounded font-label text-[12px] font-medium"
                   >
-                    Cancel & Restore Stock
+                    {t.orders.cancelAndRestore}
                   </button>
                 ) : null}
               </div>

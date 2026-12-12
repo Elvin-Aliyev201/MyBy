@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
+import { useTranslation } from '@/i18n/useTranslation';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { EmptyState } from '@/components/ui/Primitives';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
 
@@ -10,6 +12,7 @@ export function StorefrontCartPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   const cartQuery = useQuery({
     queryKey: ['cart', slug],
@@ -21,13 +24,13 @@ export function StorefrontCartPage() {
     mutationFn: ({ productId, quantity }: { productId: string; quantity: number }) =>
       ordersApi.updateCartItem(slug!, productId, quantity),
     onSuccess: (updated) => queryClient.setQueryData(['cart', slug], updated),
-    onError: (err) => toast.error(extractProblemMessage(err, 'Could not update quantity')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const removeMutation = useMutation({
     mutationFn: (productId: string) => ordersApi.removeCartItem(slug!, productId),
     onSuccess: (updated) => queryClient.setQueryData(['cart', slug], updated),
-    onError: (err) => toast.error(extractProblemMessage(err, 'Could not remove item')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const cart = cartQuery.data;
@@ -42,29 +45,32 @@ export function StorefrontCartPage() {
           className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Continue Shopping</span>
+          <span>{t.cart.continueShopping}</span>
         </Link>
-        <span className="font-mono text-[12px] text-on-surface-variant uppercase">
-          Cart Session
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-[12px] text-on-surface-variant uppercase hidden sm:inline">
+            {t.cart.sessionLabel}
+          </span>
+          <LanguageSwitcher />
+        </div>
       </header>
 
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
         <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em]">
-          Shopping Cart
+          {t.cart.pageTitle}
         </h1>
 
         {items.length === 0 ? (
           <EmptyState
             icon={<ShoppingBag className="w-5 h-5" />}
-            title="Your cart is empty"
-            description="Return to the storefront catalog to add items."
+            title={t.cart.emptyTitle}
+            description={t.cart.emptyPageDesc}
             action={
               <Link
                 to={`/s/${slug}`}
                 className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
               >
-                Browse Storefront
+                {t.cart.browseStorefront}
               </Link>
             }
           />
@@ -135,7 +141,7 @@ export function StorefrontCartPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-outline">
               <div>
                 <span className="font-body text-[13px] text-on-surface-variant block">
-                  Total Amount
+                  {t.cart.totalAmount}
                 </span>
                 <span className="font-mono text-[20px] font-semibold tabular-nums">
                   {formatCurrency(cart?.totalAmount ?? 0, currency)}
@@ -146,7 +152,7 @@ export function StorefrontCartPage() {
                 onClick={() => navigate(`/s/${slug}/checkout`)}
                 className="px-6 py-3 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
               >
-                Proceed to Checkout
+                {t.cart.proceedToCheckout}
               </button>
             </div>
           </div>

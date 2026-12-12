@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
+import { useTranslation } from '@/i18n/useTranslation';
 import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
 import { Modal, StatusPill } from '@/components/ui/Primitives';
 import {
@@ -256,6 +257,7 @@ const PLACEMENT_SLOTS: ConfigPlacementSlot[] = [
 export function VisualConfigurationStudioPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   const [doc, setDoc] = useState<StoreConfigDocument>(() =>
     buildEmptyConfig(tenantId ?? ''),
@@ -332,12 +334,12 @@ export function VisualConfigurationStudioPage() {
     mutationFn: (payload: StoreConfigDocument) =>
       configApi.upsertDraft(tenantId!, payload),
     onSuccess: (saved) => {
-      toast.success(`Draft v${saved.versionNumber} saved`);
+      toast.success(`${t.studio.toastDraftSaved}: v${saved.versionNumber}`);
       setSelectedVersion(saved);
       setLiveValidationErrors([]);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Failed to save draft')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const validateMutation = useMutation({
@@ -349,16 +351,16 @@ export function VisualConfigurationStudioPage() {
       requestAnimationFrame(() => setValPulse(true));
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
       if (updated.status === ConfigVersionStatus.Validated) {
-        toast.success(`v${updated.versionNumber} passed all VAL-* checks`);
+        toast.success(`v${updated.versionNumber} ${t.studio.toastValPassed}`);
       } else {
-        toast.error(`v${updated.versionNumber} has validation issues`);
+        toast.error(`v${updated.versionNumber}: ${t.studio.toastValIssues}`);
       }
     },
     onError: (err) => {
       const parsedErrors = extractProblemValidationErrors(err);
       setLiveValidationErrors(parsedErrors);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
-      toast.error(extractProblemMessage(err, 'Validation failed'));
+      toast.error(extractProblemMessage(err));
     },
   });
 
@@ -367,7 +369,7 @@ export function VisualConfigurationStudioPage() {
     onSuccess: (published) => {
       setSelectedVersion(published);
       setLiveValidationErrors([]);
-      toast.success(`v${published.versionNumber} is now Published Live`);
+      toast.success(`v${published.versionNumber} ${t.studio.toastPublished}`);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['config', 'active', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
@@ -376,7 +378,7 @@ export function VisualConfigurationStudioPage() {
     onError: (err) => {
       const parsedErrors = extractProblemValidationErrors(err);
       if (parsedErrors.length > 0) setLiveValidationErrors(parsedErrors);
-      toast.error(extractProblemMessage(err, 'Publish failed'));
+      toast.error(extractProblemMessage(err));
     },
   });
 
@@ -393,7 +395,7 @@ export function VisualConfigurationStudioPage() {
         setDoc(parsed);
         return parsed;
       } catch {
-        toast.error('Invalid JSON syntax in configuration editor');
+        toast.error(t.studio.toastInvalidJson);
         return null;
       }
     }
@@ -419,15 +421,15 @@ export function VisualConfigurationStudioPage() {
       requestAnimationFrame(() => setValPulse(true));
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
       if (validated.status === ConfigVersionStatus.Validated) {
-        toast.success(`v${validated.versionNumber} validated — ready to publish`);
+        toast.success(`v${validated.versionNumber} ${t.studio.toastValPassed}`);
       } else {
-        toast.error('Validation detected VAL-* rule errors');
+        toast.error(t.studio.toastValIssues);
       }
     } catch (err) {
       const parsedErrors = extractProblemValidationErrors(err);
       setLiveValidationErrors(parsedErrors);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
-      toast.error(extractProblemMessage(err, 'Validation detected VAL-* rule errors'));
+      toast.error(extractProblemMessage(err, t.studio.toastValIssues));
     }
   }
 
@@ -440,13 +442,13 @@ export function VisualConfigurationStudioPage() {
       setSelectedVersion(validated);
       setLiveValidationErrors([]);
       if (validated.status !== ConfigVersionStatus.Validated) {
-        toast.error('Fix validation errors before publishing live');
+        toast.error(t.studio.toastValIssues);
         queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
         return;
       }
       const published = await configApi.publishVersion(tenantId!, validated.id);
       setSelectedVersion(published);
-      toast.success(`Published v${published.versionNumber} live + synced catalog attributes`);
+      toast.success(`v${published.versionNumber} ${t.studio.toastPublished}`);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['config', 'active', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
@@ -455,7 +457,7 @@ export function VisualConfigurationStudioPage() {
       const parsedErrors = extractProblemValidationErrors(err);
       if (parsedErrors.length > 0) setLiveValidationErrors(parsedErrors);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
-      toast.error(extractProblemMessage(err, 'Publish failed'));
+      toast.error(extractProblemMessage(err));
     }
   }
 
@@ -472,7 +474,7 @@ export function VisualConfigurationStudioPage() {
       .toLowerCase()
       .replace(/[^a-z0-9_]/g, '_');
     if (!cleanKey || !newAttrName.trim()) {
-      toast.error('Attribute key and display name are required');
+      toast.error(t.studio.toastAttrRequired);
       return;
     }
 
@@ -514,7 +516,7 @@ export function VisualConfigurationStudioPage() {
     setNewAttrName('');
     setNewAttrUnit('');
     setAttrModalOpen(false);
-    toast.success(`Attribute "${cleanKey}" added to draft`);
+    toast.success(`"${cleanKey}" ${t.studio.toastAttrAdded}`);
   }
 
   function handleRemoveAttribute(key: string) {
@@ -537,7 +539,7 @@ export function VisualConfigurationStudioPage() {
 
   function handleAddWidget() {
     if (!widgetModalSlot || !widgetDisplayName.trim()) {
-      toast.error('Display name is required');
+      toast.error(t.studio.toastWidgetNameReq);
       return;
     }
     const cleanId =
@@ -553,7 +555,7 @@ export function VisualConfigurationStudioPage() {
 
     if (widgetKind === 'filter') {
       if (!widgetAttrKey) {
-        toast.error('Select a target attribute for the filter widget');
+        toast.error(t.studio.toastSelectTargetAttr);
         return;
       }
       const nextFilter: FilterWidgetConfig = {
@@ -625,7 +627,7 @@ export function VisualConfigurationStudioPage() {
       <div className="bg-surface border-b border-outline px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="font-headline text-[18px] font-semibold text-on-surface">
-            Visual Configuration Studio
+            {t.studio.title}
           </h1>
           {selectedVersion ? (
             <StatusPill
@@ -642,7 +644,7 @@ export function VisualConfigurationStudioPage() {
               mono
             />
           ) : (
-            <StatusPill tone="draft" label="New Draft" mono />
+            <StatusPill tone="draft" label={t.studio.newDraft} mono />
           )}
         </div>
 
@@ -651,12 +653,12 @@ export function VisualConfigurationStudioPage() {
             type="button"
             onClick={() => {
               syncDoc(buildElectronicsPreset(tenantId!));
-              toast.info('Loaded sample schema — click Save & Validate or Publish Live');
+              toast.info(t.studio.sampleLoadedToast);
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Load Sample Schema</span>
+            <span>{t.studio.loadSample}</span>
           </button>
 
           <button
@@ -669,7 +671,7 @@ export function VisualConfigurationStudioPage() {
             }`}
           >
             {jsonMode ? <LayoutGrid className="w-3.5 h-3.5" /> : <Code2 className="w-3.5 h-3.5" />}
-            <span>{jsonMode ? 'Visual Map' : 'Raw JSON'}</span>
+            <span>{jsonMode ? t.studio.visualMap : t.studio.rawJson}</span>
           </button>
 
           <button
@@ -679,7 +681,7 @@ export function VisualConfigurationStudioPage() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>Save Draft</span>
+            <span>{t.studio.saveDraft}</span>
           </button>
 
           <button
@@ -689,7 +691,7 @@ export function VisualConfigurationStudioPage() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Validate</span>
+            <span>{t.studio.validate}</span>
           </button>
 
           <button
@@ -699,7 +701,7 @@ export function VisualConfigurationStudioPage() {
             className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 active:scale-[0.98] transition-all"
           >
             <Rocket className="w-3.5 h-3.5" />
-            <span>Publish Live</span>
+            <span>{t.studio.publishLive}</span>
           </button>
         </div>
       </div>
@@ -710,7 +712,7 @@ export function VisualConfigurationStudioPage() {
         <aside className="lg:col-span-3 bg-surface border-b lg:border-b-0 lg:border-r border-outline p-4 flex flex-col gap-6">
           <section className="flex flex-col gap-3">
             <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-              Module Switches
+              {t.studio.moduleSwitches}
             </h2>
             <div className="flex flex-col gap-1.5">
               {MODULE_ITEMS.map((item) => {
@@ -721,7 +723,7 @@ export function VisualConfigurationStudioPage() {
                     className="flex items-center justify-between px-3 py-2 rounded border border-outline bg-surface-container-low"
                   >
                     <span className="font-label text-[12px] font-medium text-on-surface">
-                      {item.label}
+                      {t.studio.modules[item.key]}
                     </span>
                     <button
                       type="button"
@@ -745,7 +747,7 @@ export function VisualConfigurationStudioPage() {
           <section className="flex flex-col gap-3 pt-4 border-t border-outline">
             <div className="flex items-center justify-between">
               <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-                Custom Attributes
+                {t.studio.customAttributes}
               </h2>
               <button
                 type="button"
@@ -753,13 +755,13 @@ export function VisualConfigurationStudioPage() {
                 className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
               >
                 <Plus className="w-3 h-3" />
-                <span>Add</span>
+                <span>{t.common.add}</span>
               </button>
             </div>
 
             {doc.attributes.length === 0 ? (
               <p className="font-body text-[12px] text-on-surface-variant">
-                No attributes defined yet. Add custom attributes like ram_gb, body_size, or material.
+                {t.studio.noAttributesHint}
               </p>
             ) : (
               <div className="flex flex-col gap-2">
@@ -796,10 +798,12 @@ export function VisualConfigurationStudioPage() {
         <section className="lg:col-span-6 p-6 flex flex-col gap-4 bg-surface-container-low">
           <div className="flex items-center justify-between">
             <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-              {jsonMode ? 'Declarative StoreConfigDocument JSON' : '6-Slot Layout Configuration Map'}
+              {jsonMode ? t.studio.rawJsonTitle : t.studio.mapTitle}
             </h2>
             <span className="font-mono text-[11px] text-on-surface-variant">
-              {jsonMode ? 'LIVE SCHEMA' : `${doc.layout.activeSlots.length} / 6 SLOTS ACTIVE`}
+              {jsonMode
+                ? t.studio.liveSchema
+                : `${doc.layout.activeSlots.length} ${t.studio.slotsActiveSuffix}`}
             </span>
           </div>
 
@@ -853,7 +857,7 @@ export function VisualConfigurationStudioPage() {
                           }`}
                         >
                           <Eye className="w-2.5 h-2.5" />
-                          <span>Preview</span>
+                          <span>{t.common.preview}</span>
                         </span>
                       </div>
 
@@ -882,7 +886,7 @@ export function VisualConfigurationStudioPage() {
                           className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:border-primary"
                         >
                           <Plus className="w-3 h-3" />
-                          <span>Add Widget</span>
+                          <span>{t.studio.addWidget}</span>
                         </button>
                         <button
                           type="button"
@@ -893,14 +897,14 @@ export function VisualConfigurationStudioPage() {
                               : 'bg-surface text-on-surface-variant border-outline'
                           }`}
                         >
-                          {isSlotActive ? 'ACTIVE' : 'DISABLED'}
+                          {isSlotActive ? t.studio.slotActive : t.studio.slotDisabled}
                         </button>
                       </div>
                     </div>
 
                     {slotSearches.length === 0 && slotFilters.length === 0 ? (
                       <div className="border border-dashed border-outline-strong rounded p-3 text-center font-mono text-[11px] text-on-surface-variant">
-                        No widgets mapped to {slotKey}
+                        {t.studio.noWidgetsInSlot} {slotKey}
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -987,7 +991,7 @@ export function VisualConfigurationStudioPage() {
         <aside className="lg:col-span-3 bg-surface border-t lg:border-t-0 lg:border-l border-outline p-4 flex flex-col gap-6">
           <section className="flex flex-col gap-3">
             <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-              Validation Engine (VAL-*)
+              {t.studio.validationEngine}
             </h2>
 
             <div
@@ -1025,13 +1029,13 @@ export function VisualConfigurationStudioPage() {
                   <div className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-status-active dot-breathe" />
                     <span className="font-mono text-[11px] text-on-surface">
-                      VAL-SAFE-001: Schema Passed
+                      {t.studio.valPassedSchema}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-status-active" />
                     <span className="font-mono text-[11px] text-on-surface">
-                      VAL-LAY-001: Slot Capacities Valid
+                      {t.studio.valPassedLayout}
                     </span>
                   </div>
                 </>
@@ -1039,7 +1043,7 @@ export function VisualConfigurationStudioPage() {
                 <div className="flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-status-draft" />
                   <span className="font-mono text-[11px] text-on-surface-variant">
-                    Click Validate to run VAL-* checks
+                    {t.studio.valClickHint}
                   </span>
                 </div>
               )}
@@ -1048,7 +1052,7 @@ export function VisualConfigurationStudioPage() {
 
           <section className="flex flex-col gap-3 pt-4 border-t border-outline">
             <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-              Version History
+              {t.studio.versionHistory}
             </h2>
 
             <div className="flex flex-col gap-2 max-h-96 overflow-y-auto">
@@ -1107,13 +1111,13 @@ export function VisualConfigurationStudioPage() {
       <Modal
         open={attrModalOpen}
         onClose={() => setAttrModalOpen(false)}
-        title="Add Custom Attribute"
-        subtitle="Attributes become product fields and filter/search targets upon publish."
+        title={t.studio.addAttrModalTitle}
+        subtitle={t.studio.addAttrModalSubtitle}
       >
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Attribute Key</span>
+              <span className="font-label text-[12px] font-medium">{t.studio.attrKey}</span>
               <input
                 type="text"
                 placeholder="ram_gb"
@@ -1123,10 +1127,12 @@ export function VisualConfigurationStudioPage() {
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Display Name</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.studio.attrDisplayName}
+              </span>
               <input
                 type="text"
-                placeholder="RAM Capacity"
+                placeholder="RAM Tutumu"
                 value={newAttrName}
                 onChange={(e) => setNewAttrName(e.target.value)}
                 className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
@@ -1136,7 +1142,7 @@ export function VisualConfigurationStudioPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Data Type</span>
+              <span className="font-label text-[12px] font-medium">{t.studio.dataType}</span>
               <select
                 value={newAttrType}
                 onChange={(e) => setNewAttrType(e.target.value as ConfigAttributeDataType)}
@@ -1150,10 +1156,12 @@ export function VisualConfigurationStudioPage() {
               </select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Unit (Optional)</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.studio.unitOptional}
+              </span>
               <input
                 type="text"
-                placeholder="GB, cm, kg..."
+                placeholder="GB, sm, kq..."
                 value={newAttrUnit}
                 onChange={(e) => setNewAttrUnit(e.target.value)}
                 className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
@@ -1164,7 +1172,7 @@ export function VisualConfigurationStudioPage() {
           {(newAttrType === 'select' || newAttrType === 'multi-select') && (
             <label className="flex flex-col gap-1">
               <span className="font-label text-[12px] font-medium">
-                Options (value:Label, comma-separated)
+                {t.studio.optionsHint}
               </span>
               <input
                 type="text"
@@ -1178,7 +1186,7 @@ export function VisualConfigurationStudioPage() {
           {newAttrType === 'range' && (
             <div className="grid grid-cols-3 gap-3">
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Min</span>
+                <span className="font-label text-[12px] font-medium">{t.studio.min}</span>
                 <input
                   type="number"
                   value={newAttrMin}
@@ -1187,7 +1195,7 @@ export function VisualConfigurationStudioPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Max</span>
+                <span className="font-label text-[12px] font-medium">{t.studio.max}</span>
                 <input
                   type="number"
                   value={newAttrMax}
@@ -1196,7 +1204,7 @@ export function VisualConfigurationStudioPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Step</span>
+                <span className="font-label text-[12px] font-medium">{t.studio.step}</span>
                 <input
                   type="number"
                   value={newAttrStep}
@@ -1213,14 +1221,14 @@ export function VisualConfigurationStudioPage() {
               onClick={() => setAttrModalOpen(false)}
               className="px-4 py-2 border border-outline rounded font-label text-[13px]"
             >
-              Cancel
+              {t.common.cancel}
             </button>
             <button
               type="button"
               onClick={handleAddAttribute}
               className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
             >
-              Add Attribute
+              {t.studio.addAttrSubmit}
             </button>
           </div>
         </div>
@@ -1230,8 +1238,8 @@ export function VisualConfigurationStudioPage() {
       <Modal
         open={Boolean(widgetModalSlot)}
         onClose={() => setWidgetModalSlot(null)}
-        title={`Add Widget to ${widgetModalSlot ?? ''}`}
-        subtitle="Configure custom-named Filter or Search widgets bound to your store attributes."
+        title={`${t.studio.addWidgetModalTitlePrefix} ${widgetModalSlot ?? ''}`}
+        subtitle={t.studio.addWidgetModalSubtitle}
       >
         <div className="flex flex-col gap-4">
           {widgetModalSlot ? (
@@ -1261,7 +1269,7 @@ export function VisualConfigurationStudioPage() {
               }`}
             >
               <Sliders className="w-3.5 h-3.5" />
-              <span>Filter Widget</span>
+              <span>{t.studio.filterWidget}</span>
             </button>
             <button
               type="button"
@@ -1271,26 +1279,30 @@ export function VisualConfigurationStudioPage() {
               }`}
             >
               <Search className="w-3.5 h-3.5" />
-              <span>Search Widget</span>
+              <span>{t.studio.searchWidget}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Custom Display Name</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.studio.customDisplayName}
+              </span>
               <input
                 type="text"
-                placeholder={widgetKind === 'filter' ? 'Technical Specs' : 'Quick Search'}
+                placeholder={widgetKind === 'filter' ? 'Texniki göstəricilər' : 'Sürətli axtarış'}
                 value={widgetDisplayName}
                 onChange={(e) => setWidgetDisplayName(e.target.value)}
                 className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Widget ID (Optional)</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.studio.widgetIdOptional}
+              </span>
               <input
                 type="text"
-                placeholder="auto-generated"
+                placeholder={t.studio.autoGenerated}
                 value={widgetId}
                 onChange={(e) => setWidgetId(e.target.value)}
                 className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
@@ -1299,13 +1311,15 @@ export function VisualConfigurationStudioPage() {
           </div>
 
           <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">Target Attribute</span>
+            <span className="font-label text-[12px] font-medium">
+              {t.studio.targetAttribute}
+            </span>
             <select
               value={widgetAttrKey}
               onChange={(e) => setWidgetAttrKey(e.target.value)}
               className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
             >
-              <option value="">-- Select attribute --</option>
+              <option value="">{t.studio.selectAttribute}</option>
               {widgetKind === 'filter' ? (
                 <>
                   <option value="built_in:price">built_in:price (range)</option>
@@ -1322,7 +1336,9 @@ export function VisualConfigurationStudioPage() {
 
           {widgetKind === 'filter' ? (
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Filter UI Type</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.studio.filterUiType}
+              </span>
               <select
                 value={widgetFilterType}
                 onChange={(e) => setWidgetFilterType(e.target.value as ConfigFilterType)}
@@ -1341,7 +1357,9 @@ export function VisualConfigurationStudioPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Placeholder</span>
+                <span className="font-label text-[12px] font-medium">
+                  {t.studio.placeholderLabel}
+                </span>
                 <input
                   type="text"
                   value={widgetPlaceholder}
@@ -1350,7 +1368,9 @@ export function VisualConfigurationStudioPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Match Strategy</span>
+                <span className="font-label text-[12px] font-medium">
+                  {t.studio.matchStrategy}
+                </span>
                 <select
                   value={widgetMatchStrategy}
                   onChange={(e) => setWidgetMatchStrategy(e.target.value as ConfigMatchStrategy)}
@@ -1369,14 +1389,14 @@ export function VisualConfigurationStudioPage() {
               onClick={() => setWidgetModalSlot(null)}
               className="px-4 py-2 border border-outline rounded font-label text-[13px]"
             >
-              Cancel
+              {t.common.cancel}
             </button>
             <button
               type="button"
               onClick={handleAddWidget}
               className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
             >
-              Place in Slot
+              {t.studio.placeInSlot}
             </button>
           </div>
         </div>

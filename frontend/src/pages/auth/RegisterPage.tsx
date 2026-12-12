@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,24 +8,30 @@ import { toast } from 'sonner';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { authApi } from '@/api/authApi';
 import { useAuthStore } from '@/stores/authStore';
+import { useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage } from '@/lib/format';
-
-const registerSchema = z.object({
-  fullName: z.string().min(2, 'Full name is required'),
-  email: z.string().email('Enter a valid email address'),
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters')
-    .regex(/[A-Z]/, 'Include at least one uppercase letter')
-    .regex(/[0-9]/, 'Include at least one digit'),
-});
-
-type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const setSession = useAuthStore((s) => s.setSession);
   const [showPassword, setShowPassword] = useState(false);
+
+  const registerSchema = useMemo(
+    () =>
+      z.object({
+        fullName: z.string().min(2, t.auth.errFullNameMin2),
+        email: z.string().email(t.auth.errValidEmail),
+        password: z
+          .string()
+          .min(8, t.auth.errPasswordMin8)
+          .regex(/[A-Z]/, t.auth.errPasswordUpper)
+          .regex(/[0-9]/, t.auth.errPasswordDigit),
+      }),
+    [t],
+  );
+
+  type RegisterFormValues = z.infer<typeof registerSchema>;
 
   const {
     register,
@@ -48,10 +54,10 @@ export function RegisterPage() {
         accessToken: response.accessToken,
         refreshToken: response.refreshToken,
       });
-      toast.success('Merchant account created');
+      toast.success(t.auth.accountCreated);
       navigate('/admin/stores');
     } catch (error) {
-      toast.error(extractProblemMessage(error, 'Registration failed'));
+      toast.error(extractProblemMessage(error, t.auth.errRegisterFailed));
     }
   }
 
@@ -60,24 +66,24 @@ export function RegisterPage() {
       <div className="w-full max-w-md glass-card border border-outline rounded-xl p-8 flex flex-col gap-6">
         <div className="flex flex-col gap-1">
           <span className="font-mono text-[11px] font-medium text-on-surface-variant uppercase tracking-wider">
-            Merchant Onboarding
+            {t.auth.onboardingTag}
           </span>
           <h1 className="font-headline text-[28px] font-bold leading-[34px] tracking-[-0.025em] text-on-surface">
-            Create Merchant Account
+            {t.auth.registerTitle}
           </h1>
           <p className="font-body text-[13px] text-on-surface-variant">
-            Launch multi-tenant storefronts with custom schemas and dynamic 6-slot discovery.
+            {t.auth.registerSubtitle}
           </p>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium text-on-surface">
-              Full Name
+              {t.auth.fullName}
             </span>
             <input
               type="text"
-              placeholder="Leyla Aliyeva"
+              placeholder="Leyla Əliyeva"
               {...register('fullName')}
               className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none transition-colors"
             />
@@ -90,7 +96,7 @@ export function RegisterPage() {
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium text-on-surface">
-              Work Email
+              {t.auth.workEmail}
             </span>
             <input
               type="email"
@@ -107,12 +113,12 @@ export function RegisterPage() {
 
           <div className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium text-on-surface">
-              Password
+              {t.auth.password}
             </span>
             <div className="relative flex items-center">
               <input
                 type={showPassword ? 'text' : 'password'}
-                placeholder="Min 8 chars, 1 uppercase, 1 digit"
+                placeholder={t.auth.passwordHint}
                 {...register('password')}
                 className="w-full pl-3 pr-10 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none transition-colors"
               />
@@ -141,20 +147,22 @@ export function RegisterPage() {
             disabled={isSubmitting}
             className="w-full mt-1 inline-flex items-center justify-center gap-2 px-4 py-3 bg-primary text-on-primary rounded font-label text-[13px] font-medium transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-50"
           >
-            <span>{isSubmitting ? 'Creating workspace...' : 'Create Studio Account'}</span>
+            <span>
+              {isSubmitting ? t.auth.creatingWorkspace : t.auth.registerButton}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
         <div className="pt-4 border-t border-outline flex items-center justify-between">
           <span className="font-body text-[13px] text-on-surface-variant">
-            Already registered?
+            {t.auth.alreadyRegistered}
           </span>
           <Link
             to="/login"
             className="font-label text-[13px] font-medium text-on-surface hover:underline"
           >
-            Sign in
+            {t.auth.signInLink}
           </Link>
         </div>
       </div>

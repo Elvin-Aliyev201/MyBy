@@ -6,7 +6,9 @@ import { toast } from 'sonner';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
+import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusPill } from '@/components/ui/Primitives';
 import {
   extractProblemMessage,
@@ -18,6 +20,7 @@ import {
 export function StorefrontProductDetailPage() {
   const { slug, productSlug } = useParams<{ slug: string; productSlug: string }>();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const openDrawer = useCartUiStore((s) => s.openDrawer);
 
   const [selectedImage, setSelectedImage] = useState(0);
@@ -40,10 +43,10 @@ export function StorefrontProductDetailPage() {
       ordersApi.addCartItem(slug!, { productId: productQuery.data!.id, quantity }),
     onSuccess: (updated) => {
       queryClient.setQueryData(['cart', slug], updated);
-      toast.success('Added to cart');
+      toast.success(t.storefront.addedToCart);
       openDrawer();
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Could not add item')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const product = productQuery.data;
@@ -57,17 +60,20 @@ export function StorefrontProductDetailPage() {
           className="inline-flex items-center gap-2 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Catalog</span>
+          <span>{t.storefront.backToCatalog}</span>
         </Link>
 
-        <button
-          type="button"
-          onClick={openDrawer}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container"
-        >
-          <ShoppingBag className="w-4 h-4" />
-          <span className="font-mono text-[12px] tabular-nums">({cartCount})</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+          <button
+            type="button"
+            onClick={openDrawer}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span className="font-mono text-[12px] tabular-nums">({cartCount})</span>
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto p-6">
@@ -75,11 +81,10 @@ export function StorefrontProductDetailPage() {
           <div className="h-96 bg-surface-container rounded-xl animate-pulse" />
         ) : !product ? (
           <div className="p-8 border border-outline rounded-xl text-center">
-            <p className="font-headline text-[18px]">Product not found</p>
+            <p className="font-headline text-[18px]">{t.storefront.productNotFound}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Gallery */}
             <div className="lg:col-span-7 flex flex-col gap-3">
               <div className="aspect-square bg-surface-container border border-outline rounded-xl p-8 flex items-center justify-center overflow-hidden">
                 {product.imageUrls[selectedImage] ? (
@@ -115,7 +120,6 @@ export function StorefrontProductDetailPage() {
               ) : null}
             </div>
 
-            {/* Info + Dynamic Specs */}
             <div className="lg:col-span-5 flex flex-col gap-6">
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
@@ -126,8 +130,8 @@ export function StorefrontProductDetailPage() {
                     tone={product.stockQuantity > 0 ? 'active' : 'error'}
                     label={
                       product.stockQuantity > 0
-                        ? `In Stock (${product.stockQuantity})`
-                        : 'Out of Stock'
+                        ? `${t.statuses.inStock} (${product.stockQuantity})`
+                        : t.statuses.outOfStock
                     }
                   />
                 </div>
@@ -173,14 +177,14 @@ export function StorefrontProductDetailPage() {
                   onClick={() => addMutation.mutate()}
                   className="flex-1 py-2.5 px-6 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
                 >
-                  {addMutation.isPending ? 'Adding...' : 'Add to Cart'}
+                  {addMutation.isPending ? t.storefront.adding : t.storefront.addToCart}
                 </button>
               </div>
 
               {product.attributes.length > 0 ? (
                 <section className="flex flex-col gap-3 pt-4 border-t border-outline">
                   <h2 className="font-headline text-[15px] font-semibold text-on-surface">
-                    Specifications
+                    {t.storefront.specifications}
                   </h2>
                   <div className="border border-outline rounded-lg divide-y divide-outline">
                     {product.attributes.map((attr) => (

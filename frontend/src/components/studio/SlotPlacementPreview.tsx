@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n/useTranslation';
 import type { ConfigPlacementSlot } from '@/types/api';
 
 interface SlotPlacementPreviewProps {
@@ -8,48 +9,6 @@ interface SlotPlacementPreviewProps {
   compact?: boolean;
 }
 
-const SLOT_DESCRIPTIONS: Record<
-  ConfigPlacementSlot,
-  { title: string; caption: string; defaultOrientation: string }
-> = {
-  header: {
-    title: 'Header (Sticky Top Bar)',
-    caption:
-      'Sticky navigation bar at the very top — renders search bar & compact dropdowns beside store brand and cart.',
-    defaultOrientation: 'horizontal',
-  },
-  top_bar: {
-    title: 'Top Bar (Filter Strip)',
-    caption:
-      'Full-width horizontal strip beneath the header — ideal for quick pill selectors, swatches, and toggles.',
-    defaultOrientation: 'horizontal',
-  },
-  left_sidebar: {
-    title: 'Left Sidebar (Facet Rail)',
-    caption:
-      'Persistent vertical rail to the left of products — best for multi-facet checkboxes, range sliders, and swatches.',
-    defaultOrientation: 'vertical',
-  },
-  right_sidebar: {
-    title: 'Right Sidebar (Secondary Rail)',
-    caption:
-      'Vertical rail to the right of the product grid — ideal for secondary specs, toggles, or promo filters.',
-    defaultOrientation: 'vertical',
-  },
-  category_header: {
-    title: 'Category Header (Inline Banner)',
-    caption:
-      'Prominent banner block at the top of the main catalog column — highlights featured category filters or search.',
-    defaultOrientation: 'horizontal',
-  },
-  above_product_grid: {
-    title: 'Above Product Grid (Toolbar)',
-    caption:
-      'Compact inline bar directly over the 4-column product cards — pairs neatly with count tags and sorting.',
-    defaultOrientation: 'horizontal',
-  },
-};
-
 export function SlotPlacementPreview({
   slotKey,
   slotDisplayName,
@@ -57,8 +16,18 @@ export function SlotPlacementPreview({
   maxWidgets,
   compact = false,
 }: SlotPlacementPreviewProps) {
-  const meta = SLOT_DESCRIPTIONS[slotKey];
+  const { t } = useTranslation();
+  const meta = t.slots[slotKey];
   const isActive = (target: ConfigPlacementSlot) => slotKey === target;
+
+  const orientationLabel =
+    layoutOrientation === 'vertical'
+      ? meta.orientationVertical
+      : layoutOrientation === 'horizontal'
+        ? meta.orientationHorizontal
+        : slotKey === 'left_sidebar' || slotKey === 'right_sidebar'
+          ? meta.orientationVertical
+          : meta.orientationHorizontal;
 
   const zoneClass = (target: ConfigPlacementSlot) =>
     isActive(target)
@@ -71,18 +40,16 @@ export function SlotPlacementPreview({
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-1.5 h-1.5 rounded-full bg-status-active dot-breathe shrink-0" />
           <span className="font-mono text-[11px] font-medium text-on-surface truncate uppercase">
-            {slotDisplayName ?? meta.title}
+            {slotDisplayName ? `${meta.title}` : meta.title}
           </span>
         </div>
         <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container border border-outline text-on-surface-variant shrink-0">
-          {layoutOrientation ?? meta.defaultOrientation}
+          {orientationLabel}
           {maxWidgets ? ` · max ${maxWidgets}` : ''}
         </span>
       </div>
 
-      {/* Storefront Browser Frame Wireframe */}
       <div className="bg-surface border border-outline-strong rounded-lg overflow-hidden">
-        {/* Mini Browser Chrome */}
         <div className="px-2.5 py-1.5 bg-surface-container border-b border-outline flex items-center justify-between">
           <div className="flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-outline-strong" />
@@ -96,7 +63,6 @@ export function SlotPlacementPreview({
         </div>
 
         <div className={`${compact ? 'p-2' : 'p-2.5'} flex flex-col gap-1.5`}>
-          {/* SLOT 1: HEADER */}
           <div
             className={`px-2 py-1.5 rounded border flex items-center justify-between gap-2 ${zoneClass(
               'header',
@@ -115,7 +81,7 @@ export function SlotPlacementPreview({
                   isActive('header') ? 'text-on-primary' : 'text-on-surface-variant'
                 }`}
               >
-                Search...
+                {t.studio.modules.search}...
               </span>
             </div>
             <div className="flex items-center gap-1">
@@ -128,7 +94,6 @@ export function SlotPlacementPreview({
             </div>
           </div>
 
-          {/* SLOT 2: TOP_BAR */}
           <div
             className={`px-2 py-1 rounded border flex items-center gap-1 ${zoneClass(
               'top_bar',
@@ -151,9 +116,7 @@ export function SlotPlacementPreview({
             ))}
           </div>
 
-          {/* MAIN BODY: LEFT_SIDEBAR + CENTER + RIGHT_SIDEBAR */}
           <div className="grid grid-cols-12 gap-1.5">
-            {/* SLOT 3: LEFT_SIDEBAR */}
             <div
               className={`col-span-3 rounded border p-1.5 flex flex-col gap-1.5 ${zoneClass(
                 'left_sidebar',
@@ -188,9 +151,7 @@ export function SlotPlacementPreview({
               <div className="h-2 w-full rounded-xs bg-surface border border-outline" />
             </div>
 
-            {/* CENTER CATALOG COLUMN */}
             <div className="col-span-6 flex flex-col gap-1.5">
-              {/* SLOT 5: CATEGORY_HEADER */}
               <div
                 className={`rounded border px-2 py-1.5 flex items-center justify-between gap-1 ${zoneClass(
                   'category_header',
@@ -215,7 +176,6 @@ export function SlotPlacementPreview({
                 </span>
               </div>
 
-              {/* SLOT 6: ABOVE_PRODUCT_GRID */}
               <div
                 className={`rounded border px-2 py-1 flex items-center justify-between gap-1 ${zoneClass(
                   'above_product_grid',
@@ -240,7 +200,6 @@ export function SlotPlacementPreview({
                 <span className="w-7 h-2 rounded-xs bg-surface border border-outline" />
               </div>
 
-              {/* MUTED PRODUCT CARDS GRID */}
               <div className="grid grid-cols-3 gap-1">
                 {[0, 1, 2].map((idx) => (
                   <div
@@ -255,7 +214,6 @@ export function SlotPlacementPreview({
               </div>
             </div>
 
-            {/* SLOT 4: RIGHT_SIDEBAR */}
             <div
               className={`col-span-3 rounded border p-1.5 flex flex-col gap-1.5 ${zoneClass(
                 'right_sidebar',

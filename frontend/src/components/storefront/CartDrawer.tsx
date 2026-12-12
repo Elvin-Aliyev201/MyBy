@@ -4,6 +4,7 @@ import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
+import { useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
 
 interface CartDrawerProps {
@@ -14,6 +15,7 @@ interface CartDrawerProps {
 export function CartDrawer({ slug, storeName }: CartDrawerProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const { isOpen, closeDrawer } = useCartUiStore();
 
   const cartQuery = useQuery({
@@ -28,16 +30,16 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
     onSuccess: (updated) => {
       queryClient.setQueryData(['cart', slug], updated);
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Could not update cart')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const removeMutation = useMutation({
     mutationFn: (productId: string) => ordersApi.removeCartItem(slug, productId),
     onSuccess: (updated) => {
       queryClient.setQueryData(['cart', slug], updated);
-      toast.success('Item removed from cart');
+      toast.success(t.cart.removedToast);
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Could not remove item')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   if (!isOpen) return null;
@@ -58,16 +60,16 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
         <div className="p-6 border-b border-outline flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <h2 className="font-headline text-[18px] font-semibold text-on-surface">
-              Cart
+              {t.cart.title}
             </h2>
             <span className="font-mono text-[11px] px-2.5 py-0.5 bg-surface-container border border-outline rounded-full tabular-nums">
-              {totalCount} {totalCount === 1 ? 'Item' : 'Items'}
+              {totalCount} {totalCount === 1 ? t.cart.itemSingular : t.cart.itemPlural}
             </span>
           </div>
           <button
             type="button"
             onClick={closeDrawer}
-            aria-label="Close Cart Drawer"
+            aria-label={t.common.close}
             className="w-8 h-8 rounded border border-outline bg-surface flex items-center justify-center hover:bg-surface-container transition-colors"
           >
             <X className="w-4 h-4" />
@@ -79,10 +81,11 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-16">
               <ShoppingBag className="w-8 h-8 text-on-surface-variant" />
               <p className="font-title text-[15px] font-semibold text-on-surface">
-                Your cart is empty
+                {t.cart.emptyTitle}
               </p>
               <p className="font-body text-[13px] text-on-surface-variant max-w-xs">
-                Browse {storeName ?? 'the storefront'} and add items to begin checkout.
+                {storeName ? `${storeName} — ` : ''}
+                {t.cart.emptyDrawerDesc}
               </p>
             </div>
           ) : (
@@ -158,14 +161,16 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
 
         <div className="p-6 border-t border-outline bg-surface flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <span className="font-body text-[13px] text-on-surface-variant">Subtotal</span>
+            <span className="font-body text-[13px] text-on-surface-variant">
+              {t.cart.subtotal}
+            </span>
             <span className="font-mono text-[13px] text-on-surface tabular-nums">
               {formatCurrency(cart?.totalAmount ?? 0, currency)}
             </span>
           </div>
           <div className="flex items-center justify-between pt-2 border-t border-outline">
             <span className="font-title text-[15px] font-semibold text-on-surface">
-              Total
+              {t.cart.total}
             </span>
             <span className="font-mono text-[18px] font-semibold text-on-surface tabular-nums">
               {formatCurrency(cart?.totalAmount ?? 0, currency)}
@@ -180,14 +185,14 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
             }}
             className="w-full py-3 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40 transition-opacity"
           >
-            Proceed to Checkout
+            {t.cart.proceedToCheckout}
           </button>
           <Link
             to={`/s/${slug}/cart`}
             onClick={closeDrawer}
             className="text-center font-label text-[12px] text-on-surface-variant hover:text-on-surface"
           >
-            Open Full Cart View
+            {t.cart.openFullCart}
           </Link>
         </div>
       </aside>

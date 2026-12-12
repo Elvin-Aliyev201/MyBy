@@ -1,4 +1,6 @@
 import { AxiosError } from 'axios';
+import { getDictionary } from '@/i18n/useTranslation';
+import { useLocaleStore } from '@/i18n/localeStore';
 import {
   CatalogAttributeDataType,
   ConfigVersionStatus,
@@ -26,7 +28,8 @@ export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('en-GB', {
+  const locale = useLocaleStore.getState().locale;
+  return new Intl.DateTimeFormat(locale === 'az' ? 'az-Latn-AZ' : 'en-GB', {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
@@ -122,7 +125,8 @@ export function formatAttributeValue(attr: {
     return `${attr.valueNumber}${unitSuffix}`;
   }
   if (attr.valueBoolean !== null && attr.valueBoolean !== undefined) {
-    return attr.valueBoolean ? 'Yes' : 'No';
+    const dict = getDictionary();
+    return attr.valueBoolean ? dict.common.yes : dict.common.no;
   }
   if (attr.valueText !== null && attr.valueText !== undefined && attr.valueText !== '') {
     return `${attr.valueText}${unitSuffix}`;
@@ -131,56 +135,59 @@ export function formatAttributeValue(attr: {
 }
 
 export function tenantStatusLabel(status: TenantStatusValue): string {
-  return status === TenantStatus.Active ? 'Active' : 'Suspended';
+  const s = getDictionary().statuses;
+  return status === TenantStatus.Active ? s.active : s.suspended;
 }
 
 export function configStatusLabel(status: ConfigVersionStatusValue): string {
+  const s = getDictionary().statuses;
   switch (status) {
     case ConfigVersionStatus.Draft:
-      return 'Draft';
+      return s.draft;
     case ConfigVersionStatus.Validated:
-      return 'Validated';
+      return s.validated;
     case ConfigVersionStatus.Published:
-      return 'Published';
+      return s.published;
     case ConfigVersionStatus.Archived:
-      return 'Archived';
+      return s.archived;
     default:
-      return 'Unknown';
+      return s.unknown;
   }
 }
 
 export function productStatusLabel(status: ProductStatusValue): string {
+  const s = getDictionary().statuses;
   switch (status) {
     case ProductStatus.Draft:
-      return 'Draft';
+      return s.draft;
     case ProductStatus.Active:
-      return 'Active';
+      return s.active;
     case ProductStatus.Archived:
-      return 'Archived';
+      return s.archived;
     default:
-      return 'Unknown';
+      return s.unknown;
   }
 }
 
 export function orderStatusLabel(status: OrderStatusValue): string {
+  const s = getDictionary().statuses;
   switch (status) {
     case OrderStatus.Pending:
-      return 'Pending';
+      return s.pending;
     case OrderStatus.Confirmed:
-      return 'Confirmed';
+      return s.confirmed;
     case OrderStatus.Completed:
-      return 'Completed';
+      return s.completed;
     case OrderStatus.Cancelled:
-      return 'Cancelled';
+      return s.cancelled;
     default:
-      return 'Unknown';
+      return s.unknown;
   }
 }
 
 export function paymentMethodLabel(method: PaymentMethodValue): string {
-  return method === PaymentMethod.CashOnDelivery
-    ? 'Cash on Delivery'
-    : 'Manual Bank Transfer';
+  const s = getDictionary().statuses;
+  return method === PaymentMethod.CashOnDelivery ? s.cashOnDelivery : s.manualTransfer;
 }
 
 export function catalogDataTypeLabel(dataType: number): string {

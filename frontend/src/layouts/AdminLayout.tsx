@@ -18,6 +18,8 @@ import { tenantsApi } from '@/api/tenantsApi';
 import { authApi } from '@/api/authApi';
 import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
+import { useTranslation } from '@/i18n/useTranslation';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusPill } from '@/components/ui/Primitives';
 import { configStatusLabel } from '@/lib/format';
 import { ConfigVersionStatus } from '@/types/api';
@@ -25,6 +27,7 @@ import { ConfigVersionStatus } from '@/types/api';
 export function AdminLayout() {
   const { tenantId: routeTenantId } = useParams<{ tenantId: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { user, activeTenantId, refreshToken, setActiveTenantId, clearSession } =
     useAuthStore();
 
@@ -35,7 +38,7 @@ export function AdminLayout() {
 
   const tenants = tenantsQuery.data ?? [];
   const resolvedTenantId = routeTenantId ?? activeTenantId ?? tenants[0]?.id ?? null;
-  const activeTenant = tenants.find((t) => t.id === resolvedTenantId) ?? null;
+  const activeTenant = tenants.find((item) => item.id === resolvedTenantId) ?? null;
 
   useEffect(() => {
     if (routeTenantId && routeTenantId !== activeTenantId) {
@@ -60,7 +63,7 @@ export function AdminLayout() {
     } catch {
     } finally {
       clearSession();
-      toast.success('Signed out cleanly');
+      toast.success(t.auth.signedOut);
       navigate('/login');
     }
   }
@@ -88,10 +91,10 @@ export function AdminLayout() {
         <div className="flex items-center gap-3 min-w-0">
           <Link to="/admin/stores" className="flex items-center gap-2 shrink-0">
             <div className="w-7 h-7 rounded bg-primary text-on-primary flex items-center justify-center font-mono text-[11px] font-medium">
-              HPS
+              {t.common.brandShort}
             </div>
             <span className="font-headline text-[15px] font-semibold text-on-surface tracking-tight hidden sm:inline">
-              HPS Admin Studio
+              {t.admin.studioBrand}
             </span>
           </Link>
 
@@ -100,12 +103,12 @@ export function AdminLayout() {
               <select
                 value={activeTenant?.id ?? ''}
                 onChange={(e) => handleStoreSwitch(e.target.value)}
-                aria-label="Select store"
+                aria-label={t.admin.storePrefix}
                 className="appearance-none pl-3 pr-8 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface focus:border-primary focus:outline-none cursor-pointer"
               >
                 {tenants.map((tenant) => (
                   <option key={tenant.id} value={tenant.id}>
-                    Store: {tenant.name}
+                    {t.admin.storePrefix}: {tenant.name}
                   </option>
                 ))}
               </select>
@@ -115,7 +118,7 @@ export function AdminLayout() {
 
           <StatusPill
             tone={activeTenant ? 'active' : 'neutral'}
-            label={activeTenant ? 'Production' : 'Multi-Tenant Control'}
+            label={activeTenant ? t.admin.production : t.admin.multiTenantControl}
             breathe={Boolean(activeTenant)}
             mono
             className="hidden md:inline-flex"
@@ -124,10 +127,7 @@ export function AdminLayout() {
 
         <div className="flex items-center gap-2.5 shrink-0">
           {activeConfigQuery.data ? (
-            <span
-              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface border border-outline rounded font-mono text-[11px] text-on-surface tabular-nums"
-              title="Active published config version"
-            >
+            <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface border border-outline rounded font-mono text-[11px] text-on-surface tabular-nums">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   activeConfigQuery.data.status === ConfigVersionStatus.Published
@@ -146,23 +146,27 @@ export function AdminLayout() {
               target="_blank"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
             >
-              <span className="hidden sm:inline">View Live Storefront</span>
+              <span className="hidden sm:inline">{t.admin.viewLiveStorefront}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           ) : null}
+
+          <LanguageSwitcher />
 
           <Link
             to="/admin/security"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-on-surface-variant" />
-            <span className="hidden md:inline">{user?.fullName ?? 'Account'}</span>
+            <span className="hidden md:inline">
+              {user?.fullName ?? t.admin.accountFallback}
+            </span>
           </Link>
 
           <button
             type="button"
             onClick={handleLogout}
-            title="Sign out"
+            title={t.admin.signOutTitle}
             className="inline-flex items-center justify-center w-8 h-8 bg-surface border border-outline rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -174,11 +178,11 @@ export function AdminLayout() {
         <aside className="w-56 shrink-0 bg-surface border-r border-outline p-4 hidden md:flex flex-col justify-between">
           <nav className="flex flex-col gap-1">
             <span className="font-mono text-[11px] text-on-surface-variant uppercase px-2.5 mb-1.5">
-              Workspace
+              {t.admin.workspaceGroup}
             </span>
             <NavLink to="/admin/stores" end className={navItemClass}>
               <Store className="w-4 h-4" />
-              <span>Dashboard</span>
+              <span>{t.admin.navDashboard}</span>
             </NavLink>
 
             {activeTenant ? (
@@ -188,54 +192,55 @@ export function AdminLayout() {
                   className={navItemClass}
                 >
                   <SlidersHorizontal className="w-4 h-4" />
-                  <span>Visual Studio</span>
+                  <span>{t.admin.navStudio}</span>
                 </NavLink>
                 <NavLink
                   to={`/admin/stores/${activeTenant.id}/categories`}
                   className={navItemClass}
                 >
                   <FolderTree className="w-4 h-4" />
-                  <span>Categories</span>
+                  <span>{t.admin.navCategories}</span>
                 </NavLink>
                 <NavLink
                   to={`/admin/stores/${activeTenant.id}/products`}
                   className={navItemClass}
                 >
                   <Package className="w-4 h-4" />
-                  <span>Products</span>
+                  <span>{t.admin.navProducts}</span>
                 </NavLink>
                 <NavLink
                   to={`/admin/stores/${activeTenant.id}/orders`}
                   className={navItemClass}
                 >
                   <ReceiptText className="w-4 h-4" />
-                  <span>Orders</span>
+                  <span>{t.admin.navOrders}</span>
                 </NavLink>
                 <NavLink
                   to={`/admin/stores/${activeTenant.id}/settings`}
                   className={navItemClass}
                 >
                   <Settings className="w-4 h-4" />
-                  <span>Settings</span>
+                  <span>{t.admin.navSettings}</span>
                 </NavLink>
               </>
             ) : null}
 
             <span className="font-mono text-[11px] text-on-surface-variant uppercase px-2.5 mt-4 mb-1.5">
-              Identity
+              {t.admin.identityGroup}
             </span>
             <NavLink to="/admin/security" className={navItemClass}>
               <ShieldCheck className="w-4 h-4" />
-              <span>Account Security</span>
+              <span>{t.admin.navSecurity}</span>
             </NavLink>
           </nav>
 
           <div className="p-3 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-1">
             <span className="font-mono text-[11px] text-on-surface-variant">
-              6-SLOT ENGINE
+              {t.admin.engineLabel}
             </span>
             <span className="font-mono text-[12px] text-on-surface tabular-nums">
-              {tenants.length} {tenants.length === 1 ? 'Store' : 'Stores'} Connected
+              {tenants.length}{' '}
+              {tenants.length === 1 ? t.admin.storeSingular : t.admin.storePlural}
             </span>
           </div>
         </aside>
