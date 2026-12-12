@@ -1,0 +1,46 @@
+using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
+using HPS.BuildingBlocks.Infrastructure.Persistence;
+using HPS.Modules.Catalog.Application.Abstractions;
+using HPS.Modules.Catalog.Infrastructure.Constants;
+using HPS.Modules.Catalog.Infrastructure.Persistence;
+using HPS.Modules.Catalog.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace HPS.Modules.Catalog.Infrastructure.DependencyInjection;
+
+public static class CatalogInfrastructureExtensions
+{
+    private const string DefaultConnectionName = "DefaultConnection";
+
+    public static IServiceCollection AddCatalogInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddBuildingBlocksInfrastructure();
+
+        var connectionString = configuration.GetConnectionString(DefaultConnectionName)
+            ?? throw new InvalidOperationException($"Connection string '{DefaultConnectionName}' is not configured.");
+
+        services.AddDbContext<CatalogDbContext>((sp, options) =>
+        {
+            var auditableInterceptor = sp.GetRequiredService<AuditableEntityInterceptor>();
+            options.UseSqlServer(
+                    connectionString,
+                    sql => sql.MigrationsHistoryTable(
+                        CatalogSchemas.MigrationsHistoryTable,
+                        CatalogSchemas.Schema))
+                .AddInterceptors(auditableInterceptor);
+        });
+
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IProductAttributeDefinitionRepository, ProductAttributeDefinitionRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<ICatalogUnitOfWork, CatalogUnitOfWork>();
+
+        return services;
+    }
+}
