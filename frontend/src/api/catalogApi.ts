@@ -23,11 +23,11 @@ export const catalogApi = {
   async createCategory(
     tenantId: string,
     payload: {
-      parentCategoryId: string | null;
-      name: string;
+      parentId: string | null;
       slug: string;
-      description: string | null;
+      displayName: string;
       sortOrder: number;
+      isActive?: boolean;
     },
   ): Promise<CategoryResponse> {
     const { data } = await apiClient.post<CategoryResponse>(
@@ -41,10 +41,9 @@ export const catalogApi = {
     tenantId: string,
     categoryId: string,
     payload: {
-      parentCategoryId: string | null;
-      name: string;
+      parentId: string | null;
       slug: string;
-      description: string | null;
+      displayName: string;
       sortOrder: number;
       isActive: boolean;
     },
@@ -54,10 +53,6 @@ export const catalogApi = {
       payload,
     );
     return data;
-  },
-
-  async deleteCategory(tenantId: string, categoryId: string): Promise<void> {
-    await apiClient.delete(`/api/v1/tenants/${tenantId}/categories/${categoryId}`);
   },
 
   async getAttributes(tenantId: string): Promise<AttributeDefinitionResponse[]> {
@@ -117,6 +112,7 @@ export const catalogApi = {
       stockQuantity: number;
       imageUrls: string[];
       attributes: ProductAttributeInput[];
+      status?: ProductStatusValue;
     },
   ): Promise<ProductResponse> {
     const { data } = await apiClient.post<ProductResponse>(
@@ -159,10 +155,6 @@ export const catalogApi = {
       { status },
     );
     return data;
-  },
-
-  async deleteProduct(tenantId: string, productId: string): Promise<void> {
-    await apiClient.delete(`/api/v1/tenants/${tenantId}/products/${productId}`);
   },
 
   async uploadMedia(tenantId: string, file: File): Promise<UploadedMediaResponse> {

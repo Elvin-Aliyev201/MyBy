@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CloudUpload, Package, Plus, Trash2 } from 'lucide-react';
+import { CloudUpload, Package, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
 import { EmptyState, StatusPill } from '@/components/ui/Primitives';
@@ -22,6 +22,8 @@ import {
   type ProductStatusValue,
 } from '@/types/api';
 
+type AttributeFormValue = string | number | boolean | string[] | null;
+
 interface ProductDraftState {
   id: string | null;
   categoryId: string;
@@ -32,20 +34,23 @@ interface ProductDraftState {
   price: number;
   currency: string;
   stockQuantity: number;
+  status: ProductStatusValue;
   imageUrls: string[];
-  attrValues: Record<string, ProductAttributeInput>;
+  attrValues: Record<string, AttributeFormValue>;
 }
 
 function toDraftFromProduct(product: ProductResponse): ProductDraftState {
-  const attrValues: Record<string, ProductAttributeInput> = {};
+  const attrValues: Record<string, AttributeFormValue> = {};
   for (const attr of product.attributes) {
-    attrValues[attr.attributeKey] = {
-      attributeKey: attr.attributeKey,
-      stringValue: attr.stringValue,
-      numberValue: attr.numberValue,
-      boolValue: attr.boolValue,
-      jsonValues: attr.jsonValues,
-    };
+    if (attr.valueArray && attr.valueArray.length > 0) {
+      attrValues[attr.key] = attr.valueArray;
+    } else if (attr.valueNumber !== null && attr.valueNumber !== undefined) {
+      attrValues[attr.key] = attr.valueNumber;
+    } else if (attr.valueBoolean !== null && attr.valueBoolean !== undefined) {
+      attrValues[attr.key] = attr.valueBoolean;
+    } else if (attr.valueText !== null && attr.valueText !== undefined) {
+      attrValues[attr.key] = attr.valueText;
+    }
   }
   return {
     id: product.id,
@@ -57,6 +62,7 @@ function toDraftFromProduct(product: ProductResponse): ProductDraftState {
     price: product.price,
     currency: product.currency,
     stockQuantity: product.stockQuantity,
+    status: product.status,
     imageUrls: product.imageUrls,
     attrValues,
   };
@@ -90,14 +96,18 @@ export function ProductsAttributesManagerPage() {
 
   const saveMutation = useMutation({
     mutationFn: (payload: ProductDraftState) => {
-      const attributes = Object.values(payload.attrValues).filter(
-        (v) =>
-          (v.stringValue !== undefined && v.stringValue !== null && v.stringValue !== '') ||
-          (v.numberValue !== undefined && v.numberValue !== null) ||
-          (v.boolValue !== undefined && v.boolValue !== null) ||
-          (v.jsonValues !== undefined && v.jsonValues !== null && v.jsonValues.length > 0),
-      );
-      const body = {
+      const attributes: ProductAttributeInput[] = Object.entries(payload.attrValues)
+        .filter(([, value]) => {
+          if (value === null || value === undefined || value === '') return false;
+          if (Array.isArray(value) && value.length === 0) return false;
+          return true;
+        })
+        .map(([key, value]) => ({
+          key,
+          value: value as string | number | boolean | string[],
+        }));
+
+      const commonBody = {
         categoryId: payload.categoryId,
         sku: payload.sku.trim(),
         title: payload.title.trim(),
@@ -110,9 +120,12 @@ export function ProductsAttributesManagerPage() {
         attributes,
       };
       if (payload.id) {
-        return catalogApi.updateProduct(tenantId!, payload.id, body);
+        return catalogApi.updateProduct(tenantId!, payload.id, commonBody);
       }
-      return catalogApi.createProduct(tenantId!, body);
+      return catalogApi.createProduct(tenantId!, {
+        ...commonBody,
+        status: payload.status,
+      });
     },
     onSuccess: (saved) => {
       toast.success(`Saved "${saved.title}"`);
@@ -127,19 +140,12 @@ export function ProductsAttributesManagerPage() {
       catalogApi.changeProductStatus(tenantId!, productId, status),
     onSuccess: (updated) => {
       toast.success(`Product marked ${productStatusLabel(updated.status)}`);
+      if (draft?.id === updated.id) {
+        setDraft({ ...draft, status: updated.status });
+      }
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err, 'Status update failed')),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (productId: string) => catalogApi.deleteProduct(tenantId!, productId),
-    onSuccess: () => {
-      toast.success('Product deleted');
-      setDraft(null);
-      queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
-    },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Delete failed')),
   });
 
   function startNewProduct() {
@@ -154,6 +160,7 @@ export function ProductsAttributesManagerPage() {
       price: 0,
       currency: 'AZN',
       stockQuantity: 10,
+      status: ProductStatus.Active,
       imageUrls: [],
       attrValues: {},
     });
@@ -180,14 +187,13 @@ export function ProductsAttributesManagerPage() {
     }
   }
 
-  function updateAttr(key: string, patch: Partial<ProductAttributeInput>) {
+  function updateAttr(key: string, value: AttributeFormValue) {
     if (!draft) return;
-    const prev = draft.attrValues[key] ?? { attributeKey: key };
     setDraft({
       ...draft,
       attrValues: {
         ...draft.attrValues,
-        [key]: { ...prev, ...patch, attributeKey: key },
+        [key]: value,
       },
     });
   }
@@ -198,8 +204,8 @@ export function ProductsAttributesManagerPage() {
     if (attr.dataType === CatalogAttributeDataType.Select) {
       return (
         <select
-          value={current?.stringValue ?? ''}
-          onChange={(e) => updateAttr(attr.key, { stringValue: e.target.value })}
+          value={typeof current === 'string' ? current : ''}
+          onChange={(e) => updateAttr(attr.key, e.target.value || null)}
           className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
         >
           <option value="">-- Select --</option>
@@ -213,7 +219,7 @@ export function ProductsAttributesManagerPage() {
     }
 
     if (attr.dataType === CatalogAttributeDataType.MultiSelect) {
-      const selected = current?.jsonValues ?? [];
+      const selected = Array.isArray(current) ? current : [];
       return (
         <div className="flex flex-wrap gap-1.5">
           {(attr.options ?? []).map((opt) => {
@@ -226,7 +232,7 @@ export function ProductsAttributesManagerPage() {
                   const next = active
                     ? selected.filter((v) => v !== opt.value)
                     : [...selected, opt.value];
-                  updateAttr(attr.key, { jsonValues: next });
+                  updateAttr(attr.key, next);
                 }}
                 className={`px-2.5 py-1 rounded-full font-label text-[12px] border transition-colors ${
                   active
@@ -246,7 +252,7 @@ export function ProductsAttributesManagerPage() {
       const min = attr.rangeBounds?.min ?? 0;
       const max = attr.rangeBounds?.max ?? 1000;
       const step = attr.rangeBounds?.step ?? 1;
-      const val = current?.numberValue ?? min;
+      const numVal = typeof current === 'number' ? current : min;
       return (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
@@ -255,11 +261,12 @@ export function ProductsAttributesManagerPage() {
               min={min}
               max={max}
               step={step}
-              value={current?.numberValue ?? ''}
+              value={typeof current === 'number' ? current : ''}
               onChange={(e) =>
-                updateAttr(attr.key, {
-                  numberValue: e.target.value === '' ? null : Number(e.target.value),
-                })
+                updateAttr(
+                  attr.key,
+                  e.target.value === '' ? null : Number(e.target.value),
+                )
               }
               className="flex-1 px-3 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[13px]"
             />
@@ -274,8 +281,8 @@ export function ProductsAttributesManagerPage() {
             min={min}
             max={max}
             step={step}
-            value={val}
-            onChange={(e) => updateAttr(attr.key, { numberValue: Number(e.target.value) })}
+            value={numVal}
+            onChange={(e) => updateAttr(attr.key, Number(e.target.value))}
             className="w-full accent-primary"
           />
         </div>
@@ -283,13 +290,13 @@ export function ProductsAttributesManagerPage() {
     }
 
     if (attr.dataType === CatalogAttributeDataType.Boolean) {
-      const checked = Boolean(current?.boolValue);
+      const checked = current === true;
       return (
         <button
           type="button"
           role="switch"
           aria-checked={checked}
-          onClick={() => updateAttr(attr.key, { boolValue: !checked })}
+          onClick={() => updateAttr(attr.key, !checked)}
           className={`w-10 h-5 rounded-full p-0.5 flex items-center transition-colors ${
             checked ? 'bg-primary justify-end' : 'bg-outline-strong justify-start'
           }`}
@@ -302,8 +309,8 @@ export function ProductsAttributesManagerPage() {
     return (
       <input
         type="text"
-        value={current?.stringValue ?? ''}
-        onChange={(e) => updateAttr(attr.key, { stringValue: e.target.value })}
+        value={typeof current === 'string' ? current : ''}
+        onChange={(e) => updateAttr(attr.key, e.target.value || null)}
         className="w-full px-3 py-1.5 bg-surface border border-outline rounded-sm font-body text-[13px]"
       />
     );
@@ -515,7 +522,7 @@ export function ProductsAttributesManagerPage() {
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between pb-3 border-b border-outline">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-outline">
               <div>
                 <span className="font-mono text-[11px] text-on-surface-variant uppercase">
                   {draft.id ? 'EDIT PRODUCT' : 'NEW PRODUCT'}
@@ -524,16 +531,24 @@ export function ProductsAttributesManagerPage() {
                   {draft.title || 'Untitled Product'}
                 </h2>
               </div>
-              {draft.id ? (
-                <button
-                  type="button"
-                  onClick={() => deleteMutation.mutate(draft.id!)}
-                  className="p-2 rounded border border-outline hover:bg-rose-surface text-on-surface-variant hover:text-status-error"
-                  title="Delete product"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              ) : null}
+
+              <select
+                value={draft.status}
+                onChange={(e) => {
+                  const nextStatus = Number(e.target.value) as ProductStatusValue;
+                  if (draft.id) {
+                    statusMutation.mutate({ productId: draft.id, status: nextStatus });
+                  } else {
+                    setDraft({ ...draft, status: nextStatus });
+                  }
+                }}
+                aria-label="Product status"
+                className="px-2.5 py-1.5 border border-outline rounded font-mono text-[12px] bg-surface"
+              >
+                <option value={ProductStatus.Draft}>Draft</option>
+                <option value={ProductStatus.Active}>Active</option>
+                <option value={ProductStatus.Archived}>Archived</option>
+              </select>
             </div>
 
             <div className="flex flex-col gap-3">
@@ -584,7 +599,7 @@ export function ProductsAttributesManagerPage() {
                   <option value="">-- Select category --</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {c.displayName}
                     </option>
                   ))}
                 </select>

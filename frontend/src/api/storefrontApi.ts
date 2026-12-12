@@ -2,9 +2,9 @@ import { apiClient } from '@/lib/api';
 import type {
   CategoryResponse,
   DiscoveryLayoutResponse,
-  DiscoveryProductResponse,
   DiscoverySearchRequest,
   DiscoverySearchResponse,
+  ProductResponse,
   StorefrontConfigResponse,
 } from '@/types/api';
 
@@ -26,8 +26,8 @@ export const storefrontApi = {
   async getProductBySlug(
     slug: string,
     productSlug: string,
-  ): Promise<DiscoveryProductResponse> {
-    const { data } = await apiClient.get<DiscoveryProductResponse>(
+  ): Promise<ProductResponse> {
+    const { data } = await apiClient.get<ProductResponse>(
       `/api/v1/storefront/${slug}/products/${productSlug}`,
     );
     return data;
