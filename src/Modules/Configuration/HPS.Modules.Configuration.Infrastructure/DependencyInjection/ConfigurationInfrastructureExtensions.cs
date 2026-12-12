@@ -43,6 +43,7 @@ public static class ConfigurationInfrastructureExtensions
         services.AddScoped<ILayoutSlotRepository, LayoutSlotRepository>();
         services.AddScoped<IConfigurationUnitOfWork, ConfigurationUnitOfWork>();
         services.AddScoped<ITenantLookupService, TenantLookupService>();
+        services.AddScoped<IStoreConfigReader, StoreConfigReader>();
 
         return services;
     }

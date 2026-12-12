@@ -1,9 +1,11 @@
+using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.Persistence;
 using HPS.Modules.Catalog.Application.Abstractions;
 using HPS.Modules.Catalog.Infrastructure.Constants;
 using HPS.Modules.Catalog.Infrastructure.Persistence;
 using HPS.Modules.Catalog.Infrastructure.Persistence.Repositories;
+using HPS.Modules.Catalog.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +42,7 @@ public static class CatalogInfrastructureExtensions
         services.AddScoped<IProductAttributeDefinitionRepository, ProductAttributeDefinitionRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<ICatalogUnitOfWork, CatalogUnitOfWork>();
+        services.AddScoped<IDiscoveryCatalogReader, DiscoveryCatalogReader>();
 
         return services;
     }

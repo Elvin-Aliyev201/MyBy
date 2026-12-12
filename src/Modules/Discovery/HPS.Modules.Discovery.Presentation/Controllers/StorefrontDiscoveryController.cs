@@ -1,0 +1,194 @@
+using System.Globalization;
+using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Domain.Results;
+using HPS.Modules.Discovery.Application.Contracts;
+using HPS.Modules.Discovery.Domain.Errors;
+using HPS.Modules.Discovery.Presentation.Common;
+using HPS.Modules.Discovery.Presentation.Requests;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Primitives;
+
+namespace HPS.Modules.Discovery.Presentation.Controllers;
+
+[ApiController]
+[AllowAnonymous]
+[Route(BaseRoute)]
+public sealed class StorefrontDiscoveryController(ISender sender) : DiscoveryApiControllerBase(sender)
+{
+    private const string BaseRoute = "api/v1/storefront/{slug}/discovery";
+    private const string LayoutRoute = "layout";
+    private const string SearchRoute = "search";
+    private const string ProductsRoute = "products";
+    private const string FilterQueryPrefix = "flt_";
+    private const string RangeSeparator = "..";
+
+    [HttpGet(LayoutRoute)]
+    [ProducesResponseType(typeof(DiscoveryLayoutResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetLayout(
+        [FromRoute] string slug,
+        [FromQuery] string? categorySlug,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetDiscoveryLayoutQuery(slug, categorySlug);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost(SearchRoute)]
+    [ProducesResponseType(typeof(DiscoverySearchResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Search(
+        [FromRoute] string slug,
+        [FromBody] DiscoverySearchRequest request,
+        CancellationToken cancellationToken)
+    {
+        var query = new ExecuteDiscoverySearchQuery(
+            slug,
+            request.CategorySlug,
+            request.SearchId,
+            request.SearchTerm,
+            request.Filters,
+            request.SortBy,
+            request.Page,
+            request.PageSize);
+
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet(ProductsRoute)]
+    [ProducesResponseType(typeof(DiscoverySearchResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProducts(
+        [FromRoute] string slug,
+        [FromQuery] string? categorySlug,
+        [FromQuery] string? searchId,
+        [FromQuery] string? q,
+        [FromQuery] string? sortBy,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var filterParseResult = ParseQueryFilters(Request.Query);
+        if (filterParseResult.IsFailure)
+        {
+            return HandleFailure(filterParseResult);
+        }
+
+        var query = new ExecuteDiscoverySearchQuery(
+            slug,
+            categorySlug,
+            searchId,
+            q,
+            filterParseResult.Value,
+            sortBy,
+            page,
+            pageSize);
+
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    private static Result<IReadOnlyList<DiscoveryFilterInput>> ParseQueryFilters(IQueryCollection queryCollection)
+    {
+        var filters = new List<DiscoveryFilterInput>();
+
+        foreach (var pair in queryCollection)
+        {
+            if (!pair.Key.StartsWith(FilterQueryPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var filterId = pair.Key[FilterQueryPrefix.Length..].Trim();
+            if (string.IsNullOrWhiteSpace(filterId))
+            {
+                return DiscoveryErrors.InvalidFilterValue(string.Empty, "Filter id cannot be empty.");
+            }
+
+            var parsed = ParseSingleFilter(filterId, pair.Value);
+            if (parsed.IsFailure)
+            {
+                return parsed.Error;
+            }
+
+            if (parsed.Value is not null)
+            {
+                filters.Add(parsed.Value);
+            }
+        }
+
+        return filters;
+    }
+
+    private static Result<DiscoveryFilterInput?> ParseSingleFilter(string filterId, StringValues rawValues)
+    {
+        var nonEmptyValues = rawValues
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Select(v => v!.Trim())
+            .ToList();
+
+        if (nonEmptyValues.Count == 0)
+        {
+            return (DiscoveryFilterInput?)null;
+        }
+
+        if (nonEmptyValues.Count == 1 && nonEmptyValues[0].Contains(RangeSeparator, StringComparison.Ordinal))
+        {
+            var rangeParts = nonEmptyValues[0].Split(RangeSeparator, StringSplitOptions.None);
+            if (rangeParts.Length != 2)
+            {
+                return DiscoveryErrors.InvalidFilterValue(filterId, "Invalid range filter syntax. Expected 'min..max'.");
+            }
+
+            decimal? min = null;
+            decimal? max = null;
+
+            if (!string.IsNullOrWhiteSpace(rangeParts[0]))
+            {
+                if (!decimal.TryParse(rangeParts[0].Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedMin))
+                {
+                    return DiscoveryErrors.InvalidFilterValue(filterId, "Range minimum must be a valid number.");
+                }
+
+                min = parsedMin;
+            }
+
+            if (!string.IsNullOrWhiteSpace(rangeParts[1]))
+            {
+                if (!decimal.TryParse(rangeParts[1].Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedMax))
+                {
+                    return DiscoveryErrors.InvalidFilterValue(filterId, "Range maximum must be a valid number.");
+                }
+
+                max = parsedMax;
+            }
+
+            return new DiscoveryFilterInput(filterId, Min: min, Max: max);
+        }
+
+        var splitValues = nonEmptyValues
+            .SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (splitValues.Count == 0)
+        {
+            return (DiscoveryFilterInput?)null;
+        }
+
+        if (splitValues.Count == 1 && bool.TryParse(splitValues[0], out var boolValue))
+        {
+            return new DiscoveryFilterInput(filterId, Values: splitValues, BoolValue: boolValue);
+        }
+
+        return new DiscoveryFilterInput(filterId, Values: splitValues);
+    }
+}

@@ -1,0 +1,75 @@
+using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.Modules.Configuration.Domain.Enums;
+using HPS.Modules.Configuration.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace HPS.Modules.Configuration.Infrastructure.Services;
+
+public sealed class StoreConfigReader(ConfigurationDbContext dbContext) : IStoreConfigReader
+{
+    public async Task<PublishedStoreConfigSnapshot?> GetPublishedBySlugAsync(
+        string slug,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(slug))
+        {
+            return null;
+        }
+
+        var normalizedSlug = slug.Trim().ToUpperInvariant();
+
+        var tenant = await dbContext.Tenants
+            .AsNoTracking()
+            .Where(t => t.NormalizedSlug == normalizedSlug && t.Status == TenantStatus.Active)
+            .Select(t => new
+            {
+                t.Id,
+                t.Slug,
+                t.Name
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (tenant is null)
+        {
+            return null;
+        }
+
+        var publishedVersion = await dbContext.StoreConfigVersions
+            .AsNoTracking()
+            .Where(v => v.TenantId == tenant.Id && v.Status == ConfigVersionStatus.Published)
+            .OrderByDescending(v => v.VersionNumber)
+            .Select(v => new
+            {
+                v.VersionNumber,
+                v.PublishedAtUtc,
+                v.ConfigJson
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (publishedVersion is null)
+        {
+            return null;
+        }
+
+        var layoutSlots = await dbContext.LayoutSlots
+            .AsNoTracking()
+            .OrderBy(s => s.SlotKey)
+            .Select(s => new LayoutSlotSnapshot(
+                s.SlotKey,
+                s.DisplayName,
+                s.AllowedWidgetTypesJson,
+                s.MaxWidgets,
+                s.LayoutOrientation,
+                s.ResponsiveBehavior))
+            .ToListAsync(cancellationToken);
+
+        return new PublishedStoreConfigSnapshot(
+            tenant.Id,
+            tenant.Slug,
+            tenant.Name,
+            publishedVersion.VersionNumber,
+            publishedVersion.PublishedAtUtc,
+            publishedVersion.ConfigJson,
+            layoutSlots);
+    }
+}

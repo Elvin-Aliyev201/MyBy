@@ -5,6 +5,8 @@
     <ProjectReference Include="..\..\Modules\Catalog\HPS.Modules.Catalog.Presentation\HPS.Modules.Catalog.Presentation.csproj" />
     <ProjectReference Include="..\..\Modules\Configuration\HPS.Modules.Configuration.Infrastructure\HPS.Modules.Configuration.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Configuration\HPS.Modules.Configuration.Presentation\HPS.Modules.Configuration.Presentation.csproj" />
+    <ProjectReference Include="..\..\Modules\Discovery\HPS.Modules.Discovery.Infrastructure\HPS.Modules.Discovery.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Discovery\HPS.Modules.Discovery.Presentation\HPS.Modules.Discovery.Presentation.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\HPS.Modules.Identity.Infrastructure\HPS.Modules.Identity.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\HPS.Modules.Identity.Presentation\HPS.Modules.Identity.Presentation.csproj" />
   </ItemGroup>
