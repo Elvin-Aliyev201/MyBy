@@ -16,6 +16,7 @@ artifacts/
 ## Logs & local configuration
 *.log
 appsettings.Local.json
+wwwroot/uploads/
 
 ## OS generated files
 .DS_Store

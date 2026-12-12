@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using HPS.Api.Extensions;
 using HPS.Api.Middlewares;
+using HPS.Api.Services;
 using HPS.BuildingBlocks.Application.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
 using HPS.Modules.Catalog.Application.DependencyInjection;
@@ -19,12 +20,16 @@ using HPS.Modules.Orders.Application.DependencyInjection;
 using HPS.Modules.Orders.Infrastructure.DependencyInjection;
 using HPS.Modules.Orders.Presentation.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.FileProviders;
 using Scalar.AspNetCore;
 
 const string DefaultCorsPolicy = "DefaultCors";
 const string ApiRateLimitPolicy = "api";
 const string SensitiveRateLimitPolicy = "sensitive";
 const string HealthEndpointPath = "/health";
+const string UploadsRequestPath = "/uploads";
+const string WebRootFolderName = "wwwroot";
+const string UploadsFolderName = "uploads";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,6 +48,7 @@ builder.Services.AddOrdersInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton<LocalMediaStorageService>();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
@@ -120,9 +126,17 @@ builder.Services.AddControllers()
 
 var app = builder.Build();
 
+var uploadsRoot = Path.Combine(app.Environment.ContentRootPath, WebRootFolderName, UploadsFolderName);
+Directory.CreateDirectory(uploadsRoot);
+
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsRoot),
+    RequestPath = UploadsRequestPath
+});
 
 app.UseCors(DefaultCorsPolicy);
 app.UseRateLimiter();
