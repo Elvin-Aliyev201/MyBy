@@ -20,6 +20,12 @@
     <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Infrastructure/HPS.Modules.Configuration.Infrastructure.csproj" />
     <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Presentation/HPS.Modules.Configuration.Presentation.csproj" />
   </Folder>
+  <Folder Name="/Modules/Discovery/">
+    <Project Path="src/Modules/Discovery/HPS.Modules.Discovery.Application/HPS.Modules.Discovery.Application.csproj" />
+    <Project Path="src/Modules/Discovery/HPS.Modules.Discovery.Domain/HPS.Modules.Discovery.Domain.csproj" />
+    <Project Path="src/Modules/Discovery/HPS.Modules.Discovery.Infrastructure/HPS.Modules.Discovery.Infrastructure.csproj" />
+    <Project Path="src/Modules/Discovery/HPS.Modules.Discovery.Presentation/HPS.Modules.Discovery.Presentation.csproj" />
+  </Folder>
   <Folder Name="/Modules/Identity/">
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Application/HPS.Modules.Identity.Application.csproj" />
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Domain/HPS.Modules.Identity.Domain.csproj" />
