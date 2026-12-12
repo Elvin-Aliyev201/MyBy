@@ -1,0 +1,300 @@
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { catalogApi } from '@/api/catalogApi';
+import { EmptyState, Modal, StatusPill } from '@/components/ui/Primitives';
+import { extractProblemMessage, slugify } from '@/lib/format';
+import type { CategoryResponse } from '@/types/api';
+
+export function CategoriesManagerPage() {
+  const { tenantId } = useParams<{ tenantId: string }>();
+  const queryClient = useQueryClient();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<CategoryResponse | null>(null);
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [parentCategoryId, setParentCategoryId] = useState<string>('');
+  const [description, setDescription] = useState('');
+  const [sortOrder, setSortOrder] = useState(1);
+
+  const categoriesQuery = useQuery({
+    queryKey: ['categories', tenantId],
+    queryFn: () => catalogApi.getCategories(tenantId!),
+    enabled: Boolean(tenantId),
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      const payload = {
+        parentCategoryId: parentCategoryId || null,
+        name: name.trim(),
+        slug: slug.trim(),
+        description: description.trim() || null,
+        sortOrder,
+        isActive: true,
+      };
+      if (editing) {
+        return catalogApi.updateCategory(tenantId!, editing.id, payload);
+      }
+      return catalogApi.createCategory(tenantId!, payload);
+    },
+    onSuccess: () => {
+      toast.success(editing ? 'Category updated' : 'Category created');
+      queryClient.invalidateQueries({ queryKey: ['categories', tenantId] });
+      closeModal();
+    },
+    onError: (err) => toast.error(extractProblemMessage(err, 'Could not save category')),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (categoryId: string) => catalogApi.deleteCategory(tenantId!, categoryId),
+    onSuccess: () => {
+      toast.success('Category deleted');
+      queryClient.invalidateQueries({ queryKey: ['categories', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err, 'Could not delete category')),
+  });
+
+  function openCreate() {
+    setEditing(null);
+    setName('');
+    setSlug('');
+    setParentCategoryId('');
+    setDescription('');
+    setSortOrder((categoriesQuery.data?.length ?? 0) + 1);
+    setModalOpen(true);
+  }
+
+  function openEdit(category: CategoryResponse) {
+    setEditing(category);
+    setName(category.name);
+    setSlug(category.slug);
+    setParentCategoryId(category.parentCategoryId ?? '');
+    setDescription(category.description ?? '');
+    setSortOrder(category.sortOrder);
+    setModalOpen(true);
+  }
+
+  function closeModal() {
+    setModalOpen(false);
+    setEditing(null);
+  }
+
+  const categories = categoriesQuery.data ?? [];
+
+  return (
+    <div className="p-6 max-w-5xl mx-auto flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
+            Categories
+          </h1>
+          <p className="font-body text-[14px] text-on-surface-variant">
+            Manage hierarchical storefront taxonomy nodes and display order.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+        >
+          <Plus className="w-4 h-4" />
+          <span>New Category</span>
+        </button>
+      </div>
+
+      {categories.length === 0 ? (
+        <EmptyState
+          icon={<FolderTree className="w-5 h-5" />}
+          title="No categories yet"
+          description="Create categories (e.g., Laptops, Cameras, Outerwear) before adding products."
+          action={
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Category</span>
+            </button>
+          }
+        />
+      ) : (
+        <div className="bg-surface border border-outline rounded-xl overflow-hidden">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-surface-container-low border-b border-outline">
+              <tr>
+                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
+                  Name & Hierarchy
+                </th>
+                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
+                  Slug
+                </th>
+                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
+                  Sort
+                </th>
+                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
+                  Status
+                </th>
+                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant text-right">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-outline">
+              {categories.map((cat) => {
+                const parent = categories.find((c) => c.id === cat.parentCategoryId);
+                return (
+                  <tr
+                    key={cat.id}
+                    className="hover:bg-surface-container-low transition-colors"
+                  >
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        {parent ? (
+                          <span className="font-mono text-[11px] text-on-surface-variant">
+                            {parent.name} →
+                          </span>
+                        ) : null}
+                        <span className="font-label text-[13px] font-medium text-on-surface">
+                          {cat.name}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[12px] text-on-surface-variant">
+                      /{cat.slug}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[12px] text-on-surface tabular-nums">
+                      {cat.sortOrder}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusPill
+                        tone={cat.isActive ? 'active' : 'neutral'}
+                        label={cat.isActive ? 'Active' : 'Hidden'}
+                      />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(cat)}
+                          className="p-1.5 rounded border border-outline hover:bg-surface-container text-on-surface"
+                          aria-label={`Edit ${cat.name}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteMutation.mutate(cat.id)}
+                          className="p-1.5 rounded border border-outline hover:bg-rose-surface text-on-surface-variant hover:text-status-error"
+                          aria-label={`Delete ${cat.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Modal
+        open={modalOpen}
+        onClose={closeModal}
+        title={editing ? 'Edit Category' : 'Create Category'}
+      >
+        <div className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-[12px] font-medium">Category Name</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (!editing) setSlug(slugify(e.target.value));
+              }}
+              placeholder="Workstation Laptops"
+              className="px-3 py-2 border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Slug</span>
+              <input
+                type="text"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="workstation-laptops"
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">Sort Order</span>
+              <input
+                type="number"
+                value={sortOrder}
+                onChange={(e) => setSortOrder(Number(e.target.value))}
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
+              />
+            </label>
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-[12px] font-medium">
+              Parent Category (Optional)
+            </span>
+            <select
+              value={parentCategoryId}
+              onChange={(e) => setParentCategoryId(e.target.value)}
+              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] bg-surface"
+            >
+              <option value="">None (Top Level)</option>
+              {categories
+                .filter((c) => c.id !== editing?.id)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-[12px] font-medium">Description</span>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+            />
+          </label>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
+            <button
+              type="button"
+              onClick={closeModal}
+              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={saveMutation.isPending}
+              onClick={() => saveMutation.mutate()}
+              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium disabled:opacity-50"
+            >
+              {saveMutation.isPending ? 'Saving...' : 'Save Category'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #0A0A0B;
+  --color-on-primary: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-on-surface: #0A0A0B;
+  --color-surface-container-low: #FAFAFA;
+  --color-surface-container: #F5F5F7;
+  --color-surface-container-high: #EFEFF2;
+  --color-on-surface-variant: #6B6B70;
+  --color-outline: #E5E5E7;
+  --color-outline-strong: #D1D1D6;
+  --color-status-active: #10B981;
+  --color-status-draft: #F59E0B;
+  --color-status-error: #E11D48;
+  --color-emerald-surface: #ECFDF5;
+  --color-on-emerald-surface: #065F46;
+  --color-amber-surface: #FFFBEB;
+  --color-on-amber-surface: #92400E;
+  --color-rose-surface: #FFF1F2;
+  --color-on-rose-surface: #9F1239;
+
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-headline: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-title: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --ease-state-change: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-body);
+    color: var(--color-on-surface);
+    background-color: var(--color-surface-container-low);
+  }
+}
+
+.glass-bar {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.glass-drawer {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.glass-cta {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.subtle-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(10, 10, 11, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 10, 11, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@keyframes breathe {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.dot-breathe {
+  animation: breathe 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes valPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+  }
+}
+
+.val-pulse-once {
+  animation: valPulse 0.7s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.product-card {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.product-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(10, 10, 11, 0.18);
+}
+
+.product-card img {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.product-card:hover img {
+  transform: scale(1.03);
+}
+
+.product-card .hover-cta {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.product-card:hover .hover-cta {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

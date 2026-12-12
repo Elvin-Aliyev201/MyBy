@@ -1,0 +1,118 @@
+import { apiClient, getCartSessionToken } from '@/lib/api';
+import type {
+  CartResponse,
+  OrderResponse,
+  OrdersPagedResponse,
+  OrderStatusValue,
+  PaymentMethodValue,
+} from '@/types/api';
+
+function cartHeaders(slug: string) {
+  return {
+    'X-Cart-Session': getCartSessionToken(slug),
+  };
+}
+
+export const ordersApi = {
+  async getTenantOrders(
+    tenantId: string,
+    params?: { status?: OrderStatusValue; page?: number; pageSize?: number },
+  ): Promise<OrdersPagedResponse<OrderResponse>> {
+    const { data } = await apiClient.get<OrdersPagedResponse<OrderResponse>>(
+      `/api/v1/tenants/${tenantId}/orders`,
+      { params },
+    );
+    return data;
+  },
+
+  async getTenantOrderById(tenantId: string, orderId: string): Promise<OrderResponse> {
+    const { data } = await apiClient.get<OrderResponse>(
+      `/api/v1/tenants/${tenantId}/orders/${orderId}`,
+    );
+    return data;
+  },
+
+  async updateOrderStatus(
+    tenantId: string,
+    orderId: string,
+    status: OrderStatusValue,
+  ): Promise<OrderResponse> {
+    const { data } = await apiClient.patch<OrderResponse>(
+      `/api/v1/tenants/${tenantId}/orders/${orderId}/status`,
+      { status },
+    );
+    return data;
+  },
+
+  async getCart(slug: string): Promise<CartResponse> {
+    const { data } = await apiClient.get<CartResponse>(
+      `/api/v1/storefront/${slug}/cart`,
+      { headers: cartHeaders(slug) },
+    );
+    return data;
+  },
+
+  async addCartItem(
+    slug: string,
+    payload: { productId: string; quantity: number },
+  ): Promise<CartResponse> {
+    const { data } = await apiClient.post<CartResponse>(
+      `/api/v1/storefront/${slug}/cart/items`,
+      payload,
+      { headers: cartHeaders(slug) },
+    );
+    return data;
+  },
+
+  async updateCartItem(
+    slug: string,
+    productId: string,
+    quantity: number,
+  ): Promise<CartResponse> {
+    const { data } = await apiClient.put<CartResponse>(
+      `/api/v1/storefront/${slug}/cart/items/${productId}`,
+      { quantity },
+      { headers: cartHeaders(slug) },
+    );
+    return data;
+  },
+
+  async removeCartItem(slug: string, productId: string): Promise<CartResponse> {
+    const { data } = await apiClient.delete<CartResponse>(
+      `/api/v1/storefront/${slug}/cart/items/${productId}`,
+      { headers: cartHeaders(slug) },
+    );
+    return data;
+  },
+
+  async checkout(
+    slug: string,
+    payload: {
+      customerName: string;
+      customerPhone: string;
+      customerEmail: string | null;
+      shippingAddress: string;
+      notes: string | null;
+      paymentMethod: PaymentMethodValue;
+    },
+  ): Promise<OrderResponse> {
+    const { data } = await apiClient.post<OrderResponse>(
+      `/api/v1/storefront/${slug}/cart/checkout`,
+      payload,
+      { headers: cartHeaders(slug) },
+    );
+    return data;
+  },
+
+  async getStorefrontOrder(
+    slug: string,
+    orderNumber: string,
+    phone: string,
+  ): Promise<OrderResponse> {
+    const { data } = await apiClient.get<OrderResponse>(
+      `/api/v1/storefront/${slug}/orders/${encodeURIComponent(orderNumber)}`,
+      { params: { phone } },
+    );
+    return data;
+  },
+};

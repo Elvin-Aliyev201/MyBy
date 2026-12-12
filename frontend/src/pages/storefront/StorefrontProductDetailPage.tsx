@@ -1,0 +1,206 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Minus, Package, Plus, ShoppingBag } from 'lucide-react';
+import { toast } from 'sonner';
+import { storefrontApi } from '@/api/storefrontApi';
+import { ordersApi } from '@/api/ordersApi';
+import { useCartUiStore } from '@/stores/cartUiStore';
+import { CartDrawer } from '@/components/storefront/CartDrawer';
+import { StatusPill } from '@/components/ui/Primitives';
+import { extractProblemMessage, formatCurrency, resolveMediaUrl } from '@/lib/format';
+
+export function StorefrontProductDetailPage() {
+  const { slug, productSlug } = useParams<{ slug: string; productSlug: string }>();
+  const queryClient = useQueryClient();
+  const openDrawer = useCartUiStore((s) => s.openDrawer);
+
+  const [selectedImage, setSelectedImage] = useState(0);
+  const [quantity, setQuantity] = useState(1);
+
+  const productQuery = useQuery({
+    queryKey: ['storefront', 'product', slug, productSlug],
+    queryFn: () => storefrontApi.getProductBySlug(slug!, productSlug!),
+    enabled: Boolean(slug && productSlug),
+  });
+
+  const cartQuery = useQuery({
+    queryKey: ['cart', slug],
+    queryFn: () => ordersApi.getCart(slug!),
+    enabled: Boolean(slug),
+  });
+
+  const addMutation = useMutation({
+    mutationFn: () =>
+      ordersApi.addCartItem(slug!, { productId: productQuery.data!.id, quantity }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['cart', slug], updated);
+      toast.success('Added to cart');
+      openDrawer();
+    },
+    onError: (err) => toast.error(extractProblemMessage(err, 'Could not add item')),
+  });
+
+  const product = productQuery.data;
+  const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+      <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
+        <Link
+          to={`/s/${slug}`}
+          className="inline-flex items-center gap-2 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Catalog</span>
+        </Link>
+
+        <button
+          type="button"
+          onClick={openDrawer}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container"
+        >
+          <ShoppingBag className="w-4 h-4" />
+          <span className="font-mono text-[12px] tabular-nums">({cartCount})</span>
+        </button>
+      </header>
+
+      <main className="flex-1 max-w-6xl w-full mx-auto p-6">
+        {productQuery.isLoading ? (
+          <div className="h-96 bg-surface-container rounded-xl animate-pulse" />
+        ) : !product ? (
+          <div className="p-8 border border-outline rounded-xl text-center">
+            <p className="font-headline text-[18px]">Product not found</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Gallery */}
+            <div className="lg:col-span-7 flex flex-col gap-3">
+              <div className="aspect-square bg-surface-container border border-outline rounded-xl p-8 flex items-center justify-center overflow-hidden">
+                {product.imageUrls[selectedImage] ? (
+                  <img
+                    src={resolveMediaUrl(product.imageUrls[selectedImage])}
+                    alt={product.title}
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <Package className="w-16 h-16 text-on-surface-variant" />
+                )}
+              </div>
+
+              {product.imageUrls.length > 1 ? (
+                <div className="flex flex-wrap gap-2">
+                  {product.imageUrls.map((url, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setSelectedImage(idx)}
+                      className={`w-16 h-16 rounded-lg border p-1 bg-surface-container ${
+                        selectedImage === idx ? 'border-primary' : 'border-outline'
+                      }`}
+                    >
+                      <img
+                        src={resolveMediaUrl(url)}
+                        alt=""
+                        className="w-full h-full object-contain"
+                      />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            {/* Info + Dynamic Specs */}
+            <div className="lg:col-span-5 flex flex-col gap-6">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[12px] text-on-surface-variant">
+                    {product.sku}
+                  </span>
+                  <StatusPill
+                    tone={product.stockQuantity > 0 ? 'active' : 'error'}
+                    label={
+                      product.stockQuantity > 0
+                        ? `In Stock (${product.stockQuantity})`
+                        : 'Out of Stock'
+                    }
+                  />
+                </div>
+                <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
+                  {product.title}
+                </h1>
+                <p className="font-mono text-[22px] font-semibold text-on-surface tabular-nums">
+                  {formatCurrency(product.price, product.currency)}
+                </p>
+                {product.description ? (
+                  <p className="font-body text-[14px] text-on-surface-variant mt-2">
+                    {product.description}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-3 pt-4 border-t border-outline">
+                <div className="inline-flex items-center border border-outline rounded bg-surface">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    className="w-10 h-10 flex items-center justify-center hover:bg-surface-container"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="w-10 text-center font-mono text-[13px] tabular-nums">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuantity((q) => Math.min(Math.max(1, product.stockQuantity), q + 1))
+                    }
+                    className="w-10 h-10 flex items-center justify-center hover:bg-surface-container"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={product.stockQuantity <= 0 || addMutation.isPending}
+                  onClick={() => addMutation.mutate()}
+                  className="flex-1 py-2.5 px-6 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
+                >
+                  {addMutation.isPending ? 'Adding...' : 'Add to Cart'}
+                </button>
+              </div>
+
+              {product.attributes.length > 0 ? (
+                <section className="flex flex-col gap-3 pt-4 border-t border-outline">
+                  <h2 className="font-headline text-[15px] font-semibold text-on-surface">
+                    Specifications
+                  </h2>
+                  <div className="border border-outline rounded-lg divide-y divide-outline">
+                    {product.attributes.map((attr) => (
+                      <div
+                        key={attr.key}
+                        className="px-3.5 py-2.5 flex items-center justify-between gap-4 bg-surface-container-low"
+                      >
+                        <span className="font-label text-[12px] text-on-surface-variant">
+                          {attr.displayName}
+                        </span>
+                        <span className="font-mono text-[12px] text-on-surface text-right">
+                          {attr.value}
+                          {attr.unit ? ` ${attr.unit}` : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {slug ? <CartDrawer slug={slug} /> : null}
+    </div>
+  );
+}
