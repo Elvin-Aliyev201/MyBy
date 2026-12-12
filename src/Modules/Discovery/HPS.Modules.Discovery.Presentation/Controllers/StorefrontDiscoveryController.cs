@@ -1,9 +1,9 @@
 using System.Globalization;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
+using HPS.BuildingBlocks.Presentation.Common;
 using HPS.Modules.Discovery.Application.Contracts;
 using HPS.Modules.Discovery.Domain.Errors;
-using HPS.Modules.Discovery.Presentation.Common;
 using HPS.Modules.Discovery.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -15,7 +15,7 @@ namespace HPS.Modules.Discovery.Presentation.Controllers;
 [ApiController]
 [AllowAnonymous]
 [Route(BaseRoute)]
-public sealed class StorefrontDiscoveryController(ISender sender) : DiscoveryApiControllerBase(sender)
+public sealed class StorefrontDiscoveryController(ISender sender) : ApiControllerBase(sender)
 {
     private const string BaseRoute = "api/v1/storefront/{slug}/discovery";
     private const string LayoutRoute = "layout";
