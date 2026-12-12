@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -6,24 +7,31 @@ import { z } from 'zod';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
+import { useTranslation } from '@/i18n/useTranslation';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
 import { PaymentMethod, type PaymentMethodValue } from '@/types/api';
-
-const checkoutSchema = z.object({
-  customerName: z.string().min(2, 'Full name is required'),
-  customerPhone: z.string().min(6, 'Valid phone number is required'),
-  customerEmail: z.string().email('Enter a valid email').or(z.literal('')),
-  shippingAddress: z.string().min(5, 'Delivery address is required'),
-  notes: z.string().optional(),
-  paymentMethod: z.number(),
-});
-
-type CheckoutValues = z.infer<typeof checkoutSchema>;
 
 export function StorefrontCheckoutPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const checkoutSchema = useMemo(
+    () =>
+      z.object({
+        customerName: z.string().min(2, t.checkout.errName),
+        customerPhone: z.string().min(6, t.checkout.errPhone),
+        customerEmail: z.string().email(t.checkout.errEmail).or(z.literal('')),
+        shippingAddress: z.string().min(5, t.checkout.errAddress),
+        notes: z.string().optional(),
+        paymentMethod: z.number(),
+      }),
+    [t],
+  );
+
+  type CheckoutValues = z.infer<typeof checkoutSchema>;
 
   const cartQuery = useQuery({
     queryKey: ['cart', slug],
@@ -60,7 +68,7 @@ export function StorefrontCheckoutPage() {
         paymentMethod: values.paymentMethod as PaymentMethodValue,
       }),
     onSuccess: (order) => {
-      toast.success(`Order ${order.orderNumber} placed!`);
+      toast.success(`${order.orderNumber} ${t.checkout.orderPlacedToast}`);
       queryClient.invalidateQueries({ queryKey: ['cart', slug] });
       navigate(
         `/s/${slug}/orders/${encodeURIComponent(order.orderNumber)}?phone=${encodeURIComponent(
@@ -68,7 +76,7 @@ export function StorefrontCheckoutPage() {
         )}`,
       );
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Checkout failed')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const cart = cartQuery.data;
@@ -85,13 +93,16 @@ export function StorefrontCheckoutPage() {
         >
           {slug}
         </Link>
-        <Link
-          to={`/s/${slug}/cart`}
-          className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Return to Cart</span>
-        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageSwitcher />
+          <Link
+            to={`/s/${slug}/cart`}
+            className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t.checkout.returnToCart}</span>
+          </Link>
+        </div>
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -100,17 +111,21 @@ export function StorefrontCheckoutPage() {
           className="lg:col-span-7 bg-surface border border-outline rounded-xl p-6 flex flex-col gap-6"
         >
           <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em]">
-            Checkout
+            {t.checkout.title}
           </h1>
 
           <section className="flex flex-col gap-4">
-            <h2 className="font-headline text-[15px] font-semibold">Shipping & Contact</h2>
+            <h2 className="font-headline text-[15px] font-semibold">
+              {t.checkout.shippingSection}
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Full Name</span>
+                <span className="font-label text-[12px] font-medium">
+                  {t.checkout.fullName}
+                </span>
                 <input
                   type="text"
-                  placeholder="Rashad Mammadov"
+                  placeholder="Rəşad Məmmədov"
                   {...register('customerName')}
                   className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
                 />
@@ -122,7 +137,9 @@ export function StorefrontCheckoutPage() {
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Phone Number</span>
+                <span className="font-label text-[12px] font-medium">
+                  {t.checkout.phoneNumber}
+                </span>
                 <input
                   type="tel"
                   placeholder="+994 50 412 88 10"
@@ -138,7 +155,9 @@ export function StorefrontCheckoutPage() {
             </div>
 
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Email (Optional)</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.checkout.emailOptional}
+              </span>
               <input
                 type="email"
                 placeholder="rashad@example.com"
@@ -148,10 +167,12 @@ export function StorefrontCheckoutPage() {
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Delivery Address</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.checkout.deliveryAddress}
+              </span>
               <input
                 type="text"
-                placeholder="28 May St, Apt 14, Baku"
+                placeholder="28 May küç., mən. 14, Bakı"
                 {...register('shippingAddress')}
                 className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
               />
@@ -163,7 +184,9 @@ export function StorefrontCheckoutPage() {
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Delivery Notes</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.checkout.deliveryNotes}
+              </span>
               <textarea
                 rows={2}
                 {...register('notes')}
@@ -173,7 +196,9 @@ export function StorefrontCheckoutPage() {
           </section>
 
           <section className="flex flex-col gap-3 pt-4 border-t border-outline">
-            <h2 className="font-headline text-[15px] font-semibold">Payment Method</h2>
+            <h2 className="font-headline text-[15px] font-semibold">
+              {t.checkout.paymentMethod}
+            </h2>
 
             <button
               type="button"
@@ -184,9 +209,11 @@ export function StorefrontCheckoutPage() {
                   : 'border-outline bg-surface'
               }`}
             >
-              <span className="font-label text-[13px] font-medium">Cash on Delivery</span>
+              <span className="font-label text-[13px] font-medium">
+                {t.statuses.cashOnDelivery}
+              </span>
               <span className="font-mono text-[11px] text-on-surface-variant">
-                Courier Settlement
+                {t.checkout.cashDesc}
               </span>
             </button>
 
@@ -200,9 +227,11 @@ export function StorefrontCheckoutPage() {
               }`}
             >
               <span className="font-label text-[13px] font-medium">
-                Manual Bank Transfer
+                {t.statuses.manualTransfer}
               </span>
-              <span className="font-mono text-[11px] text-on-surface-variant">Invoice</span>
+              <span className="font-mono text-[11px] text-on-surface-variant">
+                {t.checkout.transferDesc}
+              </span>
             </button>
           </section>
 
@@ -212,19 +241,22 @@ export function StorefrontCheckoutPage() {
             className="w-full py-3 px-6 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
           >
             {checkoutMutation.isPending
-              ? 'Placing Order...'
-              : `Complete Order — ${formatCurrency(cart?.totalAmount ?? 0, currency)}`}
+              ? t.checkout.placingOrder
+              : `${t.checkout.completeOrderPrefix} ${formatCurrency(
+                  cart?.totalAmount ?? 0,
+                  currency,
+                )}`}
           </button>
         </form>
 
         <aside className="lg:col-span-5 bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4 sticky top-24">
           <h2 className="font-headline text-[18px] font-semibold pb-3 border-b border-outline">
-            Order Summary
+            {t.checkout.orderSummary}
           </h2>
 
           {items.length === 0 ? (
             <p className="font-body text-[13px] text-on-surface-variant">
-              Cart is empty.
+              {t.checkout.cartEmpty}
             </p>
           ) : (
             <div className="flex flex-col gap-2.5">
@@ -242,7 +274,7 @@ export function StorefrontCheckoutPage() {
           )}
 
           <div className="pt-3 border-t border-outline flex items-center justify-between">
-            <span className="font-title text-[15px] font-semibold">Total</span>
+            <span className="font-title text-[15px] font-semibold">{t.cart.total}</span>
             <span className="font-mono text-[18px] font-semibold tabular-nums">
               {formatCurrency(cart?.totalAmount ?? 0, currency)}
             </span>

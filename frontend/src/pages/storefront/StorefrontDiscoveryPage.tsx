@@ -6,8 +6,10 @@ import { toast } from 'sonner';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
+import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { EmptyState } from '@/components/ui/Primitives';
 import {
   extractProblemMessage,
@@ -24,6 +26,7 @@ import type {
 export function StorefrontDiscoveryPage() {
   const { slug } = useParams<{ slug: string }>();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const openDrawer = useCartUiStore((s) => s.openDrawer);
 
   const [categorySlug, setCategorySlug] = useState<string | null>(null);
@@ -92,18 +95,16 @@ export function StorefrontDiscoveryPage() {
       ordersApi.addCartItem(slug!, { productId, quantity: 1 }),
     onSuccess: (updatedCart) => {
       queryClient.setQueryData(['cart', slug], updatedCart);
-      toast.success('Added to cart');
+      toast.success(t.storefront.addedToCart);
       openDrawer();
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Could not add item')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const layout = layoutQuery.data;
   const searchData = searchQuery.data;
   const categories = categoriesQuery.data ?? [];
-  const facetsById = new Map(
-    (searchData?.facets ?? []).map((f) => [f.id, f]),
-  );
+  const facetsById = new Map((searchData?.facets ?? []).map((f) => [f.id, f]));
 
   const slotsByKey = new Map<string, DiscoverySlotResponse>(
     (layout?.slots ?? []).map((s) => [s.slotKey, s]),
@@ -142,7 +143,6 @@ export function StorefrontDiscoveryPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
-      {/* SLOT 1: HEADER */}
       <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
         <Link
           to={`/s/${slug}`}
@@ -161,7 +161,9 @@ export function StorefrontDiscoveryPage() {
                 setActiveSearchId(headerSearchWidget.id);
                 setSearchInput(e.target.value);
               }}
-              placeholder={headerSearchWidget.placeholder || 'Search products...'}
+              placeholder={
+                headerSearchWidget.placeholder || t.storefront.searchPlaceholder
+              }
               className="w-full pl-9 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:bg-surface focus:border-primary focus:outline-none"
             />
           </div>
@@ -180,30 +182,32 @@ export function StorefrontDiscoveryPage() {
 
         <nav className="hidden md:flex items-center gap-6">
           <Link to={`/s/${slug}`} className="font-label text-[13px] font-medium text-on-surface">
-            Catalog
+            {t.storefront.catalog}
           </Link>
           <Link
             to={`/s/${slug}/track`}
             className="font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
           >
-            Track Order
+            {t.storefront.trackOrder}
           </Link>
         </nav>
 
-        <button
-          type="button"
-          onClick={openDrawer}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
-        >
-          <ShoppingBag className="w-4 h-4 text-on-surface" />
-          <span className="font-mono text-[12px] text-on-surface tabular-nums">
-            ({cartItemCount})
-          </span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <LanguageSwitcher />
+          <button
+            type="button"
+            onClick={openDrawer}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
+          >
+            <ShoppingBag className="w-4 h-4 text-on-surface" />
+            <span className="font-mono text-[12px] text-on-surface tabular-nums">
+              ({cartItemCount})
+            </span>
+          </button>
+        </div>
       </header>
 
-      {/* SLOT 2: TOP_BAR */}
-      {(topBarSlot || categories.length > 0) ? (
+      {topBarSlot || categories.length > 0 ? (
         <div className="border-b border-outline bg-surface px-6 py-3 flex items-center gap-3 overflow-x-auto">
           {topBarSlot ? (
             <span className="font-label text-[12px] font-medium text-on-surface-variant shrink-0">
@@ -224,7 +228,7 @@ export function StorefrontDiscoveryPage() {
                   : 'bg-surface text-on-surface border-outline hover:border-primary'
               }`}
             >
-              All Categories
+              {t.storefront.allCategories}
             </button>
             {categories.map((cat) => (
               <button
@@ -254,7 +258,7 @@ export function StorefrontDiscoveryPage() {
                     setActiveSearchId(sw.id);
                     setSearchInput(e.target.value);
                   }}
-                  placeholder={sw.placeholder}
+                  placeholder={sw.placeholder || t.storefront.searchPlaceholder}
                   className="w-48 pl-8 pr-2.5 py-1 bg-surface-container-low border border-outline rounded-full font-body text-[12px]"
                 />
               </div>
@@ -273,9 +277,7 @@ export function StorefrontDiscoveryPage() {
         </div>
       ) : null}
 
-      {/* Main Layout */}
       <div className="flex-1 flex flex-col lg:flex-row">
-        {/* SLOT 3: LEFT_SIDEBAR */}
         {leftSidebarSlot &&
         (leftSidebarSlot.filterWidgets.length > 0 ||
           leftSidebarSlot.searchWidgets.length > 0) ? (
@@ -294,7 +296,7 @@ export function StorefrontDiscoveryPage() {
                     setActiveSearchId(sw.id);
                     setSearchInput(e.target.value);
                   }}
-                  placeholder={sw.placeholder}
+                  placeholder={sw.placeholder || t.storefront.searchPlaceholder}
                   className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px]"
                 />
               </div>
@@ -311,9 +313,7 @@ export function StorefrontDiscoveryPage() {
           </aside>
         ) : null}
 
-        {/* CENTER CONTENT */}
         <main className="flex-1 p-6 flex flex-col gap-6 bg-surface min-w-0">
-          {/* SLOT 5: CATEGORY_HEADER */}
           {categoryHeaderSlot &&
           (categoryHeaderSlot.filterWidgets.length > 0 ||
             categoryHeaderSlot.searchWidgets.length > 0) ? (
@@ -332,7 +332,7 @@ export function StorefrontDiscoveryPage() {
                         setActiveSearchId(sw.id);
                         setSearchInput(e.target.value);
                       }}
-                      placeholder={sw.placeholder}
+                      placeholder={sw.placeholder || t.storefront.searchPlaceholder}
                       className="w-52 pl-8 pr-3 py-1.5 bg-surface border border-outline rounded-sm font-body text-[12px]"
                     />
                   </div>
@@ -350,11 +350,10 @@ export function StorefrontDiscoveryPage() {
             </section>
           ) : null}
 
-          {/* SLOT 6: ABOVE_PRODUCT_GRID */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-label text-[13px] font-medium text-on-surface tabular-nums">
-                {searchData?.totalCount ?? 0} Products
+                {searchData?.totalCount ?? 0} {t.storefront.productsCountSuffix}
               </span>
 
               {(searchData?.appliedFilters ?? []).map((af) => (
@@ -381,7 +380,9 @@ export function StorefrontDiscoveryPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="font-body text-[12px] text-on-surface-variant">Sort by</span>
+              <span className="font-body text-[12px] text-on-surface-variant">
+                {t.storefront.sortBy}
+              </span>
               <select
                 value={sortBy}
                 onChange={(e) => {
@@ -390,15 +391,14 @@ export function StorefrontDiscoveryPage() {
                 }}
                 className="px-3 py-1.5 bg-surface border border-outline rounded-sm font-label text-[12px] font-medium text-on-surface focus:border-primary focus:outline-none"
               >
-                <option value="newest">Newest</option>
-                <option value="price_asc">Price: Low to High</option>
-                <option value="price_desc">Price: High to Low</option>
-                <option value="title_asc">Title: A to Z</option>
+                <option value="newest">{t.storefront.sortNewest}</option>
+                <option value="price_asc">{t.storefront.sortPriceAsc}</option>
+                <option value="price_desc">{t.storefront.sortPriceDesc}</option>
+                <option value="title_asc">{t.storefront.sortTitleAsc}</option>
               </select>
             </div>
           </div>
 
-          {/* Product Grid */}
           {searchQuery.isLoading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {Array.from({ length: 4 }).map((_, idx) => (
@@ -411,8 +411,8 @@ export function StorefrontDiscoveryPage() {
           ) : (searchData?.products ?? []).length === 0 ? (
             <EmptyState
               icon={<Package className="w-5 h-5" />}
-              title="No matching products"
-              description="Adjust your active filters or search query to view available inventory."
+              title={t.storefront.emptyTitle}
+              description={t.storefront.emptyDesc}
               action={
                 filtersArray.length > 0 || debouncedSearch || categorySlug ? (
                   <button
@@ -425,7 +425,7 @@ export function StorefrontDiscoveryPage() {
                     }}
                     className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[12px] font-medium"
                   >
-                    Clear All Filters
+                    {t.storefront.clearFilters}
                   </button>
                 ) : undefined
               }
@@ -459,7 +459,7 @@ export function StorefrontDiscoveryPage() {
                           }}
                           className="hover-cta glass-cta absolute bottom-3 left-3 right-3 py-2 text-center border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:border-primary"
                         >
-                          Add to Cart
+                          {t.storefront.addToCart}
                         </button>
                       </div>
                       <div className="p-3.5 flex flex-col gap-1">
@@ -472,10 +472,7 @@ export function StorefrontDiscoveryPage() {
                         {highlights.length > 0 ? (
                           <p className="font-mono text-[11px] text-on-surface-variant truncate">
                             {highlights
-                              .map(
-                                (a) =>
-                                  `${formatAttributeValue(a)} ${a.displayName}`,
-                              )
+                              .map((a) => `${formatAttributeValue(a)} ${a.displayName}`)
                               .join(' · ')}
                           </p>
                         ) : null}
@@ -495,10 +492,10 @@ export function StorefrontDiscoveryPage() {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="px-3 py-1.5 border border-outline rounded font-label text-[12px] disabled:opacity-40"
               >
-                Previous
+                {t.common.previous}
               </button>
               <span className="font-mono text-[12px] text-on-surface-variant tabular-nums">
-                Page {searchData.page} / {searchData.totalPages}
+                {t.storefront.pageLabel} {searchData.page} / {searchData.totalPages}
               </span>
               <button
                 type="button"
@@ -506,13 +503,12 @@ export function StorefrontDiscoveryPage() {
                 onClick={() => setPage((p) => p + 1)}
                 className="px-3 py-1.5 border border-outline rounded font-label text-[12px] disabled:opacity-40"
               >
-                Next
+                {t.common.next}
               </button>
             </div>
           ) : null}
         </main>
 
-        {/* SLOT 4: RIGHT_SIDEBAR */}
         {rightSidebarSlot &&
         (rightSidebarSlot.filterWidgets.length > 0 ||
           rightSidebarSlot.searchWidgets.length > 0) ? (
@@ -530,7 +526,7 @@ export function StorefrontDiscoveryPage() {
                     setActiveSearchId(sw.id);
                     setSearchInput(e.target.value);
                   }}
-                  placeholder={sw.placeholder}
+                  placeholder={sw.placeholder || t.storefront.searchPlaceholder}
                   className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px]"
                 />
               </div>

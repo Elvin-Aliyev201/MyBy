@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { useTranslation } from '@/i18n/useTranslation';
 import type { DiscoveryFilterInput, DiscoveryFilterWidgetResponse } from '@/types/api';
 
 interface DynamicFilterWidgetProps {
@@ -15,6 +16,7 @@ export function DynamicFilterWidget({
   onChange,
   compact = false,
 }: DynamicFilterWidgetProps) {
+  const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(widget.collapsedByDefault);
 
   const selectedValues = value?.values ?? [];
@@ -137,7 +139,7 @@ export function DynamicFilterWidget({
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
-                  placeholder="Min"
+                  placeholder={t.storefront.minPlaceholder}
                   min={widget.rangeMin ?? undefined}
                   max={widget.rangeMax ?? undefined}
                   step={widget.rangeStep ?? 1}
@@ -152,7 +154,7 @@ export function DynamicFilterWidget({
                 />
                 <input
                   type="number"
-                  placeholder="Max"
+                  placeholder={t.storefront.maxPlaceholder}
                   min={widget.rangeMin ?? undefined}
                   max={widget.rangeMax ?? undefined}
                   step={widget.rangeStep ?? 1}
@@ -170,7 +172,7 @@ export function DynamicFilterWidget({
           ) : widget.filterType === 'toggle' ? (
             <div className="flex items-center justify-between">
               <span className="font-body text-[12px] text-on-surface-variant">
-                Enable only matching
+                {t.storefront.enableMatching}
               </span>
               <button
                 type="button"
@@ -196,7 +198,7 @@ export function DynamicFilterWidget({
               onChange={(e) => setSingleOption(e.target.value)}
               className="w-full px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
             >
-              <option value="">All options</option>
+              <option value="">{t.storefront.allOptions}</option>
               {widget.options.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label} ({opt.count})

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -8,6 +8,7 @@ import { ExternalLink, Plus, Settings, Store } from 'lucide-react';
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
 import { useAuthStore } from '@/stores/authStore';
+import { useTranslation } from '@/i18n/useTranslation';
 import {
   EmptyState,
   LoadingCardSkeleton,
@@ -22,20 +23,25 @@ import {
 } from '@/lib/format';
 import { TenantStatus } from '@/types/api';
 
-const createStoreSchema = z.object({
-  name: z.string().min(2, 'Store name must be at least 2 characters'),
-  slug: z
-    .string()
-    .min(2, 'Slug must be at least 2 characters')
-    .regex(/^[a-z0-9-]+$/, 'Lowercase letters, digits, and hyphens only'),
-});
-
-type CreateStoreValues = z.infer<typeof createStoreSchema>;
-
 export function StoresDashboardPage() {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const setActiveTenantId = useAuthStore((s) => s.setActiveTenantId);
   const [createOpen, setCreateOpen] = useState(false);
+
+  const createStoreSchema = useMemo(
+    () =>
+      z.object({
+        name: z.string().min(2, t.stores.errNameMin),
+        slug: z
+          .string()
+          .min(2, t.stores.errSlugFormat)
+          .regex(/^[a-z0-9-]+$/, t.stores.errSlugFormat),
+      }),
+    [t],
+  );
+
+  type CreateStoreValues = z.infer<typeof createStoreSchema>;
 
   const tenantsQuery = useQuery({
     queryKey: ['tenants', 'mine'],
@@ -56,14 +62,14 @@ export function StoresDashboardPage() {
   const createMutation = useMutation({
     mutationFn: tenantsApi.createTenant,
     onSuccess: (created) => {
-      toast.success(`Store "${created.name}" created`);
+      toast.success(`"${created.name}" ${t.stores.storeCreated}`);
       setActiveTenantId(created.id);
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
       reset();
       setCreateOpen(false);
     },
     onError: (err) => {
-      toast.error(extractProblemMessage(err, 'Failed to create store'));
+      toast.error(extractProblemMessage(err));
     },
   });
 
@@ -74,10 +80,10 @@ export function StoresDashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            My Stores
+            {t.stores.title}
           </h1>
           <p className="font-body text-[14px] text-on-surface-variant">
-            Select a tenant storefront to configure its 6-slot layout, custom attributes, and catalog.
+            {t.stores.subtitle}
           </p>
         </div>
         <button
@@ -86,7 +92,7 @@ export function StoresDashboardPage() {
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 active:scale-[0.98] transition-all"
         >
           <Plus className="w-4 h-4" />
-          <span>Create Store</span>
+          <span>{t.stores.createStore}</span>
         </button>
       </div>
 
@@ -95,8 +101,8 @@ export function StoresDashboardPage() {
       ) : tenants.length === 0 ? (
         <EmptyState
           icon={<Store className="w-5 h-5" />}
-          title="No storefronts yet"
-          description="Create your first multi-tenant storefront to launch the Visual Configuration Studio and 6-Slot Discovery Engine."
+          title={t.stores.emptyTitle}
+          description={t.stores.emptyDesc}
           action={
             <button
               type="button"
@@ -104,7 +110,7 @@ export function StoresDashboardPage() {
               className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
             >
               <Plus className="w-4 h-4" />
-              <span>Create First Store</span>
+              <span>{t.stores.createFirst}</span>
             </button>
           }
         />
@@ -137,15 +143,17 @@ export function StoresDashboardPage() {
                   <div className="p-3 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
                       <span className="font-label text-[11px] text-on-surface-variant">
-                        Active Config
+                        {t.stores.activeConfig}
                       </span>
                       <span className="font-mono text-[11px] text-on-surface">
-                        {tenant.activeConfigVersionId ? 'Published Live' : 'Not Published'}
+                        {tenant.activeConfigVersionId
+                          ? t.stores.publishedLive
+                          : t.stores.notPublished}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="font-label text-[11px] text-on-surface-variant">
-                        Created
+                        {t.stores.createdAt}
                       </span>
                       <span className="font-mono text-[11px] text-on-surface tabular-nums">
                         {formatDateTime(tenant.createdAtUtc)}
@@ -153,14 +161,14 @@ export function StoresDashboardPage() {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="font-label text-[11px] text-on-surface-variant">
-                        Storefront URL
+                        {t.stores.storefrontUrl}
                       </span>
                       <Link
                         to={`/s/${tenant.slug}`}
                         target="_blank"
                         className="inline-flex items-center gap-1 font-mono text-[11px] text-on-surface hover:underline"
                       >
-                        <span>Open</span>
+                        <span>{t.common.open}</span>
                         <ExternalLink className="w-3 h-3" />
                       </Link>
                     </div>
@@ -173,19 +181,19 @@ export function StoresDashboardPage() {
                     onClick={() => setActiveTenantId(tenant.id)}
                     className="flex-1 inline-flex items-center justify-center py-2 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 transition-opacity"
                   >
-                    Open Studio
+                    {t.stores.openStudio}
                   </Link>
                   <Link
                     to={`/admin/stores/${tenant.id}/products`}
                     onClick={() => setActiveTenantId(tenant.id)}
                     className="inline-flex items-center justify-center py-2 px-3 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
                   >
-                    Catalog
+                    {t.stores.catalogBtn}
                   </Link>
                   <Link
                     to={`/admin/stores/${tenant.id}/settings`}
                     onClick={() => setActiveTenantId(tenant.id)}
-                    aria-label={`${tenant.name} Settings`}
+                    aria-label={`${tenant.name} ${t.admin.navSettings}`}
                     className="inline-flex items-center justify-center w-9 h-9 bg-surface border border-outline rounded hover:bg-surface-container transition-colors"
                   >
                     <Settings className="w-4 h-4 text-on-surface" />
@@ -200,8 +208,8 @@ export function StoresDashboardPage() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create Storefront Tenant"
-        subtitle="Provision a new vertical-agnostic merchant workspace with isolated catalog, config, and orders."
+        title={t.stores.modalTitle}
+        subtitle={t.stores.modalSubtitle}
       >
         <form
           onSubmit={handleSubmit((values) => createMutation.mutate(values))}
@@ -209,11 +217,11 @@ export function StoresDashboardPage() {
         >
           <label className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium text-on-surface">
-              Store Display Name
+              {t.stores.displayNameLabel}
             </span>
             <input
               type="text"
-              placeholder="Apex Electronics"
+              placeholder={t.stores.displayNamePlaceholder}
               {...register('name', {
                 onChange: (e) => setValue('slug', slugify(e.target.value)),
               })}
@@ -228,7 +236,7 @@ export function StoresDashboardPage() {
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium text-on-surface">
-              Storefront Slug
+              {t.stores.slugLabel}
             </span>
             <div className="flex items-center border border-outline rounded-sm bg-surface-container-low overflow-hidden focus-within:border-primary">
               <span className="px-3 py-2 font-mono text-[12px] text-on-surface-variant border-r border-outline">
@@ -254,14 +262,14 @@ export function StoresDashboardPage() {
               onClick={() => setCreateOpen(false)}
               className="px-4 py-2 bg-surface border border-outline rounded font-label text-[13px] text-on-surface hover:bg-surface-container"
             >
-              Cancel
+              {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={createMutation.isPending}
               className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
             >
-              {createMutation.isPending ? 'Provisioning...' : 'Create Storefront'}
+              {createMutation.isPending ? t.stores.provisioning : t.stores.createStorefront}
             </button>
           </div>
         </form>

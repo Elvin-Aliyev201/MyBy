@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -6,26 +6,32 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
+import { useTranslation } from '@/i18n/useTranslation';
 import { StatusPill } from '@/components/ui/Primitives';
 import { extractProblemMessage, tenantStatusLabel } from '@/lib/format';
 import { TenantStatus } from '@/types/api';
 
-const settingsSchema = z.object({
-  name: z.string().min(2, 'Store name must be at least 2 characters'),
-});
-
-type SettingsValues = z.infer<typeof settingsSchema>;
-
 export function StoreSettingsPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const settingsSchema = useMemo(
+    () =>
+      z.object({
+        name: z.string().min(2, t.stores.errNameMin),
+      }),
+    [t],
+  );
+
+  type SettingsValues = z.infer<typeof settingsSchema>;
 
   const tenantsQuery = useQuery({
     queryKey: ['tenants', 'mine'],
     queryFn: tenantsApi.getMyTenants,
   });
 
-  const tenant = tenantsQuery.data?.find((t) => t.id === tenantId);
+  const tenant = tenantsQuery.data?.find((item) => item.id === tenantId);
 
   const {
     register,
@@ -46,27 +52,29 @@ export function StoreSettingsPage() {
   const renameMutation = useMutation({
     mutationFn: (values: SettingsValues) => tenantsApi.updateTenant(tenantId!, values),
     onSuccess: (updated) => {
-      toast.success(`Store renamed to "${updated.name}"`);
+      toast.success(`${t.settings.renamedToast}: "${updated.name}"`);
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Rename failed')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const statusMutation = useMutation({
     mutationFn: (nextStatus: (typeof TenantStatus)[keyof typeof TenantStatus]) =>
       tenantsApi.changeStatus(tenantId!, nextStatus),
     onSuccess: (updated) => {
-      toast.success(`Store is now ${tenantStatusLabel(updated.status)}`);
+      toast.success(
+        `${t.settings.statusChangedToast}: ${tenantStatusLabel(updated.status)}`,
+      );
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Status change failed')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   if (!tenant) {
     return (
       <div className="p-6 max-w-4xl mx-auto">
         <div className="bg-surface border border-outline rounded-xl p-6 font-body text-[14px] text-on-surface-variant">
-          Loading store settings...
+          {t.settings.loading}
         </div>
       </div>
     );
@@ -79,7 +87,7 @@ export function StoreSettingsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            Store Settings
+            {t.settings.title}
           </h1>
           <p className="font-mono text-[13px] text-on-surface-variant">
             /s/{tenant.slug} · ID {tenant.id}
@@ -94,7 +102,7 @@ export function StoreSettingsPage() {
 
       <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-5">
         <h2 className="font-headline text-[16px] font-semibold text-on-surface pb-3 border-b border-outline">
-          General Identity
+          {t.settings.generalIdentity}
         </h2>
 
         <form
@@ -103,7 +111,7 @@ export function StoreSettingsPage() {
         >
           <label className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium text-on-surface">
-              Store Display Name
+              {t.settings.displayName}
             </span>
             <input
               type="text"
@@ -119,7 +127,7 @@ export function StoreSettingsPage() {
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium text-on-surface">
-              Immutable Storefront Slug
+              {t.settings.immutableSlug}
             </span>
             <input
               type="text"
@@ -134,7 +142,7 @@ export function StoreSettingsPage() {
             disabled={renameMutation.isPending}
             className="self-start px-5 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
           >
-            {renameMutation.isPending ? 'Saving...' : 'Save Store Name'}
+            {renameMutation.isPending ? t.common.saving : t.settings.saveStoreName}
           </button>
         </form>
       </section>
@@ -142,12 +150,10 @@ export function StoreSettingsPage() {
       <section className="bg-surface border border-outline rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1 max-w-xl">
           <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-            Tenant Operational State
+            {t.settings.operationalState}
           </h2>
           <p className="font-body text-[13px] text-on-surface-variant">
-            {isActive
-              ? 'Active storefronts serve public discovery catalog and accept checkout orders.'
-              : 'Suspended storefronts block public access until reactivated.'}
+            {isActive ? t.settings.activeDesc : t.settings.suspendedDesc}
           </p>
         </div>
 
@@ -164,10 +170,10 @@ export function StoreSettingsPage() {
           }`}
         >
           {statusMutation.isPending
-            ? 'Updating...'
+            ? t.common.saving
             : isActive
-              ? 'Suspend Storefront'
-              : 'Activate Storefront'}
+              ? t.settings.suspendBtn
+              : t.settings.activateBtn}
         </button>
       </section>
     </div>

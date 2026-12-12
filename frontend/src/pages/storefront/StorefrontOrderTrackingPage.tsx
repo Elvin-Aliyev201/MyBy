@@ -3,6 +3,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Search } from 'lucide-react';
 import { ordersApi } from '@/api/ordersApi';
+import { useTranslation } from '@/i18n/useTranslation';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusPill } from '@/components/ui/Primitives';
 import {
   extractProblemMessage,
@@ -20,6 +22,7 @@ export function StorefrontOrderTrackingPage() {
     orderNumber: string;
   }>();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { t } = useTranslation();
 
   const initialOrder = paramOrderNumber ?? searchParams.get('orderNumber') ?? '';
   const initialPhone = searchParams.get('phone') ?? '';
@@ -70,21 +73,26 @@ export function StorefrontOrderTrackingPage() {
           className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to {slug}</span>
+          <span>
+            {t.tracking.backToPrefix} {slug}
+          </span>
         </Link>
-        <span className="font-mono text-[12px] text-on-surface-variant uppercase">
-          Order Tracking
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-[12px] text-on-surface-variant uppercase hidden sm:inline">
+            {t.tracking.headerLabel}
+          </span>
+          <LanguageSwitcher />
+        </div>
       </header>
 
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
         <section className="bg-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="font-headline text-[24px] font-bold tracking-[-0.025em]">
-              Order Confirmation & Tracking
+              {t.tracking.title}
             </h1>
             <p className="font-body text-[13px] text-on-surface-variant">
-              Enter your order number and checkout phone number to inspect live fulfillment status.
+              {t.tracking.subtitle}
             </p>
           </div>
 
@@ -93,7 +101,9 @@ export function StorefrontOrderTrackingPage() {
             className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
           >
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Order Number</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.tracking.orderNumber}
+              </span>
               <input
                 type="text"
                 required
@@ -104,7 +114,9 @@ export function StorefrontOrderTrackingPage() {
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">Phone Number</span>
+              <span className="font-label text-[12px] font-medium">
+                {t.tracking.phoneNumber}
+              </span>
               <input
                 type="tel"
                 required
@@ -119,14 +131,14 @@ export function StorefrontOrderTrackingPage() {
               className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
             >
               <Search className="w-4 h-4" />
-              <span>Track Order</span>
+              <span>{t.tracking.trackBtn}</span>
             </button>
           </form>
         </section>
 
         {orderQuery.isError ? (
           <div className="p-4 bg-rose-surface border border-outline rounded-xl font-body text-[13px] text-on-rose-surface">
-            {extractProblemMessage(orderQuery.error, 'Order not found for that phone number')}
+            {extractProblemMessage(orderQuery.error, t.tracking.notFoundFallback)}
           </div>
         ) : null}
 
@@ -161,7 +173,7 @@ export function StorefrontOrderTrackingPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-surface-container-low border border-outline rounded-lg">
               <div>
                 <span className="font-label text-[11px] text-on-surface-variant block">
-                  Recipient
+                  {t.tracking.recipient}
                 </span>
                 <span className="font-label text-[13px] font-medium text-on-surface">
                   {order.customerName}
@@ -169,7 +181,7 @@ export function StorefrontOrderTrackingPage() {
               </div>
               <div>
                 <span className="font-label text-[11px] text-on-surface-variant block">
-                  Address
+                  {t.tracking.address}
                 </span>
                 <span className="font-body text-[13px] text-on-surface">
                   {order.shippingAddress}
@@ -177,7 +189,7 @@ export function StorefrontOrderTrackingPage() {
               </div>
               <div>
                 <span className="font-label text-[11px] text-on-surface-variant block">
-                  Payment
+                  {t.tracking.payment}
                 </span>
                 <span className="font-body text-[13px] text-on-surface">
                   {paymentMethodLabel(order.paymentMethod)}
@@ -187,7 +199,7 @@ export function StorefrontOrderTrackingPage() {
 
             <div className="flex flex-col gap-3">
               <span className="font-mono text-[11px] text-on-surface-variant uppercase">
-                Order Items
+                {t.tracking.orderItems}
               </span>
               {order.items.map((item) => {
                 const attrs = safeParseJson<Record<string, unknown>>(
@@ -223,7 +235,9 @@ export function StorefrontOrderTrackingPage() {
             </div>
 
             <div className="flex items-center justify-between pt-4 border-t border-outline">
-              <span className="font-title text-[15px] font-semibold">Total Paid / Due</span>
+              <span className="font-title text-[15px] font-semibold">
+                {t.tracking.totalLabel}
+              </span>
               <span className="font-mono text-[20px] font-semibold tabular-nums">
                 {formatCurrency(order.totalAmount, order.currency)}
               </span>

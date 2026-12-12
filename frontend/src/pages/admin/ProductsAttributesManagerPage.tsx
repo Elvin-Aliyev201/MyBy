@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CloudUpload, Package, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
+import { useTranslation } from '@/i18n/useTranslation';
 import { EmptyState, StatusPill } from '@/components/ui/Primitives';
 import {
   catalogDataTypeLabel,
@@ -71,6 +72,7 @@ function toDraftFromProduct(product: ProductResponse): ProductDraftState {
 export function ProductsAttributesManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [draft, setDraft] = useState<ProductDraftState | null>(null);
@@ -128,24 +130,24 @@ export function ProductsAttributesManagerPage() {
       });
     },
     onSuccess: (saved) => {
-      toast.success(`Saved "${saved.title}"`);
+      toast.success(`"${saved.title}" ${t.products.savedToast}`);
       setDraft(toDraftFromProduct(saved));
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Failed to save product')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ productId, status }: { productId: string; status: ProductStatusValue }) =>
       catalogApi.changeProductStatus(tenantId!, productId, status),
     onSuccess: (updated) => {
-      toast.success(`Product marked ${productStatusLabel(updated.status)}`);
+      toast.success(`${updated.title}: ${productStatusLabel(updated.status)}`);
       if (draft?.id === updated.id) {
         setDraft({ ...draft, status: updated.status });
       }
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err, 'Status update failed')),
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   function startNewProduct() {
@@ -179,9 +181,9 @@ export function ProductsAttributesManagerPage() {
         ...draft,
         imageUrls: [...draft.imageUrls, ...uploadedUrls],
       });
-      toast.success(`Uploaded ${uploadedUrls.length} image(s)`);
+      toast.success(`${uploadedUrls.length} ${t.products.uploadedToast}`);
     } catch (err) {
-      toast.error(extractProblemMessage(err, 'Image upload failed'));
+      toast.error(extractProblemMessage(err));
     } finally {
       setUploading(false);
     }
@@ -208,7 +210,7 @@ export function ProductsAttributesManagerPage() {
           onChange={(e) => updateAttr(attr.key, e.target.value || null)}
           className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
         >
-          <option value="">-- Select --</option>
+          <option value="">{t.products.selectOption}</option>
           {(attr.options ?? []).map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
@@ -322,15 +324,14 @@ export function ProductsAttributesManagerPage() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-3.5rem)]">
-      {/* Left: Products Table & Drag-and-Drop Media Zone */}
       <div className="lg:col-span-7 p-6 flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-              Products & Attributes
+              {t.products.title}
             </h1>
             <p className="font-body text-[13px] text-on-surface-variant">
-              Select a row or create a product to assign dynamic schema attributes.
+              {t.products.subtitle}
             </p>
           </div>
           <button
@@ -339,15 +340,15 @@ export function ProductsAttributesManagerPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Product</span>
+            <span>{t.products.addProduct}</span>
           </button>
         </div>
 
         {products.length === 0 ? (
           <EmptyState
             icon={<Package className="w-5 h-5" />}
-            title="No products in catalog"
-            description="Add your first product and attach typed dynamic attributes synced from your Store Configuration."
+            title={t.products.emptyTitle}
+            description={t.products.emptyDesc}
             action={
               <button
                 type="button"
@@ -355,7 +356,7 @@ export function ProductsAttributesManagerPage() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Product</span>
+                <span>{t.products.addProduct}</span>
               </button>
             }
           />
@@ -365,16 +366,16 @@ export function ProductsAttributesManagerPage() {
               <thead className="bg-surface-container-low border-b border-outline">
                 <tr>
                   <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                    Product
+                    {t.products.colProduct}
                   </th>
                   <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                    Price
+                    {t.products.colPrice}
                   </th>
                   <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                    Stock
+                    {t.products.colStock}
                   </th>
                   <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                    Status
+                    {t.common.status}
                   </th>
                 </tr>
               </thead>
@@ -469,10 +470,10 @@ export function ProductsAttributesManagerPage() {
             />
             <CloudUpload className="w-6 h-6 text-on-surface-variant" />
             <p className="font-title text-[14px] font-semibold text-on-surface">
-              {uploading ? 'Uploading assets...' : 'Drag & Drop Media Zone'}
+              {uploading ? t.products.uploadingAssets : t.products.dropzoneTitle}
             </p>
             <p className="font-body text-[12px] text-on-surface-variant">
-              Upload PNG/JPG/WebP studio shots to attach to {draft.sku || 'this product'}
+              {t.products.dropzoneHint} {draft.sku || t.products.untitledProduct}
             </p>
             {draft.imageUrls.length > 0 ? (
               <div
@@ -509,15 +510,14 @@ export function ProductsAttributesManagerPage() {
         ) : null}
       </div>
 
-      {/* Right: Dynamic Product & Attribute Inspector */}
       <aside className="lg:col-span-5 bg-surface border-t lg:border-t-0 lg:border-l border-outline p-6 flex flex-col gap-5">
         {!draft ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-12">
             <span className="font-mono text-[11px] text-on-surface-variant uppercase">
-              INSPECTOR IDLE
+              {t.products.inspectorIdle}
             </span>
             <p className="font-body text-[13px] text-on-surface-variant max-w-xs">
-              Click any product row on the left or press "Add Product" to edit core fields and dynamic attributes.
+              {t.products.inspectorIdleDesc}
             </p>
           </div>
         ) : (
@@ -525,10 +525,10 @@ export function ProductsAttributesManagerPage() {
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-outline">
               <div>
                 <span className="font-mono text-[11px] text-on-surface-variant uppercase">
-                  {draft.id ? 'EDIT PRODUCT' : 'NEW PRODUCT'}
+                  {draft.id ? t.products.editProduct : t.products.newProduct}
                 </span>
                 <h2 className="font-headline text-[18px] font-semibold text-on-surface">
-                  {draft.title || 'Untitled Product'}
+                  {draft.title || t.products.untitledProduct}
                 </h2>
               </div>
 
@@ -542,18 +542,20 @@ export function ProductsAttributesManagerPage() {
                     setDraft({ ...draft, status: nextStatus });
                   }
                 }}
-                aria-label="Product status"
+                aria-label={t.common.status}
                 className="px-2.5 py-1.5 border border-outline rounded font-mono text-[12px] bg-surface"
               >
-                <option value={ProductStatus.Draft}>Draft</option>
-                <option value={ProductStatus.Active}>Active</option>
-                <option value={ProductStatus.Archived}>Archived</option>
+                <option value={ProductStatus.Draft}>{t.statuses.draft}</option>
+                <option value={ProductStatus.Active}>{t.statuses.active}</option>
+                <option value={ProductStatus.Archived}>{t.statuses.archived}</option>
               </select>
             </div>
 
             <div className="flex flex-col gap-3">
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Title</span>
+                <span className="font-label text-[12px] font-medium">
+                  {t.products.productTitle}
+                </span>
                 <input
                   type="text"
                   value={draft.title}
@@ -570,7 +572,9 @@ export function ProductsAttributesManagerPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">SKU</span>
+                  <span className="font-label text-[12px] font-medium">
+                    {t.products.sku}
+                  </span>
                   <input
                     type="text"
                     value={draft.sku}
@@ -579,7 +583,9 @@ export function ProductsAttributesManagerPage() {
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">Slug</span>
+                  <span className="font-label text-[12px] font-medium">
+                    {t.products.slug}
+                  </span>
                   <input
                     type="text"
                     value={draft.slug}
@@ -590,13 +596,15 @@ export function ProductsAttributesManagerPage() {
               </div>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Category</span>
+                <span className="font-label text-[12px] font-medium">
+                  {t.products.category}
+                </span>
                 <select
                   value={draft.categoryId}
                   onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}
                   className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] bg-surface"
                 >
-                  <option value="">-- Select category --</option>
+                  <option value="">{t.products.selectCategory}</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.displayName}
@@ -607,7 +615,9 @@ export function ProductsAttributesManagerPage() {
 
               <div className="grid grid-cols-3 gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">Price</span>
+                  <span className="font-label text-[12px] font-medium">
+                    {t.products.price}
+                  </span>
                   <input
                     type="number"
                     step="0.01"
@@ -617,7 +627,9 @@ export function ProductsAttributesManagerPage() {
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">Currency</span>
+                  <span className="font-label text-[12px] font-medium">
+                    {t.products.currency}
+                  </span>
                   <input
                     type="text"
                     value={draft.currency}
@@ -626,7 +638,9 @@ export function ProductsAttributesManagerPage() {
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">Stock</span>
+                  <span className="font-label text-[12px] font-medium">
+                    {t.products.stock}
+                  </span>
                   <input
                     type="number"
                     value={draft.stockQuantity}
@@ -639,7 +653,9 @@ export function ProductsAttributesManagerPage() {
               </div>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">Description</span>
+                <span className="font-label text-[12px] font-medium">
+                  {t.products.description}
+                </span>
                 <textarea
                   rows={2}
                   value={draft.description}
@@ -652,13 +668,13 @@ export function ProductsAttributesManagerPage() {
             <div className="pt-4 border-t border-outline flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[11px] text-on-surface-variant uppercase">
-                  Dynamic Attributes ({attributes.length})
+                  {t.products.dynamicAttributes} ({attributes.length})
                 </span>
               </div>
 
               {attributes.length === 0 ? (
                 <p className="font-body text-[12px] text-on-surface-variant">
-                  Publish a Store Configuration with attributes to generate dynamic product fields here.
+                  {t.products.noDynamicAttrsHint}
                 </p>
               ) : (
                 <div className="flex flex-col gap-3">
@@ -670,7 +686,7 @@ export function ProductsAttributesManagerPage() {
                         </span>
                         <span className="font-mono text-[10px] text-on-surface-variant">
                           {catalogDataTypeLabel(attr.dataType)}
-                          {attr.isRequired ? ' · required' : ''}
+                          {attr.isRequired ? ` · ${t.common.required}` : ''}
                         </span>
                       </div>
                       {renderAttributeInput(attr)}
@@ -687,10 +703,10 @@ export function ProductsAttributesManagerPage() {
               className="w-full py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
             >
               {saveMutation.isPending
-                ? 'Saving Product...'
+                ? t.products.savingProduct
                 : draft.id
-                  ? 'Save Product Changes'
-                  : 'Create Product'}
+                  ? t.products.saveChanges
+                  : t.products.createProduct}
             </button>
           </>
         )}

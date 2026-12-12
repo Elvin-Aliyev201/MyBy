@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,19 +8,25 @@ import { toast } from 'sonner';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { authApi } from '@/api/authApi';
 import { useAuthStore } from '@/stores/authStore';
+import { useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage } from '@/lib/format';
-
-const loginSchema = z.object({
-  email: z.string().email('Enter a valid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-});
-
-type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const setSession = useAuthStore((s) => s.setSession);
   const [showPassword, setShowPassword] = useState(false);
+
+  const loginSchema = useMemo(
+    () =>
+      z.object({
+        email: z.string().email(t.auth.errValidEmail),
+        password: z.string().min(6, t.auth.errPasswordMin6),
+      }),
+    [t],
+  );
+
+  type LoginFormValues = z.infer<typeof loginSchema>;
 
   const {
     register,
@@ -43,10 +49,10 @@ export function LoginPage() {
         accessToken: response.accessToken,
         refreshToken: response.refreshToken,
       });
-      toast.success(`Welcome back, ${response.fullName}`);
+      toast.success(`${t.auth.welcomeBack}, ${response.fullName}`);
       navigate('/admin/stores');
     } catch (error) {
-      toast.error(extractProblemMessage(error, 'Invalid email or password'));
+      toast.error(extractProblemMessage(error, t.auth.errInvalidCreds));
     }
   }
 
@@ -55,20 +61,20 @@ export function LoginPage() {
       <div className="w-full max-w-md glass-card border border-outline rounded-xl p-8 flex flex-col gap-6">
         <div className="flex flex-col gap-1">
           <span className="font-mono text-[11px] font-medium text-on-surface-variant uppercase tracking-wider">
-            Merchant Access
+            {t.auth.merchantAccess}
           </span>
           <h1 className="font-headline text-[28px] font-bold leading-[34px] tracking-[-0.025em] text-on-surface">
-            Sign in to Studio
+            {t.auth.signInTitle}
           </h1>
           <p className="font-body text-[13px] text-on-surface-variant">
-            Manage 6-slot storefronts, custom attributes, and live configurations.
+            {t.auth.signInSubtitle}
           </p>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium text-on-surface">
-              Work Email
+              {t.auth.workEmail}
             </span>
             <input
               type="email"
@@ -85,12 +91,12 @@ export function LoginPage() {
 
           <div className="flex flex-col gap-1">
             <span className="font-label text-[12px] font-medium text-on-surface">
-              Password
+              {t.auth.password}
             </span>
             <div className="relative flex items-center">
               <input
                 type={showPassword ? 'text' : 'password'}
-                placeholder="Enter password"
+                placeholder="••••••••"
                 {...register('password')}
                 className="w-full pl-3 pr-10 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none transition-colors"
               />
@@ -119,20 +125,20 @@ export function LoginPage() {
             disabled={isSubmitting}
             className="w-full mt-1 inline-flex items-center justify-center gap-2 px-4 py-3 bg-primary text-on-primary rounded font-label text-[13px] font-medium transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-50"
           >
-            <span>{isSubmitting ? 'Signing in...' : 'Sign In to Admin Studio'}</span>
+            <span>{isSubmitting ? t.auth.signingIn : t.auth.signInButton}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
         <div className="pt-4 border-t border-outline flex items-center justify-between">
           <span className="font-body text-[13px] text-on-surface-variant">
-            New merchant workspace?
+            {t.auth.newWorkspace}
           </span>
           <Link
             to="/register"
             className="font-label text-[13px] font-medium text-on-surface hover:underline"
           >
-            Create account
+            {t.auth.createAccountLink}
           </Link>
         </div>
       </div>
