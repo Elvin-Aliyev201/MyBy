@@ -110,7 +110,7 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
-builder.Services.AddOpenApi();
+builder.Services.AddHpsOpenApi();
 builder.Services.AddControllers()
     .AddIdentityPresentation()
     .AddConfigurationPresentation()
@@ -132,6 +132,11 @@ app.UseAuthorization();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "HPS API v1");
+        options.RoutePrefix = "swagger";
+    });
     app.MapScalarApiReference();
 }
 
