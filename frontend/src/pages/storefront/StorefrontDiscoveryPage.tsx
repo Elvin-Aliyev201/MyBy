@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Package, Search, ShoppingBag, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,6 +9,7 @@ import { useCartUiStore } from '@/stores/cartUiStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
+import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { EmptyState } from '@/components/ui/Primitives';
@@ -26,17 +27,24 @@ import type {
 
 export function StorefrontDiscoveryPage() {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const openDrawer = useCartUiStore((s) => s.openDrawer);
 
-  const [categorySlug, setCategorySlug] = useState<string | null>(null);
+  const queryCategory = searchParams.get('category');
+  const [categorySlug, setCategorySlug] = useState<string | null>(queryCategory);
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [activeSearchId, setActiveSearchId] = useState<string | null>(null);
   const [filterInputs, setFilterInputs] = useState<Record<string, DiscoveryFilterInput>>({});
   const [sortBy, setSortBy] = useState<string>('newest');
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setCategorySlug(queryCategory);
+    setPage(1);
+  }, [queryCategory]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -50,6 +58,13 @@ export function StorefrontDiscoveryPage() {
     queryKey: ['storefront', 'layout', slug, categorySlug],
     queryFn: () => storefrontApi.getDiscoveryLayout(slug!, categorySlug),
     enabled: Boolean(slug),
+  });
+
+  const configQuery = useQuery({
+    queryKey: ['storefront', 'config', slug],
+    queryFn: () => storefrontApi.getConfig(slug!),
+    enabled: Boolean(slug),
+    retry: false,
   });
 
   const categoriesQuery = useQuery({
@@ -141,6 +156,9 @@ export function StorefrontDiscoveryPage() {
   );
 
   const headerSearchWidget = headerSlot?.searchWidgets[0];
+  const configuredNavs = configQuery.data?.config.navigation ?? [];
+  const headerNavs = configuredNavs.filter((n) => n.placementSlot === 'header');
+  const topBarNavs = configuredNavs.filter((n) => n.placementSlot === 'top_bar');
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
@@ -186,23 +204,29 @@ export function StorefrontDiscoveryPage() {
         ))}
 
         <nav className="hidden md:flex items-center gap-6">
-          <Link to={`/s/${slug}`} className="font-label text-[13px] font-medium text-on-surface">
-            {t.storefront.catalog}
-          </Link>
-          <Link
-            to={`/s/${slug}/track`}
-            className="font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-          >
-            {t.storefront.trackOrder}
-          </Link>
-          <Link
-            to="/about"
-            data-help-key="aboutLink"
-            className="inline-flex items-center gap-1 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>{t.help.aboutLinkLabel}</span>
-          </Link>
+          {headerNavs.length > 0 && slug ? (
+            <StorefrontNavItems slug={slug} items={headerNavs} />
+          ) : (
+            <>
+              <Link to={`/s/${slug}`} className="font-label text-[13px] font-medium text-on-surface">
+                {t.storefront.catalog}
+              </Link>
+              <Link
+                to={`/s/${slug}/track`}
+                className="font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
+              >
+                {t.storefront.trackOrder}
+              </Link>
+              <Link
+                to="/about"
+                data-help-key="aboutLink"
+                className="inline-flex items-center gap-1 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>{t.help.aboutLinkLabel}</span>
+              </Link>
+            </>
+          )}
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -291,6 +315,16 @@ export function StorefrontDiscoveryPage() {
                 compact
               />
             ))}
+
+            {topBarNavs.length > 0 && slug ? (
+              <div className="flex items-center gap-2 pl-2 border-l border-outline">
+                <StorefrontNavItems
+                  slug={slug}
+                  items={topBarNavs}
+                  className="px-3 py-1 rounded-full bg-surface border border-outline font-label text-[12px] text-on-surface hover:border-primary"
+                />
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}

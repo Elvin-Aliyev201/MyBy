@@ -70,6 +70,8 @@ export type ConfigPlacementSlot =
 
 export type ConfigMatchStrategy = 'contains' | 'prefix';
 
+export type NavigationTargetType = 'home' | 'track_order' | 'page' | 'category' | 'url';
+
 export interface AuthResponse {
   userId: string;
   email: string;
@@ -171,6 +173,18 @@ export interface SearchWidgetConfig {
   enabled: boolean;
 }
 
+export interface NavigationItemConfig {
+  id: string;
+  label: string;
+  targetType: NavigationTargetType;
+  targetValue: string;
+  pageTitle?: string | null;
+  pageContent?: string | null;
+  placementSlot: ConfigPlacementSlot;
+  sortOrder: number;
+  enabled: boolean;
+}
+
 export interface LayoutConfig {
   activeSlots: string[];
   slotTitles?: Record<string, string> | null;
@@ -183,6 +197,7 @@ export interface StoreConfigDocument {
   attributes: AttributeDefinitionConfig[];
   filters: FilterWidgetConfig[];
   search: SearchWidgetConfig[];
+  navigation?: NavigationItemConfig[] | null;
   layout: LayoutConfig;
 }
 

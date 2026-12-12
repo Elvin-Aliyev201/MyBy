@@ -7,6 +7,7 @@ import {
   Eye,
   GripVertical,
   LayoutGrid,
+  Link2,
   Plus,
   Rocket,
   Save,
@@ -39,6 +40,8 @@ import {
   type ConfigValidationErrorItem,
   type FilterWidgetConfig,
   type ModulesConfig,
+  type NavigationItemConfig,
+  type NavigationTargetType,
   type SearchWidgetConfig,
   type StoreConfigDocument,
   type StoreConfigVersionResponse,
@@ -71,6 +74,26 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
         matchStrategy: 'contains',
         minChars: 2,
         sortOrder: 1,
+        enabled: true,
+      },
+    ],
+    navigation: [
+      {
+        id: 'nav-home',
+        label: 'Ana Səhifə',
+        targetType: 'home',
+        targetValue: '',
+        placementSlot: 'header',
+        sortOrder: 1,
+        enabled: true,
+      },
+      {
+        id: 'nav-track',
+        label: 'Sifarişi İzlə',
+        targetType: 'track_order',
+        targetValue: '',
+        placementSlot: 'header',
+        sortOrder: 2,
         enabled: true,
       },
     ],
@@ -199,6 +222,38 @@ function buildElectronicsPreset(storeId: string): StoreConfigDocument {
         enabled: true,
       },
     ],
+    navigation: [
+      {
+        id: 'nav-home',
+        label: 'Ana Səhifə',
+        targetType: 'home',
+        targetValue: '',
+        placementSlot: 'header',
+        sortOrder: 1,
+        enabled: true,
+      },
+      {
+        id: 'nav-about',
+        label: 'Haqqımızda',
+        targetType: 'page',
+        targetValue: 'haqqimizda',
+        pageTitle: 'Mağazamız Haqqında',
+        pageContent:
+          'Biz keyfiyyətli məhsullar, şəffaf texniki göstəricilər və sürətli çatdırılma təqdim edirik.\n\nSifarişlərinizi sayt üzərindən rahatlıqla izləyə bilərsiniz.',
+        placementSlot: 'header',
+        sortOrder: 2,
+        enabled: true,
+      },
+      {
+        id: 'nav-track',
+        label: 'Sifarişi İzlə',
+        targetType: 'track_order',
+        targetValue: '',
+        placementSlot: 'header',
+        sortOrder: 3,
+        enabled: true,
+      },
+    ],
     layout: {
       activeSlots: [
         'header',
@@ -281,7 +336,7 @@ export function VisualConfigurationStudioPage() {
   const [newAttrStep, setNewAttrStep] = useState(1);
 
   const [widgetModalSlot, setWidgetModalSlot] = useState<ConfigPlacementSlot | null>(null);
-  const [widgetKind, setWidgetKind] = useState<'filter' | 'search'>('filter');
+  const [widgetKind, setWidgetKind] = useState<'filter' | 'search' | 'nav'>('filter');
   const [widgetId, setWidgetId] = useState('');
   const [widgetDisplayName, setWidgetDisplayName] = useState('');
   const [widgetAttrKey, setWidgetAttrKey] = useState('');
@@ -289,6 +344,10 @@ export function VisualConfigurationStudioPage() {
   const [widgetPlaceholder, setWidgetPlaceholder] = useState('Search catalog...');
   const [widgetMatchStrategy, setWidgetMatchStrategy] =
     useState<ConfigMatchStrategy>('contains');
+  const [navTargetType, setNavTargetType] = useState<NavigationTargetType>('page');
+  const [navTargetValue, setNavTargetValue] = useState('haqqimizda');
+  const [navPageTitle, setNavPageTitle] = useState('');
+  const [navPageContent, setNavPageContent] = useState('');
 
   const slotsQuery = useQuery({
     queryKey: ['layout-slots'],
@@ -573,6 +632,25 @@ export function VisualConfigurationStudioPage() {
         filters: [...doc.filters.filter((f) => f.id !== cleanId), nextFilter],
         layout: { ...doc.layout, activeSlots },
       });
+    } else if (widgetKind === 'nav') {
+      const existingNav = doc.navigation ?? [];
+      const nextNav: NavigationItemConfig = {
+        id: cleanId || `nav-${Date.now()}`,
+        label: widgetDisplayName.trim(),
+        targetType: navTargetType,
+        targetValue: navTargetValue.trim(),
+        pageTitle: navTargetType === 'page' ? navPageTitle.trim() || widgetDisplayName.trim() : null,
+        pageContent: navTargetType === 'page' ? navPageContent.trim() : null,
+        placementSlot: widgetModalSlot,
+        sortOrder: existingNav.filter((n) => n.placementSlot === widgetModalSlot).length + 1,
+        enabled: true,
+      };
+      syncDoc({
+        ...doc,
+        navigation: [...existingNav.filter((n) => n.id !== nextNav.id), nextNav],
+        layout: { ...doc.layout, activeSlots },
+      });
+      toast.success(`"${nextNav.label}" ${t.studio.navAddedToast}`);
     } else {
       const nextSearch: SearchWidgetConfig = {
         id: cleanId,
@@ -595,6 +673,8 @@ export function VisualConfigurationStudioPage() {
 
     setWidgetId('');
     setWidgetDisplayName('');
+    setNavPageTitle('');
+    setNavPageContent('');
     setWidgetModalSlot(null);
   }
 
@@ -617,6 +697,13 @@ export function VisualConfigurationStudioPage() {
 
   function handleRemoveSearch(searchId: string) {
     syncDoc({ ...doc, search: doc.search.filter((s) => s.id !== searchId) });
+  }
+
+  function handleRemoveNav(navId: string) {
+    syncDoc({
+      ...doc,
+      navigation: (doc.navigation ?? []).filter((n) => n.id !== navId),
+    });
   }
 
   const slotDefs = slotsQuery.data ?? [];
@@ -827,6 +914,7 @@ export function VisualConfigurationStudioPage() {
                 const isSlotActive = doc.layout.activeSlots.includes(slotKey);
                 const slotFilters = doc.filters.filter((f) => f.placementSlot === slotKey);
                 const slotSearches = doc.search.filter((s) => s.placementSlot === slotKey);
+                const slotNavs = (doc.navigation ?? []).filter((n) => n.placementSlot === slotKey);
                 const isHovered = hoveredSlot === slotKey;
 
                 return (
@@ -910,12 +998,41 @@ export function VisualConfigurationStudioPage() {
                       </div>
                     </div>
 
-                    {slotSearches.length === 0 && slotFilters.length === 0 ? (
+                    {slotSearches.length === 0 &&
+                    slotFilters.length === 0 &&
+                    slotNavs.length === 0 ? (
                       <div className="border border-dashed border-outline-strong rounded p-3 text-center font-mono text-[11px] text-on-surface-variant">
                         {t.studio.noWidgetsInSlot} {slotKey}
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {slotNavs.map((nav) => (
+                          <div
+                            key={nav.id}
+                            className="p-2.5 bg-surface border border-outline rounded flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Link2 className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
+                              <div className="min-w-0">
+                                <p className="font-label text-[12px] font-medium text-on-surface truncate">
+                                  {nav.label}
+                                </p>
+                                <p className="font-mono text-[10px] text-on-surface-variant truncate">
+                                  nav · {nav.targetType}
+                                  {nav.targetValue ? ` (${nav.targetValue})` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveNav(nav.id)}
+                              className="text-on-surface-variant hover:text-status-error p-1"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+
                         {slotSearches.map((sw) => (
                           <div
                             key={sw.id}
@@ -1268,7 +1385,13 @@ export function VisualConfigurationStudioPage() {
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-2 p-1 bg-surface-container rounded border border-outline">
+          <div
+            className={`grid gap-2 p-1 bg-surface-container rounded border border-outline ${
+              widgetModalSlot === 'header' || widgetModalSlot === 'top_bar'
+                ? 'grid-cols-3'
+                : 'grid-cols-2'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setWidgetKind('filter')}
@@ -1289,106 +1412,265 @@ export function VisualConfigurationStudioPage() {
               <Search className="w-3.5 h-3.5" />
               <span>{t.studio.searchWidget}</span>
             </button>
+            {widgetModalSlot === 'header' || widgetModalSlot === 'top_bar' ? (
+              <button
+                type="button"
+                onClick={() => setWidgetKind('nav')}
+                className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 ${
+                  widgetKind === 'nav' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
+                }`}
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                <span>{t.studio.navWidget}</span>
+              </button>
+            ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.studio.customDisplayName}
-              </span>
-              <input
-                type="text"
-                placeholder={widgetKind === 'filter' ? 'Texniki göstəricilər' : 'Sürətli axtarış'}
-                value={widgetDisplayName}
-                onChange={(e) => setWidgetDisplayName(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.studio.widgetIdOptional}
-              </span>
-              <input
-                type="text"
-                placeholder={t.studio.autoGenerated}
-                value={widgetId}
-                onChange={(e) => setWidgetId(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
-              />
-            </label>
-          </div>
+          {widgetKind === 'nav' ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <span className="font-label text-[11px] text-on-surface-variant">
+                  {t.studio.navQuickPresets}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWidgetDisplayName(t.studio.navPresetHome);
+                      setWidgetId('nav-home');
+                      setNavTargetType('home');
+                      setNavTargetValue('');
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-surface-container border border-outline font-label text-[11px] hover:border-primary"
+                  >
+                    + {t.studio.navPresetHome}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWidgetDisplayName(t.studio.navPresetAbout);
+                      setWidgetId('nav-about');
+                      setNavTargetType('page');
+                      setNavTargetValue('haqqimizda');
+                      setNavPageTitle(t.studio.navPresetAbout);
+                      setNavPageContent(
+                        'Mağazamız haqqında ətraflı məlumat. Keyfiyyətli məhsullar və sürətli çatdırılma.',
+                      );
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-surface-container border border-outline font-label text-[11px] hover:border-primary"
+                  >
+                    + {t.studio.navPresetAbout}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWidgetDisplayName(t.studio.navPresetContact);
+                      setWidgetId('nav-contact');
+                      setNavTargetType('page');
+                      setNavTargetValue('elaqe');
+                      setNavPageTitle(t.studio.navPresetContact);
+                      setNavPageContent('Telefon: +994 50 000 00 00\nÜnvan: Bakı şəhəri');
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-surface-container border border-outline font-label text-[11px] hover:border-primary"
+                  >
+                    + {t.studio.navPresetContact}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWidgetDisplayName(t.studio.navPresetTrack);
+                      setWidgetId('nav-track');
+                      setNavTargetType('track_order');
+                      setNavTargetValue('');
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-surface-container border border-outline font-label text-[11px] hover:border-primary"
+                  >
+                    + {t.studio.navPresetTrack}
+                  </button>
+                </div>
+              </div>
 
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">
-              {t.studio.targetAttribute}
-            </span>
-            <select
-              value={widgetAttrKey}
-              onChange={(e) => setWidgetAttrKey(e.target.value)}
-              className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
-            >
-              <option value="">{t.studio.selectAttribute}</option>
-              {widgetKind === 'filter' ? (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {t.studio.navLabel}
+                  </span>
+                  <input
+                    type="text"
+                    placeholder={t.studio.navPresetAbout}
+                    value={widgetDisplayName}
+                    onChange={(e) => setWidgetDisplayName(e.target.value)}
+                    className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {t.studio.navTargetType}
+                  </span>
+                  <select
+                    value={navTargetType}
+                    onChange={(e) => setNavTargetType(e.target.value as NavigationTargetType)}
+                    className="px-3 py-2 border border-outline rounded-sm font-body text-[12px] bg-surface"
+                  >
+                    <option value="home">{t.studio.navTargetTypes.home}</option>
+                    <option value="page">{t.studio.navTargetTypes.page}</option>
+                    <option value="track_order">{t.studio.navTargetTypes.track_order}</option>
+                    <option value="category">{t.studio.navTargetTypes.category}</option>
+                    <option value="url">{t.studio.navTargetTypes.url}</option>
+                  </select>
+                </label>
+              </div>
+
+              {navTargetType === 'page' || navTargetType === 'category' || navTargetType === 'url' ? (
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {t.studio.navTargetValue}
+                  </span>
+                  <input
+                    type="text"
+                    placeholder={
+                      navTargetType === 'url'
+                        ? 'https://example.com'
+                        : navTargetType === 'category'
+                          ? 'laptops'
+                          : 'haqqimizda'
+                    }
+                    value={navTargetValue}
+                    onChange={(e) => setNavTargetValue(e.target.value)}
+                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
+                  />
+                </label>
+              ) : null}
+
+              {navTargetType === 'page' ? (
                 <>
-                  <option value="built_in:price">built_in:price (range)</option>
-                  <option value="built_in:category">built_in:category (category)</option>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[12px] font-medium">
+                      {t.studio.navPageTitle}
+                    </span>
+                    <input
+                      type="text"
+                      value={navPageTitle}
+                      onChange={(e) => setNavPageTitle(e.target.value)}
+                      className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[12px] font-medium">
+                      {t.studio.navPageContent}
+                    </span>
+                    <textarea
+                      rows={3}
+                      value={navPageContent}
+                      onChange={(e) => setNavPageContent(e.target.value)}
+                      className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                    />
+                  </label>
                 </>
               ) : null}
-              {doc.attributes.map((attr) => (
-                <option key={attr.key} value={attr.key}>
-                  {attr.key} ({attr.dataType})
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {widgetKind === 'filter' ? (
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.studio.filterUiType}
-              </span>
-              <select
-                value={widgetFilterType}
-                onChange={(e) => setWidgetFilterType(e.target.value as ConfigFilterType)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
-              >
-                {FILTER_TYPE_OPTIONS.filter((ft) => {
-                  const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes;
-                  return !allowed || allowed.includes(ft.value);
-                }).map((ft) => (
-                  <option key={ft.value} value={ft.value}>
-                    {ft.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {t.studio.customDisplayName}
+                  </span>
+                  <input
+                    type="text"
+                    placeholder={widgetKind === 'filter' ? 'Texniki göstəricilər' : 'Sürətli axtarış'}
+                    value={widgetDisplayName}
+                    onChange={(e) => setWidgetDisplayName(e.target.value)}
+                    className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {t.studio.widgetIdOptional}
+                  </span>
+                  <input
+                    type="text"
+                    placeholder={t.studio.autoGenerated}
+                    value={widgetId}
+                    onChange={(e) => setWidgetId(e.target.value)}
+                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
+                  />
+                </label>
+              </div>
+
               <label className="flex flex-col gap-1">
                 <span className="font-label text-[12px] font-medium">
-                  {t.studio.placeholderLabel}
-                </span>
-                <input
-                  type="text"
-                  value={widgetPlaceholder}
-                  onChange={(e) => setWidgetPlaceholder(e.target.value)}
-                  className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">
-                  {t.studio.matchStrategy}
+                  {t.studio.targetAttribute}
                 </span>
                 <select
-                  value={widgetMatchStrategy}
-                  onChange={(e) => setWidgetMatchStrategy(e.target.value as ConfigMatchStrategy)}
+                  value={widgetAttrKey}
+                  onChange={(e) => setWidgetAttrKey(e.target.value)}
                   className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
                 >
-                  <option value="contains">contains</option>
-                  <option value="prefix">prefix</option>
+                  <option value="">{t.studio.selectAttribute}</option>
+                  {widgetKind === 'filter' ? (
+                    <>
+                      <option value="built_in:price">built_in:price (range)</option>
+                      <option value="built_in:category">built_in:category (category)</option>
+                    </>
+                  ) : null}
+                  {doc.attributes.map((attr) => (
+                    <option key={attr.key} value={attr.key}>
+                      {attr.key} ({attr.dataType})
+                    </option>
+                  ))}
                 </select>
               </label>
-            </div>
+
+              {widgetKind === 'filter' ? (
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {t.studio.filterUiType}
+                  </span>
+                  <select
+                    value={widgetFilterType}
+                    onChange={(e) => setWidgetFilterType(e.target.value as ConfigFilterType)}
+                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
+                  >
+                    {FILTER_TYPE_OPTIONS.filter((ft) => {
+                      const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes;
+                      return !allowed || allowed.includes(ft.value);
+                    }).map((ft) => (
+                      <option key={ft.value} value={ft.value}>
+                        {ft.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[12px] font-medium">
+                      {t.studio.placeholderLabel}
+                    </span>
+                    <input
+                      type="text"
+                      value={widgetPlaceholder}
+                      onChange={(e) => setWidgetPlaceholder(e.target.value)}
+                      className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[12px] font-medium">
+                      {t.studio.matchStrategy}
+                    </span>
+                    <select
+                      value={widgetMatchStrategy}
+                      onChange={(e) => setWidgetMatchStrategy(e.target.value as ConfigMatchStrategy)}
+                      className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
+                    >
+                      <option value="contains">contains</option>
+                      <option value="prefix">prefix</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+            </>
           )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-outline">
