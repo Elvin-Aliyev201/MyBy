@@ -1,0 +1,135 @@
+using HPS.BuildingBlocks.Application.Messaging;
+using HPS.Modules.Catalog.Application.Contracts;
+using HPS.Modules.Catalog.Domain.Enums;
+using HPS.Modules.Catalog.Presentation.Common;
+using HPS.Modules.Catalog.Presentation.Requests;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace HPS.Modules.Catalog.Presentation.Controllers;
+
+[ApiController]
+[Authorize]
+[Route(BaseRoute)]
+public sealed class ProductsController(ISender sender) : CatalogApiControllerBase(sender)
+{
+    private const string BaseRoute = "api/v1/tenants/{tenantId:guid}/products";
+    private const string ProductByIdRoute = "{productId:guid}";
+    private const string ProductStatusRoute = "{productId:guid}/status";
+
+    [HttpPost]
+    [ProducesResponseType(typeof(ProductResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateProduct(
+        [FromRoute] Guid tenantId,
+        [FromBody] CreateProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new CreateProductCommand(
+            tenantId,
+            request.CategoryId,
+            request.Sku,
+            request.Title,
+            request.Slug,
+            request.Description,
+            request.Price,
+            request.Currency,
+            request.StockQuantity,
+            request.ImageUrls,
+            request.Attributes ?? [],
+            request.Status);
+
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(
+            result,
+            response => CreatedAtAction(nameof(GetProductById), new { tenantId, productId = response.Id }, response));
+    }
+
+    [HttpPut(ProductByIdRoute)]
+    [ProducesResponseType(typeof(ProductResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateProduct(
+        [FromRoute] Guid tenantId,
+        [FromRoute] Guid productId,
+        [FromBody] UpdateProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateProductCommand(
+            tenantId,
+            productId,
+            request.CategoryId,
+            request.Sku,
+            request.Title,
+            request.Slug,
+            request.Description,
+            request.Price,
+            request.Currency,
+            request.StockQuantity,
+            request.ImageUrls,
+            request.Attributes ?? []);
+
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPatch(ProductStatusRoute)]
+    [ProducesResponseType(typeof(ProductResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ChangeProductStatus(
+        [FromRoute] Guid tenantId,
+        [FromRoute] Guid productId,
+        [FromBody] ChangeProductStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new ChangeProductStatusCommand(tenantId, productId, request.Status);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(PagedResponse<ProductResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProducts(
+        [FromRoute] Guid tenantId,
+        [FromQuery] Guid? categoryId,
+        [FromQuery] ProductStatus? status,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetProductsQuery(tenantId, categoryId, status, search, page, pageSize);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet(ProductByIdRoute)]
+    [ProducesResponseType(typeof(ProductResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProductById(
+        [FromRoute] Guid tenantId,
+        [FromRoute] Guid productId,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetProductByIdQuery(tenantId, productId);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+}

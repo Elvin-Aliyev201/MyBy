@@ -1,9 +1,11 @@
+using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.Persistence;
 using HPS.Modules.Configuration.Application.Abstractions;
 using HPS.Modules.Configuration.Infrastructure.Constants;
 using HPS.Modules.Configuration.Infrastructure.Persistence;
 using HPS.Modules.Configuration.Infrastructure.Persistence.Repositories;
+using HPS.Modules.Configuration.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +42,7 @@ public static class ConfigurationInfrastructureExtensions
         services.AddScoped<IStoreConfigVersionRepository, StoreConfigVersionRepository>();
         services.AddScoped<ILayoutSlotRepository, LayoutSlotRepository>();
         services.AddScoped<IConfigurationUnitOfWork, ConfigurationUnitOfWork>();
+        services.AddScoped<ITenantLookupService, TenantLookupService>();
 
         return services;
     }

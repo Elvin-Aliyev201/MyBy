@@ -1,0 +1,20 @@
+using HPS.Modules.Catalog.Domain.Entities;
+using HPS.Modules.Catalog.Infrastructure.Constants;
+using Microsoft.EntityFrameworkCore;
+
+namespace HPS.Modules.Catalog.Infrastructure.Persistence;
+
+public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
+{
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<ProductAttributeDefinition> ProductAttributeDefinitions => Set<ProductAttributeDefinition>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductAttributeValue> ProductAttributeValues => Set<ProductAttributeValue>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(CatalogSchemas.Schema);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CatalogDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
+}

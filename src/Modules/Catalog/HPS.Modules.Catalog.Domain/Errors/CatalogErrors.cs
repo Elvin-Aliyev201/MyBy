@@ -1,0 +1,75 @@
+using HPS.BuildingBlocks.Domain.Results;
+
+namespace HPS.Modules.Catalog.Domain.Errors;
+
+public static class CatalogErrors
+{
+    public const string ValSafe001Code = "VAL-SAFE-001";
+
+    public static readonly Error TenantNotFound = Error.NotFound(
+        "Catalog.TenantNotFound",
+        "The requested tenant was not found.");
+
+    public static readonly Error TenantAccessDenied = Error.Forbidden(
+        "Catalog.TenantAccessDenied",
+        "You do not have permission to manage this tenant catalog.");
+
+    public static readonly Error CategoryNotFound = Error.NotFound(
+        "Catalog.CategoryNotFound",
+        "The requested category was not found.");
+
+    public static readonly Error CategorySlugAlreadyExists = Error.Conflict(
+        "Catalog.CategorySlugAlreadyExists",
+        "A category with this slug already exists in the store.");
+
+    public static readonly Error CategoryParentNotFound = Error.NotFound(
+        "Catalog.CategoryParentNotFound",
+        "The specified parent category was not found.");
+
+    public static readonly Error CategoryCycleDetected = Error.Validation(
+        "Catalog.CategoryCycleDetected",
+        "Category hierarchy cannot contain circular parent references.");
+
+    public static readonly Error AttributeKeyAlreadyExists = Error.Conflict(
+        "Catalog.AttributeKeyAlreadyExists",
+        "An attribute definition with this key already exists in the store.");
+
+    public static readonly Error AttributeNotFound = Error.NotFound(
+        "Catalog.AttributeNotFound",
+        "The requested attribute definition was not found.");
+
+    public static readonly Error AttributeInUseCannotModifyType = Error.Validation(
+        ValSafe001Code,
+        "Cannot change data type of an attribute definition that is currently used by products.");
+
+    public static readonly Error AttributeInUseCannotDelete = Error.Validation(
+        ValSafe001Code,
+        "Cannot delete an attribute definition that is currently used by products.");
+
+    public static readonly Error ProductNotFound = Error.NotFound(
+        "Catalog.ProductNotFound",
+        "The requested product was not found.");
+
+    public static readonly Error ProductSkuAlreadyExists = Error.Conflict(
+        "Catalog.ProductSkuAlreadyExists",
+        "A product with this SKU already exists in the store.");
+
+    public static readonly Error ProductSlugAlreadyExists = Error.Conflict(
+        "Catalog.ProductSlugAlreadyExists",
+        "A product with this slug already exists in the store.");
+
+    public static Error UnknownAttributeKey(string key) =>
+        Error.Validation(
+            "Catalog.UnknownAttributeKey",
+            $"Attribute key '{key}' is not defined for this store.");
+
+    public static Error RequiredAttributeMissing(string key) =>
+        Error.Validation(
+            "Catalog.RequiredAttributeMissing",
+            $"Required attribute '{key}' must be provided for this product.");
+
+    public static Error InvalidAttributeValue(string key, string reason) =>
+        Error.Validation(
+            "Catalog.InvalidAttributeValue",
+            $"Attribute '{key}' has an invalid value: {reason}");
+}

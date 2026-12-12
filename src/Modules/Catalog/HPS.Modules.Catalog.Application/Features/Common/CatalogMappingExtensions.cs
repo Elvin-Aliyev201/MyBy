@@ -1,0 +1,111 @@
+using HPS.Modules.Catalog.Application.Contracts;
+using HPS.Modules.Catalog.Domain.Entities;
+
+namespace HPS.Modules.Catalog.Application.Features.Common;
+
+internal static class CatalogMappingExtensions
+{
+    public static CategoryResponse ToCategoryResponse(this Category category)
+    {
+        return new CategoryResponse(
+            category.Id,
+            category.TenantId,
+            category.ParentId,
+            category.Slug,
+            category.DisplayName,
+            category.SortOrder,
+            category.IsActive,
+            category.CreatedAtUtc,
+            category.UpdatedAtUtc);
+    }
+
+    public static AttributeDefinitionResponse ToAttributeDefinitionResponse(this ProductAttributeDefinition definition)
+    {
+        var options = CatalogJsonHelper.Deserialize<IReadOnlyList<AttributeOptionDto>>(definition.OptionsJson);
+        var rangeBounds = CatalogJsonHelper.Deserialize<RangeBoundsDto>(definition.RangeBoundsJson);
+        var categoryScope = CatalogJsonHelper.Deserialize<IReadOnlyList<string>>(definition.CategoryScopeJson);
+
+        return new AttributeDefinitionResponse(
+            definition.Id,
+            definition.TenantId,
+            definition.Key,
+            definition.DisplayName,
+            definition.DataType,
+            definition.Unit,
+            options,
+            rangeBounds,
+            categoryScope,
+            definition.IsFilterable,
+            definition.IsSearchable,
+            definition.IsRequired,
+            definition.CreatedAtUtc,
+            definition.UpdatedAtUtc);
+    }
+
+    public static ProductResponse ToProductResponse(
+        this Product product,
+        IReadOnlyDictionary<Guid, ProductAttributeDefinition> definitionsById)
+    {
+        var imageUrls = CatalogJsonHelper.Deserialize<IReadOnlyList<string>>(product.ImageUrlsJson) ?? [];
+        var attributes = new List<ProductAttributeValueResponse>(product.AttributeValues.Count);
+
+        foreach (var attributeValue in product.AttributeValues)
+        {
+            if (!definitionsById.TryGetValue(attributeValue.AttributeDefinitionId, out var definition))
+            {
+                continue;
+            }
+
+            var valueArray = attributeValue.ValueArrayJson is null
+                ? null
+                : CatalogJsonHelper.Deserialize<IReadOnlyList<string>>(attributeValue.ValueArrayJson);
+
+            attributes.Add(new ProductAttributeValueResponse(
+                attributeValue.AttributeDefinitionId,
+                definition.Key,
+                definition.DisplayName,
+                definition.DataType,
+                definition.Unit,
+                attributeValue.ValueText,
+                attributeValue.ValueNumber,
+                attributeValue.ValueBoolean,
+                valueArray));
+        }
+
+        return new ProductResponse(
+            product.Id,
+            product.TenantId,
+            product.CategoryId,
+            product.Sku,
+            product.Title,
+            product.Slug,
+            product.Description,
+            product.Price,
+            product.Currency,
+            product.StockQuantity,
+            product.Status,
+            imageUrls,
+            attributes,
+            product.CreatedAtUtc,
+            product.UpdatedAtUtc);
+    }
+
+    public static PagedResponse<ProductResponse> ToPagedProductResponse(
+        this IReadOnlyList<Product> items,
+        IReadOnlyList<ProductAttributeDefinition> definitions,
+        int page,
+        int pageSize,
+        int totalCount)
+    {
+        var definitionsById = definitions.ToDictionary(d => d.Id);
+        var mapped = items.Select(p => p.ToProductResponse(definitionsById)).ToList();
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new PagedResponse<ProductResponse>(
+            mapped,
+            page,
+            pageSize,
+            totalCount,
+            totalPages);
+    }
+}
