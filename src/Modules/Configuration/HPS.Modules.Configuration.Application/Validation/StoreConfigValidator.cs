@@ -1,0 +1,494 @@
+using HPS.BuildingBlocks.Domain.Results;
+using HPS.Modules.Configuration.Application.Abstractions;
+using HPS.Modules.Configuration.Domain.Entities;
+using HPS.Modules.Configuration.Domain.Errors;
+using HPS.Modules.Configuration.Domain.Models;
+
+namespace HPS.Modules.Configuration.Application.Validation;
+
+public sealed class StoreConfigValidator : IStoreConfigValidator
+{
+    public IReadOnlyList<Error> Validate(StoreConfigDocument document, IReadOnlyList<LayoutSlot> layoutSlots)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(layoutSlots);
+
+        var errors = new List<Error>();
+
+        ValidateSchemaVersion(document, errors);
+        ValidateModuleDependencies(document, errors);
+        var attributesByKey = ValidateAttributes(document.Attributes ?? [], errors);
+        ValidateFilters(document.Filters ?? [], attributesByKey, errors);
+        ValidateSearchWidgets(document.Search ?? [], attributesByKey, errors);
+        ValidateLayoutAndSlots(document, layoutSlots, errors);
+
+        return errors;
+    }
+
+    private static void ValidateSchemaVersion(StoreConfigDocument document, List<Error> errors)
+    {
+        if (!string.Equals(document.SchemaVersion, StoreConfigValidationRules.SupportedSchemaVersion, StringComparison.Ordinal))
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                StoreConfigValidationRules.ValSchema001Code,
+                $"Unsupported schemaVersion '{document.SchemaVersion}'. Expected '{StoreConfigValidationRules.SupportedSchemaVersion}'."));
+        }
+    }
+
+    private static void ValidateModuleDependencies(StoreConfigDocument document, List<Error> errors)
+    {
+        var modules = document.Modules;
+        if (modules.Orders && (!modules.Cart || !modules.Products))
+        {
+            errors.Add(ConfigurationErrors.ModuleDependencyOrdersRequiresCartAndProducts());
+        }
+
+        var filtersTargetCustomAttributes = modules.Filters &&
+            (document.Filters ?? []).Any(f => f.Enabled && (f.TargetAttributes ?? []).Any(t => !StoreConfigValidationRules.IsBuiltInTarget(t)));
+        var searchTargetsCustomAttributes = modules.Search &&
+            (document.Search ?? []).Any(s => s.Enabled && (s.TargetAttributes ?? []).Count > 0);
+
+        if ((filtersTargetCustomAttributes || searchTargetsCustomAttributes) && !modules.Attributes)
+        {
+            errors.Add(ConfigurationErrors.ModuleDependencyAttributesRequired());
+        }
+    }
+
+    private static Dictionary<string, AttributeDefinitionConfig> ValidateAttributes(
+        IReadOnlyList<AttributeDefinitionConfig> attributes,
+        List<Error> errors)
+    {
+        var attributesByKey = new Dictionary<string, AttributeDefinitionConfig>(StringComparer.OrdinalIgnoreCase);
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenDisplayNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var attribute in attributes)
+        {
+            var rawKey = attribute.Key ?? string.Empty;
+            var normalizedKey = rawKey.Trim();
+
+            if (!StoreConfigValidationRules.AttributeKeyRegex().IsMatch(rawKey))
+            {
+                errors.Add(ConfigurationErrors.ValidationRule(
+                    StoreConfigValidationRules.ValAttr004Code,
+                    $"Attribute key '{rawKey}' must match pattern '{StoreConfigValidationRules.AttributeKeyPattern}'."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(normalizedKey))
+            {
+                if (!seenKeys.Add(normalizedKey))
+                {
+                    errors.Add(ConfigurationErrors.DuplicateAttributeDefinition(normalizedKey));
+                }
+                else
+                {
+                    attributesByKey[normalizedKey] = attribute;
+                }
+            }
+
+            var displayName = attribute.DisplayName?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(displayName) || displayName.Length > StoreConfigValidationRules.AttributeDisplayNameMaxLength)
+            {
+                errors.Add(ConfigurationErrors.ValidationRule(
+                    StoreConfigValidationRules.ValAttr004Code,
+                    $"Attribute '{rawKey}' must define a non-empty displayName up to {StoreConfigValidationRules.AttributeDisplayNameMaxLength} characters."));
+            }
+            else if (!seenDisplayNames.Add(displayName))
+            {
+                errors.Add(ConfigurationErrors.DuplicateAttributeDefinition(displayName));
+            }
+
+            ValidateAttributeTypeAndConstraints(attribute, errors);
+        }
+
+        return attributesByKey;
+    }
+
+    private static void ValidateAttributeTypeAndConstraints(AttributeDefinitionConfig attribute, List<Error> errors)
+    {
+        if (!StoreConfigValidationRules.SupportedDataTypes.Contains(attribute.DataType))
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                StoreConfigValidationRules.ValAttr004Code,
+                $"Attribute '{attribute.Key}' has unsupported dataType '{attribute.DataType}'."));
+            return;
+        }
+
+        if (attribute.DataType is StoreConfigValidationRules.DataTypeSelect or StoreConfigValidationRules.DataTypeMultiSelect)
+        {
+            var options = attribute.Options ?? [];
+            var hasEmptyValue = options.Any(o => string.IsNullOrWhiteSpace(o.Value));
+            var uniqueValueCount = options
+                .Where(o => !string.IsNullOrWhiteSpace(o.Value))
+                .Select(o => o.Value.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+
+            if (options.Count < 2 || hasEmptyValue || uniqueValueCount < options.Count)
+            {
+                errors.Add(ConfigurationErrors.AttributeMinimumOptionsRequired(attribute.Key));
+            }
+
+            return;
+        }
+
+        if (attribute.DataType == StoreConfigValidationRules.DataTypeRange)
+        {
+            if (attribute.RangeBounds is null ||
+                attribute.RangeBounds.Min >= attribute.RangeBounds.Max ||
+                attribute.RangeBounds.Step <= 0)
+            {
+                errors.Add(ConfigurationErrors.AttributeInvalidRangeBounds(attribute.Key));
+            }
+        }
+    }
+
+    private static void ValidateFilters(
+        IReadOnlyList<FilterWidgetConfig> filters,
+        Dictionary<string, AttributeDefinitionConfig> attributesByKey,
+        List<Error> errors)
+    {
+        foreach (var filter in filters)
+        {
+            var filterId = string.IsNullOrWhiteSpace(filter.Id)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : filter.Id;
+            var targets = filter.TargetAttributes ?? [];
+
+            if (targets.Count == 0)
+            {
+                errors.Add(ConfigurationErrors.ValidationRule(
+                    ConfigurationErrors.ValFlt001Code,
+                    $"Filter '{filterId}' must target at least one attribute."));
+                continue;
+            }
+
+            foreach (var target in targets)
+            {
+                ValidateFilterTarget(filter, filterId, target, attributesByKey, errors);
+            }
+        }
+    }
+
+    private static void ValidateFilterTarget(
+        FilterWidgetConfig filter,
+        string filterId,
+        string target,
+        Dictionary<string, AttributeDefinitionConfig> attributesByKey,
+        List<Error> errors)
+    {
+        if (string.Equals(target, StoreConfigValidationRules.BuiltInPriceTarget, StringComparison.Ordinal))
+        {
+            if (!string.Equals(filter.FilterType, StoreConfigValidationRules.FilterTypeRangeSlider, StringComparison.Ordinal))
+            {
+                errors.Add(ConfigurationErrors.FilterTypeIncompatibleWithDataType(
+                    filterId,
+                    filter.FilterType,
+                    target,
+                    StoreConfigValidationRules.DataTypeRange));
+            }
+
+            return;
+        }
+
+        if (string.Equals(target, StoreConfigValidationRules.BuiltInCategoryTarget, StringComparison.Ordinal))
+        {
+            if (!StoreConfigValidationRules.BuiltInCategoryAllowedFilterTypes.Contains(filter.FilterType))
+            {
+                errors.Add(ConfigurationErrors.FilterTypeIncompatibleWithDataType(
+                    filterId,
+                    filter.FilterType,
+                    target,
+                    StoreConfigValidationRules.BuiltInCategoryDataType));
+            }
+
+            return;
+        }
+
+        var normalizedTarget = target?.Trim() ?? string.Empty;
+        if (!attributesByKey.TryGetValue(normalizedTarget, out var attribute))
+        {
+            errors.Add(ConfigurationErrors.FilterTargetAttributeNotFound(filterId, target ?? string.Empty));
+            return;
+        }
+
+        if (!attribute.Filterable)
+        {
+            errors.Add(ConfigurationErrors.FilterTargetAttributeNotFilterable(filterId, attribute.Key));
+        }
+
+        if (StoreConfigValidationRules.FilterTypeCompatibilityByDataType.TryGetValue(attribute.DataType, out var allowedFilterTypes) &&
+            !allowedFilterTypes.Contains(filter.FilterType))
+        {
+            errors.Add(ConfigurationErrors.FilterTypeIncompatibleWithDataType(
+                filterId,
+                filter.FilterType,
+                attribute.Key,
+                attribute.DataType));
+        }
+
+        if (string.Equals(filter.FilterType, StoreConfigValidationRules.FilterTypeColorSwatch, StringComparison.Ordinal) &&
+            attribute.DataType is StoreConfigValidationRules.DataTypeSelect or StoreConfigValidationRules.DataTypeMultiSelect)
+        {
+            var options = attribute.Options ?? [];
+            var missingOrInvalidHex = options.Count == 0 || options.Any(option =>
+                option.Meta is null ||
+                !option.Meta.TryGetValue(StoreConfigValidationRules.HexMetaKey, out var hex) ||
+                string.IsNullOrWhiteSpace(hex) ||
+                !StoreConfigValidationRules.HexColorRegex().IsMatch(hex));
+
+            if (missingOrInvalidHex)
+            {
+                errors.Add(ConfigurationErrors.ColorSwatchMissingHexMetadata(filterId, attribute.Key));
+            }
+        }
+    }
+
+    private static void ValidateSearchWidgets(
+        IReadOnlyList<SearchWidgetConfig> searchWidgets,
+        Dictionary<string, AttributeDefinitionConfig> attributesByKey,
+        List<Error> errors)
+    {
+        foreach (var search in searchWidgets)
+        {
+            var searchId = string.IsNullOrWhiteSpace(search.Id)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : search.Id;
+            var builtInFields = search.BuiltInFields ?? [];
+            var targetAttributes = search.TargetAttributes ?? [];
+
+            if (builtInFields.Count + targetAttributes.Count < 1)
+            {
+                errors.Add(ConfigurationErrors.SearchTargetInvalid(
+                    searchId,
+                    "At least one built-in field or target attribute must be configured."));
+            }
+
+            foreach (var field in builtInFields)
+            {
+                if (!StoreConfigValidationRules.AllowedSearchBuiltInFields.Contains(field))
+                {
+                    errors.Add(ConfigurationErrors.SearchTargetInvalid(
+                        searchId,
+                        $"Built-in field '{field}' is not supported."));
+                }
+            }
+
+            if (!StoreConfigValidationRules.AllowedSearchMatchStrategies.Contains(search.MatchStrategy))
+            {
+                errors.Add(ConfigurationErrors.SearchTargetInvalid(
+                    searchId,
+                    $"Match strategy '{search.MatchStrategy}' is not supported."));
+            }
+
+            if (search.MinChars < 1)
+            {
+                errors.Add(ConfigurationErrors.SearchTargetInvalid(
+                    searchId,
+                    "minChars must be at least 1."));
+            }
+
+            foreach (var target in targetAttributes)
+            {
+                var normalizedTarget = target?.Trim() ?? string.Empty;
+                if (!attributesByKey.TryGetValue(normalizedTarget, out var attribute))
+                {
+                    errors.Add(ConfigurationErrors.SearchTargetInvalid(
+                        searchId,
+                        $"Target attribute '{target}' does not exist."));
+                    continue;
+                }
+
+                if (!attribute.Searchable)
+                {
+                    errors.Add(ConfigurationErrors.SearchTargetInvalid(
+                        searchId,
+                        $"Target attribute '{attribute.Key}' has searchable=false."));
+                }
+            }
+        }
+    }
+
+    private static void ValidateLayoutAndSlots(
+        StoreConfigDocument document,
+        IReadOnlyList<LayoutSlot> layoutSlots,
+        List<Error> errors)
+    {
+        var slotsByKey = layoutSlots.ToDictionary(s => s.SlotKey, StringComparer.OrdinalIgnoreCase);
+        var activeSlots = new HashSet<string>(document.Layout.ActiveSlots ?? [], StringComparer.OrdinalIgnoreCase);
+        var widgets = CollectWidgetPlacements(document);
+
+        ValidateWidgetSlotPlacement(widgets, slotsByKey, activeSlots, errors);
+        ValidateSlotCapacities(widgets, layoutSlots, errors);
+        ValidateWidgetConflicts(widgets, document.Filters ?? [], errors);
+    }
+
+    private static List<WidgetPlacement> CollectWidgetPlacements(StoreConfigDocument document)
+    {
+        var filters = document.Filters ?? [];
+        var searchWidgets = document.Search ?? [];
+        var placements = new List<WidgetPlacement>(filters.Count + searchWidgets.Count);
+
+        foreach (var filter in filters)
+        {
+            placements.Add(new WidgetPlacement(
+                filter.Id ?? string.Empty,
+                filter.DisplayName ?? string.Empty,
+                filter.PlacementSlot ?? string.Empty,
+                filter.FilterType ?? string.Empty,
+                filter.SortOrder,
+                filter.Enabled));
+        }
+
+        foreach (var search in searchWidgets)
+        {
+            placements.Add(new WidgetPlacement(
+                search.Id ?? string.Empty,
+                search.DisplayName ?? string.Empty,
+                search.PlacementSlot ?? string.Empty,
+                StoreConfigValidationRules.SearchWidgetType,
+                search.SortOrder,
+                search.Enabled));
+        }
+
+        return placements;
+    }
+
+    private static void ValidateWidgetSlotPlacement(
+        List<WidgetPlacement> widgets,
+        Dictionary<string, LayoutSlot> slotsByKey,
+        HashSet<string> activeSlots,
+        List<Error> errors)
+    {
+        foreach (var widget in widgets)
+        {
+            var widgetId = string.IsNullOrWhiteSpace(widget.Id)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : widget.Id;
+            var normalizedSlotKey = widget.PlacementSlot.Trim();
+
+            if (!slotsByKey.TryGetValue(normalizedSlotKey, out var slot))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotNotAllowed(
+                    widgetId,
+                    widget.PlacementSlot,
+                    "Placement slot does not exist in system registry."));
+            }
+
+            if (!activeSlots.Contains(normalizedSlotKey))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotNotAllowed(
+                    widgetId,
+                    widget.PlacementSlot,
+                    "Placement slot is not enabled in layout.activeSlots."));
+            }
+
+            if (slot is not null)
+            {
+                var allowedTypes = slot.GetAllowedWidgetTypes();
+                if (!allowedTypes.Contains(widget.WidgetType, StringComparer.OrdinalIgnoreCase))
+                {
+                    errors.Add(ConfigurationErrors.LayoutSlotNotAllowed(
+                        widgetId,
+                        slot.SlotKey,
+                        $"Widget type '{widget.WidgetType}' is not allowed in slot '{slot.SlotKey}'."));
+                }
+            }
+        }
+    }
+
+    private static void ValidateSlotCapacities(
+        List<WidgetPlacement> widgets,
+        IReadOnlyList<LayoutSlot> layoutSlots,
+        List<Error> errors)
+    {
+        foreach (var slot in layoutSlots)
+        {
+            var activeCount = widgets.Count(w =>
+                w.Enabled &&
+                string.Equals(w.PlacementSlot.Trim(), slot.SlotKey, StringComparison.OrdinalIgnoreCase));
+
+            if (activeCount > slot.MaxWidgets)
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotCapacityExceeded(
+                    slot.SlotKey,
+                    slot.MaxWidgets,
+                    activeCount));
+            }
+        }
+    }
+
+    private static void ValidateWidgetConflicts(
+        List<WidgetPlacement> widgets,
+        IReadOnlyList<FilterWidgetConfig> filters,
+        List<Error> errors)
+    {
+        var seenWidgetIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var widget in widgets)
+        {
+            var widgetId = widget.Id.Trim();
+            if (!string.IsNullOrWhiteSpace(widgetId) && !seenWidgetIds.Add(widgetId))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                    widget.PlacementSlot,
+                    $"Duplicate widget id '{widgetId}'."));
+            }
+        }
+
+        foreach (var slotGroup in widgets.GroupBy(w => w.PlacementSlot.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            var seenDisplayNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenSortOrders = new HashSet<int>();
+
+            foreach (var widget in slotGroup)
+            {
+                var displayName = widget.DisplayName.Trim();
+                if (!string.IsNullOrWhiteSpace(displayName) && !seenDisplayNames.Add(displayName))
+                {
+                    errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                        slotGroup.Key,
+                        $"Duplicate displayName '{displayName}' in slot '{slotGroup.Key}'."));
+                }
+
+                if (widget.Enabled && !seenSortOrders.Add(widget.SortOrder))
+                {
+                    errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                        slotGroup.Key,
+                        $"Duplicate sortOrder '{widget.SortOrder}' for enabled widgets in slot '{slotGroup.Key}'."));
+                }
+            }
+        }
+
+        var seenFilterTargetPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var filter in filters)
+        {
+            var targets = filter.TargetAttributes ?? [];
+            if (targets.Count == 0)
+            {
+                continue;
+            }
+
+            var slotKey = (filter.PlacementSlot ?? string.Empty).Trim();
+            var sortedTargets = targets
+                .Select(t => (t ?? string.Empty).Trim())
+                .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var compositeKey = $"{slotKey}::{string.Join('|', sortedTargets)}";
+
+            if (!seenFilterTargetPairs.Add(compositeKey))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                    filter.PlacementSlot ?? string.Empty,
+                    $"Duplicate targetAttributes [{string.Join(", ", sortedTargets)}] in slot '{filter.PlacementSlot}'."));
+            }
+        }
+    }
+
+    private readonly record struct WidgetPlacement(
+        string Id,
+        string DisplayName,
+        string PlacementSlot,
+        string WidgetType,
+        int SortOrder,
+        bool Enabled);
+}

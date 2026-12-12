@@ -8,6 +8,12 @@
     <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Infrastructure/HPS.BuildingBlocks.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Configuration/">
+    <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Application/HPS.Modules.Configuration.Application.csproj" />
+    <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Domain/HPS.Modules.Configuration.Domain.csproj" />
+    <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Infrastructure/HPS.Modules.Configuration.Infrastructure.csproj" />
+    <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Presentation/HPS.Modules.Configuration.Presentation.csproj" />
+  </Folder>
   <Folder Name="/Modules/Identity/">
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Application/HPS.Modules.Identity.Application.csproj" />
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Domain/HPS.Modules.Identity.Domain.csproj" />

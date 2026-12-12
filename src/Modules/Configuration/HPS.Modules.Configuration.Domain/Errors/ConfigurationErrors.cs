@@ -1,0 +1,120 @@
+using HPS.BuildingBlocks.Domain.Results;
+
+namespace HPS.Modules.Configuration.Domain.Errors;
+
+public static class ConfigurationErrors
+{
+    public const string ValMod001Code = "VAL-MOD-001";
+    public const string ValMod002Code = "VAL-MOD-002";
+    public const string ValAttr001Code = "VAL-ATTR-001";
+    public const string ValAttr002Code = "VAL-ATTR-002";
+    public const string ValAttr003Code = "VAL-ATTR-003";
+    public const string ValFlt001Code = "VAL-FLT-001";
+    public const string ValFlt002Code = "VAL-FLT-002";
+    public const string ValFlt003Code = "VAL-FLT-003";
+    public const string ValFlt004Code = "VAL-FLT-004";
+    public const string ValSrc001Code = "VAL-SRC-001";
+    public const string ValLay001Code = "VAL-LAY-001";
+    public const string ValLay002Code = "VAL-LAY-002";
+    public const string ValLay003Code = "VAL-LAY-003";
+
+    public static readonly Error TenantSlugAlreadyExists = Error.Conflict(
+        "Configuration.TenantSlugAlreadyExists",
+        "A tenant with this slug already exists.");
+
+    public static readonly Error TenantNotFound = Error.NotFound(
+        "Configuration.TenantNotFound",
+        "The requested tenant was not found.");
+
+    public static readonly Error TenantAccessDenied = Error.Forbidden(
+        "Configuration.TenantAccessDenied",
+        "You do not have permission to manage this tenant.");
+
+    public static readonly Error ConfigVersionNotFound = Error.NotFound(
+        "Configuration.ConfigVersionNotFound",
+        "The requested configuration version was not found.");
+
+    public static readonly Error ConfigVersionNotEditable = Error.Conflict(
+        "Configuration.ConfigVersionNotEditable",
+        "Only draft or validated configuration versions can be edited.");
+
+    public static readonly Error ConfigVersionNotValidated = Error.Validation(
+        "Configuration.ConfigVersionNotValidated",
+        "Configuration version must pass validation before it can be published.");
+
+    public static readonly Error NoActiveConfigPublished = Error.NotFound(
+        "Configuration.NoActiveConfigPublished",
+        "No active published configuration exists for this tenant.");
+
+    public static readonly Error InvalidConfigJson = Error.Validation(
+        "Configuration.InvalidConfigJson",
+        "The provided configuration JSON is invalid or malformed.");
+
+    public static Error ValidationRule(string code, string description) =>
+        Error.Validation(code, description);
+
+    public static Error ModuleDependencyOrdersRequiresCartAndProducts() =>
+        Error.Validation(
+            ValMod001Code,
+            "Orders module cannot be enabled unless Cart and Products modules are enabled.");
+
+    public static Error ModuleDependencyAttributesRequired() =>
+        Error.Validation(
+            ValMod002Code,
+            "Attributes module must be enabled when Filters or Search target custom attributes.");
+
+    public static Error AttributeMinimumOptionsRequired(string attributeKey) =>
+        Error.Validation(
+            ValAttr001Code,
+            $"Attribute '{attributeKey}' must define at least 2 unique option values.");
+
+    public static Error AttributeInvalidRangeBounds(string attributeKey) =>
+        Error.Validation(
+            ValAttr002Code,
+            $"Attribute '{attributeKey}' must define rangeBounds with min < max and step > 0.");
+
+    public static Error DuplicateAttributeDefinition(string value) =>
+        Error.Validation(
+            ValAttr003Code,
+            $"Attribute definition '{value}' is duplicated within the store configuration.");
+
+    public static Error FilterTargetAttributeNotFound(string filterId, string attributeKey) =>
+        Error.Validation(
+            ValFlt001Code,
+            $"Filter '{filterId}' targets unknown attribute '{attributeKey}'.");
+
+    public static Error FilterTargetAttributeNotFilterable(string filterId, string attributeKey) =>
+        Error.Validation(
+            ValFlt002Code,
+            $"Filter '{filterId}' targets attribute '{attributeKey}' which has filterable=false.");
+
+    public static Error FilterTypeIncompatibleWithDataType(string filterId, string filterType, string attributeKey, string dataType) =>
+        Error.Validation(
+            ValFlt003Code,
+            $"Filter '{filterId}' with filterType '{filterType}' is incompatible with attribute '{attributeKey}' of dataType '{dataType}'.");
+
+    public static Error ColorSwatchMissingHexMetadata(string filterId, string attributeKey) =>
+        Error.Validation(
+            ValFlt004Code,
+            $"Filter '{filterId}' with filterType 'color_swatch' requires valid meta.hex on every option of '{attributeKey}'.");
+
+    public static Error SearchTargetInvalid(string searchId, string detail) =>
+        Error.Validation(
+            ValSrc001Code,
+            $"Search widget '{searchId}' is invalid: {detail}");
+
+    public static Error LayoutSlotNotAllowed(string widgetId, string slotKey, string reason) =>
+        Error.Validation(
+            ValLay001Code,
+            $"Widget '{widgetId}' cannot be placed in slot '{slotKey}': {reason}");
+
+    public static Error LayoutSlotCapacityExceeded(string slotKey, int maxWidgets, int actualCount) =>
+        Error.Validation(
+            ValLay002Code,
+            $"Slot '{slotKey}' allows at most {maxWidgets} active widgets, but {actualCount} were configured.");
+
+    public static Error LayoutSlotWidgetConflict(string slotKey, string detail) =>
+        Error.Validation(
+            ValLay003Code,
+            $"Slot '{slotKey}' has conflicting widget definitions: {detail}");
+}
