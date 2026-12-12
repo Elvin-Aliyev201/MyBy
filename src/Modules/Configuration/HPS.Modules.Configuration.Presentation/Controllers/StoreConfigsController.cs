@@ -1,7 +1,7 @@
 using System.Text.Json;
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Presentation.Common;
 using HPS.Modules.Configuration.Application.Contracts;
-using HPS.Modules.Configuration.Presentation.Common;
 using HPS.Modules.Configuration.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -12,7 +12,7 @@ namespace HPS.Modules.Configuration.Presentation.Controllers;
 [ApiController]
 [Authorize]
 [Route(BaseRoute)]
-public sealed class StoreConfigsController(ISender sender) : ConfigurationApiControllerBase(sender)
+public sealed class StoreConfigsController(ISender sender) : ApiControllerBase(sender)
 {
     private const string BaseRoute = "api/v1/tenants/{tenantId:guid}/configs";
     private const string ValidateRoute = "{versionId:guid}/validate";

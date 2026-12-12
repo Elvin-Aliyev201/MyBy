@@ -8,6 +8,7 @@ namespace HPS.Modules.Configuration.Application.Features.Configs.Common;
 internal static class ConfigVersionValidationHelper
 {
     public static async Task<Result<StoreConfigVersion>> ValidateAndMarkAsync(
+        Guid tenantId,
         StoreConfigVersion version,
         IStoreConfigSerializer serializer,
         IStoreConfigValidator validator,
@@ -36,7 +37,7 @@ internal static class ConfigVersionValidationHelper
         }
 
         var layoutSlots = await layoutSlotRepository.GetAllAsNoTrackingAsync(cancellationToken);
-        var validationErrors = validator.Validate(deserializeResult.Value, layoutSlots);
+        var validationErrors = validator.Validate(tenantId, deserializeResult.Value, layoutSlots);
 
         if (validationErrors.Count > 0)
         {

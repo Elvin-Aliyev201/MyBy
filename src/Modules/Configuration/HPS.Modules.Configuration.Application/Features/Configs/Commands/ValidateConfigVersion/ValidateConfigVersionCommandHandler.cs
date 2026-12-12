@@ -44,6 +44,7 @@ public sealed class ValidateConfigVersionCommandHandler(
         }
 
         var validationResult = await ConfigVersionValidationHelper.ValidateAndMarkAsync(
+            tenantResult.Value.Id,
             version,
             storeConfigSerializer,
             storeConfigValidator,

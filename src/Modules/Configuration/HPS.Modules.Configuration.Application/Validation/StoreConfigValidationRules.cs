@@ -6,7 +6,10 @@ internal static partial class StoreConfigValidationRules
 {
     public const string SupportedSchemaVersion = "1.0";
     public const string ValSchema001Code = "VAL-SCHEMA-001";
+    public const string ValSchema002Code = "VAL-SCHEMA-002";
     public const string ValAttr004Code = "VAL-ATTR-004";
+    public const string HeaderSlotKey = "header";
+    public const int HeaderMaxActiveDropdownFilters = 1;
 
     public const string AttributeKeyPattern = "^[a-z][a-z0-9_]{1,48}$";
     public const string HexColorPattern = "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$";
