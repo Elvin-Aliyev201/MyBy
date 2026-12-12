@@ -11,6 +11,7 @@ namespace HPS.Modules.Catalog.Application.Features.Storefront.Queries.GetStorefr
 
 public sealed class GetStorefrontProductsQueryHandler(
     ITenantLookupService tenantLookupService,
+    IStoreConfigReader storeConfigReader,
     ICategoryRepository categoryRepository,
     IProductAttributeDefinitionRepository attributeDefinitionRepository,
     IProductRepository productRepository)
@@ -27,7 +28,21 @@ public sealed class GetStorefrontProductsQueryHandler(
             return CatalogErrors.TenantNotFound;
         }
 
+        if (!await StorefrontModuleGuardHelper.IsProductsModuleEnabledAsync(
+            storeConfigReader,
+            normalizedStoreSlug,
+            cancellationToken))
+        {
+            return new PagedResponse<ProductResponse>(
+                [],
+                query.Page,
+                query.PageSize,
+                0,
+                0);
+        }
+
         Guid? categoryId = null;
+        HashSet<Guid>? activeCategoryIds = null;
         if (!string.IsNullOrWhiteSpace(query.CategorySlug))
         {
             var normalizedCategorySlug = query.CategorySlug.Trim().ToLowerInvariant();
@@ -48,6 +63,13 @@ public sealed class GetStorefrontProductsQueryHandler(
 
             categoryId = category.Id;
         }
+        else
+        {
+            var activeCategories = await categoryRepository.GetActiveByTenantAsync(
+                tenant.Id,
+                cancellationToken);
+            activeCategoryIds = activeCategories.Select(c => c.Id).ToHashSet();
+        }
 
         var (items, totalCount) = await productRepository.GetPagedAsync(
             tenant.Id,
@@ -58,10 +80,14 @@ public sealed class GetStorefrontProductsQueryHandler(
             query.PageSize,
             cancellationToken);
 
+        var filteredItems = activeCategoryIds is null
+            ? items
+            : items.Where(p => activeCategoryIds.Contains(p.CategoryId)).ToList();
+
         var definitions = await attributeDefinitionRepository.GetByTenantAsync(
             tenant.Id,
             cancellationToken);
 
-        return items.ToPagedProductResponse(definitions, query.Page, query.PageSize, totalCount);
+        return filteredItems.ToPagedProductResponse(definitions, query.Page, query.PageSize, totalCount);
     }
 }

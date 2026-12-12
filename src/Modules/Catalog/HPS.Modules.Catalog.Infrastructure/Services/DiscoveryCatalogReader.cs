@@ -51,9 +51,13 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
             d => d.NormalizedKey,
             StringComparer.Ordinal);
 
+        var activeCategoryIds = categoriesById.Keys.ToArray();
+
         IQueryable<Product> filteredQuery = dbContext.Products
             .AsNoTracking()
-            .Where(p => p.TenantId == query.TenantId && p.Status == ProductStatus.Active);
+            .Where(p => p.TenantId == query.TenantId
+                && p.Status == ProductStatus.Active
+                && activeCategoryIds.Contains(p.CategoryId));
 
         if (!string.IsNullOrWhiteSpace(query.CategorySlug))
         {

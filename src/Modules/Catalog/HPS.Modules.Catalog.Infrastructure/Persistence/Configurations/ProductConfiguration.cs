@@ -70,6 +70,9 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.ImageUrlsJson)
             .HasColumnType("nvarchar(max)");
 
+        builder.Property(p => p.RowVersion)
+            .IsRowVersion();
+
         builder.Property(p => p.CreatedAtUtc)
             .IsRequired();
 

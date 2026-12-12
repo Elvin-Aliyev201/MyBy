@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HPS.Modules.Catalog.Infrastructure.Services;
 
-public sealed class CatalogCheckoutService(CatalogDbContext dbContext) : ICatalogCheckoutService
+public sealed class CatalogCheckoutService(
+    CatalogDbContext dbContext,
+    IDateTimeProvider dateTimeProvider) : ICatalogCheckoutService
 {
     private const string ProductNotFoundOrInactiveCode = "Orders.ProductNotFoundOrInactive";
     private const string InsufficientStockCode = "Orders.InsufficientStock";
@@ -93,36 +95,88 @@ public sealed class CatalogCheckoutService(CatalogDbContext dbContext) : ICatalo
             return Result.Success();
         }
 
-        var requestedIds = productQuantities.Keys.ToArray();
-
-        var products = await dbContext.Products
-            .Where(p => p.TenantId == tenantId
-                && requestedIds.Contains(p.Id)
-                && p.Status == ProductStatus.Active)
-            .ToListAsync(cancellationToken);
-
-        var productsById = products.ToDictionary(p => p.Id);
-
         foreach (var (productId, quantity) in productQuantities)
         {
-            if (!productsById.TryGetValue(productId, out var product))
-            {
-                return Result.Failure(Error.NotFound(
-                    ProductNotFoundOrInactiveCode,
-                    $"Product '{productId}' was not found or is no longer active."));
-            }
-
-            var deductResult = product.DeductStock(quantity);
-            if (deductResult.IsFailure)
+            if (quantity <= 0)
             {
                 return Result.Failure(Error.Validation(
                     InsufficientStockCode,
-                    deductResult.Error.Description));
+                    $"Requested quantity for product '{productId}' must be greater than zero."));
             }
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var utcNow = dateTimeProvider.UtcNow;
+
+        foreach (var (productId, quantity) in productQuantities.OrderBy(kvp => kvp.Key))
+        {
+            var affected = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                UPDATE [catalog].[Products]
+                SET [StockQuantity] = [StockQuantity] - {quantity}, [UpdatedAtUtc] = {utcNow}
+                WHERE [TenantId] = {tenantId} AND [Id] = {productId} AND [Status] = 'Active' AND [StockQuantity] >= {quantity}
+                """,
+                cancellationToken);
+
+            if (affected == 0)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+
+                var product = await dbContext.Products
+                    .AsNoTracking()
+                    .Where(p => p.TenantId == tenantId && p.Id == productId)
+                    .Select(p => new { p.Status, p.Sku, p.StockQuantity })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (product is null || product.Status != ProductStatus.Active)
+                {
+                    return Result.Failure(Error.NotFound(
+                        ProductNotFoundOrInactiveCode,
+                        $"Product '{productId}' was not found or is no longer active."));
+                }
+
+                return Result.Failure(Error.Validation(
+                    InsufficientStockCode,
+                    $"Insufficient stock for product '{product.Sku}'. Requested: {quantity}, Available: {product.StockQuantity}."));
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
         return Result.Success();
+    }
+
+    public async Task ReleaseStockAsync(
+        Guid tenantId,
+        IReadOnlyDictionary<Guid, int> productQuantities,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(productQuantities);
+
+        var entriesToRelease = productQuantities
+            .Where(kvp => kvp.Value > 0)
+            .OrderBy(kvp => kvp.Key)
+            .ToList();
+
+        if (entriesToRelease.Count == 0)
+        {
+            return;
+        }
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var utcNow = dateTimeProvider.UtcNow;
+
+        foreach (var (productId, quantity) in entriesToRelease)
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                UPDATE [catalog].[Products]
+                SET [StockQuantity] = [StockQuantity] + {quantity}, [UpdatedAtUtc] = {utcNow}
+                WHERE [TenantId] = {tenantId} AND [Id] = {productId}
+                """,
+                cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task<IReadOnlyDictionary<Guid, AttributeDefinitionSnapshot>> LoadAttributeDefinitionsAsync(

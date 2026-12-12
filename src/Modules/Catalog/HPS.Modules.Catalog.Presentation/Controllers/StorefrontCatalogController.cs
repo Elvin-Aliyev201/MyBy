@@ -1,6 +1,6 @@
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Presentation.Common;
 using HPS.Modules.Catalog.Application.Contracts;
-using HPS.Modules.Catalog.Presentation.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +10,7 @@ namespace HPS.Modules.Catalog.Presentation.Controllers;
 [ApiController]
 [AllowAnonymous]
 [Route(BaseRoute)]
-public sealed class StorefrontCatalogController(ISender sender) : CatalogApiControllerBase(sender)
+public sealed class StorefrontCatalogController(ISender sender) : ApiControllerBase(sender)
 {
     private const string BaseRoute = "api/v1/storefront/{slug}";
     private const string CategoriesRoute = "categories";

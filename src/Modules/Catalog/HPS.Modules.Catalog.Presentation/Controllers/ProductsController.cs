@@ -1,7 +1,7 @@
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Presentation.Common;
 using HPS.Modules.Catalog.Application.Contracts;
 using HPS.Modules.Catalog.Domain.Enums;
-using HPS.Modules.Catalog.Presentation.Common;
 using HPS.Modules.Catalog.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -12,7 +12,7 @@ namespace HPS.Modules.Catalog.Presentation.Controllers;
 [ApiController]
 [Authorize]
 [Route(BaseRoute)]
-public sealed class ProductsController(ISender sender) : CatalogApiControllerBase(sender)
+public sealed class ProductsController(ISender sender) : ApiControllerBase(sender)
 {
     private const string BaseRoute = "api/v1/tenants/{tenantId:guid}/products";
     private const string ProductByIdRoute = "{productId:guid}";

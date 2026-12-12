@@ -55,6 +55,7 @@ public sealed class Product : AggregateRoot, IAuditableEntity
     public int StockQuantity { get; private set; }
     public ProductStatus Status { get; private set; }
     public string? ImageUrlsJson { get; private set; }
+    public byte[] RowVersion { get; private set; } = [];
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
 
@@ -173,6 +174,16 @@ public sealed class Product : AggregateRoot, IAuditableEntity
 
         StockQuantity -= quantity;
         return Result.Success();
+    }
+
+    public void RestoreStock(int quantity)
+    {
+        if (quantity <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(quantity));
+        }
+
+        StockQuantity += quantity;
     }
 
     public void SetAttributeValues(IEnumerable<ProductAttributeValue> values)
