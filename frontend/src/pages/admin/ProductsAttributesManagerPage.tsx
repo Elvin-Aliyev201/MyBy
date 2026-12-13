@@ -34,6 +34,7 @@ interface ProductDraftState {
   slug: string;
   description: string;
   price: number;
+  compareAtPrice: string;
   currency: string;
   stockQuantity: number;
   status: ProductStatusValue;
@@ -62,6 +63,10 @@ function toDraftFromProduct(product: ProductResponse): ProductDraftState {
     slug: product.slug,
     description: product.description ?? '',
     price: product.price,
+    compareAtPrice:
+      product.compareAtPrice !== null && product.compareAtPrice !== undefined
+        ? String(product.compareAtPrice)
+        : '',
     currency: product.currency,
     stockQuantity: product.stockQuantity,
     status: product.status,
@@ -118,6 +123,9 @@ export function ProductsAttributesManagerPage() {
         slug: payload.slug.trim(),
         description: payload.description.trim() || null,
         price: Number(payload.price),
+        compareAtPrice: payload.compareAtPrice.trim()
+          ? Number(payload.compareAtPrice)
+          : null,
         currency: payload.currency.trim() || 'AZN',
         stockQuantity: Number(payload.stockQuantity),
         imageUrls: payload.imageUrls,
@@ -162,6 +170,7 @@ export function ProductsAttributesManagerPage() {
       slug: '',
       description: '',
       price: 0,
+      compareAtPrice: '',
       currency: 'AZN',
       stockQuantity: 10,
       status: ProductStatus.Active,
@@ -628,7 +637,7 @@ export function ProductsAttributesManagerPage() {
                 </select>
               </label>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-[12px] font-medium">
                     {t.products.price}
@@ -638,6 +647,20 @@ export function ProductsAttributesManagerPage() {
                     step="0.01"
                     value={draft.price}
                     onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })}
+                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {locale === 'en' ? 'Compare-At Price' : 'Köhnə Qiymət (Endirim)'}
+                  </span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder={locale === 'en' ? 'Optional' : 'İstəyə bağlı'}
+                    value={draft.compareAtPrice}
+                    onChange={(e) => setDraft({ ...draft, compareAtPrice: e.target.value })}
                     className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
                   />
                 </label>

@@ -58,6 +58,14 @@ public static class CatalogErrors
         "Catalog.ProductSlugAlreadyExists",
         "A product with this slug already exists in the store.");
 
+    public static readonly Error BrandNotFound = Error.NotFound(
+        "Catalog.BrandNotFound",
+        "The requested brand was not found.");
+
+    public static readonly Error BrandSlugAlreadyExists = Error.Conflict(
+        "Catalog.BrandSlugAlreadyExists",
+        "A brand with this slug already exists in the store.");
+
     public static readonly Error ReviewNotFound = Error.NotFound(
         "Catalog.ReviewNotFound",
         "The requested product review was not found.");

@@ -96,7 +96,8 @@ public sealed class UpdateProductCommandHandler(
             command.Price,
             command.Currency,
             command.StockQuantity,
-            imageUrlsJson);
+            imageUrlsJson,
+            command.CompareAtPrice);
         product.SetAttributeValues(attributeResult.Value);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

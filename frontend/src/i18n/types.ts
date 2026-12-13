@@ -188,6 +188,8 @@ export interface Dictionary {
       wishlist: string;
       compare: string;
       reviews: string;
+      coupons: string;
+      shipping: string;
     };
     customAttributes: string;
     noAttributesHint: string;

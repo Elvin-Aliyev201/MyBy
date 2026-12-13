@@ -242,6 +242,7 @@ internal static class DiscoveryFacetBuilder
             snapshot.Slug,
             snapshot.Description,
             snapshot.Price,
+            snapshot.CompareAtPrice,
             snapshot.Currency,
             snapshot.StockQuantity,
             snapshot.ImageUrls,

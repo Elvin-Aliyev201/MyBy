@@ -51,4 +51,36 @@ public static class OrdersErrors
     public static readonly Error InvalidOrderStatusTransition = Error.Validation(
         "Orders.InvalidOrderStatusTransition",
         "The requested order status transition is not allowed.");
+
+    public static readonly Error CouponsModuleDisabled = Error.Validation(
+        "Orders.CouponsModuleDisabled",
+        "The coupons module is disabled for this store.");
+
+    public static readonly Error CouponNotFound = Error.NotFound(
+        "Orders.CouponNotFound",
+        "The requested coupon was not found.");
+
+    public static readonly Error CouponCodeAlreadyExists = Error.Conflict(
+        "Orders.CouponCodeAlreadyExists",
+        "A coupon with this code already exists for this store.");
+
+    public static readonly Error CouponInactive = Error.Validation(
+        "Orders.CouponInactive",
+        "This coupon is no longer active.");
+
+    public static readonly Error CouponExpired = Error.Validation(
+        "Orders.CouponExpired",
+        "This coupon has expired.");
+
+    public static readonly Error CouponUsageLimitReached = Error.Validation(
+        "Orders.CouponUsageLimitReached",
+        "This coupon has reached its maximum usage limit.");
+
+    public static readonly Error CouponMinOrderNotMet = Error.Validation(
+        "Orders.CouponMinOrderNotMet",
+        "The order subtotal does not meet the minimum amount required for this coupon.");
+
+    public static readonly Error InvalidShippingMethod = Error.Validation(
+        "Orders.InvalidShippingMethod",
+        "The selected shipping method is invalid or unavailable.");
 }

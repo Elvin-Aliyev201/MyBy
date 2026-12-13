@@ -1,4 +1,34 @@
-import type { StoreConfigDocument } from '@/types/api';
+import type { ShippingMethodConfig, StoreConfigDocument } from '@/types/api';
+
+const STARTER_SHIPPING_METHODS: ShippingMethodConfig[] = [
+  {
+    id: 'baku-courier',
+    name: 'Bakı Kuryer',
+    description: '150 AZN-dən yuxarı sifarişlərdə pulsuz çatdırılma',
+    price: 5,
+    freeOverAmount: 150,
+    estimatedDays: '1-2 gün',
+    enabled: true,
+  },
+  {
+    id: 'express-2h',
+    name: 'Ekspress 2 Saat',
+    description: 'Prioritet sürətli kuryer xidməti',
+    price: 12,
+    freeOverAmount: null,
+    estimatedDays: '2 saat',
+    enabled: true,
+  },
+  {
+    id: 'store-pickup',
+    name: 'Mağazadan Təhvil',
+    description: 'Mərkəzi filialdan ödənişsiz təhvil alma',
+    price: 0,
+    freeOverAmount: null,
+    estimatedDays: 'Bu gün',
+    enabled: true,
+  },
+];
 
 export type VerticalPresetId = 'electronics' | 'fashion' | 'furniture';
 
@@ -48,6 +78,8 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         wishlist: true,
         compare: true,
         reviews: true,
+        coupons: true,
+        shipping: true,
       },
       attributes: [
         {
@@ -197,6 +229,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           enabled: true,
         },
       ],
+      shippingMethods: STARTER_SHIPPING_METHODS.map((m) => ({ ...m })),
       layout: {
         activeSlots: [
           'header',
@@ -244,6 +277,8 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         wishlist: true,
         compare: true,
         reviews: true,
+        coupons: true,
+        shipping: true,
       },
       attributes: [
         {
@@ -425,6 +460,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           enabled: true,
         },
       ],
+      shippingMethods: STARTER_SHIPPING_METHODS.map((m) => ({ ...m })),
       layout: {
         activeSlots: [
           'header',
@@ -472,6 +508,8 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         wishlist: true,
         compare: true,
         reviews: true,
+        coupons: true,
+        shipping: true,
       },
       attributes: [
         {
@@ -635,6 +673,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           enabled: true,
         },
       ],
+      shippingMethods: STARTER_SHIPPING_METHODS.map((m) => ({ ...m })),
       layout: {
         activeSlots: ['header', 'top_bar', 'right_sidebar', 'above_product_grid'],
         slotTitles: {

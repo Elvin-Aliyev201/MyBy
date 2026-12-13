@@ -25,6 +25,11 @@ public sealed record OrderResponse(
     OrderStatus Status,
     PaymentMethod PaymentMethod,
     string Currency,
+    decimal SubtotalAmount,
+    decimal DiscountAmount,
+    string? CouponCode,
+    string? ShippingMethodName,
+    decimal ShippingFee,
     decimal TotalAmount,
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc,
@@ -45,7 +50,9 @@ public sealed record CheckoutCartCommand(
     string? CustomerEmail,
     string ShippingAddress,
     string? Notes,
-    PaymentMethod PaymentMethod) : ICommand<OrderResponse>;
+    PaymentMethod PaymentMethod,
+    string? CouponCode = null,
+    string? ShippingMethodId = null) : ICommand<OrderResponse>;
 
 public sealed record GetStorefrontOrderByNumberQuery(
     string StoreSlug,

@@ -42,7 +42,8 @@ public sealed class ProductsController(ISender sender) : ApiControllerBase(sende
             request.StockQuantity,
             request.ImageUrls,
             request.Attributes ?? [],
-            request.Status);
+            request.Status,
+            request.CompareAtPrice);
 
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(
@@ -75,7 +76,8 @@ public sealed class ProductsController(ISender sender) : ApiControllerBase(sende
             request.Currency,
             request.StockQuantity,
             request.ImageUrls,
-            request.Attributes ?? []);
+            request.Attributes ?? [],
+            request.CompareAtPrice);
 
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);

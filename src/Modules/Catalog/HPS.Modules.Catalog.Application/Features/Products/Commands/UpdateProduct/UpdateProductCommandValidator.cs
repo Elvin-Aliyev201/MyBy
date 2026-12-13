@@ -34,6 +34,10 @@ public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProd
         RuleFor(x => x.Price)
             .GreaterThanOrEqualTo(0);
 
+        RuleFor(x => x.CompareAtPrice)
+            .GreaterThanOrEqualTo(0)
+            .When(x => x.CompareAtPrice.HasValue);
+
         RuleFor(x => x.StockQuantity)
             .GreaterThanOrEqualTo(0);
 

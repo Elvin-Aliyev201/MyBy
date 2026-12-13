@@ -87,6 +87,7 @@ public sealed record DiscoveryProductResponse(
     string Slug,
     string? Description,
     decimal Price,
+    decimal? CompareAtPrice,
     string Currency,
     int StockQuantity,
     IReadOnlyList<string> ImageUrls,

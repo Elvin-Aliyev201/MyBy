@@ -19,6 +19,7 @@ import {
   Sliders,
   Sparkles,
   Trash2,
+  Truck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
@@ -31,6 +32,7 @@ import {
   configStatusLabel,
   extractProblemMessage,
   extractProblemValidationErrors,
+  formatCurrency,
   formatDateTime,
   safeParseJson,
   type ProblemValidationError,
@@ -49,6 +51,7 @@ import {
   type NavigationItemConfig,
   type NavigationTargetType,
   type SearchWidgetConfig,
+  type ShippingMethodConfig,
   type StoreConfigDocument,
   type StoreConfigVersionResponse,
 } from '@/types/api';
@@ -70,6 +73,8 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
       wishlist: false,
       compare: false,
       reviews: false,
+      coupons: false,
+      shipping: false,
     },
     attributes: [],
     filters: [],
@@ -108,6 +113,7 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
       },
     ],
     banners: [],
+    shippingMethods: [],
     layout: {
       activeSlots: ['header', 'left_sidebar', 'above_product_grid'],
       slotTitles: {
@@ -130,6 +136,8 @@ const MODULE_ITEMS: { key: keyof ModulesConfig; label: string }[] = [
   { key: 'wishlist', label: 'Wishlist' },
   { key: 'compare', label: 'Compare' },
   { key: 'reviews', label: 'Reviews' },
+  { key: 'coupons', label: 'Coupons' },
+  { key: 'shipping', label: 'Shipping' },
 ];
 
 const DATA_TYPE_OPTIONS: { value: ConfigAttributeDataType; label: string }[] = [
@@ -240,6 +248,13 @@ export function VisualConfigurationStudioPage() {
   const [bannerImageUrl, setBannerImageUrl] = useState('');
   const [bannerCtaLabel, setBannerCtaLabel] = useState('');
   const [bannerCtaUrl, setBannerCtaUrl] = useState('');
+
+  const [shippingModalOpen, setShippingModalOpen] = useState(false);
+  const [shipName, setShipName] = useState('');
+  const [shipDesc, setShipDesc] = useState('');
+  const [shipPrice, setShipPrice] = useState('5');
+  const [shipFreeOver, setShipFreeOver] = useState('');
+  const [shipDays, setShipDays] = useState('');
 
   const slotsQuery = useQuery({
     queryKey: ['layout-slots'],
@@ -474,6 +489,65 @@ export function VisualConfigurationStudioPage() {
     syncDoc({
       ...doc,
       attributes: doc.attributes.filter((a) => a.key !== key),
+    });
+  }
+
+  function handleAddShippingMethod() {
+    if (!shipName.trim()) {
+      toast.error(locale === 'en' ? 'Shipping method name is required' : 'Çatdırılma tarifinin adı tələb olunur');
+      return;
+    }
+    const parsedPrice = Number(shipPrice);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      toast.error(locale === 'en' ? 'Enter a valid non-negative price' : 'Düzgün qiymət daxil edin');
+      return;
+    }
+    const cleanId =
+      shipName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || `ship-${Date.now()}`;
+    const existing = doc.shippingMethods ?? [];
+    const nextMethod: ShippingMethodConfig = {
+      id: existing.some((m) => m.id === cleanId) ? `${cleanId}-${Date.now()}` : cleanId,
+      name: shipName.trim(),
+      description: shipDesc.trim() || null,
+      price: parsedPrice,
+      freeOverAmount: shipFreeOver.trim() ? Number(shipFreeOver) : null,
+      estimatedDays: shipDays.trim() || null,
+      enabled: true,
+    };
+    syncDoc({
+      ...doc,
+      shippingMethods: [...existing, nextMethod],
+    });
+    setShipName('');
+    setShipDesc('');
+    setShipPrice('5');
+    setShipFreeOver('');
+    setShipDays('');
+    setShippingModalOpen(false);
+    toast.success(
+      locale === 'en'
+        ? `Shipping method "${nextMethod.name}" added`
+        : `"${nextMethod.name}" çatdırılma tarifi əlavə edildi`,
+    );
+  }
+
+  function handleToggleShippingMethod(methodId: string) {
+    syncDoc({
+      ...doc,
+      shippingMethods: (doc.shippingMethods ?? []).map((m) =>
+        m.id === methodId ? { ...m, enabled: !m.enabled } : m,
+      ),
+    });
+  }
+
+  function handleRemoveShippingMethod(methodId: string) {
+    syncDoc({
+      ...doc,
+      shippingMethods: (doc.shippingMethods ?? []).filter((m) => m.id !== methodId),
     });
   }
 
@@ -886,6 +960,84 @@ export function VisualConfigurationStudioPage() {
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <Truck className="w-3.5 h-3.5 text-on-surface-variant" />
+                <h2 className="font-headline text-[14px] font-semibold text-on-surface">
+                  {locale === 'en' ? 'Shipping Methods' : 'Çatdırılma Tarifləri'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShippingModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
+              >
+                <Plus className="w-3 h-3" />
+                <span>{t.common.add}</span>
+              </button>
+            </div>
+
+            {(doc.shippingMethods ?? []).length === 0 ? (
+              <p className="font-body text-[12px] text-on-surface-variant">
+                {locale === 'en'
+                  ? 'No shipping methods configured yet. Add courier or pickup rates.'
+                  : 'Hələ çatdırılma tarifi yoxdur. Kuryer və ya mağazadan təhvil əlavə edin.'}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {(doc.shippingMethods ?? []).map((method) => (
+                  <div
+                    key={method.id}
+                    className="p-2.5 rounded border border-outline bg-surface-container-low flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-label text-[12px] font-medium text-on-surface truncate">
+                          {method.name}
+                        </p>
+                      </div>
+                      <p className="font-mono text-[11px] text-on-surface-variant truncate tabular-nums">
+                        {method.price === 0
+                          ? locale === 'en'
+                            ? 'Free'
+                            : 'Pulsuz'
+                          : formatCurrency(method.price)}
+                        {method.freeOverAmount != null
+                          ? ` · ${locale === 'en' ? 'Free ≥' : 'Pulsuz ≥'} ${method.freeOverAmount}`
+                          : ''}
+                        {method.estimatedDays ? ` · ${method.estimatedDays}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={method.enabled}
+                        onClick={() => handleToggleShippingMethod(method.id)}
+                        className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
+                          method.enabled
+                            ? 'bg-primary justify-end'
+                            : 'bg-outline-strong justify-start'
+                        }`}
+                      >
+                        <span className="w-3 h-3 rounded-full bg-on-primary" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveShippingMethod(method.id)}
+                        aria-label={`Delete ${method.name}`}
+                        className="text-on-surface-variant hover:text-status-error p-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1424,6 +1576,109 @@ export function VisualConfigurationStudioPage() {
               </div>
             );
           })}
+        </div>
+      </Modal>
+
+      {/* Add Shipping Method Modal */}
+      <Modal
+        open={shippingModalOpen}
+        onClose={() => setShippingModalOpen(false)}
+        title={locale === 'en' ? 'Add Shipping Method' : 'Çatdırılma Tarifi Əlavə Et'}
+        subtitle={
+          locale === 'en'
+            ? 'Configure delivery fee, free-shipping threshold, and estimated delivery window.'
+            : 'Çatdırılma qiymətini, pulsuz çatdırılma limitini və təxmini müddəti təyin edin.'
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-[12px] font-medium">
+              {locale === 'en' ? 'Method Name' : 'Tarif Adı'}
+            </span>
+            <input
+              type="text"
+              placeholder={locale === 'en' ? 'Baku Courier' : 'Bakı Kuryer'}
+              value={shipName}
+              onChange={(e) => setShipName(e.target.value)}
+              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-[12px] font-medium">
+              {locale === 'en' ? 'Description (Optional)' : 'Təsvir (İstəyə bağlı)'}
+            </span>
+            <input
+              type="text"
+              placeholder={
+                locale === 'en'
+                  ? 'Doorstep delivery across the city'
+                  : 'Şəhərdaxili qapıya çatdırılma'
+              }
+              value={shipDesc}
+              onChange={(e) => setShipDesc(e.target.value)}
+              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <div className="grid grid-cols-3 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">
+                {locale === 'en' ? 'Price (AZN)' : 'Qiymət (AZN)'}
+              </span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={shipPrice}
+                onChange={(e) => setShipPrice(e.target.value)}
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">
+                {locale === 'en' ? 'Free Over (Optional)' : 'Pulsuz Limit'}
+              </span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="150"
+                value={shipFreeOver}
+                onChange={(e) => setShipFreeOver(e.target.value)}
+                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">
+                {locale === 'en' ? 'Est. Time' : 'Müddət'}
+              </span>
+              <input
+                type="text"
+                placeholder={locale === 'en' ? '1-2 days' : '1-2 gün'}
+                value={shipDays}
+                onChange={(e) => setShipDays(e.target.value)}
+                className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
+            <button
+              type="button"
+              onClick={() => setShippingModalOpen(false)}
+              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
+            >
+              {t.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={handleAddShippingMethod}
+              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
+            >
+              {t.common.add}
+            </button>
+          </div>
         </div>
       </Modal>
 

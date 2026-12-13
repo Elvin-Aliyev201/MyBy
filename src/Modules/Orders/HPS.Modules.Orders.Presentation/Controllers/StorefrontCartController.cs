@@ -122,7 +122,9 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
             request.CustomerEmail,
             request.ShippingAddress,
             request.Notes,
-            request.PaymentMethod);
+            request.PaymentMethod,
+            request.CouponCode,
+            request.ShippingMethodId);
 
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(

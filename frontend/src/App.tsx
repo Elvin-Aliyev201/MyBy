@@ -32,6 +32,12 @@ const ProductsAttributesManagerPage = lazy(() =>
 const OrdersManagementPage = lazy(() =>
   import('@/pages/admin/OrdersManagementPage').then((m) => ({ default: m.OrdersManagementPage })),
 );
+const BrandsManagerPage = lazy(() =>
+  import('@/pages/admin/BrandsManagerPage').then((m) => ({ default: m.BrandsManagerPage })),
+);
+const CouponsManagerPage = lazy(() =>
+  import('@/pages/admin/CouponsManagerPage').then((m) => ({ default: m.CouponsManagerPage })),
+);
 const ReviewsManagementPage = lazy(() =>
   import('@/pages/admin/ReviewsManagementPage').then((m) => ({ default: m.ReviewsManagementPage })),
 );
@@ -120,8 +126,10 @@ export function App() {
               <Route path="security" element={<AccountSecurityPage />} />
               <Route path="stores/:tenantId/studio" element={<VisualConfigurationStudioPage />} />
               <Route path="stores/:tenantId/categories" element={<CategoriesManagerPage />} />
+              <Route path="stores/:tenantId/brands" element={<BrandsManagerPage />} />
               <Route path="stores/:tenantId/products" element={<ProductsAttributesManagerPage />} />
               <Route path="stores/:tenantId/orders" element={<OrdersManagementPage />} />
+              <Route path="stores/:tenantId/coupons" element={<CouponsManagerPage />} />
               <Route path="stores/:tenantId/reviews" element={<ReviewsManagementPage />} />
               <Route path="stores/:tenantId/settings" element={<StoreSettingsPage />} />
             </Route>

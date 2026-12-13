@@ -14,4 +14,6 @@ public sealed record ModulesConfig
     public bool Wishlist { get; init; }
     public bool Compare { get; init; }
     public bool Reviews { get; init; }
+    public bool Coupons { get; init; }
+    public bool Shipping { get; init; }
 }

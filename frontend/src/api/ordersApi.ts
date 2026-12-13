@@ -94,6 +94,8 @@ export const ordersApi = {
       shippingAddress: string;
       notes: string | null;
       paymentMethod: PaymentMethodValue;
+      couponCode?: string | null;
+      shippingMethodId?: string | null;
     },
   ): Promise<OrderResponse> {
     const { data } = await apiClient.post<OrderResponse>(

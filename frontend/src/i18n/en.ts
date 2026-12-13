@@ -186,6 +186,8 @@ export const en: Dictionary = {
       wishlist: 'Wishlist',
       compare: 'Product Compare',
       reviews: 'Reviews & Ratings',
+      coupons: 'Coupons & Discounts',
+      shipping: 'Shipping Methods',
     },
     customAttributes: 'Custom Attributes',
     noAttributesHint: 'No attributes defined yet. Add custom attributes like ram_gb, body_size, or material.',

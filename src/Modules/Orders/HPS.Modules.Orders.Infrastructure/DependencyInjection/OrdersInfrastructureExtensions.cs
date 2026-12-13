@@ -38,6 +38,7 @@ public static class OrdersInfrastructureExtensions
 
         services.AddScoped<ICartRepository, CartRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<ICouponRepository, CouponRepository>();
         services.AddScoped<IOrdersUnitOfWork, OrdersUnitOfWork>();
 
         return services;
