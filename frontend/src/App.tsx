@@ -41,11 +41,17 @@ const CouponsManagerPage = lazy(() =>
 const ReviewsManagementPage = lazy(() =>
   import('@/pages/admin/ReviewsManagementPage').then((m) => ({ default: m.ReviewsManagementPage })),
 );
+const CustomersManagerPage = lazy(() =>
+  import('@/pages/admin/CustomersManagerPage').then((m) => ({ default: m.CustomersManagerPage })),
+);
 const StorefrontDiscoveryPage = lazy(() =>
   import('@/pages/storefront/StorefrontDiscoveryPage').then((m) => ({ default: m.StorefrontDiscoveryPage })),
 );
 const StorefrontProductDetailPage = lazy(() =>
   import('@/pages/storefront/StorefrontProductDetailPage').then((m) => ({ default: m.StorefrontProductDetailPage })),
+);
+const StorefrontAccountPage = lazy(() =>
+  import('@/pages/storefront/StorefrontAccountPage').then((m) => ({ default: m.StorefrontAccountPage })),
 );
 const StorefrontCartPage = lazy(() =>
   import('@/pages/storefront/StorefrontCartPage').then((m) => ({ default: m.StorefrontCartPage })),
@@ -129,12 +135,14 @@ export function App() {
               <Route path="stores/:tenantId/brands" element={<BrandsManagerPage />} />
               <Route path="stores/:tenantId/products" element={<ProductsAttributesManagerPage />} />
               <Route path="stores/:tenantId/orders" element={<OrdersManagementPage />} />
+              <Route path="stores/:tenantId/customers" element={<CustomersManagerPage />} />
               <Route path="stores/:tenantId/coupons" element={<CouponsManagerPage />} />
               <Route path="stores/:tenantId/reviews" element={<ReviewsManagementPage />} />
               <Route path="stores/:tenantId/settings" element={<StoreSettingsPage />} />
             </Route>
 
             <Route path="/s/:slug" element={<StorefrontDiscoveryPage />} />
+            <Route path="/s/:slug/account" element={<StorefrontAccountPage />} />
             <Route path="/s/:slug/p/:productSlug" element={<StorefrontProductDetailPage />} />
             <Route path="/s/:slug/page/:pageSlug" element={<StorefrontCustomPage />} />
             <Route path="/s/:slug/cart" element={<StorefrontCartPage />} />

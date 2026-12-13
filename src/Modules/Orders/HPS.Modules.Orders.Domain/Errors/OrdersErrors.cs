@@ -83,4 +83,20 @@ public static class OrdersErrors
     public static readonly Error InvalidShippingMethod = Error.Validation(
         "Orders.InvalidShippingMethod",
         "The selected shipping method is invalid or unavailable.");
+
+    public static readonly Error CustomersModuleDisabled = Error.Validation(
+        "Orders.CustomersModuleDisabled",
+        "The customers module is disabled for this store.");
+
+    public static readonly Error CustomerEmailAlreadyExists = Error.Conflict(
+        "Orders.CustomerEmailAlreadyExists",
+        "A customer account with this email already exists for this store.");
+
+    public static readonly Error CustomerInvalidCredentials = Error.Unauthorized(
+        "Orders.CustomerInvalidCredentials",
+        "The provided email or password is invalid.");
+
+    public static readonly Error CustomerSessionInvalid = Error.Unauthorized(
+        "Orders.CustomerSessionInvalid",
+        "The customer session token is missing or invalid.");
 }

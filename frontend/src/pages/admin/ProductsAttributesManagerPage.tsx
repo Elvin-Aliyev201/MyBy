@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CloudUpload, FileSpreadsheet, Package, Plus } from 'lucide-react';
+import { CloudUpload, FileSpreadsheet, Layers, Package, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
+import { variantsApi } from '@/api/variantsApi';
 import { CsvProductImportModal } from '@/components/admin/CsvProductImportModal';
 import { useTranslation } from '@/i18n/useTranslation';
 import { EmptyState, StatusPill } from '@/components/ui/Primitives';
@@ -22,6 +23,7 @@ import {
   type ProductAttributeInput,
   type ProductResponse,
   type ProductStatusValue,
+  type ProductVariantResponse,
 } from '@/types/api';
 
 type AttributeFormValue = string | number | boolean | string[] | null;
@@ -85,6 +87,14 @@ export function ProductsAttributesManagerPage() {
   const [uploading, setUploading] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
 
+  const [variantFormOpen, setVariantFormOpen] = useState(false);
+  const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
+  const [variantName, setVariantName] = useState('');
+  const [variantSku, setVariantSku] = useState('');
+  const [variantPrice, setVariantPrice] = useState('');
+  const [variantCompareAt, setVariantCompareAt] = useState('');
+  const [variantStock, setVariantStock] = useState('10');
+
   const categoriesQuery = useQuery({
     queryKey: ['categories', tenantId],
     queryFn: () => catalogApi.getCategories(tenantId!),
@@ -101,6 +111,85 @@ export function ProductsAttributesManagerPage() {
     queryKey: ['products', tenantId],
     queryFn: () => catalogApi.getProducts(tenantId!, { page: 1, pageSize: 50 }),
     enabled: Boolean(tenantId),
+  });
+
+  const variantsQuery = useQuery({
+    queryKey: ['product-variants', tenantId, draft?.id],
+    queryFn: () => variantsApi.getAdminVariants(tenantId!, draft!.id!),
+    enabled: Boolean(tenantId && draft?.id),
+  });
+
+  function resetVariantForm() {
+    setVariantFormOpen(false);
+    setEditingVariantId(null);
+    setVariantName('');
+    setVariantSku('');
+    setVariantPrice('');
+    setVariantCompareAt('');
+    setVariantStock('10');
+  }
+
+  function openNewVariantForm() {
+    if (!draft) return;
+    setEditingVariantId(null);
+    setVariantName('');
+    setVariantSku(draft.sku ? `${draft.sku}-V1` : '');
+    setVariantPrice(String(draft.price || 0));
+    setVariantCompareAt(draft.compareAtPrice || '');
+    setVariantStock(String(draft.stockQuantity || 10));
+    setVariantFormOpen(true);
+  }
+
+  function openEditVariantForm(variant: ProductVariantResponse) {
+    setEditingVariantId(variant.id);
+    setVariantName(variant.name);
+    setVariantSku(variant.sku);
+    setVariantPrice(String(variant.price));
+    setVariantCompareAt(variant.compareAtPrice != null ? String(variant.compareAtPrice) : '');
+    setVariantStock(String(variant.stockQuantity));
+    setVariantFormOpen(true);
+  }
+
+  const saveVariantMutation = useMutation({
+    mutationFn: () => {
+      const payload = {
+        name: variantName.trim(),
+        sku: variantSku.trim(),
+        price: Number(variantPrice),
+        compareAtPrice: variantCompareAt.trim() ? Number(variantCompareAt) : null,
+        stockQuantity: Number(variantStock),
+        isActive: true,
+        sortOrder: (variantsQuery.data?.length ?? 0) + 1,
+      };
+      if (editingVariantId) {
+        return variantsApi.updateVariant(tenantId!, draft!.id!, editingVariantId, payload);
+      }
+      return variantsApi.createVariant(tenantId!, draft!.id!, payload);
+    },
+    onSuccess: () => {
+      toast.success(
+        locale === 'en'
+          ? editingVariantId
+            ? 'Variant updated'
+            : 'Variant added'
+          : editingVariantId
+            ? 'Variant yeniləndi'
+            : 'Variant əlavə edildi',
+      );
+      resetVariantForm();
+      queryClient.invalidateQueries({ queryKey: ['product-variants', tenantId, draft?.id] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  const deleteVariantMutation = useMutation({
+    mutationFn: (variantId: string) =>
+      variantsApi.deleteVariant(tenantId!, draft!.id!, variantId),
+    onSuccess: () => {
+      toast.success(locale === 'en' ? 'Variant deleted' : 'Variant silindi');
+      queryClient.invalidateQueries({ queryKey: ['product-variants', tenantId, draft?.id] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const saveMutation = useMutation({
@@ -161,6 +250,7 @@ export function ProductsAttributesManagerPage() {
   });
 
   function startNewProduct() {
+    resetVariantForm();
     const firstCat = categoriesQuery.data?.[0]?.id ?? '';
     setDraft({
       id: null,
@@ -408,7 +498,10 @@ export function ProductsAttributesManagerPage() {
                   return (
                     <tr
                       key={product.id}
-                      onClick={() => setDraft(toDraftFromProduct(product))}
+                      onClick={() => {
+                        resetVariantForm();
+                        setDraft(toDraftFromProduct(product));
+                      }}
                       className={`cursor-pointer transition-colors ${
                         selected
                           ? 'bg-surface-container'
@@ -746,6 +839,183 @@ export function ProductsAttributesManagerPage() {
                   ? t.products.saveChanges
                   : t.products.createProduct}
             </button>
+
+            {draft.id ? (
+              <section className="pt-4 border-t border-outline flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-on-surface-variant" />
+                    <span className="font-mono text-[11px] text-on-surface-variant uppercase">
+                      {locale === 'en'
+                        ? `Product Variants (${(variantsQuery.data ?? []).length})`
+                        : `Məhsul Variantları (${(variantsQuery.data ?? []).length})`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      variantFormOpen ? resetVariantForm() : openNewVariantForm()
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{variantFormOpen ? t.common.close : t.common.add}</span>
+                  </button>
+                </div>
+
+                {variantFormOpen ? (
+                  <div className="p-3 rounded-lg border border-outline bg-surface-container-low flex flex-col gap-2.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1">
+                        <span className="font-label text-[11px] font-medium">
+                          {locale === 'en' ? 'Variant Name' : 'Variant Adı'}
+                        </span>
+                        <input
+                          type="text"
+                          value={variantName}
+                          onChange={(e) => setVariantName(e.target.value)}
+                          placeholder="256 GB · Black"
+                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-body text-[12px]"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="font-label text-[11px] font-medium">SKU</span>
+                        <input
+                          type="text"
+                          value={variantSku}
+                          onChange={(e) => setVariantSku(e.target.value)}
+                          placeholder="SKU-256-BLK"
+                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px]"
+                        />
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="flex flex-col gap-1">
+                        <span className="font-label text-[11px] font-medium">
+                          {t.products.price}
+                        </span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={variantPrice}
+                          onChange={(e) => setVariantPrice(e.target.value)}
+                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px]"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="font-label text-[11px] font-medium">
+                          {locale === 'en' ? 'Compare At' : 'Köhnə Qiymət'}
+                        </span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="—"
+                          value={variantCompareAt}
+                          onChange={(e) => setVariantCompareAt(e.target.value)}
+                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px]"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="font-label text-[11px] font-medium">
+                          {t.products.stock}
+                        </span>
+                        <input
+                          type="number"
+                          min="0"
+                          value={variantStock}
+                          onChange={(e) => setVariantStock(e.target.value)}
+                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px]"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={resetVariantForm}
+                        className="px-3 py-1.5 border border-outline rounded font-label text-[11px]"
+                      >
+                        {t.common.cancel}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          saveVariantMutation.isPending ||
+                          !variantName.trim() ||
+                          !variantSku.trim()
+                        }
+                        onClick={() => saveVariantMutation.mutate()}
+                        className="px-3 py-1.5 bg-primary text-on-primary rounded font-label text-[11px] font-medium disabled:opacity-50"
+                      >
+                        {saveVariantMutation.isPending ? t.common.saving : t.common.save}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {(variantsQuery.data ?? []).length === 0 ? (
+                  <p className="font-body text-[12px] text-on-surface-variant">
+                    {locale === 'en'
+                      ? 'No variants yet. Add size, storage, or color variants with separate price & stock.'
+                      : 'Hələ variant yoxdur. Ayrı qiymət və stok ilə ölçü, yaddaş və ya rəng variantı əlavə edin.'}
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {(variantsQuery.data ?? []).map((v) => (
+                      <div
+                        key={v.id}
+                        className="p-2.5 rounded-lg border border-outline bg-surface flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-label text-[12px] font-medium text-on-surface truncate">
+                              {v.name}
+                            </span>
+                            <span className="font-mono text-[10px] text-on-surface-variant">
+                              {v.sku}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 font-mono text-[11px] text-on-surface-variant tabular-nums mt-0.5">
+                            <span className="text-on-surface font-medium">
+                              {formatCurrency(v.price, draft.currency)}
+                            </span>
+                            {v.compareAtPrice != null && v.compareAtPrice > v.price ? (
+                              <span className="line-through">
+                                {formatCurrency(v.compareAtPrice, draft.currency)}
+                              </span>
+                            ) : null}
+                            <span>·</span>
+                            <span>
+                              {locale === 'en' ? 'Stock' : 'Stok'}: {v.stockQuantity}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditVariantForm(v)}
+                            aria-label={t.common.edit}
+                            className="p-1 text-on-surface-variant hover:text-primary"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deleteVariantMutation.isPending}
+                            onClick={() => deleteVariantMutation.mutate(v.id)}
+                            aria-label="Delete variant"
+                            className="p-1 text-on-surface-variant hover:text-status-error"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : null}
           </>
         )}
       </aside>

@@ -1,15 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Heart, Minus, Package, Plus, ShoppingBag } from 'lucide-react';
 import { toast } from 'sonner';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
+import { variantsApi } from '@/api/variantsApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
+import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusPill } from '@/components/ui/Primitives';
 import {
@@ -28,6 +30,7 @@ export function StorefrontProductDetailPage() {
   const toggleWishlist = useWishlistStore((s) => s.toggleItem);
 
   const [selectedImage, setSelectedImage] = useState(0);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
 
   const configQuery = useQuery({
@@ -64,6 +67,40 @@ export function StorefrontProductDetailPage() {
   const modules = configQuery.data?.config.modules;
   const wishlistEnabled = Boolean(modules?.wishlist);
   const reviewsEnabled = Boolean(modules?.reviews);
+  const variantsEnabled = Boolean(modules?.variants);
+  const supportEnabled = Boolean(modules?.support);
+
+  const variantsQuery = useQuery({
+    queryKey: ['storefront', 'variants', slug, productSlug],
+    queryFn: () => variantsApi.getStorefrontVariants(slug!, productSlug!),
+    enabled: Boolean(slug && productSlug && variantsEnabled),
+    retry: false,
+  });
+
+  const activeVariants = (variantsQuery.data ?? []).filter((v) => v.isActive);
+
+  useEffect(() => {
+    if (activeVariants.length === 0) {
+      if (selectedVariantId !== null) setSelectedVariantId(null);
+      return;
+    }
+    if (!selectedVariantId || !activeVariants.some((v) => v.id === selectedVariantId)) {
+      setSelectedVariantId(activeVariants[0].id);
+    }
+  }, [activeVariants, selectedVariantId]);
+
+  const selectedVariant =
+    activeVariants.find((v) => v.id === selectedVariantId) ?? null;
+
+  const displaySku = selectedVariant?.sku ?? product?.sku ?? '';
+  const displayPrice = selectedVariant?.price ?? product?.price ?? 0;
+  const displayCompareAtPrice = selectedVariant
+    ? selectedVariant.compareAtPrice
+    : product?.compareAtPrice;
+  const displayStock = selectedVariant
+    ? selectedVariant.stockQuantity
+    : (product?.stockQuantity ?? 0);
+
   const wishlistItems = slug ? (wishlistBySlug[slug] ?? []) : [];
   const isWishlisted = product ? wishlistItems.some((item) => item.id === product.id) : false;
   const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
@@ -140,13 +177,13 @@ export function StorefrontProductDetailPage() {
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[12px] text-on-surface-variant">
-                    {product.sku}
+                    {displaySku}
                   </span>
                   <StatusPill
-                    tone={product.stockQuantity > 0 ? 'active' : 'error'}
+                    tone={displayStock > 0 ? 'active' : 'error'}
                     label={
-                      product.stockQuantity > 0
-                        ? `${t.statuses.inStock} (${product.stockQuantity})`
+                      displayStock > 0
+                        ? `${t.statuses.inStock} (${displayStock})`
                         : t.statuses.outOfStock
                     }
                   />
@@ -156,25 +193,25 @@ export function StorefrontProductDetailPage() {
                 </h1>
                 {(() => {
                   const hasDiscount = Boolean(
-                    product.compareAtPrice && product.compareAtPrice > product.price,
+                    displayCompareAtPrice && displayCompareAtPrice > displayPrice,
                   );
                   const discountPct =
-                    hasDiscount && product.compareAtPrice
+                    hasDiscount && displayCompareAtPrice
                       ? Math.round(
-                          ((product.compareAtPrice - product.price) /
-                            product.compareAtPrice) *
+                          ((displayCompareAtPrice - displayPrice) /
+                            displayCompareAtPrice) *
                             100,
                         )
                       : 0;
                   return (
                     <div className="flex items-center gap-3 flex-wrap">
                       <p className="font-mono text-[22px] font-semibold text-on-surface tabular-nums">
-                        {formatCurrency(product.price, product.currency)}
+                        {formatCurrency(displayPrice, product.currency)}
                       </p>
-                      {hasDiscount && product.compareAtPrice ? (
+                      {hasDiscount && displayCompareAtPrice ? (
                         <>
                           <span className="font-mono text-[15px] text-on-surface-variant line-through tabular-nums">
-                            {formatCurrency(product.compareAtPrice, product.currency)}
+                            {formatCurrency(displayCompareAtPrice, product.currency)}
                           </span>
                           {discountPct > 0 ? (
                             <span className="px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-mono text-[11px] font-semibold">
@@ -193,6 +230,48 @@ export function StorefrontProductDetailPage() {
                 ) : null}
               </div>
 
+              {variantsEnabled && activeVariants.length > 0 ? (
+                <section className="flex flex-col gap-2 pt-3 border-t border-outline">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                    {locale === 'en' ? 'Select Variant' : 'Variant Seçimi'}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {activeVariants.map((variant) => {
+                      const isSelected = selectedVariant?.id === variant.id;
+                      const outOfStock = variant.stockQuantity <= 0;
+                      return (
+                        <button
+                          key={variant.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedVariantId(variant.id);
+                            setQuantity((q) =>
+                              Math.min(q, Math.max(1, variant.stockQuantity)),
+                            );
+                          }}
+                          className={`px-3 py-2 rounded-lg border text-left transition-all flex items-center gap-2 ${
+                            isSelected
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-surface text-on-surface border-outline hover:border-primary'
+                          } ${outOfStock ? 'opacity-55' : ''}`}
+                        >
+                          <span className="font-label text-[12px] font-medium">
+                            {variant.name}
+                          </span>
+                          <span
+                            className={`font-mono text-[11px] tabular-nums ${
+                              isSelected ? 'text-on-primary/85' : 'text-on-surface-variant'
+                            }`}
+                          >
+                            {formatCurrency(variant.price, product.currency)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null}
+
               <div className="flex items-center gap-3 pt-4 border-t border-outline">
                 <div className="inline-flex items-center border border-outline rounded bg-surface">
                   <button
@@ -208,7 +287,7 @@ export function StorefrontProductDetailPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      setQuantity((q) => Math.min(Math.max(1, product.stockQuantity), q + 1))
+                      setQuantity((q) => Math.min(Math.max(1, displayStock), q + 1))
                     }
                     className="w-10 h-10 flex items-center justify-center hover:bg-surface-container"
                   >
@@ -218,7 +297,7 @@ export function StorefrontProductDetailPage() {
 
                 <button
                   type="button"
-                  disabled={product.stockQuantity <= 0 || addMutation.isPending}
+                  disabled={displayStock <= 0 || addMutation.isPending}
                   onClick={() => addMutation.mutate()}
                   className="flex-1 py-2.5 px-6 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
                 >
@@ -292,6 +371,9 @@ export function StorefrontProductDetailPage() {
       </main>
 
       {slug ? <CartDrawer slug={slug} /> : null}
+      {supportEnabled ? (
+        <StorefrontSupportWidget support={configQuery.data?.config.support} />
+      ) : null}
     </div>
   );
 }

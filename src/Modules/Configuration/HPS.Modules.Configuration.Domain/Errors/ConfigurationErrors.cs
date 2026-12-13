@@ -61,7 +61,7 @@ public static class ConfigurationErrors
     public static Error ModuleDependencyCommerceFeaturesRequireProducts() =>
         Error.Validation(
             ValMod001Code,
-            "Wishlist, Compare, and Reviews modules cannot be enabled unless Products module is enabled.");
+            "Wishlist, Compare, Reviews, and Variants modules cannot be enabled unless Products module is enabled.");
 
     public static Error ModuleDependencyCheckoutFeaturesRequireCartAndOrders() =>
         Error.Validation(

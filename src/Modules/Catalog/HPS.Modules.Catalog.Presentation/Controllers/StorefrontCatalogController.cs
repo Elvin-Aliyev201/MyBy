@@ -18,6 +18,7 @@ public sealed class StorefrontCatalogController(ISender sender) : ApiControllerB
     private const string BrandsRoute = "brands";
     private const string ProductsRoute = "products";
     private const string ProductBySlugRoute = "products/{productSlug}";
+    private const string ProductVariantsRoute = "products/{productSlug}/variants";
     private const string ProductReviewsRoute = "products/{productSlug}/reviews";
 
     [HttpGet(CategoriesRoute)]
@@ -73,6 +74,20 @@ public sealed class StorefrontCatalogController(ISender sender) : ApiControllerB
         CancellationToken cancellationToken)
     {
         var query = new GetStorefrontProductBySlugQuery(slug, productSlug);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet(ProductVariantsRoute)]
+    [ProducesResponseType(typeof(IReadOnlyList<ProductVariantResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProductVariants(
+        [FromRoute] string slug,
+        [FromRoute] string productSlug,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetStorefrontProductVariantsQuery(slug, productSlug);
         var result = await Sender.SendAsync(query, cancellationToken);
         return ToActionResult(result, Ok);
     }

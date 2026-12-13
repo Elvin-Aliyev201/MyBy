@@ -364,6 +364,71 @@ namespace HPS.Modules.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("ProductReviews", "catalog");
                 });
 
+            modelBuilder.Entity("HPS.Modules.Catalog.Domain.Entities.ProductVariant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("CompareAtPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NormalizedSku")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("OptionsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("{}");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StockQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("TenantId", "NormalizedSku")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "ProductId", "SortOrder");
+
+                    b.ToTable("ProductVariants", "catalog");
+                });
+
             modelBuilder.Entity("HPS.Modules.Catalog.Domain.Entities.Category", b =>
                 {
                     b.HasOne("HPS.Modules.Catalog.Domain.Entities.Category", null)
@@ -397,6 +462,15 @@ namespace HPS.Modules.Catalog.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("HPS.Modules.Catalog.Domain.Entities.ProductReview", b =>
+                {
+                    b.HasOne("HPS.Modules.Catalog.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HPS.Modules.Catalog.Domain.Entities.ProductVariant", b =>
                 {
                     b.HasOne("HPS.Modules.Catalog.Domain.Entities.Product", null)
                         .WithMany()

@@ -54,7 +54,7 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             errors.Add(ConfigurationErrors.ModuleDependencyOrdersRequiresCartAndProducts());
         }
 
-        if ((modules.Wishlist || modules.Compare || modules.Reviews) && !modules.Products)
+        if ((modules.Wishlist || modules.Compare || modules.Reviews || modules.Variants) && !modules.Products)
         {
             errors.Add(ConfigurationErrors.ModuleDependencyCommerceFeaturesRequireProducts());
         }

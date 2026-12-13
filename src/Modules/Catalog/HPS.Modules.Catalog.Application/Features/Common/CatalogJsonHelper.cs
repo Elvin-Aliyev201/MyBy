@@ -65,4 +65,31 @@ internal static class CatalogJsonHelper
 
         return normalized.Length == 0 ? null : Serialize(normalized);
     }
+
+    public static string SerializeVariantOptions(IReadOnlyDictionary<string, string>? options)
+    {
+        if (options is null || options.Count == 0)
+        {
+            return "{}";
+        }
+
+        var cleaned = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in options)
+        {
+            var key = pair.Key?.Trim();
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                continue;
+            }
+
+            cleaned[key] = pair.Value?.Trim() ?? string.Empty;
+        }
+
+        return cleaned.Count == 0 ? "{}" : Serialize(cleaned);
+    }
+
+    public static IReadOnlyDictionary<string, string> DeserializeVariantOptions(string? json)
+    {
+        return Deserialize<Dictionary<string, string>>(json) ?? new Dictionary<string, string>();
+    }
 }
