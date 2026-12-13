@@ -87,14 +87,14 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/50 backdrop-blur-[3px]"
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} glass-card border border-outline-strong rounded-2xl p-6 flex flex-col gap-5`}
+        className={`w-full ${maxWidthClass} max-h-[90vh] overflow-hidden glass-card border border-outline-strong rounded-2xl p-6 flex flex-col gap-5`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 pb-3 border-b border-outline">
+        <div className="shrink-0 flex items-start justify-between gap-4 pb-3 border-b border-outline">
           <div className="flex flex-col gap-0.5">
             <h2 className="font-headline text-[18px] font-semibold text-on-surface tracking-tight">
               {title}
@@ -112,7 +112,7 @@ export function Modal({
             ✕
           </button>
         </div>
-        {children}
+        <div className="overflow-y-auto pr-1 flex-1 min-h-0">{children}</div>
       </div>
     </div>
   );

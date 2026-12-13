@@ -336,7 +336,7 @@ export function StorefrontDiscoveryPage() {
         </div>
       ) : null}
 
-      {topBarSlot || categories.length > 0 ? (
+      {topBarSlot || (categoriesEnabled && categories.length > 0) ? (
         <div className="border-b border-outline glass-bar px-6 py-3 flex items-center gap-3 overflow-x-auto">
           {topBarSlot ? (
             <span className="font-label text-[12px] font-medium text-on-surface-variant shrink-0">
@@ -345,37 +345,41 @@ export function StorefrontDiscoveryPage() {
           ) : null}
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setCategorySlug(null);
-                setPage(1);
-              }}
-              className={`px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
-                categorySlug === null
-                  ? 'bg-primary text-on-primary border-primary'
-                  : 'bg-surface text-on-surface border-outline hover:border-primary'
-              }`}
-            >
-              {t.storefront.allCategories}
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  setCategorySlug(cat.slug);
-                  setPage(1);
-                }}
-                className={`px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
-                  categorySlug === cat.slug
-                    ? 'bg-primary text-on-primary border-primary'
-                    : 'bg-surface text-on-surface border-outline hover:border-primary'
-                }`}
-              >
-                {cat.displayName}
-              </button>
-            ))}
+            {categoriesEnabled ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategorySlug(null);
+                    setPage(1);
+                  }}
+                  className={`px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
+                    categorySlug === null
+                      ? 'bg-primary text-on-primary border-primary'
+                      : 'bg-surface text-on-surface border-outline hover:border-primary'
+                  }`}
+                >
+                  {t.storefront.allCategories}
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setCategorySlug(cat.slug);
+                      setPage(1);
+                    }}
+                    className={`px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
+                      categorySlug === cat.slug
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface text-on-surface border-outline hover:border-primary'
+                    }`}
+                  >
+                    {cat.displayName}
+                  </button>
+                ))}
+              </>
+            ) : null}
 
             {(topBarSlot?.searchWidgets ?? []).map((sw) => (
               <div key={sw.id} className="relative flex items-center">
