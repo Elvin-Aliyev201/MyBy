@@ -1343,7 +1343,7 @@ export function VisualConfigurationStudioPage() {
         </div>
       ) : activeSection === 'layout' ? (
         <div className="studio-grid studio-grid--config">
-          <div className="studio-col">
+          <div className="studio-col studio-col--sticky">
             <Panel
               title={
                 hoveredSlot
@@ -2970,7 +2970,7 @@ export function VisualConfigurationStudioPage() {
       {hoveredSlot && !widgetModalSlot && !presetModalOpen ? (
         <div
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-40 w-[320px] rounded-2xl p-4 pointer-events-none hidden md:block lg:hidden border"
+          className="fixed bottom-6 right-6 z-40 w-[320px] rounded-2xl p-4 pointer-events-none hidden md:block xl:hidden border"
           style={{
             background: 'var(--navy-900)',
             borderColor: 'var(--navy-line)',
