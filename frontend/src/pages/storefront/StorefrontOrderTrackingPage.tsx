@@ -1,0 +1,275 @@
+import { useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, CheckCircle2, Lightbulb, Search, ShieldAlert } from 'lucide-react';
+import { ordersApi } from '@/api/ordersApi';
+import { useTranslation } from '@/i18n/useTranslation';
+import { getErrorHelpLabels } from '@/i18n/errorHelp';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { StatusPill } from '@/components/ui/Primitives';
+import {
+  extractProblemDetails,
+  formatCurrency,
+  formatDateTime,
+  orderStatusLabel,
+  paymentMethodLabel,
+  safeParseJson,
+} from '@/lib/format';
+import { OrderStatus } from '@/types/api';
+
+export function StorefrontOrderTrackingPage() {
+  const { slug, orderNumber: paramOrderNumber } = useParams<{
+    slug: string;
+    orderNumber: string;
+  }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { t, locale } = useTranslation();
+  const helpLabels = getErrorHelpLabels(locale);
+
+  const initialOrder = paramOrderNumber ?? searchParams.get('orderNumber') ?? '';
+  const initialPhone = searchParams.get('phone') ?? '';
+
+  const [orderNumberInput, setOrderNumberInput] = useState(initialOrder);
+  const [phoneInput, setPhoneInput] = useState(initialPhone);
+  const [queryTarget, setQueryTarget] = useState<{
+    orderNumber: string;
+    phone: string;
+  } | null>(
+    initialOrder && initialPhone
+      ? { orderNumber: initialOrder, phone: initialPhone }
+      : null,
+  );
+
+  const orderQuery = useQuery({
+    queryKey: ['storefront', 'order', slug, queryTarget],
+    queryFn: () =>
+      ordersApi.getStorefrontOrder(
+        slug!,
+        queryTarget!.orderNumber,
+        queryTarget!.phone,
+      ),
+    enabled: Boolean(slug && queryTarget),
+    retry: false,
+  });
+
+  function handleLookup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!orderNumberInput.trim() || !phoneInput.trim()) return;
+    setSearchParams({
+      orderNumber: orderNumberInput.trim(),
+      phone: phoneInput.trim(),
+    });
+    setQueryTarget({
+      orderNumber: orderNumberInput.trim(),
+      phone: phoneInput.trim(),
+    });
+  }
+
+  const order = orderQuery.data;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
+      <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
+        <Link
+          to={`/s/${slug}`}
+          className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>
+            {t.tracking.backToPrefix} {slug}
+          </span>
+        </Link>
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-[12px] text-on-surface-variant uppercase hidden sm:inline">
+            {t.tracking.headerLabel}
+          </span>
+          <LanguageSwitcher />
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
+        <section className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="font-headline text-[24px] font-bold tracking-[-0.025em]">
+              {t.tracking.title}
+            </h1>
+            <p className="font-body text-[13px] text-on-surface-variant">
+              {t.tracking.subtitle}
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleLookup}
+            className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
+          >
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">
+                {t.tracking.orderNumber}
+              </span>
+              <input
+                type="text"
+                required
+                placeholder="HPS-20261212-..."
+                value={orderNumberInput}
+                onChange={(e) => setOrderNumberInput(e.target.value)}
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px]"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-[12px] font-medium">
+                {t.tracking.phoneNumber}
+              </span>
+              <input
+                type="tel"
+                required
+                placeholder="+994 50 412 88 10"
+                value={phoneInput}
+                onChange={(e) => setPhoneInput(e.target.value)}
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px]"
+              />
+            </label>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+            >
+              <Search className="w-4 h-4" />
+              <span>{t.tracking.trackBtn}</span>
+            </button>
+          </form>
+        </section>
+
+        {orderQuery.isError ? (() => {
+          const details = extractProblemDetails(orderQuery.error, t.tracking.notFoundFallback);
+          return (
+            <div className="p-4 bg-rose-surface border border-outline rounded-xl flex flex-col gap-2.5 text-on-rose-surface">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 text-status-error shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-headline text-[13px] font-semibold">
+                    {details.code ? `[${details.code}] ` : ''}
+                    {details.title}
+                  </p>
+                  {details.summary && details.summary !== details.title ? (
+                    <p className="font-body text-[12px] mt-0.5">{details.summary}</p>
+                  ) : null}
+                </div>
+              </div>
+              {details.fix ? (
+                <div className="p-2.5 rounded-lg bg-surface/90 border border-outline flex items-start gap-2 text-on-surface">
+                  <Lightbulb className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                  <p className="font-body text-[12px]">
+                    <span className="font-semibold">{helpLabels.fixLabel}: </span>
+                    {details.fix}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          );
+        })() : null}
+
+        {order ? (
+          <section className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-outline">
+              <div className="flex items-center gap-3">
+                <CheckCircle2 className="w-6 h-6 text-status-active" />
+                <div>
+                  <span className="font-mono text-[12px] text-on-surface-variant block">
+                    {formatDateTime(order.createdAtUtc)}
+                  </span>
+                  <h2 className="font-mono text-[20px] font-semibold text-on-surface">
+                    {order.orderNumber}
+                  </h2>
+                </div>
+              </div>
+
+              <StatusPill
+                tone={
+                  order.status === OrderStatus.Completed
+                    ? 'active'
+                    : order.status === OrderStatus.Cancelled
+                      ? 'error'
+                      : 'draft'
+                }
+                label={orderStatusLabel(order.status)}
+                breathe={order.status !== OrderStatus.Cancelled}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-surface-container-low border border-outline rounded-lg">
+              <div>
+                <span className="font-label text-[11px] text-on-surface-variant block">
+                  {t.tracking.recipient}
+                </span>
+                <span className="font-label text-[13px] font-medium text-on-surface">
+                  {order.customerName}
+                </span>
+              </div>
+              <div>
+                <span className="font-label text-[11px] text-on-surface-variant block">
+                  {t.tracking.address}
+                </span>
+                <span className="font-body text-[13px] text-on-surface">
+                  {order.shippingAddress}
+                </span>
+              </div>
+              <div>
+                <span className="font-label text-[11px] text-on-surface-variant block">
+                  {t.tracking.payment}
+                </span>
+                <span className="font-body text-[13px] text-on-surface">
+                  {paymentMethodLabel(order.paymentMethod)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <span className="font-mono text-[11px] text-on-surface-variant uppercase">
+                {t.tracking.orderItems}
+              </span>
+              {order.items.map((item) => {
+                const attrs = safeParseJson<Record<string, unknown>>(
+                  item.attributesSnapshotJson,
+                  {},
+                );
+                return (
+                  <div
+                    key={item.id}
+                    className="p-3.5 border border-outline rounded-lg flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-label text-[13px] font-medium text-on-surface">
+                        {item.productTitleSnapshot} × {item.quantity}
+                      </p>
+                      <p className="font-mono text-[11px] text-on-surface-variant">
+                        {item.skuSnapshot}
+                      </p>
+                      {Object.keys(attrs).length > 0 ? (
+                        <p className="font-mono text-[11px] text-on-surface-variant mt-1">
+                          {Object.entries(attrs)
+                            .map(([k, v]) => `${k}: ${String(v)}`)
+                            .join(' · ')}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span className="font-mono text-[14px] font-medium tabular-nums">
+                      {formatCurrency(item.lineTotal, order.currency)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between pt-4 border-t border-outline">
+              <span className="font-title text-[15px] font-semibold">
+                {t.tracking.totalLabel}
+              </span>
+              <span className="font-mono text-[20px] font-semibold tabular-nums">
+                {formatCurrency(order.totalAmount, order.currency)}
+              </span>
+            </div>
+          </section>
+        ) : null}
+      </main>
+    </div>
+  );
+}

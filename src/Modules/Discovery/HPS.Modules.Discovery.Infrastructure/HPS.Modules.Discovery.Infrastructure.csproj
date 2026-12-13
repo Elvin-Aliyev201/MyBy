@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\HPS.Modules.Discovery.Application\HPS.Modules.Discovery.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\HPS.BuildingBlocks.Infrastructure\HPS.BuildingBlocks.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

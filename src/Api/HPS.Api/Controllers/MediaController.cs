@@ -1,0 +1,70 @@
+using HPS.Api.Services;
+using HPS.BuildingBlocks.Application.Abstractions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace HPS.Api.Controllers;
+
+[ApiController]
+[Authorize]
+[EnableRateLimiting("api")]
+[Route(BaseRoute)]
+public sealed class MediaController(
+    ITenantLookupService tenantLookupService,
+    ICurrentUserContext currentUserContext,
+    LocalMediaStorageService mediaStorageService) : ControllerBase
+{
+    private const string BaseRoute = "api/v1/tenants/{tenantId:guid}/media";
+
+    [HttpPost]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(LocalMediaStorageService.MaxFileSizeBytes)]
+    [ProducesResponseType(typeof(MediaUploadResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UploadImage(
+        [FromRoute] Guid tenantId,
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        var userId = currentUserContext.UserId;
+        if (!userId.HasValue || userId.Value == Guid.Empty)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Unauthorized",
+                detail: "Authentication is required to upload media.");
+        }
+
+        var tenant = await tenantLookupService.GetByIdAsync(tenantId, cancellationToken);
+        if (tenant is null)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Not Found",
+                detail: "The requested tenant was not found.");
+        }
+
+        if (tenant.OwnerUserId != userId.Value)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Forbidden",
+                detail: "You do not have permission to upload media for this tenant.");
+        }
+
+        var saveResult = await mediaStorageService.SaveImageAsync(tenantId, file, cancellationToken);
+        if (saveResult.IsFailure)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Validation Error",
+                detail: saveResult.Error.Description);
+        }
+
+        return Created(saveResult.Value.Url, saveResult.Value);
+    }
+}

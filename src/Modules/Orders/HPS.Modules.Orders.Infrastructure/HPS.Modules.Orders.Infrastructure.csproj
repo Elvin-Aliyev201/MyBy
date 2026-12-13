@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\HPS.Modules.Orders.Application\HPS.Modules.Orders.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\HPS.BuildingBlocks.Infrastructure\HPS.BuildingBlocks.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+  </ItemGroup>
+</Project>

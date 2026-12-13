@@ -1,0 +1,48 @@
+using FluentValidation;
+using HPS.Modules.Catalog.Application.Contracts;
+using HPS.Modules.Catalog.Application.Features.Common;
+
+namespace HPS.Modules.Catalog.Application.Features.Products.Commands.CreateProduct;
+
+public sealed class CreateProductCommandValidator : AbstractValidator<CreateProductCommand>
+{
+    public CreateProductCommandValidator()
+    {
+        RuleFor(x => x.TenantId)
+            .NotEmpty();
+
+        RuleFor(x => x.CategoryId)
+            .NotEmpty();
+
+        RuleFor(x => x.Sku)
+            .NotEmpty()
+            .MaximumLength(CatalogApplicationConstants.SkuMaxLength);
+
+        RuleFor(x => x.Title)
+            .NotEmpty()
+            .MaximumLength(CatalogApplicationConstants.TitleMaxLength);
+
+        RuleFor(x => x.Slug)
+            .NotEmpty()
+            .MaximumLength(CatalogApplicationConstants.SlugMaxLength)
+            .Matches(CatalogApplicationConstants.SlugPattern)
+            .WithMessage("Slug must contain only lowercase alphanumeric characters and single hyphens.");
+
+        RuleFor(x => x.Price)
+            .GreaterThanOrEqualTo(0);
+
+        RuleFor(x => x.StockQuantity)
+            .GreaterThanOrEqualTo(0);
+
+        RuleFor(x => x.Currency)
+            .NotEmpty()
+            .Matches(CatalogApplicationConstants.CurrencyPattern)
+            .WithMessage("Currency must be a 3-letter uppercase ISO code.");
+
+        RuleFor(x => x.Status)
+            .IsInEnum();
+
+        RuleFor(x => x.Attributes)
+            .NotNull();
+    }
+}

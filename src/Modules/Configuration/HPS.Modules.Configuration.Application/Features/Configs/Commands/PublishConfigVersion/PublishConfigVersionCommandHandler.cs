@@ -1,0 +1,202 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Domain.Results;
+using HPS.Modules.Configuration.Application.Abstractions;
+using HPS.Modules.Configuration.Application.Contracts;
+using HPS.Modules.Configuration.Application.Features.Common;
+using HPS.Modules.Configuration.Application.Features.Configs.Common;
+using HPS.Modules.Configuration.Application.Validation;
+using HPS.Modules.Configuration.Domain.Enums;
+using HPS.Modules.Configuration.Domain.Errors;
+using HPS.Modules.Configuration.Domain.Models;
+
+namespace HPS.Modules.Configuration.Application.Features.Configs.Commands.PublishConfigVersion;
+
+public sealed class PublishConfigVersionCommandHandler(
+    ITenantRepository tenantRepository,
+    IStoreConfigVersionRepository storeConfigVersionRepository,
+    ILayoutSlotRepository layoutSlotRepository,
+    IStoreConfigSerializer storeConfigSerializer,
+    IStoreConfigValidator storeConfigValidator,
+    ICatalogAttributeSyncService catalogAttributeSyncService,
+    IConfigurationUnitOfWork unitOfWork,
+    ICurrentUserContext currentUserContext,
+    IDateTimeProvider dateTimeProvider)
+    : ICommandHandler<PublishConfigVersionCommand, StoreConfigVersionResponse>
+{
+    private static readonly JsonSerializerOptions SyncJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = false,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    public async Task<Result<StoreConfigVersionResponse>> HandleAsync(
+        PublishConfigVersionCommand command,
+        CancellationToken cancellationToken)
+    {
+        var tenantResult = await TenantAuthorizationHelper.GetAuthorizedTenantAsync(
+            tenantRepository,
+            currentUserContext,
+            command.TenantId,
+            trackChanges: true,
+            cancellationToken);
+        if (tenantResult.IsFailure)
+        {
+            return tenantResult.Error;
+        }
+
+        var tenant = tenantResult.Value;
+
+        var target = await storeConfigVersionRepository.GetByTenantAndVersionIdAsync(
+            command.TenantId,
+            command.VersionId,
+            cancellationToken);
+        if (target is null)
+        {
+            return ConfigurationErrors.ConfigVersionNotFound;
+        }
+
+        if (target.Status == ConfigVersionStatus.Draft)
+        {
+            var validationResult = await ConfigVersionValidationHelper.ValidateAndMarkAsync(
+                tenant.Id,
+                target,
+                storeConfigSerializer,
+                storeConfigValidator,
+                layoutSlotRepository,
+                unitOfWork,
+                saveOnSuccess: false,
+                cancellationToken);
+            if (validationResult.IsFailure)
+            {
+                return Result.Failure<StoreConfigVersionResponse>(validationResult.Errors);
+            }
+        }
+        else if (target.Status != ConfigVersionStatus.Validated)
+        {
+            return ConfigurationErrors.ConfigVersionNotValidated;
+        }
+
+        var deserializeResult = storeConfigSerializer.Deserialize(target.ConfigJson);
+        if (deserializeResult.IsFailure)
+        {
+            return deserializeResult.Error;
+        }
+
+        var syncItems = MapCatalogAttributes(deserializeResult.Value.Attributes);
+        var safeSyncResult = await catalogAttributeSyncService.ValidateSafeSyncAsync(
+            tenant.Id,
+            syncItems,
+            cancellationToken);
+        if (safeSyncResult.IsFailure)
+        {
+            return safeSyncResult.Error;
+        }
+
+        var currentPublished = await storeConfigVersionRepository.GetPublishedByTenantAsync(
+            command.TenantId,
+            cancellationToken);
+        if (currentPublished is not null && currentPublished.Id != target.Id)
+        {
+            currentPublished.Archive();
+        }
+
+        var publishResult = target.Publish(dateTimeProvider.UtcNow);
+        if (publishResult.IsFailure)
+        {
+            return publishResult.Error;
+        }
+
+        tenant.ActivateConfigVersion(target.Id);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await catalogAttributeSyncService.SyncAttributesAsync(
+            tenant.Id,
+            syncItems,
+            cancellationToken);
+
+        return target.ToStoreConfigVersionResponse();
+    }
+
+    private static IReadOnlyList<CatalogAttributeSyncItem> MapCatalogAttributes(
+        IReadOnlyList<AttributeDefinitionConfig>? attributes)
+    {
+        if (attributes is null || attributes.Count == 0)
+        {
+            return [];
+        }
+
+        var items = new List<CatalogAttributeSyncItem>(attributes.Count);
+        foreach (var attribute in attributes)
+        {
+            var optionsJson = SerializeOptions(attribute);
+            var rangeBoundsJson = SerializeRangeBounds(attribute);
+            var categoryScopeJson = SerializeCategoryScope(attribute.CategoryScope);
+
+            items.Add(new CatalogAttributeSyncItem(
+                attribute.Key.Trim(),
+                attribute.DisplayName.Trim(),
+                attribute.DataType.Trim(),
+                string.IsNullOrWhiteSpace(attribute.Unit) ? null : attribute.Unit.Trim(),
+                optionsJson,
+                rangeBoundsJson,
+                categoryScopeJson,
+                attribute.Filterable,
+                attribute.Searchable,
+                attribute.Required));
+        }
+
+        return items;
+    }
+
+    private static string? SerializeOptions(AttributeDefinitionConfig attribute)
+    {
+        if (attribute.DataType is not (StoreConfigValidationRules.DataTypeSelect or StoreConfigValidationRules.DataTypeMultiSelect) ||
+            attribute.Options is null ||
+            attribute.Options.Count == 0)
+        {
+            return null;
+        }
+
+        var normalizedOptions = attribute.Options
+            .Select(o => new AttributeOptionConfig
+            {
+                Value = o.Value.Trim(),
+                Label = o.Label.Trim(),
+                Meta = o.Meta
+            })
+            .ToArray();
+
+        return JsonSerializer.Serialize(normalizedOptions, SyncJsonOptions);
+    }
+
+    private static string? SerializeRangeBounds(AttributeDefinitionConfig attribute)
+    {
+        if (!string.Equals(attribute.DataType, StoreConfigValidationRules.DataTypeRange, StringComparison.Ordinal) ||
+            attribute.RangeBounds is null)
+        {
+            return null;
+        }
+
+        return JsonSerializer.Serialize(attribute.RangeBounds, SyncJsonOptions);
+    }
+
+    private static string? SerializeCategoryScope(IReadOnlyList<string>? categoryScope)
+    {
+        if (categoryScope is null || categoryScope.Count == 0)
+        {
+            return null;
+        }
+
+        var normalized = categoryScope
+            .Where(slug => !string.IsNullOrWhiteSpace(slug))
+            .Select(slug => slug.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        return normalized.Length == 0 ? null : JsonSerializer.Serialize(normalized, SyncJsonOptions);
+    }
+}

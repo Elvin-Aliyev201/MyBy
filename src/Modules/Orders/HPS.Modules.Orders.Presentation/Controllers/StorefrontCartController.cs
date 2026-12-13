@@ -1,0 +1,155 @@
+using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Domain.Results;
+using HPS.BuildingBlocks.Presentation.Common;
+using HPS.Modules.Orders.Application.Contracts;
+using HPS.Modules.Orders.Presentation.Requests;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace HPS.Modules.Orders.Presentation.Controllers;
+
+[ApiController]
+[AllowAnonymous]
+[Route(BaseRoute)]
+public sealed class StorefrontCartController(ISender sender) : ApiControllerBase(sender)
+{
+    private const string BaseRoute = "api/v1/storefront/{slug}/cart";
+    private const string ItemsRoute = "items";
+    private const string ItemByProductIdRoute = "items/{productId:guid}";
+    private const string CheckoutRoute = "checkout";
+    private const string CartSessionHeader = "X-Cart-Session";
+    private const string MissingCartSessionErrorCode = "Orders.MissingCartSession";
+    private const string MissingCartSessionMessage = "The 'X-Cart-Session' header is required.";
+
+    [HttpGet]
+    [ProducesResponseType(typeof(CartResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCart(
+        [FromRoute] string slug,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetSessionToken(out var sessionToken))
+        {
+            return MissingSessionProblem();
+        }
+
+        var query = new GetCartQuery(slug, sessionToken);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost(ItemsRoute)]
+    [ProducesResponseType(typeof(CartResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> AddItem(
+        [FromRoute] string slug,
+        [FromBody] AddCartItemRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetSessionToken(out var sessionToken))
+        {
+            return MissingSessionProblem();
+        }
+
+        var command = new AddCartItemCommand(slug, sessionToken, request.ProductId, request.Quantity);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPut(ItemByProductIdRoute)]
+    [ProducesResponseType(typeof(CartResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateItem(
+        [FromRoute] string slug,
+        [FromRoute] Guid productId,
+        [FromBody] UpdateCartItemRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetSessionToken(out var sessionToken))
+        {
+            return MissingSessionProblem();
+        }
+
+        var command = new UpdateCartItemCommand(slug, sessionToken, productId, request.Quantity);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpDelete(ItemByProductIdRoute)]
+    [ProducesResponseType(typeof(CartResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveItem(
+        [FromRoute] string slug,
+        [FromRoute] Guid productId,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetSessionToken(out var sessionToken))
+        {
+            return MissingSessionProblem();
+        }
+
+        var command = new RemoveCartItemCommand(slug, sessionToken, productId);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost(CheckoutRoute)]
+    [EnableRateLimiting("sensitive")]
+    [ProducesResponseType(typeof(OrderResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Checkout(
+        [FromRoute] string slug,
+        [FromBody] CheckoutCartRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetSessionToken(out var sessionToken))
+        {
+            return MissingSessionProblem();
+        }
+
+        var command = new CheckoutCartCommand(
+            slug,
+            sessionToken,
+            request.CustomerName,
+            request.CustomerPhone,
+            request.CustomerEmail,
+            request.ShippingAddress,
+            request.Notes,
+            request.PaymentMethod);
+
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(
+            result,
+            response => CreatedAtAction(
+                nameof(StorefrontOrdersController.GetByOrderNumber),
+                "StorefrontOrders",
+                new { slug, orderNumber = response.OrderNumber, phone = response.CustomerPhone },
+                response));
+    }
+
+    private bool TryGetSessionToken(out string sessionToken)
+    {
+        if (Request.Headers.TryGetValue(CartSessionHeader, out var values))
+        {
+            var raw = values.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                sessionToken = raw.Trim();
+                return true;
+            }
+        }
+
+        sessionToken = string.Empty;
+        return false;
+    }
+
+    private IActionResult MissingSessionProblem() =>
+        HandleFailure(Result.Failure(Error.Validation(MissingCartSessionErrorCode, MissingCartSessionMessage)));
+}

@@ -1,0 +1,45 @@
+using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
+using HPS.BuildingBlocks.Infrastructure.Persistence;
+using HPS.Modules.Orders.Application.Abstractions;
+using HPS.Modules.Orders.Infrastructure.Constants;
+using HPS.Modules.Orders.Infrastructure.Persistence;
+using HPS.Modules.Orders.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace HPS.Modules.Orders.Infrastructure.DependencyInjection;
+
+public static class OrdersInfrastructureExtensions
+{
+    private const string DefaultConnectionName = "DefaultConnection";
+
+    public static IServiceCollection AddOrdersInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddBuildingBlocksInfrastructure();
+
+        var connectionString = configuration.GetConnectionString(DefaultConnectionName)
+            ?? throw new InvalidOperationException($"Connection string '{DefaultConnectionName}' is not configured.");
+
+        services.AddDbContext<OrdersDbContext>((sp, options) =>
+        {
+            var auditableInterceptor = sp.GetRequiredService<AuditableEntityInterceptor>();
+            options.UseSqlServer(
+                    connectionString,
+                    sql => sql.MigrationsHistoryTable(
+                        OrdersSchemas.MigrationsHistoryTable,
+                        OrdersSchemas.Schema))
+                .AddInterceptors(auditableInterceptor);
+        });
+
+        services.AddScoped<ICartRepository, CartRepository>();
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IOrdersUnitOfWork, OrdersUnitOfWork>();
+
+        return services;
+    }
+}

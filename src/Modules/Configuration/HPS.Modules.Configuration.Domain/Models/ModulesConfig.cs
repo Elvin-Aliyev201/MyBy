@@ -1,0 +1,13 @@
+namespace HPS.Modules.Configuration.Domain.Models;
+
+public sealed record ModulesConfig
+{
+    public bool Products { get; init; }
+    public bool Categories { get; init; }
+    public bool Brands { get; init; }
+    public bool Attributes { get; init; }
+    public bool Filters { get; init; }
+    public bool Search { get; init; }
+    public bool Cart { get; init; }
+    public bool Orders { get; init; }
+}

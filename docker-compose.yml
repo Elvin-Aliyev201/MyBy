@@ -1,0 +1,43 @@
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-HpsLocalDev!2026}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
+      ConnectionStrings__DefaultConnection: "Server=mssql,1433;Database=HpsPlatformDb;User Id=sa;Password=${MSSQL_SA_PASSWORD:-HpsLocalDev!2026};TrustServerCertificate=True;MultipleActiveResultSets=True;"
+      Jwt__Issuer: "${Jwt__Issuer:-HPS.Api}"
+      Jwt__Audience: "${Jwt__Audience:-HPS.Clients}"
+      Jwt__SigningKey: "${Jwt__SigningKey}"
+      Jwt__AccessTokenExpirationMinutes: "${Jwt__AccessTokenExpirationMinutes:-15}"
+      Jwt__RefreshTokenExpirationDays: "${Jwt__RefreshTokenExpirationDays:-30}"
+      Cors__AllowedOrigins__0: "${Cors__AllowedOrigins__0:-http://localhost:3000}"
+    ports:
+      - "8080:8080"
+    volumes:
+      - api_uploads:/app/wwwroot/uploads
+    depends_on:
+      - mssql
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+
+volumes:
+  mssql_data:
+  api_uploads:

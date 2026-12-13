@@ -1,10 +1,37 @@
+using System.Threading.RateLimiting;
 using HPS.Api.Extensions;
 using HPS.Api.Middlewares;
+using HPS.Api.Services;
 using HPS.BuildingBlocks.Application.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
+using HPS.Modules.Catalog.Application.DependencyInjection;
+using HPS.Modules.Catalog.Infrastructure.DependencyInjection;
+using HPS.Modules.Catalog.Presentation.DependencyInjection;
+using HPS.Modules.Configuration.Application.DependencyInjection;
+using HPS.Modules.Configuration.Infrastructure.DependencyInjection;
+using HPS.Modules.Configuration.Presentation.DependencyInjection;
+using HPS.Modules.Discovery.Application.DependencyInjection;
+using HPS.Modules.Discovery.Infrastructure.DependencyInjection;
+using HPS.Modules.Discovery.Presentation.DependencyInjection;
 using HPS.Modules.Identity.Application.DependencyInjection;
 using HPS.Modules.Identity.Infrastructure.DependencyInjection;
 using HPS.Modules.Identity.Presentation.DependencyInjection;
+using HPS.Modules.Orders.Application.DependencyInjection;
+using HPS.Modules.Orders.Infrastructure.DependencyInjection;
+using HPS.Modules.Orders.Presentation.DependencyInjection;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.FileProviders;
+using Scalar.AspNetCore;
+
+const string DefaultCorsPolicy = "DefaultCors";
+const string ApiRateLimitPolicy = "api";
+const string SensitiveRateLimitPolicy = "sensitive";
+const string HealthEndpointPath = "/health";
+const string UploadsRequestPath = "/uploads";
+const string WebRootFolderName = "wwwroot";
+const string UploadsFolderName = "uploads";
+
+DotEnvLoader.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,26 +39,125 @@ builder.Services.AddBuildingBlocksApplication();
 builder.Services.AddBuildingBlocksInfrastructure();
 builder.Services.AddIdentityApplication();
 builder.Services.AddIdentityInfrastructure(builder.Configuration);
+builder.Services.AddConfigurationApplication();
+builder.Services.AddConfigurationInfrastructure(builder.Configuration);
+builder.Services.AddCatalogApplication();
+builder.Services.AddCatalogInfrastructure(builder.Configuration);
+builder.Services.AddDiscoveryApplication();
+builder.Services.AddDiscoveryInfrastructure();
+builder.Services.AddOrdersApplication();
+builder.Services.AddOrdersInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddProblemDetails();
-builder.Services.AddOpenApi();
-builder.Services.AddControllers().AddIdentityPresentation();
+builder.Services.AddHealthChecks();
+builder.Services.AddSingleton<LocalMediaStorageService>();
+builder.Services.AddSingleton<PilotTelemetryService>();
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(DefaultCorsPolicy, policy =>
+    {
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        }
+    });
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new ProblemDetails
+            {
+                Status = StatusCodes.Status429TooManyRequests,
+                Title = "Too Many Requests",
+                Detail = "Rate limit exceeded. Please try again later.",
+                Instance = context.HttpContext.Request.Path
+            },
+            options: null,
+            contentType: "application/problem+json",
+            cancellationToken: cancellationToken);
+    };
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 300,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy(ApiRateLimitPolicy, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 300,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy(SensitiveRateLimitPolicy, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
+builder.Services.AddHpsOpenApi();
+builder.Services.AddControllers()
+    .AddIdentityPresentation()
+    .AddConfigurationPresentation()
+    .AddCatalogPresentation()
+    .AddDiscoveryPresentation()
+    .AddOrdersPresentation();
 
 var app = builder.Build();
+
+var uploadsRoot = Path.Combine(app.Environment.ContentRootPath, WebRootFolderName, UploadsFolderName);
+Directory.CreateDirectory(uploadsRoot);
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsRoot),
+    RequestPath = UploadsRequestPath
+});
+
+app.UseCors(DefaultCorsPolicy);
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "HPS API v1");
+        options.RoutePrefix = "swagger";
+    });
+    app.MapScalarApiReference();
 }
 
-app.UseAuthentication();
-app.UseMiddleware<TenantResolutionMiddleware>();
-app.UseAuthorization();
-
 app.MapControllers();
+app.MapHealthChecks(HealthEndpointPath);
 
 app.Run();

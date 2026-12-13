@@ -1,0 +1,11 @@
+namespace HPS.Modules.Orders.Infrastructure.Constants;
+
+public static class OrdersSchemas
+{
+    public const string Schema = "orders";
+    public const string MigrationsHistoryTable = "__EFMigrationsHistory";
+    public const string Carts = "Carts";
+    public const string CartItems = "CartItems";
+    public const string Orders = "Orders";
+    public const string OrderItems = "OrderItems";
+}

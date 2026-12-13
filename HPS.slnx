@@ -6,12 +6,37 @@
     <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Application/HPS.BuildingBlocks.Application.csproj" />
     <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Domain/HPS.BuildingBlocks.Domain.csproj" />
     <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Infrastructure/HPS.BuildingBlocks.Infrastructure.csproj" />
+    <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Presentation/HPS.BuildingBlocks.Presentation.csproj" />
   </Folder>
   <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Catalog/">
+    <Project Path="src/Modules/Catalog/HPS.Modules.Catalog.Application/HPS.Modules.Catalog.Application.csproj" />
+    <Project Path="src/Modules/Catalog/HPS.Modules.Catalog.Domain/HPS.Modules.Catalog.Domain.csproj" />
+    <Project Path="src/Modules/Catalog/HPS.Modules.Catalog.Infrastructure/HPS.Modules.Catalog.Infrastructure.csproj" />
+    <Project Path="src/Modules/Catalog/HPS.Modules.Catalog.Presentation/HPS.Modules.Catalog.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Configuration/">
+    <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Application/HPS.Modules.Configuration.Application.csproj" />
+    <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Domain/HPS.Modules.Configuration.Domain.csproj" />
+    <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Infrastructure/HPS.Modules.Configuration.Infrastructure.csproj" />
+    <Project Path="src/Modules/Configuration/HPS.Modules.Configuration.Presentation/HPS.Modules.Configuration.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Discovery/">
+    <Project Path="src/Modules/Discovery/HPS.Modules.Discovery.Application/HPS.Modules.Discovery.Application.csproj" />
+    <Project Path="src/Modules/Discovery/HPS.Modules.Discovery.Domain/HPS.Modules.Discovery.Domain.csproj" />
+    <Project Path="src/Modules/Discovery/HPS.Modules.Discovery.Infrastructure/HPS.Modules.Discovery.Infrastructure.csproj" />
+    <Project Path="src/Modules/Discovery/HPS.Modules.Discovery.Presentation/HPS.Modules.Discovery.Presentation.csproj" />
+  </Folder>
   <Folder Name="/Modules/Identity/">
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Application/HPS.Modules.Identity.Application.csproj" />
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Domain/HPS.Modules.Identity.Domain.csproj" />
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Infrastructure/HPS.Modules.Identity.Infrastructure.csproj" />
     <Project Path="src/Modules/Identity/HPS.Modules.Identity.Presentation/HPS.Modules.Identity.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Orders/">
+    <Project Path="src/Modules/Orders/HPS.Modules.Orders.Application/HPS.Modules.Orders.Application.csproj" />
+    <Project Path="src/Modules/Orders/HPS.Modules.Orders.Domain/HPS.Modules.Orders.Domain.csproj" />
+    <Project Path="src/Modules/Orders/HPS.Modules.Orders.Infrastructure/HPS.Modules.Orders.Infrastructure.csproj" />
+    <Project Path="src/Modules/Orders/HPS.Modules.Orders.Presentation/HPS.Modules.Orders.Presentation.csproj" />
   </Folder>
 </Solution>

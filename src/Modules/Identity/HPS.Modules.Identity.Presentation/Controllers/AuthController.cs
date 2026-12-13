@@ -1,17 +1,19 @@
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
+using HPS.BuildingBlocks.Presentation.Common;
 using HPS.Modules.Identity.Application.Contracts;
 using HPS.Modules.Identity.Domain.Errors;
-using HPS.Modules.Identity.Presentation.Common;
 using HPS.Modules.Identity.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HPS.Modules.Identity.Presentation.Controllers;
 
 [ApiController]
+[EnableRateLimiting("sensitive")]
 [Route(BaseRoute)]
 public sealed class AuthController(
     ISender sender,
@@ -23,6 +25,7 @@ public sealed class AuthController(
     private const string RefreshRoute = "refresh";
     private const string LogoutRoute = "logout";
     private const string MeRoute = "me";
+    private const string ChangePasswordRoute = "change-password";
 
     [AllowAnonymous]
     [HttpPost(RegisterRoute)]
@@ -112,6 +115,27 @@ public sealed class AuthController(
 
         var result = await Sender.SendAsync(new GetCurrentUserQuery(userId), cancellationToken);
         return ToActionResult(result, Ok);
+    }
+
+    [Authorize]
+    [HttpPost(ChangePasswordRoute)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (currentUserContext.UserId is not { } userId)
+        {
+            return HandleFailure(Result.Failure(IdentityErrors.InvalidCredentials));
+        }
+
+        var command = new ChangePasswordCommand(userId, request.CurrentPassword, request.NewPassword);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, NoContent);
     }
 
     private string? GetClientIpAddress() =>

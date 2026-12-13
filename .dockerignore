@@ -1,0 +1,9 @@
+.git
+**/bin
+**/obj
+frontend/node_modules
+frontend/dist
+.env
+.env.*
+*.md
+dotnet
