@@ -8,13 +8,16 @@ import { ordersApi } from '@/api/ordersApi';
 import { variantsApi } from '@/api/variantsApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
-import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { EmptyState, StatusPill } from '@/components/ui/Primitives';
+import {
+  themeConfigToTokens,
+  themeDataAttributes,
+  themeToCssVars,
+} from '@/lib/themeVars';
 import {
   extractProblemMessage,
   formatAttributeValue,
@@ -121,87 +124,111 @@ export function StorefrontProductDetailPage() {
   const isWishlisted = product ? wishlistItems.some((item) => item.id === product.id) : false;
   const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
 
-  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+  const sfTokens = themeConfigToTokens(configQuery.data?.config.theme);
+  const sfStyle = themeToCssVars(sfTokens);
+  const sfAttrs = themeDataAttributes(sfTokens);
+  const storeName = configQuery.data?.storeName ?? slug ?? '';
+  const storeInitial = storeName.trim().charAt(0).toUpperCase() || 'M';
 
   return (
     <div
-      className="min-h-screen flex flex-col text-on-surface"
-      style={themeEngine.containerStyle}
-      {...themeEngine.dataAttributes}
+      className="sf sf--live min-h-screen flex flex-col"
+      style={sfStyle}
+      {...sfAttrs}
     >
-      <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
-        <Link
-          to={`/s/${slug}`}
-          className="inline-flex items-center gap-2 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>{t.storefront.backToCatalog}</span>
-        </Link>
+      <header className="sf-header">
+        <div className="sf-header__bar">
+          <Link to={`/s/${slug}`} className="sf-brand">
+            <span className="sf-mark" aria-hidden>
+              {storeInitial}
+            </span>
+            <span className="sf-brand__name">{storeName}</span>
+          </Link>
 
-        <div className="flex items-center gap-2">
-          <LanguageSwitcher />
-          {cartEnabled ? (
-            <button
-              type="button"
-              onClick={openDrawer}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container"
-            >
-              <ShoppingBag className="w-4 h-4" />
-              <span className="font-mono text-[12px] tabular-nums">({cartCount})</span>
-            </button>
-          ) : null}
+          <div className="sf-header__actions ml-auto">
+            <LanguageSwitcher />
+            {cartEnabled ? (
+              <button
+                type="button"
+                onClick={openDrawer}
+                className="sf-btn sf-btn--primary sf-cart-btn"
+              >
+                <ShoppingBag aria-hidden />
+                <span className="sf-cart-btn__label">{t.cart.title}</span>
+                <span className="sf-cart-btn__count tabular-nums">{cartCount}</span>
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto p-6">
+      <main className="sf-page flex-1 w-full">
+        <nav aria-label="Breadcrumb">
+          <Link
+            to={`/s/${slug}`}
+            className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--sf-text-muted)] hover:text-[var(--sf-text)] transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t.storefront.backToCatalog}</span>
+          </Link>
+        </nav>
+
         {configQuery.isLoading || (productsEnabled && productQuery.isLoading) ? (
-          <div className="h-96 bg-surface-container rounded-xl animate-pulse" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+            <div className="lg:col-span-7 sf-card h-96 bg-[var(--sf-surface-muted)] animate-pulse" />
+            <div className="lg:col-span-5 sf-card h-96 bg-[var(--sf-surface-muted)] animate-pulse" />
+          </div>
         ) : configQuery.data && modules?.products === false ? (
-          <EmptyState
-            icon={<Package className="w-5 h-5" />}
-            title={locale === 'en' ? 'Products Module Disabled' : 'Məhsullar Modulu Söndürülüb'}
-            description={
-              locale === 'en'
+          <div className="sf-empty">
+            <Package aria-hidden />
+            <h3>{locale === 'en' ? 'Products Module Disabled' : 'Məhsullar Modulu Söndürülüb'}</h3>
+            <p>
+              {locale === 'en'
                 ? 'This storefront currently has the products catalog turned off.'
-                : 'Bu mağaza hazırda məhsullar kataloqunu söndürüb.'
-            }
-            action={
-              <Link
-                to={`/s/${slug}`}
-                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
-              >
-                {t.storefront.backToCatalog}
-              </Link>
-            }
-          />
+                : 'Bu mağaza hazırda məhsullar kataloqunu söndürüb.'}
+            </p>
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              {t.storefront.backToCatalog}
+            </Link>
+          </div>
         ) : !product ? (
-          <div className="p-8 border border-outline rounded-xl text-center">
-            <p className="font-headline text-[18px]">{t.storefront.productNotFound}</p>
+          <div className="sf-empty">
+            <Package aria-hidden />
+            <h3>{t.storefront.productNotFound}</h3>
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              {t.storefront.backToCatalog}
+            </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
             <div className="lg:col-span-7 flex flex-col gap-3">
-              <div className="sf-card sf-card-image border border-outline p-8 flex items-center justify-center overflow-hidden">
-                {product.imageUrls[selectedImage] ? (
-                  <img
-                    src={resolveMediaUrl(product.imageUrls[selectedImage])}
-                    alt={product.title}
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <Package className="w-16 h-16 text-on-surface-variant" />
-                )}
+              <div className="sf-card">
+                <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
+                  {product.imageUrls[selectedImage] ? (
+                    <img
+                      src={resolveMediaUrl(product.imageUrls[selectedImage])}
+                      alt={product.title}
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <div className="sf-visual">
+                      <Package className="sf-visual__icon" aria-hidden />
+                    </div>
+                  )}
+                </div>
               </div>
 
               {product.imageUrls.length > 1 ? (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2.5">
                   {product.imageUrls.map((url, idx) => (
                     <button
                       key={idx}
                       type="button"
                       onClick={() => setSelectedImage(idx)}
-                      className={`w-16 h-16 rounded-lg border p-1 bg-surface-container ${
-                        selectedImage === idx ? 'border-primary' : 'border-outline'
+                      className={`w-16 h-16 p-1.5 border rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)] transition-colors ${
+                        selectedImage === idx
+                          ? 'border-[var(--sf-primary)] ring-2 ring-[var(--sf-primary-soft)]'
+                          : 'border-[var(--sf-border)] hover:border-[var(--sf-text-muted)]'
                       }`}
                     >
                       <img
@@ -215,195 +242,188 @@ export function StorefrontProductDetailPage() {
               ) : null}
             </div>
 
-            <div className="lg:col-span-5 flex flex-col gap-6">
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[12px] text-on-surface-variant">
-                    {displaySku}
-                  </span>
-                  <StatusPill
-                    tone={displayStock > 0 ? 'active' : 'error'}
-                    label={
-                      displayStock > 0
+            <div className="lg:col-span-5 flex flex-col gap-5">
+              <div className="sf-card p-6 gap-5">
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[12px] text-[var(--sf-text-muted)] tabular-nums">
+                      {displaySku}
+                    </span>
+                    <span
+                      className={`sf-flag ${displayStock > 0 ? '' : 'sf-flag--sale'}`}
+                    >
+                      {displayStock > 0
                         ? `${t.statuses.inStock} (${displayStock})`
-                        : t.statuses.outOfStock
-                    }
-                  />
-                </div>
-                <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-                  {product.title}
-                </h1>
-                {(() => {
-                  const hasDiscount = Boolean(
-                    displayCompareAtPrice && displayCompareAtPrice > displayPrice,
-                  );
-                  const discountPct =
-                    hasDiscount && displayCompareAtPrice
-                      ? Math.round(
-                          ((displayCompareAtPrice - displayPrice) /
-                            displayCompareAtPrice) *
-                            100,
-                        )
-                      : 0;
-                  return (
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <p className="font-mono text-[22px] font-semibold text-on-surface tabular-nums">
-                        {formatCurrency(displayPrice, product.currency)}
-                      </p>
-                      {hasDiscount && displayCompareAtPrice ? (
-                        <>
-                          <span className="font-mono text-[15px] text-on-surface-variant line-through tabular-nums">
-                            {formatCurrency(displayCompareAtPrice, product.currency)}
-                          </span>
-                          {discountPct > 0 ? (
-                            <span className="sf-badge px-2.5 py-0.5 font-mono text-[11px] font-semibold">
-                              -{discountPct}%
+                        : t.statuses.outOfStock}
+                    </span>
+                  </div>
+                  <h1 className="text-[28px] font-bold tracking-[-0.025em] leading-[1.15]">
+                    {product.title}
+                  </h1>
+                  {(() => {
+                    const hasDiscount = Boolean(
+                      displayCompareAtPrice && displayCompareAtPrice > displayPrice,
+                    );
+                    const discountPct =
+                      hasDiscount && displayCompareAtPrice
+                        ? Math.round(
+                            ((displayCompareAtPrice - displayPrice) /
+                              displayCompareAtPrice) *
+                              100,
+                          )
+                        : 0;
+                    return (
+                      <div className="sf-price pt-1">
+                        <span className="sf-price__now text-[24px] tabular-nums">
+                          {formatCurrency(displayPrice, product.currency)}
+                        </span>
+                        {hasDiscount && displayCompareAtPrice ? (
+                          <>
+                            <span className="sf-price__was line-through tabular-nums">
+                              {formatCurrency(displayCompareAtPrice, product.currency)}
                             </span>
-                          ) : null}
-                        </>
-                      ) : null}
+                            {discountPct > 0 ? (
+                              <span className="sf-flag sf-flag--sale">
+                                -{discountPct}%
+                              </span>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </div>
+                    );
+                  })()}
+                  {product.description ? (
+                    <p className="text-[14px] text-[var(--sf-text-muted)] leading-relaxed pt-1">
+                      {product.description}
+                    </p>
+                  ) : null}
+                </div>
+
+                {variantsEnabled && activeVariants.length > 0 ? (
+                  <section className="flex flex-col gap-2.5 pt-4 border-t border-[var(--sf-border)]">
+                    <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sf-text-muted)]">
+                      {locale === 'en' ? 'Select Variant' : 'Variant Seçimi'}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {activeVariants.map((variant) => {
+                        const isSelected = selectedVariant?.id === variant.id;
+                        const outOfStock = variant.stockQuantity <= 0;
+                        return (
+                          <button
+                            key={variant.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedVariantId(variant.id);
+                              setQuantity((q) =>
+                                Math.min(q, Math.max(1, variant.stockQuantity)),
+                              );
+                            }}
+                            className={`sf-pill inline-flex items-center gap-2 ${
+                              isSelected ? 'is-active' : ''
+                            } ${outOfStock ? 'opacity-55' : ''}`}
+                          >
+                            <span>{variant.name}</span>
+                            <span className="opacity-80 tabular-nums">
+                              {formatCurrency(variant.price, product.currency)}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
-                  );
-                })()}
-                {product.description ? (
-                  <p className="font-body text-[14px] text-on-surface-variant mt-2">
-                    {product.description}
-                  </p>
+                  </section>
+                ) : null}
+
+                {cartEnabled || wishlistEnabled ? (
+                  <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-[var(--sf-border)]">
+                    {cartEnabled ? (
+                      <>
+                        <div className="inline-flex items-center h-12 border border-[var(--sf-border)] rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)]">
+                          <button
+                            type="button"
+                            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                            className="w-10 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] transition-colors"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="w-10 text-center text-[14px] font-semibold tabular-nums text-[var(--sf-text)]">
+                            {quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setQuantity((q) => Math.min(Math.max(1, displayStock), q + 1))
+                            }
+                            className="w-10 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] transition-colors"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={
+                            displayStock <= 0 ||
+                            addMutation.isPending ||
+                            (variantsEnabled && variantsQuery.isLoading)
+                          }
+                          onClick={() => addMutation.mutate()}
+                          className="sf-btn sf-btn--primary sf-btn--lg flex-1"
+                        >
+                          {addMutation.isPending ? t.storefront.adding : t.storefront.addToCart}
+                        </button>
+                      </>
+                    ) : null}
+
+                    {wishlistEnabled && slug ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleWishlist(slug, {
+                            id: product.id,
+                            slug: product.slug,
+                            title: product.title,
+                            price: displayPrice,
+                            currency: product.currency,
+                            imageUrl: product.imageUrls[0] ?? null,
+                          })
+                        }
+                        className={`sf-btn sf-btn--outline sf-btn--lg ${
+                          isWishlisted
+                            ? 'border-[var(--sf-primary)] bg-[var(--sf-primary-soft)] text-[var(--sf-primary)]'
+                            : ''
+                        }`}
+                      >
+                        <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
+                        <span>
+                          {locale === 'en'
+                            ? isWishlisted
+                              ? 'Remove'
+                              : 'Wishlist'
+                            : isWishlisted
+                              ? 'Çıxar'
+                              : 'Sevimlilərə at'}
+                        </span>
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
 
-              {variantsEnabled && activeVariants.length > 0 ? (
-                <section className="flex flex-col gap-2 pt-3 border-t border-outline">
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                    {locale === 'en' ? 'Select Variant' : 'Variant Seçimi'}
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {activeVariants.map((variant) => {
-                      const isSelected = selectedVariant?.id === variant.id;
-                      const outOfStock = variant.stockQuantity <= 0;
-                      return (
-                        <button
-                          key={variant.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedVariantId(variant.id);
-                            setQuantity((q) =>
-                              Math.min(q, Math.max(1, variant.stockQuantity)),
-                            );
-                          }}
-                          className={`px-3 py-2 rounded-lg border text-left transition-all flex items-center gap-2 ${
-                            isSelected
-                              ? 'bg-primary text-on-primary border-primary'
-                              : 'bg-surface text-on-surface border-outline hover:border-primary'
-                          } ${outOfStock ? 'opacity-55' : ''}`}
-                        >
-                          <span className="font-label text-[12px] font-medium">
-                            {variant.name}
-                          </span>
-                          <span
-                            className={`font-mono text-[11px] tabular-nums ${
-                              isSelected ? 'text-on-primary/85' : 'text-on-surface-variant'
-                            }`}
-                          >
-                            {formatCurrency(variant.price, product.currency)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              ) : null}
-
-              {cartEnabled || wishlistEnabled ? (
-                <div className="flex items-center gap-3 pt-4 border-t border-outline">
-                  {cartEnabled ? (
-                    <>
-                      <div className="inline-flex items-center border border-outline rounded bg-surface">
-                        <button
-                          type="button"
-                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                          className="w-10 h-10 flex items-center justify-center hover:bg-surface-container"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="w-10 text-center font-mono text-[13px] tabular-nums">
-                          {quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setQuantity((q) => Math.min(Math.max(1, displayStock), q + 1))
-                          }
-                          className="w-10 h-10 flex items-center justify-center hover:bg-surface-container"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={
-                          displayStock <= 0 ||
-                          addMutation.isPending ||
-                          (variantsEnabled && variantsQuery.isLoading)
-                        }
-                        onClick={() => addMutation.mutate()}
-                        className="sf-btn-primary flex-1 py-2.5 px-6 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
-                      >
-                        {addMutation.isPending ? t.storefront.adding : t.storefront.addToCart}
-                      </button>
-                    </>
-                  ) : null}
-
-                  {wishlistEnabled && slug ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        toggleWishlist(slug, {
-                          id: product.id,
-                          slug: product.slug,
-                          title: product.title,
-                          price: displayPrice,
-                          currency: product.currency,
-                          imageUrl: product.imageUrls[0] ?? null,
-                        })
-                      }
-                      className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded border font-label text-[13px] font-medium transition-colors ${
-                        isWishlisted
-                          ? 'bg-primary text-on-primary border-primary'
-                          : 'bg-surface text-on-surface border-outline hover:border-primary'
-                      }`}
-                    >
-                      <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
-                      <span>
-                        {locale === 'en'
-                          ? isWishlisted
-                            ? 'Remove'
-                            : 'Wishlist'
-                          : isWishlisted
-                            ? 'Çıxar'
-                            : 'Sevimlilərə at'}
-                      </span>
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-
               {product.attributes.length > 0 ? (
-                <section className="flex flex-col gap-3 pt-4 border-t border-outline">
-                  <h2 className="font-headline text-[15px] font-semibold text-on-surface">
+                <section className="sf-card p-6 gap-3">
+                  <h2 className="text-[16px] font-bold">
                     {t.storefront.specifications}
                   </h2>
-                  <div className="glass-surface border border-outline rounded-lg divide-y divide-outline overflow-hidden">
+                  <div className="border-t border-[var(--sf-border)] divide-y divide-[var(--sf-border)]">
                     {product.attributes.map((attr) => (
                       <div
                         key={attr.key}
-                        className="px-3.5 py-2.5 flex items-center justify-between gap-4 bg-surface-container-low/60"
+                        className="py-2.5 flex items-center justify-between gap-4"
                       >
-                        <span className="font-label text-[12px] text-on-surface-variant">
+                        <span className="text-[13px] text-[var(--sf-text-muted)]">
                           {attr.displayName}
                         </span>
-                        <span className="font-mono text-[12px] text-on-surface text-right">
+                        <span className="text-[13px] font-medium text-[var(--sf-text)] text-right tabular-nums">
                           {formatAttributeValue(attr)}
                         </span>
                       </div>
@@ -416,11 +436,16 @@ export function StorefrontProductDetailPage() {
         )}
 
         {product && reviewsEnabled && slug && productSlug ? (
-          <div className="mt-10 pt-8 border-t border-outline">
+          <div className="pt-4 border-t border-[var(--sf-border)]">
             <ProductReviewsSection slug={slug} productSlug={productSlug} />
           </div>
         ) : null}
       </main>
+
+      <footer className="sf-footer w-full">
+        <span>{storeName}</span>
+        <span>{locale === 'az' ? 'HPS Ticarət Platforması' : 'Powered by HPS'}</span>
+      </footer>
 
       {slug && cartEnabled ? <CartDrawer slug={slug} /> : null}
       {supportEnabled ? (
