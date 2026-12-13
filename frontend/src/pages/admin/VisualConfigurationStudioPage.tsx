@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   Lightbulb,
   Link2,
+  Pencil,
   Plus,
   Rocket,
   Save,
@@ -208,6 +209,7 @@ export function VisualConfigurationStudioPage() {
   const [newAttrStep, setNewAttrStep] = useState(1);
 
   const [widgetModalSlot, setWidgetModalSlot] = useState<ConfigPlacementSlot | null>(null);
+  const [editingNavId, setEditingNavId] = useState<string | null>(null);
   const [widgetKind, setWidgetKind] = useState<'filter' | 'search' | 'nav'>('filter');
   const [widgetId, setWidgetId] = useState('');
   const [widgetDisplayName, setWidgetDisplayName] = useState('');
@@ -468,6 +470,15 @@ export function VisualConfigurationStudioPage() {
     });
   }
 
+  function closeWidgetModal() {
+    setWidgetModalSlot(null);
+    setEditingNavId(null);
+    setWidgetId('');
+    setWidgetDisplayName('');
+    setNavPageTitle('');
+    setNavPageContent('');
+  }
+
   function handleAddWidget() {
     if (!widgetModalSlot || !widgetDisplayName.trim()) {
       toast.error(t.studio.toastWidgetNameReq);
@@ -512,6 +523,34 @@ export function VisualConfigurationStudioPage() {
       });
     } else if (widgetKind === 'nav') {
       const existingNav = doc.navigation ?? [];
+      if (editingNavId) {
+        syncDoc({
+          ...doc,
+          navigation: existingNav.map((n) =>
+            n.id === editingNavId
+              ? {
+                  ...n,
+                  label: widgetDisplayName.trim(),
+                  targetType: navTargetType,
+                  targetValue: navTargetValue.trim(),
+                  pageTitle:
+                    navTargetType === 'page'
+                      ? navPageTitle.trim() || widgetDisplayName.trim()
+                      : null,
+                  pageContent: navTargetType === 'page' ? navPageContent.trim() : null,
+                  placementSlot: widgetModalSlot,
+                  enabled: true,
+                }
+              : n,
+          ),
+          layout: { ...doc.layout, activeSlots },
+        });
+        closeWidgetModal();
+        toast.success(
+          locale === 'en' ? 'Navigation item updated.' : 'Naviqasiya elementi yeniləndi.',
+        );
+        return;
+      }
       const nextNav: NavigationItemConfig = {
         id: cleanId || `nav-${Date.now()}`,
         label: widgetDisplayName.trim(),
@@ -550,11 +589,7 @@ export function VisualConfigurationStudioPage() {
       });
     }
 
-    setWidgetId('');
-    setWidgetDisplayName('');
-    setNavPageTitle('');
-    setNavPageContent('');
-    setWidgetModalSlot(null);
+    closeWidgetModal();
   }
 
   function handleMoveFilterSlot(filterId: string, targetSlot: ConfigPlacementSlot) {
@@ -910,13 +945,36 @@ export function VisualConfigurationStudioPage() {
                                 </p>
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveNav(nav.id)}
-                              className="text-on-surface-variant hover:text-status-error p-1"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNavId(nav.id);
+                                  setWidgetKind('nav');
+                                  setWidgetDisplayName(nav.label);
+                                  setNavTargetType(nav.targetType);
+                                  setNavTargetValue(nav.targetValue ?? '');
+                                  setNavPageTitle(nav.pageTitle ?? '');
+                                  setNavPageContent(nav.pageContent ?? '');
+                                  setWidgetModalSlot(slotKey);
+                                }}
+                                aria-label={
+                                  locale === 'en'
+                                    ? 'Edit navigation item'
+                                    : 'Naviqasiya elementini redaktə et'
+                                }
+                                className="text-on-surface-variant hover:text-primary p-1"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveNav(nav.id)}
+                                className="text-on-surface-variant hover:text-status-error p-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
                         ))}
 
@@ -1351,8 +1409,14 @@ export function VisualConfigurationStudioPage() {
       {/* Add Widget to Slot Modal */}
       <Modal
         open={Boolean(widgetModalSlot)}
-        onClose={() => setWidgetModalSlot(null)}
-        title={`${t.studio.addWidgetModalTitlePrefix} ${widgetModalSlot ?? ''}`}
+        onClose={closeWidgetModal}
+        title={
+          editingNavId
+            ? locale === 'en'
+              ? 'Edit Navigation Item'
+              : 'Naviqasiya Elementini Redaktə Et'
+            : `${t.studio.addWidgetModalTitlePrefix} ${widgetModalSlot ?? ''}`
+        }
         subtitle={t.studio.addWidgetModalSubtitle}
       >
         <div className="flex flex-col gap-4">
@@ -1383,6 +1447,7 @@ export function VisualConfigurationStudioPage() {
           >
             <button
               type="button"
+              disabled={editingNavId !== null}
               onClick={() => {
                 setWidgetKind('filter');
                 const nextAttr = widgetAttrKey || doc.attributes[0]?.key || 'built_in:category';
@@ -1393,7 +1458,7 @@ export function VisualConfigurationStudioPage() {
                   setWidgetFilterType(compat[0]);
                 }
               }}
-              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 ${
+              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed ${
                 widgetKind === 'filter' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
               }`}
             >
@@ -1402,13 +1467,14 @@ export function VisualConfigurationStudioPage() {
             </button>
             <button
               type="button"
+              disabled={editingNavId !== null}
               onClick={() => {
                 setWidgetKind('search');
                 if (widgetAttrKey.startsWith('built_in:')) {
                   setWidgetAttrKey('');
                 }
               }}
-              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 ${
+              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed ${
                 widgetKind === 'search' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
               }`}
             >
@@ -1418,8 +1484,9 @@ export function VisualConfigurationStudioPage() {
             {widgetModalSlot === 'header' || widgetModalSlot === 'top_bar' ? (
               <button
                 type="button"
+                disabled={editingNavId !== null}
                 onClick={() => setWidgetKind('nav')}
-                className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 ${
+                className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:cursor-not-allowed ${
                   widgetKind === 'nav' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
                 }`}
               >
@@ -1699,7 +1766,7 @@ export function VisualConfigurationStudioPage() {
           <div className="flex justify-end gap-2 pt-2 border-t border-outline">
             <button
               type="button"
-              onClick={() => setWidgetModalSlot(null)}
+              onClick={closeWidgetModal}
               className="px-4 py-2 border border-outline rounded font-label text-[13px]"
             >
               {t.common.cancel}
@@ -1709,7 +1776,11 @@ export function VisualConfigurationStudioPage() {
               onClick={handleAddWidget}
               className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
             >
-              {t.studio.placeInSlot}
+              {editingNavId
+                ? locale === 'en'
+                  ? 'Save'
+                  : 'Yadda Saxla'
+                : t.studio.placeInSlot}
             </button>
           </div>
         </div>

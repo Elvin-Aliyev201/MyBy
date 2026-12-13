@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CloudUpload, Package, Plus } from 'lucide-react';
+import { CloudUpload, FileSpreadsheet, Package, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
+import { CsvProductImportModal } from '@/components/admin/CsvProductImportModal';
 import { useTranslation } from '@/i18n/useTranslation';
 import { EmptyState, StatusPill } from '@/components/ui/Primitives';
 import {
@@ -72,11 +73,12 @@ function toDraftFromProduct(product: ProductResponse): ProductDraftState {
 export function ProductsAttributesManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [draft, setDraft] = useState<ProductDraftState | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false);
 
   const categoriesQuery = useQuery({
     queryKey: ['categories', tenantId],
@@ -334,15 +336,25 @@ export function ProductsAttributesManagerPage() {
               {t.products.subtitle}
             </p>
           </div>
-          <button
-            type="button"
-            data-help-key="addProduct"
-            onClick={startNewProduct}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t.products.addProduct}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCsvOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-surface border border-outline-strong text-on-surface rounded font-label text-[13px] font-medium hover:bg-surface-container transition-colors"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>{locale === 'en' ? 'Import CSV' : 'CSV Yüklə'}</span>
+            </button>
+            <button
+              type="button"
+              data-help-key="addProduct"
+              onClick={startNewProduct}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t.products.addProduct}</span>
+            </button>
+          </div>
         </div>
 
         {products.length === 0 ? (
@@ -714,6 +726,15 @@ export function ProductsAttributesManagerPage() {
           </>
         )}
       </aside>
+
+      <CsvProductImportModal
+        open={csvOpen}
+        onClose={() => setCsvOpen(false)}
+        tenantId={tenantId!}
+        categories={categories}
+        attributes={attributes}
+        onImported={() => queryClient.invalidateQueries({ queryKey: ['products', tenantId] })}
+      />
     </div>
   );
 }
