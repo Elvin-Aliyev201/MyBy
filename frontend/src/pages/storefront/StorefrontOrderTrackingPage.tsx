@@ -19,6 +19,63 @@ import {
 } from '@/lib/format';
 import { OrderStatus } from '@/types/api';
 
+interface AttributeSnapshotEntry {
+  key?: string;
+  displayName?: string;
+  unit?: string | null;
+  valueText?: string | null;
+  valueNumber?: number | null;
+  valueBoolean?: boolean | null;
+  valueArray?: string[] | null;
+}
+
+function formatSnapshotAttributes(
+  rawJson: string | null | undefined,
+  locale: 'az' | 'en',
+): string[] {
+  const parsed = safeParseJson<unknown>(rawJson, null);
+  if (!parsed) return [];
+
+  if (Array.isArray(parsed)) {
+    return parsed
+      .map((entry) => {
+        if (!entry || typeof entry !== 'object') return null;
+        const item = entry as AttributeSnapshotEntry;
+        const label = item.displayName || item.key;
+        if (!label) return null;
+
+        let valStr: string | null = null;
+        if (Array.isArray(item.valueArray) && item.valueArray.length > 0) {
+          valStr = item.valueArray.join(', ');
+        } else if (item.valueText !== null && item.valueText !== undefined && item.valueText !== '') {
+          valStr = item.valueText;
+        } else if (item.valueNumber !== null && item.valueNumber !== undefined) {
+          valStr = String(item.valueNumber);
+        } else if (item.valueBoolean !== null && item.valueBoolean !== undefined) {
+          valStr = item.valueBoolean
+            ? locale === 'en'
+              ? 'Yes'
+              : 'Bəli'
+            : locale === 'en'
+              ? 'No'
+              : 'Xeyr';
+        }
+
+        if (!valStr) return null;
+        return item.unit ? `${label}: ${valStr} ${item.unit}` : `${label}: ${valStr}`;
+      })
+      .filter((line): line is string => Boolean(line));
+  }
+
+  if (typeof parsed === 'object') {
+    return Object.entries(parsed as Record<string, unknown>)
+      .filter(([, v]) => v !== null && v !== undefined && v !== '')
+      .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`);
+  }
+
+  return [];
+}
+
 export function StorefrontOrderTrackingPage() {
   const { slug, orderNumber: paramOrderNumber } = useParams<{
     slug: string;
@@ -268,9 +325,9 @@ export function StorefrontOrderTrackingPage() {
                 {t.tracking.orderItems}
               </span>
               {order.items.map((item) => {
-                const attrs = safeParseJson<Record<string, unknown>>(
+                const attrLabels = formatSnapshotAttributes(
                   item.attributesSnapshotJson,
-                  {},
+                  locale,
                 );
                 return (
                   <div
@@ -291,11 +348,9 @@ export function StorefrontOrderTrackingPage() {
                       <p className="font-mono text-[11px] text-on-surface-variant">
                         {item.skuSnapshot}
                       </p>
-                      {Object.keys(attrs).length > 0 ? (
+                      {attrLabels.length > 0 ? (
                         <p className="font-mono text-[11px] text-on-surface-variant mt-1">
-                          {Object.entries(attrs)
-                            .map(([k, v]) => `${k}: ${String(v)}`)
-                            .join(' · ')}
+                          {attrLabels.join(' · ')}
                         </p>
                       ) : null}
                     </div>
