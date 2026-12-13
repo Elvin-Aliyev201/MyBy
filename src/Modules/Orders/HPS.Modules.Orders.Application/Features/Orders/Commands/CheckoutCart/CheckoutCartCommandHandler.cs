@@ -90,9 +90,16 @@ public sealed class CheckoutCartCommandHandler(
             .Distinct()
             .ToArray();
 
-        var variantsById = variantIds.Length > 0
-            ? await catalogCheckoutService.GetVariantsForCheckoutAsync(tenantId, variantIds, cancellationToken)
-            : new Dictionary<Guid, CheckoutVariantSnapshot>();
+        IReadOnlyDictionary<Guid, CheckoutVariantSnapshot> variantsById = new Dictionary<Guid, CheckoutVariantSnapshot>();
+        if (variantIds.Length > 0)
+        {
+            if (!storeContext.VariantsEnabled)
+            {
+                return OrdersErrors.VariantsModuleDisabled;
+            }
+
+            variantsById = await catalogCheckoutService.GetVariantsForCheckoutAsync(tenantId, variantIds, cancellationToken);
+        }
 
         var validationResult = BuildOrderItems(cart.Items, productsById, variantsById);
         if (validationResult.IsFailure)
@@ -137,6 +144,11 @@ public sealed class CheckoutCartCommandHandler(
 
         string? shippingMethodName = null;
         var shippingFee = 0m;
+
+        if (!storeContext.ShippingEnabled && !string.IsNullOrWhiteSpace(command.ShippingMethodId))
+        {
+            return OrdersErrors.ShippingModuleDisabled;
+        }
 
         if (storeContext.ShippingEnabled)
         {

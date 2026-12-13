@@ -34,6 +34,11 @@ public sealed class ExecuteDiscoverySearchQueryHandler(
 
         var config = parseResult.Value;
 
+        if (!config.Modules.Products)
+        {
+            return DiscoveryErrors.ProductsModuleDisabled;
+        }
+
         var sortBy = string.IsNullOrWhiteSpace(query.SortBy)
             ? DiscoverySortOptions.Newest
             : query.SortBy.Trim().ToLowerInvariant();

@@ -115,4 +115,12 @@ public static class OrdersErrors
     public static readonly Error OrderConcurrencyConflict = Error.Conflict(
         "Orders.OrderConcurrencyConflict",
         "This order was modified concurrently. Reload and try again.");
+
+    public static readonly Error VariantsModuleDisabled = Error.Validation(
+        "Orders.VariantsModuleDisabled",
+        "The variants module is disabled for this store.");
+
+    public static readonly Error ShippingModuleDisabled = Error.Validation(
+        "Orders.ShippingModuleDisabled",
+        "The shipping module is disabled for this store.");
 }

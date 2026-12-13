@@ -46,6 +46,14 @@ public static class CatalogErrors
         ValSafe001Code,
         "Cannot delete an attribute definition that is currently used by products.");
 
+    public static readonly Error AttributeOptionInUseCannotDelete = Error.Validation(
+        ValSafe001Code,
+        "Cannot remove an attribute option value that is currently assigned to products.");
+
+    public static readonly Error AttributeRangeBoundsExcludeExistingValues = Error.Validation(
+        ValSafe001Code,
+        "Cannot narrow attribute range bounds so existing product values fall outside the range.");
+
     public static readonly Error ProductNotFound = Error.NotFound(
         "Catalog.ProductNotFound",
         "The requested product was not found.");
@@ -81,6 +89,22 @@ public static class CatalogErrors
     public static readonly Error ReviewsModuleDisabled = Error.Forbidden(
         "Catalog.ReviewsModuleDisabled",
         "The reviews module is disabled for this store.");
+
+    public static readonly Error ProductsModuleDisabled = Error.Forbidden(
+        "Catalog.ProductsModuleDisabled",
+        "The products module is disabled for this store.");
+
+    public static readonly Error CategoriesModuleDisabled = Error.Forbidden(
+        "Catalog.CategoriesModuleDisabled",
+        "The categories module is disabled for this store.");
+
+    public static readonly Error BrandsModuleDisabled = Error.Forbidden(
+        "Catalog.BrandsModuleDisabled",
+        "The brands module is disabled for this store.");
+
+    public static readonly Error VariantsModuleDisabled = Error.Forbidden(
+        "Catalog.VariantsModuleDisabled",
+        "The variants module is disabled for this store.");
 
     public static Error UnknownAttributeKey(string key) =>
         Error.Validation(
