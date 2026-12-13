@@ -137,9 +137,9 @@ export function StorefrontCartPage() {
               {items.map((item) => (
                 <div
                   key={item.id}
-                  className="sf-card p-5 flex-row flex-wrap items-center justify-between gap-4"
+                  className="sf-card sf-card--row"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 text-left">
                     <p className="text-[15px] font-semibold text-[var(--sf-text)]">
                       {item.productTitleSnapshot}
                     </p>
@@ -153,7 +153,7 @@ export function StorefrontCartPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 shrink-0">
                     <div className="inline-flex items-center h-9 border border-[var(--sf-border)] rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)]">
                       <button
                         type="button"

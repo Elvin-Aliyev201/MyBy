@@ -45,21 +45,12 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         <Link
           to="/about"
           data-help-key="aboutLink"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 10px',
-            borderRadius: 'var(--r-small)',
-            border: '1px solid var(--navy-line)',
-            background: 'color-mix(in srgb, var(--navy-850) 80%, transparent)',
-            color: 'var(--navy-text)',
-            fontSize: 'var(--fs-12)',
-            fontWeight: 600,
-          }}
+          className="btn btn--secondary btn--sm"
         >
-          <BookOpen size={16} aria-hidden style={{ color: 'var(--cyan-400)' }} />
-          <span>{t.help.aboutLinkLabel}</span>
+          <span className="btn__icon" aria-hidden>
+            <BookOpen size={15} />
+          </span>
+          <span className="btn__label">{t.help.aboutLinkLabel}</span>
         </Link>
         <HelpTriggerButton />
         <LanguageSwitcher />

@@ -26,12 +26,35 @@ export function formatCurrency(amount: number, currency = 'AZN'): string {
   return `${formatted} ${currency}`;
 }
 
+const AZ_MONTHS = [
+  'Yan',
+  'Fev',
+  'Mar',
+  'Apr',
+  'May',
+  'İyn',
+  'İyl',
+  'Avq',
+  'Sen',
+  'Okt',
+  'Noy',
+  'Dek',
+] as const;
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const locale = useLocaleStore.getState().locale;
-  return new Intl.DateTimeFormat(locale === 'az' ? 'az-Latn-AZ' : 'en-GB', {
+  if (locale === 'az') {
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = AZ_MONTHS[date.getMonth()];
+    const year = date.getFullYear();
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    return `${day} ${month} ${year}, ${hh}:${mm}`;
+  }
+  return new Intl.DateTimeFormat('en-GB', {
     year: 'numeric',
     month: 'short',
     day: '2-digit',

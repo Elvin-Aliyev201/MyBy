@@ -39,6 +39,7 @@
   top: 0;
   z-index: 40;
   display: flex;
+  max-width: 100%;
   height: var(--topbar-h);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -137,6 +138,11 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+.topbar__status-badge {
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
 .topbar__search {
@@ -542,26 +548,42 @@
   flex-wrap: wrap;
 }
 
+@media (max-width: 1580px) {
+  .topbar__search,
+  .topbar__status-badge {
+    display: none;
+  }
+
+  .topbar__main {
+    gap: 10px;
+    padding: 0 14px;
+  }
+
+  .topnav__item {
+    padding: 0 10px;
+    font-size: var(--fs-13);
+    gap: 6px;
+  }
+
+  .topbar__tools {
+    gap: 8px;
+  }
+}
+
 @media (max-width: 1440px) {
   :root {
     --sidebar-w: 248px;
     --brand-w: var(--sidebar-w);
   }
+}
 
-  .topbar__search {
-    width: 200px;
+@media (max-width: 1360px) {
+  .user-chip__name {
+    display: none;
   }
 }
 
 @media (max-width: 1280px) {
-  .topbar__search {
-    display: none;
-  }
-
-  .user-chip__name {
-    display: none;
-  }
-
   :root {
     --brand-w: var(--sidebar-w);
   }

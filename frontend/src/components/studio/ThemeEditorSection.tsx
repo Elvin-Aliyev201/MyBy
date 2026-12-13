@@ -291,6 +291,9 @@ export function ThemeEditorSection({
   const glassOn = resolved.effects?.enableGlassmorphism ?? true;
   const cardRadiusPx = RADIUS_PX_MAP[resolved.components.cardRadius];
   const cardAspectRatio = ASPECT_RATIO_MAP[resolved.components.cardImageRatio];
+  const [ratioW, ratioH] = cardAspectRatio.split('/').map((part) => Number(part.trim()));
+  const imageBoxMaxWidth =
+    ratioW > 0 && ratioH > 0 ? `${Math.round((185 * ratioW) / ratioH)}px` : '100%';
 
   const previewCardStyle = useMemo(() => {
     const style = resolved.components.cardStyle;
@@ -858,7 +861,7 @@ export function ThemeEditorSection({
         >
           <PanelSection>
             <div
-              className="rounded-xl p-4 border transition-all flex flex-col gap-4"
+              className="rounded-xl p-3 border transition-all flex flex-col gap-3"
               style={{
                 backgroundColor: resolved.colors.background,
                 borderColor: resolved.colors.border,
@@ -867,7 +870,7 @@ export function ThemeEditorSection({
               }}
             >
               <div
-                className="flex items-center justify-between px-3 py-2 rounded-lg border"
+                className="flex items-center justify-between px-3 py-1.5 rounded-lg border"
                 style={{
                   backgroundColor: glassOn
                     ? `${resolved.colors.surface}CC`
@@ -893,28 +896,39 @@ export function ThemeEditorSection({
                 </span>
               </div>
 
-              <div className="p-3.5 transition-all flex flex-col gap-3" style={previewCardStyle}>
+              <div
+                className="p-3 transition-all flex flex-col gap-2.5"
+                style={{
+                  ...previewCardStyle,
+                  maxWidth: '280px',
+                  width: '100%',
+                  margin: '0 auto',
+                }}
+              >
                 <div
                   className="w-full rounded-lg overflow-hidden relative flex items-center justify-center border"
                   style={{
                     aspectRatio: cardAspectRatio,
+                    maxWidth: imageBoxMaxWidth,
+                    maxHeight: '185px',
+                    margin: '0 auto',
                     borderRadius: `calc(${cardRadiusPx} * 0.65)`,
                     borderColor: resolved.colors.border,
                     background: `linear-gradient(135deg, ${resolved.colors.primary}22 0%, ${resolved.colors.accent}28 100%)`,
                   }}
                 >
                   <div
-                    className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-sm"
+                    className="w-12 h-12 rounded-xl flex items-center justify-center shadow-sm"
                     style={{
                       backgroundColor: resolved.colors.surface,
                       color: resolved.colors.primary,
                       border: `1px solid ${resolved.colors.border}`,
                     }}
                   >
-                    <ShoppingBag className="w-7 h-7" />
+                    <ShoppingBag className="w-6 h-6" />
                   </div>
                   <span
-                    className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-semibold"
+                    className="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-semibold"
                     style={previewBadgeStyle}
                   >
                     {isEn ? 'BESTSELLER' : 'ƏN ÇOX SATILAN'}
@@ -924,7 +938,7 @@ export function ThemeEditorSection({
                 <div className="flex flex-col gap-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <h3
-                      className="text-[15px] font-semibold leading-snug"
+                      className="text-[14px] font-semibold leading-snug"
                       style={{
                         fontFamily: `"${resolved.typography.headingFont}", sans-serif`,
                         color: resolved.colors.textPrimary,
@@ -933,7 +947,7 @@ export function ThemeEditorSection({
                       {isEn ? 'Signature Grooming Set' : 'Premium Baxım Dəsti'}
                     </h3>
                     <span
-                      className="text-[14px] font-semibold shrink-0 tabular"
+                      className="text-[13px] font-semibold shrink-0 tabular"
                       style={{
                         fontFamily: `"${resolved.typography.monoFont}", monospace`,
                         color: resolved.colors.textPrimary,
@@ -943,23 +957,23 @@ export function ThemeEditorSection({
                     </span>
                   </div>
                   <p
-                    className="text-[12px] leading-relaxed"
+                    className="text-[11px] leading-snug"
                     style={{ color: resolved.colors.textSecondary }}
                   >
                     {AZ_SAMPLE_LINE}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex items-center gap-2 pt-0.5">
                   <button
                     type="button"
-                    className="flex-1 px-3.5 py-2 text-[12px] font-semibold transition-opacity hover:opacity-90"
+                    className="flex-1 px-3 py-1.5 text-[12px] font-semibold transition-opacity hover:opacity-90"
                     style={previewButtonStyle}
                   >
                     {isEn ? 'Add to Cart' : 'Səbətə Əlavə Et'}
                   </button>
                   <span
-                    className="px-2.5 py-2 text-[11px] font-medium border"
+                    className="px-2 py-1.5 text-[11px] font-medium border"
                     style={{
                       borderRadius: previewButtonStyle.borderRadius,
                       borderColor: resolved.colors.border,
@@ -972,7 +986,7 @@ export function ThemeEditorSection({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[11px] pt-1">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span style={{ color: resolved.colors.textSecondary }}>
                   {resolved.typography.headingFont} / {resolved.typography.bodyFont}
                 </span>

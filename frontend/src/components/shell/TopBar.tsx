@@ -71,11 +71,13 @@ export function TopBar({
       <div className="topbar__main">
         <nav className="topnav" aria-label="Bölmələr">
           {navItems.map((item) => {
-            const active = item.match
-              ? location.pathname.includes(item.match)
-              : item.end
-                ? location.pathname === item.to
-                : location.pathname.startsWith(item.to.split('?')[0]!);
+            const active = item.matchFn
+              ? item.matchFn(location.pathname)
+              : item.match
+                ? location.pathname.includes(item.match)
+                : item.end
+                  ? location.pathname === item.to
+                  : location.pathname.startsWith(item.to.split('?')[0]!);
             return (
               <NavLink
                 key={item.label}

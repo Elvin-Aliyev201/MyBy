@@ -1419,8 +1419,8 @@ export function VisualConfigurationStudioPage() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[12px] font-semibold uppercase">
-                            SLOT: {slotKey}
+                          <span lang="en" className="font-mono text-[12px] font-semibold">
+                            SLOT: {slotKey.toUpperCase()}
                           </span>
                           {slotDef ? (
                             <Badge tone="neutral">
@@ -1501,7 +1501,7 @@ export function VisualConfigurationStudioPage() {
                           {t.studio.noWidgetsInSlot} {slotKey}
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 2xl:grid-cols-2 gap-2.5">
                           {slotBanners.map((banner) => (
                             <div
                               key={banner.id}
@@ -1674,55 +1674,58 @@ export function VisualConfigurationStudioPage() {
                           {slotFilters.map((fw) => (
                             <div
                               key={fw.id}
-                              className="p-3 rounded-xl border flex items-center justify-between gap-2"
+                              className="p-3 rounded-xl border flex flex-col gap-2.5"
                               style={{
                                 background: 'var(--surface-2)',
                                 borderColor: 'var(--border)',
                               }}
                             >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <GripVertical
-                                  size={16}
-                                  className="shrink-0"
-                                  style={{ color: 'var(--text-2)' }}
-                                  aria-hidden
-                                />
-                                <div className="min-w-0">
-                                  <p className="text-[13px] font-semibold truncate">
-                                    {fw.displayName}
-                                  </p>
-                                  <p
-                                    className="font-mono text-[11px] truncate"
-                                    style={{ color: 'var(--text-3)' }}
-                                  >
-                                    {fw.filterType} → {fw.targetAttributes.join(', ')}
-                                  </p>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-start gap-2 min-w-0 flex-1">
+                                  <GripVertical
+                                    size={16}
+                                    className="shrink-0 mt-0.5"
+                                    style={{ color: 'var(--text-2)' }}
+                                    aria-hidden
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-[13px] font-semibold leading-snug break-words">
+                                      {fw.displayName}
+                                    </p>
+                                    <p
+                                      className="font-mono text-[11px] truncate"
+                                      style={{ color: 'var(--text-3)' }}
+                                    >
+                                      {fw.filterType} → {fw.targetAttributes.join(', ')}
+                                    </p>
+                                  </div>
                                 </div>
-                              </div>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <Select
-                                  value={fw.placementSlot}
-                                  onChange={(e) =>
-                                    handleMoveFilterSlot(
-                                      fw.id,
-                                      e.target.value as ConfigPlacementSlot,
-                                    )
-                                  }
-                                  aria-label={`Move ${fw.displayName} slot`}
-                                  options={PLACEMENT_SLOTS.map((s) => ({
-                                    value: s,
-                                    label: s,
-                                  }))}
-                                />
                                 <Button
                                   variant="ghost"
                                   size="sm"
+                                  className="shrink-0"
                                   onClick={() => handleRemoveFilter(fw.id)}
                                   aria-label={`Delete ${fw.displayName}`}
                                 >
                                   <Trash2 size={16} />
                                 </Button>
                               </div>
+                              <Select
+                                className="w-full"
+                                style={{ height: '34px', fontSize: '12px' }}
+                                value={fw.placementSlot}
+                                onChange={(e) =>
+                                  handleMoveFilterSlot(
+                                    fw.id,
+                                    e.target.value as ConfigPlacementSlot,
+                                  )
+                                }
+                                aria-label={`Move ${fw.displayName} slot`}
+                                options={PLACEMENT_SLOTS.map((s) => ({
+                                  value: s,
+                                  label: s,
+                                }))}
+                              />
                             </div>
                           ))}
                         </div>
