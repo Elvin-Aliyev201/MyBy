@@ -1,3 +1,4 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using HPS.Api.Extensions;
 using HPS.Api.Middlewares;
@@ -136,10 +137,19 @@ Directory.CreateDirectory(uploadsRoot);
 var forwardedHeadersOptions = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-    ForwardLimit = 2
+    ForwardLimit = 1
 };
-forwardedHeadersOptions.KnownIPNetworks.Clear();
-forwardedHeadersOptions.KnownProxies.Clear();
+var configuredProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>();
+if (configuredProxies is not null)
+{
+    foreach (var proxyIp in configuredProxies)
+    {
+        if (IPAddress.TryParse(proxyIp, out var ipAddress))
+        {
+            forwardedHeadersOptions.KnownProxies.Add(ipAddress);
+        }
+    }
+}
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseForwardedHeaders(forwardedHeadersOptions);

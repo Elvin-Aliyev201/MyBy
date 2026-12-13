@@ -88,6 +88,10 @@ public static class OrdersErrors
         "Orders.InvalidShippingMethod",
         "The selected shipping method is invalid or unavailable.");
 
+    public static readonly Error NoShippingMethodsConfigured = Error.Validation(
+        "Orders.NoShippingMethodsConfigured",
+        "Shipping is enabled for this store, but no active shipping methods are configured.");
+
     public static readonly Error CustomersModuleDisabled = Error.Validation(
         "Orders.CustomersModuleDisabled",
         "The customers module is disabled for this store.");

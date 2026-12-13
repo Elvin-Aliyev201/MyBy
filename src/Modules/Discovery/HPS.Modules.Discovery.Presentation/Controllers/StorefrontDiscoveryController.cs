@@ -23,6 +23,9 @@ public sealed class StorefrontDiscoveryController(ISender sender) : ApiControlle
     private const string ProductsRoute = "products";
     private const string FilterQueryPrefix = "flt_";
     private const string RangeSeparator = "..";
+    private const int MaxFilterCount = 25;
+    private const int MaxFilterValuesCount = 50;
+    private const int MaxFilterValueLength = 200;
 
     [HttpGet(LayoutRoute)]
     [ProducesResponseType(typeof(DiscoveryLayoutResponse), StatusCodes.Status200OK)]
@@ -120,6 +123,11 @@ public sealed class StorefrontDiscoveryController(ISender sender) : ApiControlle
 
             if (parsed.Value is not null)
             {
+                if (filters.Count >= MaxFilterCount)
+                {
+                    return DiscoveryErrors.InvalidFilterValue(filterId, $"At most {MaxFilterCount} filters are allowed per request.");
+                }
+
                 filters.Add(parsed.Value);
             }
         }
@@ -182,6 +190,16 @@ public sealed class StorefrontDiscoveryController(ISender sender) : ApiControlle
         if (splitValues.Count == 0)
         {
             return (DiscoveryFilterInput?)null;
+        }
+
+        if (splitValues.Count > MaxFilterValuesCount)
+        {
+            return DiscoveryErrors.InvalidFilterValue(filterId, $"At most {MaxFilterValuesCount} filter values are allowed per filter.");
+        }
+
+        if (splitValues.Any(v => v.Length > MaxFilterValueLength))
+        {
+            return DiscoveryErrors.InvalidFilterValue(filterId, $"Filter value length must not exceed {MaxFilterValueLength} characters.");
         }
 
         if (splitValues.Count == 1 && bool.TryParse(splitValues[0], out var boolValue))

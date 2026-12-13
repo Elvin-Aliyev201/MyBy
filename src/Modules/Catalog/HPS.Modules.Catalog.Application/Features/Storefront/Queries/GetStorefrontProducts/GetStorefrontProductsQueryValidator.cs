@@ -16,8 +16,12 @@ public sealed class GetStorefrontProductsQueryValidator : AbstractValidator<GetS
             .MaximumLength(CatalogApplicationConstants.SlugMaxLength)
             .When(x => !string.IsNullOrWhiteSpace(x.CategorySlug));
 
+        RuleFor(x => x.Search)
+            .MaximumLength(CatalogApplicationConstants.MaxSearchTermLength)
+            .When(x => x.Search is not null);
+
         RuleFor(x => x.Page)
-            .GreaterThanOrEqualTo(1);
+            .InclusiveBetween(1, CatalogApplicationConstants.MaxPage);
 
         RuleFor(x => x.PageSize)
             .InclusiveBetween(1, CatalogApplicationConstants.MaxPageSize);

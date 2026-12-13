@@ -17,7 +17,9 @@ internal static class CatalogApplicationConstants
     public const int SkuMaxLength = 64;
     public const int TitleMaxLength = 200;
     public const int VariantNameMaxLength = 150;
+    public const int MaxPage = 10_000;
     public const int MaxPageSize = 100;
+    public const int MaxSearchTermLength = 200;
 
     public const int ReviewMinRating = 1;
     public const int ReviewMaxRating = 5;

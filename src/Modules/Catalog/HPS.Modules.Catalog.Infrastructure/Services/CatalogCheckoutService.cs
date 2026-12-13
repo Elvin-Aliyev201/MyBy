@@ -241,7 +241,16 @@ public sealed class CatalogCheckoutService(
                 $"""
                 UPDATE [catalog].[ProductVariants]
                 SET [StockQuantity] = [StockQuantity] - {quantity}, [UpdatedAtUtc] = {utcNow}
-                WHERE [TenantId] = {tenantId} AND [Id] = {variantId} AND [IsActive] = 1 AND [StockQuantity] >= {quantity}
+                WHERE [TenantId] = {tenantId}
+                    AND [Id] = {variantId}
+                    AND [IsActive] = 1
+                    AND [StockQuantity] >= {quantity}
+                    AND EXISTS (
+                        SELECT 1
+                        FROM [catalog].[Products] p
+                        WHERE p.[TenantId] = {tenantId}
+                            AND p.[Id] = [ProductVariants].[ProductId]
+                            AND p.[Status] = 'Active')
                 """,
                 cancellationToken);
 

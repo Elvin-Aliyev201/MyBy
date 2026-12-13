@@ -133,8 +133,13 @@ public sealed class CheckoutCartCommandHandler(
         string? shippingMethodName = null;
         var shippingFee = 0m;
 
-        if (storeContext.ShippingEnabled && storeContext.EnabledShippingMethods.Count > 0)
+        if (storeContext.ShippingEnabled)
         {
+            if (storeContext.EnabledShippingMethods.Count == 0)
+            {
+                return OrdersErrors.NoShippingMethodsConfigured;
+            }
+
             if (string.IsNullOrWhiteSpace(command.ShippingMethodId))
             {
                 return OrdersErrors.InvalidShippingMethod;

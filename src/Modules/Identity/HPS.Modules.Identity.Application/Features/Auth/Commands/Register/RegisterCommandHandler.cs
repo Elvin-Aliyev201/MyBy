@@ -32,7 +32,7 @@ public sealed class RegisterCommandHandler(
             command.Email,
             passwordHash,
             command.FullName,
-            command.DefaultTenantId);
+            null);
 
         var tokenPair = jwtTokenGenerator.GenerateTokenPair(user);
         user.IssueRefreshToken(
