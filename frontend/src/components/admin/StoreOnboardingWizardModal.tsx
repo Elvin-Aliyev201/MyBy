@@ -291,6 +291,7 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
 
     let createdTenant: TenantResponse | null = null;
     let activeKey: LaunchStepItem['key'] = 'tenant';
+    let autoPublished = false;
 
     try {
       createdTenant = await tenantsApi.createTenant({
@@ -324,6 +325,7 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
         if (validated.status === ConfigVersionStatus.Validated) {
           setStepStatus(copy.stepPublishingConfig);
           await configApi.publishVersion(createdTenant.id, draft.id);
+          autoPublished = true;
           updateLaunchStep('publish', 'done');
         } else {
           updateLaunchStep('publish', 'skipped');
@@ -345,6 +347,10 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
       }
 
       await queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
+      if (autoPublished) {
+        await queryClient.invalidateQueries({ queryKey: ['configs', createdTenant.id] });
+        await queryClient.invalidateQueries({ queryKey: ['config', 'active', createdTenant.id] });
+      }
       toast.success(`"${createdTenant.name}" ${copy.successToast}`);
 
       const targetTenantId = createdTenant.id;
@@ -359,6 +365,10 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
       if (createdTenant) {
         setPartialTenant(createdTenant);
         await queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
+        if (autoPublished) {
+          await queryClient.invalidateQueries({ queryKey: ['configs', createdTenant.id] });
+          await queryClient.invalidateQueries({ queryKey: ['config', 'active', createdTenant.id] });
+        }
       }
       toast.error(message);
     } finally {

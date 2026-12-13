@@ -124,7 +124,7 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
           <button
             type="button"
             onClick={openModal}
-            className="px-4 py-1.5 rounded-lg bg-white text-primary font-label text-[12px] font-semibold hover:bg-white/90 transition-colors"
+            className="px-4 py-1.5 rounded-lg bg-white text-[#0A0A0B] font-label text-[12px] font-semibold hover:bg-white/90 transition-colors"
           >
             {copy.compareAction}
           </button>
@@ -164,7 +164,7 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
                             type="button"
                             onClick={() => removeItem(slug, item.id)}
                             aria-label={copy.remove}
-                            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/85 backdrop-blur border border-outline flex items-center justify-center text-on-surface-variant hover:text-status-error transition-colors"
+                            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-surface/85 backdrop-blur border border-outline flex items-center justify-center text-on-surface-variant hover:text-status-error transition-colors"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -185,7 +185,7 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
             </thead>
 
             <tbody className="divide-y divide-outline">
-              <tr className={priceDiffers ? 'bg-amber-surface/50' : ''}>
+              <tr className={priceDiffers ? 'bg-status-draft/15' : ''}>
                 <td className="p-3 font-label text-[12px] font-medium text-on-surface-variant">
                   {copy.priceRow}
                 </td>
@@ -199,7 +199,7 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
                 ))}
               </tr>
 
-              <tr className={stockDiffers ? 'bg-amber-surface/50' : ''}>
+              <tr className={stockDiffers ? 'bg-status-draft/15' : ''}>
                 <td className="p-3 font-label text-[12px] font-medium text-on-surface-variant">
                   {copy.stockRow}
                 </td>
@@ -245,7 +245,7 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
                 attributeRows.map((row) => (
                   <tr
                     key={row.key}
-                    className={row.hasDifference ? 'bg-amber-surface/45' : ''}
+                    className={row.hasDifference ? 'bg-status-draft/15' : ''}
                   >
                     <td className="p-3 font-label text-[12px] font-medium text-on-surface-variant">
                       <div className="flex items-center gap-1.5">

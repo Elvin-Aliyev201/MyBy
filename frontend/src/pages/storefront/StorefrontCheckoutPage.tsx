@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, CheckCircle2, TicketPercent, Truck, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ShoppingBag, TicketPercent, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { couponsApi } from '@/api/couponsApi';
 import { ordersApi } from '@/api/ordersApi';
@@ -13,6 +13,7 @@ import { useCustomerAuthStore } from '@/stores/customerAuthStore';
 import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { EmptyState } from '@/components/ui/Primitives';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
 import {
   PaymentMethod,
@@ -48,12 +49,6 @@ export function StorefrontCheckoutPage() {
 
   type CheckoutValues = z.infer<typeof checkoutSchema>;
 
-  const cartQuery = useQuery({
-    queryKey: ['cart', slug],
-    queryFn: () => ordersApi.getCart(slug!),
-    enabled: Boolean(slug),
-  });
-
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
     queryFn: () => storefrontApi.getConfig(slug!),
@@ -62,8 +57,17 @@ export function StorefrontCheckoutPage() {
   });
 
   const modules = configQuery.data?.config.modules;
+  const cartEnabled = Boolean(modules?.cart);
+  const ordersEnabled = Boolean(modules?.orders);
   const shippingEnabled = Boolean(modules?.shipping);
   const couponsEnabled = Boolean(modules?.coupons);
+
+  const cartQuery = useQuery({
+    queryKey: ['cart', slug],
+    queryFn: () => ordersApi.getCart(slug!),
+    enabled: Boolean(slug && cartEnabled && ordersEnabled),
+    retry: false,
+  });
   const enabledShippingMethods = useMemo(
     () => (configQuery.data?.config.shippingMethods ?? []).filter((m) => m.enabled),
     [configQuery.data],
@@ -178,12 +182,13 @@ export function StorefrontCheckoutPage() {
         shippingAddress: values.shippingAddress,
         notes: values.notes || null,
         paymentMethod: values.paymentMethod as PaymentMethodValue,
-        couponCode: appliedCoupon?.code ?? null,
+        couponCode: couponsEnabled ? (appliedCoupon?.code ?? null) : null,
         shippingMethodId: selectedShipping?.id ?? null,
       }),
     onSuccess: (order) => {
       toast.success(`${order.orderNumber} ${t.checkout.orderPlacedToast}`);
       queryClient.invalidateQueries({ queryKey: ['cart', slug] });
+      queryClient.invalidateQueries({ queryKey: ['storefront', 'customer-me', slug] });
       navigate(
         `/s/${slug}/orders/${encodeURIComponent(order.orderNumber)}?phone=${encodeURIComponent(
           order.customerPhone,
@@ -222,7 +227,31 @@ export function StorefrontCheckoutPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <main className="flex-1 max-w-5xl w-full mx-auto p-6">
+        {configQuery.isLoading ? (
+          <div className="h-96 glass-surface border border-outline rounded-xl animate-pulse" />
+        ) : configQuery.data && (!cartEnabled || !ordersEnabled) ? (
+          <EmptyState
+            icon={<ShoppingBag className="w-5 h-5" />}
+            title={
+              isAz ? 'Sifariş və ya Səbət Söndürülüb' : 'Checkout Unavailable'
+            }
+            description={
+              isAz
+                ? 'Bu mağaza hazırda səbət və ya sifariş modulunu söndürüb.'
+                : 'This storefront currently has cart or order checkout turned off.'
+            }
+            action={
+              <Link
+                to={`/s/${slug}`}
+                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
+              >
+                {t.cart.browseStorefront}
+              </Link>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <form
           onSubmit={handleSubmit((values) => checkoutMutation.mutate(values))}
           className="lg:col-span-7 glass-surface border border-outline rounded-xl p-6 flex flex-col gap-6"
@@ -244,7 +273,7 @@ export function StorefrontCheckoutPage() {
                   type="text"
                   placeholder="Rəşad Məmmədov"
                   {...register('customerName')}
-                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                 />
                 {errors.customerName ? (
                   <span className="font-mono text-[11px] text-status-error">
@@ -261,7 +290,7 @@ export function StorefrontCheckoutPage() {
                   type="tel"
                   placeholder="+994 50 412 88 10"
                   {...register('customerPhone')}
-                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                 />
                 {errors.customerPhone ? (
                   <span className="font-mono text-[11px] text-status-error">
@@ -279,7 +308,7 @@ export function StorefrontCheckoutPage() {
                 type="email"
                 placeholder="rashad@example.com"
                 {...register('customerEmail')}
-                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
               />
               {errors.customerEmail ? (
                 <span className="font-mono text-[11px] text-status-error">
@@ -296,7 +325,7 @@ export function StorefrontCheckoutPage() {
                 type="text"
                 placeholder="28 May küç., mən. 14, Bakı"
                 {...register('shippingAddress')}
-                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
               />
               {errors.shippingAddress ? (
                 <span className="font-mono text-[11px] text-status-error">
@@ -312,7 +341,7 @@ export function StorefrontCheckoutPage() {
               <textarea
                 rows={2}
                 {...register('notes')}
-                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
               />
             </label>
           </section>
@@ -416,7 +445,7 @@ export function StorefrontCheckoutPage() {
           <button
             type="submit"
             disabled={items.length === 0 || checkoutMutation.isPending}
-            className="w-full py-3 px-6 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
+            className="sf-btn-primary w-full py-3 px-6 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
           >
             {checkoutMutation.isPending
               ? t.checkout.placingOrder
@@ -440,9 +469,16 @@ export function StorefrontCheckoutPage() {
             <div className="flex flex-col gap-2.5">
               {items.map((item) => (
                 <div key={item.id} className="flex items-center justify-between gap-2">
-                  <span className="font-body text-[13px] text-on-surface truncate">
-                    {item.productTitleSnapshot} × {item.quantity}
-                  </span>
+                  <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                    <span className="font-body text-[13px] text-on-surface truncate">
+                      {item.productTitleSnapshot} × {item.quantity}
+                    </span>
+                    {item.variantNameSnapshot ? (
+                      <span className="px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface-variant shrink-0">
+                        {item.variantNameSnapshot}
+                      </span>
+                    ) : null}
+                  </div>
                   <span className="font-mono text-[13px] text-on-surface tabular-nums shrink-0">
                     {formatCurrency(item.lineTotal, item.currency)}
                   </span>
@@ -466,7 +502,7 @@ export function StorefrontCheckoutPage() {
                     if (promoError) setPromoError(null);
                   }}
                   placeholder={isAz ? 'Məs: WELCOME15' : 'e.g. WELCOME15'}
-                  className="flex-1 min-w-0 px-3 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px] uppercase tracking-wider focus:border-primary focus:outline-none"
+                  className="flex-1 min-w-0 px-3 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px] text-on-surface placeholder:text-on-surface-variant uppercase tracking-wider focus:border-primary focus:outline-none"
                 />
                 <button
                   type="button"
@@ -477,7 +513,7 @@ export function StorefrontCheckoutPage() {
                       subtotal,
                     })
                   }
-                  className="px-3.5 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 disabled:opacity-40 shrink-0"
+                  className="sf-btn-primary px-3.5 py-1.5 font-label text-[12px] font-medium hover:opacity-90 disabled:opacity-40 shrink-0"
                 >
                   {validateCouponMutation.isPending
                     ? '...'
@@ -560,6 +596,8 @@ export function StorefrontCheckoutPage() {
             </div>
           </div>
         </aside>
+          </div>
+        )}
       </main>
     </div>
   );

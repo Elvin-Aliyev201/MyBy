@@ -106,16 +106,22 @@ export function StorefrontAccountPage() {
     retry: false,
   });
 
+  const modules = configQuery.data?.config.modules;
+  const cartEnabled = Boolean(modules?.cart);
+  const customersEnabled = modules ? Boolean(modules.customers) : true;
+  const supportEnabled = Boolean(modules?.support);
+
   const cartQuery = useQuery({
     queryKey: ['cart', slug],
     queryFn: () => ordersApi.getCart(slug!),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug && cartEnabled),
+    retry: false,
   });
 
   const meQuery = useQuery({
     queryKey: ['storefront', 'customer-me', slug, session?.sessionToken],
     queryFn: () => customersApi.getCustomerMe(slug!, session!.sessionToken),
-    enabled: Boolean(slug && session?.sessionToken),
+    enabled: Boolean(slug && session?.sessionToken && modules?.customers),
     retry: false,
   });
 
@@ -201,9 +207,6 @@ export function StorefrontAccountPage() {
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
-  const modules = configQuery.data?.config.modules;
-  const customersEnabled = modules ? Boolean(modules.customers) : true;
-  const supportEnabled = Boolean(modules?.support);
   const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
   const orders = meQuery.data?.orders ?? [];
 
@@ -261,16 +264,18 @@ export function StorefrontAccountPage() {
 
         <div className="flex items-center gap-2 shrink-0">
           <LanguageSwitcher />
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors"
-          >
-            <ShoppingBag className="w-4 h-4 text-on-surface" />
-            <span className="font-mono text-[12px] text-on-surface tabular-nums">
-              ({cartCount})
-            </span>
-          </button>
+          {cartEnabled ? (
+            <button
+              type="button"
+              onClick={openDrawer}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors"
+            >
+              <ShoppingBag className="w-4 h-4 text-on-surface" />
+              <span className="font-mono text-[12px] text-on-surface tabular-nums">
+                ({cartCount})
+              </span>
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -283,7 +288,7 @@ export function StorefrontAccountPage() {
             action={
               <Link
                 to={`/s/${slug}`}
-                className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
+                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
               >
                 {t.storefront.backToCatalog}
               </Link>
@@ -335,7 +340,7 @@ export function StorefrontAccountPage() {
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="leyla@example.com"
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                   />
                 </label>
 
@@ -346,14 +351,14 @@ export function StorefrontAccountPage() {
                     required
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={loginMutation.isPending}
-                  className="w-full py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
+                  className="sf-btn-primary w-full py-2.5 px-4 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
                 >
                   {loginMutation.isPending ? t.common.loading : copy.signInBtn}
                 </button>
@@ -368,7 +373,7 @@ export function StorefrontAccountPage() {
                     value={regFullName}
                     onChange={(e) => setRegFullName(e.target.value)}
                     placeholder="Leyla Əliyeva"
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                   />
                 </label>
 
@@ -381,7 +386,7 @@ export function StorefrontAccountPage() {
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
                       placeholder="leyla@example.com"
-                      className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                      className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                     />
                   </label>
                   <label className="flex flex-col gap-1">
@@ -392,7 +397,7 @@ export function StorefrontAccountPage() {
                       value={regPhone}
                       onChange={(e) => setRegPhone(e.target.value)}
                       placeholder="+994 55 892 32 81"
-                      className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+                      className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                     />
                   </label>
                 </div>
@@ -404,7 +409,7 @@ export function StorefrontAccountPage() {
                     required
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                   />
                 </label>
 
@@ -417,14 +422,14 @@ export function StorefrontAccountPage() {
                     value={regAddress}
                     onChange={(e) => setRegAddress(e.target.value)}
                     placeholder="28 May küç., Bakı"
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
+                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={registerMutation.isPending}
-                  className="w-full py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50 mt-1"
+                  className="sf-btn-primary w-full py-2.5 px-4 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50 mt-1"
                 >
                   {registerMutation.isPending ? t.common.loading : copy.registerBtn}
                 </button>
@@ -486,7 +491,7 @@ export function StorefrontAccountPage() {
                       clearSession(slug);
                     }
                   }}
-                  className="px-3 py-1.5 rounded bg-primary text-on-primary font-label text-[12px] font-medium"
+                  className="sf-btn-primary px-3 py-1.5 font-label text-[12px] font-medium"
                 >
                   {copy.signInTab}
                 </button>
@@ -519,7 +524,7 @@ export function StorefrontAccountPage() {
                     required
                     value={profileName}
                     onChange={(e) => setProfileName(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                   />
                 </label>
 
@@ -530,7 +535,7 @@ export function StorefrontAccountPage() {
                     required
                     value={profilePhone}
                     onChange={(e) => setProfilePhone(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                   />
                 </label>
 
@@ -540,14 +545,14 @@ export function StorefrontAccountPage() {
                     rows={2}
                     value={profileAddress}
                     onChange={(e) => setProfileAddress(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={updateProfileMutation.isPending}
-                  className="w-full py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
+                  className="sf-btn-primary w-full py-2.5 px-4 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
                 >
                   {updateProfileMutation.isPending ? t.common.saving : copy.saveProfile}
                 </button>
@@ -639,7 +644,7 @@ export function StorefrontAccountPage() {
         )}
       </main>
 
-      {slug ? <CartDrawer slug={slug} storeName={configQuery.data?.storeName} /> : null}
+      {slug && cartEnabled ? <CartDrawer slug={slug} storeName={configQuery.data?.storeName} /> : null}
       {supportEnabled ? (
         <StorefrontSupportWidget support={configQuery.data?.config.support} />
       ) : null}

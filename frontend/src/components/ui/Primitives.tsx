@@ -26,7 +26,7 @@ export function StatusPill({
 }: StatusPillProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/70 backdrop-blur-md border border-outline rounded-full ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface/85 backdrop-blur-md border border-outline rounded-full ${className}`}
     >
       <span
         className={`w-1.5 h-1.5 rounded-full shrink-0 ${TONE_DOT_CLASS[tone]} ${
@@ -87,7 +87,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/22 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[3px]"
       onClick={onClose}
     >
       <div

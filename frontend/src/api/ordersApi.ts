@@ -69,19 +69,27 @@ export const ordersApi = {
     slug: string,
     productId: string,
     quantity: number,
+    variantId?: string | null,
   ): Promise<CartResponse> {
     const { data } = await apiClient.put<CartResponse>(
       `/api/v1/storefront/${slug}/cart/items/${productId}`,
-      { quantity },
+      { quantity, variantId: variantId ?? null },
       { headers: cartHeaders(slug) },
     );
     return data;
   },
 
-  async removeCartItem(slug: string, productId: string): Promise<CartResponse> {
+  async removeCartItem(
+    slug: string,
+    productId: string,
+    variantId?: string | null,
+  ): Promise<CartResponse> {
     const { data } = await apiClient.delete<CartResponse>(
       `/api/v1/storefront/${slug}/cart/items/${productId}`,
-      { headers: cartHeaders(slug) },
+      {
+        headers: cartHeaders(slug),
+        params: variantId ? { variantId } : undefined,
+      },
     );
     return data;
   },

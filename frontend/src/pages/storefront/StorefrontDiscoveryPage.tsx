@@ -68,12 +68,6 @@ export function StorefrontDiscoveryPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const layoutQuery = useQuery({
-    queryKey: ['storefront', 'layout', slug, categorySlug],
-    queryFn: () => storefrontApi.getDiscoveryLayout(slug!, categorySlug),
-    enabled: Boolean(slug),
-  });
-
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
     queryFn: () => storefrontApi.getConfig(slug!),
@@ -81,16 +75,30 @@ export function StorefrontDiscoveryPage() {
     retry: false,
   });
 
+  const modules = configQuery.data?.config.modules;
+  const productsEnabled = Boolean(modules?.products);
+  const categoriesEnabled = Boolean(modules?.categories);
+  const cartEnabled = Boolean(modules?.cart);
+
+  const layoutQuery = useQuery({
+    queryKey: ['storefront', 'layout', slug, categorySlug],
+    queryFn: () => storefrontApi.getDiscoveryLayout(slug!, categorySlug),
+    enabled: Boolean(slug && productsEnabled),
+    retry: false,
+  });
+
   const categoriesQuery = useQuery({
     queryKey: ['storefront', 'categories', slug],
     queryFn: () => storefrontApi.getCategories(slug!),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug && categoriesEnabled),
+    retry: false,
   });
 
   const cartQuery = useQuery({
     queryKey: ['cart', slug],
     queryFn: () => ordersApi.getCart(slug!),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug && cartEnabled),
+    retry: false,
   });
 
   const filtersArray = Object.values(filterInputs);
@@ -117,7 +125,8 @@ export function StorefrontDiscoveryPage() {
         page,
         pageSize: 20,
       }),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug && productsEnabled),
+    retry: false,
   });
 
   const addToCartMutation = useMutation({
@@ -173,7 +182,6 @@ export function StorefrontDiscoveryPage() {
   const activeAnySearchWidget =
     headerSearchWidget ??
     (layout?.slots ?? []).flatMap((slot) => slot.searchWidgets)[0];
-  const modules = configQuery.data?.config.modules;
   const canSearchByBrand = Boolean(modules?.search) && Boolean(activeAnySearchWidget);
   const banners = configQuery.data?.config.banners ?? [];
   const bannersEnabled = Boolean(modules?.banners);
@@ -305,18 +313,20 @@ export function StorefrontDiscoveryPage() {
               </span>
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={openDrawer}
-            data-help-key="storefrontCart"
-            data-help-label={t.cart.title}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
-          >
-            <ShoppingBag className="w-4 h-4 text-on-surface" />
-            <span className="font-mono text-[12px] text-on-surface tabular-nums">
-              ({cartItemCount})
-            </span>
-          </button>
+          {cartEnabled ? (
+            <button
+              type="button"
+              onClick={openDrawer}
+              data-help-key="storefrontCart"
+              data-help-label={t.cart.title}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
+            >
+              <ShoppingBag className="w-4 h-4 text-on-surface" />
+              <span className="font-mono text-[12px] text-on-surface tabular-nums">
+                ({cartItemCount})
+              </span>
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -378,7 +388,7 @@ export function StorefrontDiscoveryPage() {
                     setSearchInput(e.target.value);
                   }}
                   placeholder={sw.placeholder || t.storefront.searchPlaceholder}
-                  className="w-48 pl-8 pr-2.5 py-1 bg-surface-container-low border border-outline rounded-full font-body text-[12px]"
+                  className="w-48 pl-8 pr-2.5 py-1 bg-surface-container-low border border-outline rounded-full font-body text-[12px] text-on-surface placeholder:text-on-surface-variant"
                 />
               </div>
             ))}
@@ -426,7 +436,7 @@ export function StorefrontDiscoveryPage() {
                     setSearchInput(e.target.value);
                   }}
                   placeholder={sw.placeholder || t.storefront.searchPlaceholder}
-                  className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px]"
+                  className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px] text-on-surface placeholder:text-on-surface-variant"
                 />
               </div>
             ))}
@@ -466,7 +476,7 @@ export function StorefrontDiscoveryPage() {
                         setSearchInput(e.target.value);
                       }}
                       placeholder={sw.placeholder || t.storefront.searchPlaceholder}
-                      className="w-52 pl-8 pr-3 py-1.5 bg-surface border border-outline rounded-sm font-body text-[12px]"
+                      className="w-52 pl-8 pr-3 py-1.5 bg-surface border border-outline rounded-sm font-body text-[12px] text-on-surface placeholder:text-on-surface-variant"
                     />
                   </div>
                 ))}
@@ -603,7 +613,7 @@ export function StorefrontDiscoveryPage() {
             </div>
           </div>
 
-          {searchQuery.isLoading ? (
+          {configQuery.isLoading || (productsEnabled && searchQuery.isLoading) ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div
@@ -612,6 +622,16 @@ export function StorefrontDiscoveryPage() {
                 />
               ))}
             </div>
+          ) : configQuery.data && modules?.products === false ? (
+            <EmptyState
+              icon={<Package className="w-5 h-5" />}
+              title={locale === 'en' ? 'Products Module Disabled' : 'Məhsullar Modulu Söndürülüb'}
+              description={
+                locale === 'en'
+                  ? 'This storefront currently has the products catalog turned off.'
+                  : 'Bu mağaza hazırda məhsullar kataloqunu söndürüb.'
+              }
+            />
           ) : (searchData?.products ?? []).length === 0 ? (
             <EmptyState
               icon={<Package className="w-5 h-5" />}
@@ -627,7 +647,7 @@ export function StorefrontDiscoveryPage() {
                       setDebouncedSearch('');
                       setCategorySlug(null);
                     }}
-                    className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[12px] font-medium"
+                    className="sf-btn-primary px-4 py-2 font-label text-[12px] font-medium"
                   >
                     {t.storefront.clearFilters}
                   </button>
@@ -655,12 +675,12 @@ export function StorefrontDiscoveryPage() {
                 return (
                   <article
                     key={product.id}
-                    className="product-card sf-card glass-surface border border-outline rounded-lg overflow-hidden flex flex-col justify-between"
+                    className="product-card sf-card border border-outline overflow-hidden flex flex-col justify-between"
                   >
                     <Link to={`/s/${slug}/p/${product.slug}`} className="block flex-1">
-                      <div className="sf-card-image relative bg-white/45 p-4 flex items-center justify-center overflow-hidden">
+                      <div className="sf-card-image relative bg-surface-container-low/60 p-4 flex items-center justify-center overflow-hidden">
                         {hasDiscount && discountPct > 0 ? (
-                          <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-full bg-primary text-on-primary font-mono text-[11px] font-semibold tracking-tight">
+                          <span className="sf-badge absolute top-2.5 left-2.5 z-10 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-tight">
                             -{discountPct}%
                           </span>
                         ) : null}
@@ -727,16 +747,18 @@ export function StorefrontDiscoveryPage() {
                         ) : (
                           <Package className="w-10 h-10 text-on-surface-variant" />
                         )}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            addToCartMutation.mutate(product.id);
-                          }}
-                          className="hover-cta glass-cta absolute bottom-3 left-3 right-3 py-2 text-center border border-white/20 rounded-lg font-label text-[12px] font-medium text-white hover:opacity-95"
-                        >
-                          {t.storefront.addToCart}
-                        </button>
+                        {cartEnabled ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              addToCartMutation.mutate(product.id);
+                            }}
+                            className="hover-cta sf-btn-primary absolute bottom-3 left-3 right-3 py-2 text-center font-label text-[12px] font-medium hover:opacity-95"
+                          >
+                            {t.storefront.addToCart}
+                          </button>
+                        ) : null}
                       </div>
                       <div className="p-3.5 flex flex-col gap-1">
                         <h3 className="font-title text-[14px] font-semibold text-on-surface truncate">
@@ -810,7 +832,7 @@ export function StorefrontDiscoveryPage() {
                     setSearchInput(e.target.value);
                   }}
                   placeholder={sw.placeholder || t.storefront.searchPlaceholder}
-                  className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px]"
+                  className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px] text-on-surface placeholder:text-on-surface-variant"
                 />
               </div>
             ))}
@@ -826,9 +848,12 @@ export function StorefrontDiscoveryPage() {
         ) : null}
       </div>
 
-      {slug ? <CartDrawer slug={slug} storeName={layout?.storeName} /> : null}
+      {slug && cartEnabled ? <CartDrawer slug={slug} storeName={layout?.storeName} /> : null}
       {slug && wishlistEnabled ? (
-        <WishlistDrawer slug={slug} onAddToCart={(pid) => addToCartMutation.mutate(pid)} />
+        <WishlistDrawer
+          slug={slug}
+          onAddToCart={cartEnabled ? (pid) => addToCartMutation.mutate(pid) : undefined}
+        />
       ) : null}
       {slug && compareEnabled ? <CompareBarAndModal slug={slug} /> : null}
       {supportEnabled ? (

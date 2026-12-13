@@ -164,14 +164,14 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
   },
   'VAL-FLT-004': {
     az: {
-      title: 'Filtr konfiqurasiyası xətası',
-      summary: 'Filtr widget-inin ID-si təkrarlanır və ya adı boşdur.',
-      fix: 'Xətalı filtr widget-ini silib yenidən əlavə edin.',
+      title: 'Rəng palitrası (color_swatch) HEX kodu əskikdir',
+      summary: '"color_swatch" filtr növündə hədəf atributun hər bir seçimində (option) düzgün #RRGGBB formatında meta.hex dəyəri olmalıdır.',
+      fix: '"Xam JSON" rejimində həmin atributun hər seçiminə "meta": { "hex": "#0A0A0B" } əlavə edin və ya filtr növünü "pill_select" / "checkbox" olaraq dəyişin.',
     },
     en: {
-      title: 'Invalid or duplicate filter configuration',
-      summary: 'A filter widget has a duplicate ID or invalid settings.',
-      fix: 'Remove the conflicting filter widget and add it again.',
+      title: 'Color swatch missing valid #RRGGBB hex metadata',
+      summary: 'A filter with filterType "color_swatch" requires valid #RRGGBB meta.hex metadata on every option of the target attribute.',
+      fix: 'Add "meta": { "hex": "#0A0A0B" } to each option in "Raw JSON", or switch the filterType to "pill_select" or "checkbox".',
     },
   },
   'VAL-SRC-001': {
@@ -188,18 +188,6 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
   },
   'VAL-LAY-001': {
     az: {
-      title: 'Slotdakı widget limiti aşılıb',
-      summary: 'Bu storefront slotunda icazə verilən maksimum widget sayından (maxWidgets) çox element yerləşdirilib.',
-      fix: 'Artıq widget-lərdən birini kartın sağındakı siyahıdan başqa slota (məs: top_bar və ya left_sidebar) köçürün və ya birini silin.',
-    },
-    en: {
-      title: 'Slot maximum widget limit exceeded',
-      summary: 'This storefront slot contains more widgets than its configured maxWidgets limit allows.',
-      fix: 'Move an extra widget to another slot using its slot dropdown or remove one widget.',
-    },
-  },
-  'VAL-LAY-002': {
-    az: {
       title: 'Widget aktiv olmayan və ya uyğunsuz slotdadır',
       summary: 'Widget ya deaktiv edilmiş bir slota qoyulub, ya da həmin slot bu widget növünü (məs: header slotunda mürəkkəb filtr) dəstəkləmir.',
       fix: 'Slot başlığındakı "DEAKTİV" düyməsini sıxaraq slotu aktivləşdirin və ya widget-i "left_sidebar" / "top_bar" slotuna köçürün.',
@@ -208,6 +196,18 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Widget placed in disabled or incompatible slot',
       summary: 'The target slot is either disabled or does not permit this widget type.',
       fix: 'Activate the slot in the studio canvas or move the widget to a compatible slot such as left_sidebar or top_bar.',
+    },
+  },
+  'VAL-LAY-002': {
+    az: {
+      title: 'Slotdakı widget limiti aşılıb',
+      summary: 'Bu storefront slotunda icazə verilən maksimum widget sayından (maxWidgets) çox element yerləşdirilib.',
+      fix: 'Artıq widget-lərdən birini kartın sağındakı siyahıdan başqa slota (məs: top_bar və ya left_sidebar) köçürün və ya birini silin.',
+    },
+    en: {
+      title: 'Slot maximum widget limit exceeded',
+      summary: 'This storefront slot contains more widgets than its configured maxWidgets limit allows.',
+      fix: 'Move an extra widget to another slot using its slot dropdown or remove one widget.',
     },
   },
   'VAL-LAY-003': {
@@ -224,14 +224,14 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
   },
   'VAL-SAFE-001': {
     az: {
-      title: 'Təhlükəsizlik və ya qorunan ad qaydası',
-      summary: 'Konfiqurasiyada qorunan sistem açarından və ya icazəsiz simvoldan istifadə edilib.',
-      fix: 'Atribut və widget adlarında xüsusi kod/skript simvolları və qorunan sistem açarları işlətməyin.',
+      title: 'Konfiqurasiya və ya kataloq təhlükəsizlik məhdudiyyəti',
+      summary: 'Məhsullarda istifadə olunan atributun tipini dəyişmək, özünü və ya seçilmiş variantını silmək, aralıq (range) sərhədlərini mövcud məhsul dəyərlərindən daraltmaq olmaz. Həmçinin çatdırılma qiyməti/limiti 2 ondalıqdan çox ola bilməz və təhlükəsiz olmayan URL/HTML mətni qadağandır.',
+      fix: 'Əvvəlcə məhsullardakı uyğun atribut dəyərlərini yeniləyin; çatdırılma qiymət və limitlərini mənfi olmayan, maksimum 2 ondalıq rəqəmlə yazın və ya etibarlı link/mətn daxil edin.',
     },
     en: {
-      title: 'Configuration safety violation',
-      summary: 'A reserved key or unsafe pattern was detected in the configuration.',
-      fix: 'Rename the offending key or label using plain text without reserved system prefixes.',
+      title: 'Safety or in-use integrity rule violated',
+      summary: 'You cannot delete or change the data type of an in-use attribute, remove an option assigned to products, or narrow range bounds past existing product values. Shipping fees/thresholds also allow at most 2 decimals, and unsafe URLs or HTML/script markup are blocked.',
+      fix: 'Update affected products before removing options or narrowing bounds, keep shipping prices/thresholds non-negative with at most 2 decimal places, and remove unsafe URLs or markup.',
     },
   },
   'VAL-THM-001': {
@@ -352,6 +352,18 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Configuration must pass validation before publishing',
       summary: 'A version cannot be published until it has passed all VAL-* checks.',
       fix: 'Resolve all VAL-* errors, click "Validate", and then click "Publish Live".',
+    },
+  },
+  'Configuration.PublishConflict': {
+    az: {
+      title: 'Yayımlama zamanı paralel dəyişiklik toqquşması',
+      summary: 'Başqa bir yayımlama əməliyyatı paralel gedir və ya bu versiya eyni anda dəyişdirilib.',
+      fix: 'Səhifəni yeniləyin, son versiya statusunu yoxlayın və yenidən yayımlayın.',
+    },
+    en: {
+      title: 'Configuration publish conflict',
+      summary: 'Another publish operation is already in progress or this version was modified concurrently.',
+      fix: 'Reload the studio versions list to sync the latest state and retry publishing.',
     },
   },
   'Configuration.NoActiveConfigPublished': {
@@ -904,6 +916,66 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Invalid order status transition',
       summary: 'This status change violates the order lifecycle rules.',
       fix: 'Follow valid transitions: Pending -> Confirmed -> Completed or Cancelled.',
+    },
+  },
+  'Orders.OrderConcurrencyConflict': {
+    az: {
+      title: 'Sifariş paralel olaraq dəyişdirilib',
+      summary: 'Bu sifarişin statusu başqa sessiya və ya istifadəçi tərəfindən eyni anda yenilənib.',
+      fix: 'Sifarişin son statusunu yeniləyib (səhifəni təzələyib) əməliyyatı təkrarlayın.',
+    },
+    en: {
+      title: 'Order modified concurrently',
+      summary: 'This order was updated by another request at the same time.',
+      fix: 'Reload the order to see its latest status before trying again.',
+    },
+  },
+  'Orders.CheckoutConcurrencyConflict': {
+    az: {
+      title: 'Sifariş rəsmiləşdirmə toqquşması',
+      summary: 'Bu səbət artıq başqa sorğu ilə rəsmiləşdirilir və ya sifarişə çevrilib.',
+      fix: 'Sifarişlər tarixçəsini yoxlayın və ya səbəti yeniləyib təkrar cəhd edin.',
+    },
+    en: {
+      title: 'Checkout concurrency conflict',
+      summary: 'This cart is already being checked out or has already been converted into an order.',
+      fix: 'Check your order confirmation or refresh the cart before retrying.',
+    },
+  },
+  'Orders.NoShippingMethodsConfigured': {
+    az: {
+      title: 'Aktiv çatdırılma tarifi konfiqurasiya olunmayıb',
+      summary: 'Mağazada "Çatdırılma" modulu aktivdir, lakin heç bir aktiv çatdırılma üsulu əlavə edilməyib.',
+      fix: 'Konfiqurasiya Studiyası -> Çatdırılma & Dəstək bölməsində ən azı bir aktiv çatdırılma tarifi əlavə edib canlı yayımlayın.',
+    },
+    en: {
+      title: 'No active shipping methods configured',
+      summary: 'Shipping is enabled for this store, but no active shipping methods are configured.',
+      fix: 'Add and enable at least one shipping method in Configuration Studio -> Shipping & Support, then publish live.',
+    },
+  },
+  'Orders.VariantsModuleDisabled': {
+    az: {
+      title: 'Məhsul variantları modulu söndürülüb',
+      summary: 'Bu mağazada məhsul variantları (ölçü, rəng və s.) funksiyası aktiv deyil.',
+      fix: 'Konfiqurasiya Studiyasında "Məhsul Variantları" modulunu aktivləşdirib canlı yayımlayın.',
+    },
+    en: {
+      title: 'Variants module is disabled',
+      summary: 'Product variants are turned off in this store configuration.',
+      fix: 'Enable the Product Variants module in Configuration Studio and publish live.',
+    },
+  },
+  'Orders.ShippingModuleDisabled': {
+    az: {
+      title: 'Çatdırılma modulu söndürülüb',
+      summary: 'Bu mağazada çatdırılma tarifləri modulu aktiv deyil.',
+      fix: 'Konfiqurasiya Studiyasında "Çatdırılma" modulunu aktivləşdirib canlı yayımlayın.',
+    },
+    en: {
+      title: 'Shipping module is disabled',
+      summary: 'Shipping methods are turned off in this store configuration.',
+      fix: 'Enable the Shipping module in Configuration Studio and publish live.',
     },
   },
   'Catalog.BrandNotFound': {

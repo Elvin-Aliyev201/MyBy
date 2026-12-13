@@ -8,7 +8,7 @@ import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { getErrorHelpLabels } from '@/i18n/errorHelp';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { StatusPill } from '@/components/ui/Primitives';
+import { EmptyState, StatusPill } from '@/components/ui/Primitives';
 import {
   extractProblemDetails,
   formatCurrency,
@@ -42,6 +42,18 @@ export function StorefrontOrderTrackingPage() {
       : null,
   );
 
+  const configQuery = useQuery({
+    queryKey: ['storefront', 'config', slug],
+    queryFn: () => storefrontApi.getConfig(slug!),
+    enabled: Boolean(slug),
+    retry: false,
+  });
+
+  const ordersEnabled = Boolean(configQuery.data?.config.modules?.orders);
+  const ordersDisabled = Boolean(
+    configQuery.data && configQuery.data.config.modules?.orders === false,
+  );
+
   const orderQuery = useQuery({
     queryKey: ['storefront', 'order', slug, queryTarget],
     queryFn: () =>
@@ -50,7 +62,7 @@ export function StorefrontOrderTrackingPage() {
         queryTarget!.orderNumber,
         queryTarget!.phone,
       ),
-    enabled: Boolean(slug && queryTarget),
+    enabled: Boolean(slug && queryTarget && ordersEnabled),
     retry: false,
   });
 
@@ -68,12 +80,6 @@ export function StorefrontOrderTrackingPage() {
   }
 
   const order = orderQuery.data;
-
-  const configQuery = useQuery({
-    queryKey: ['storefront', 'config', slug],
-    queryFn: () => storefrontApi.getConfig(slug!),
-    enabled: Boolean(slug),
-  });
   const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
 
   return (
@@ -101,6 +107,28 @@ export function StorefrontOrderTrackingPage() {
       </header>
 
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
+        {ordersDisabled ? (
+          <EmptyState
+            icon={<ShieldAlert className="w-5 h-5" />}
+            title={
+              locale === 'en' ? 'Order Tracking Disabled' : 'Sifariş İzləmə Modulu Söndürülüb'
+            }
+            description={
+              locale === 'en'
+                ? 'This storefront currently has the orders module turned off.'
+                : 'Bu mağaza hazırda sifarişlər modulunu söndürüb.'
+            }
+            action={
+              <Link
+                to={`/s/${slug}`}
+                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
+              >
+                {t.storefront.backToCatalog}
+              </Link>
+            }
+          />
+        ) : (
+          <>
         <section className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="font-headline text-[24px] font-bold tracking-[-0.025em]">
@@ -125,7 +153,7 @@ export function StorefrontOrderTrackingPage() {
                 placeholder="HPS-20261212-..."
                 value={orderNumberInput}
                 onChange={(e) => setOrderNumberInput(e.target.value)}
-                className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px]"
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] text-on-surface placeholder:text-on-surface-variant"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -138,12 +166,12 @@ export function StorefrontOrderTrackingPage() {
                 placeholder="+994 50 412 88 10"
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(e.target.value)}
-                className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px]"
+                className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] text-on-surface placeholder:text-on-surface-variant"
               />
             </label>
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+              className="sf-btn-primary inline-flex items-center justify-center gap-2 py-2.5 px-4 font-label text-[13px] font-medium hover:opacity-90"
             >
               <Search className="w-4 h-4" />
               <span>{t.tracking.trackBtn}</span>
@@ -250,9 +278,16 @@ export function StorefrontOrderTrackingPage() {
                     className="p-3.5 border border-outline rounded-lg flex flex-wrap items-center justify-between gap-3"
                   >
                     <div>
-                      <p className="font-label text-[13px] font-medium text-on-surface">
-                        {item.productTitleSnapshot} × {item.quantity}
-                      </p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-label text-[13px] font-medium text-on-surface">
+                          {item.productTitleSnapshot} × {item.quantity}
+                        </p>
+                        {item.variantNameSnapshot ? (
+                          <span className="px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface-variant">
+                            {item.variantNameSnapshot}
+                          </span>
+                        ) : null}
+                      </div>
                       <p className="font-mono text-[11px] text-on-surface-variant">
                         {item.skuSnapshot}
                       </p>
@@ -331,6 +366,8 @@ export function StorefrontOrderTrackingPage() {
             </div>
           </section>
         ) : null}
+          </>
+        )}
       </main>
     </div>
   );

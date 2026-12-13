@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ArrowRight,
   Blocks,
   CheckCircle2,
@@ -288,6 +289,8 @@ export function VisualConfigurationStudioPage() {
     useState<StoreConfigVersionResponse | null>(null);
   const [rawJson, setRawJson] = useState('');
   const [rawJsonDirty, setRawJsonDirty] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const lastHydratedTenantRef = useRef<string | null>(null);
   const rawJsonRef = useRef<HTMLTextAreaElement | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -351,25 +354,39 @@ export function VisualConfigurationStudioPage() {
   });
 
   useEffect(() => {
+    if (!tenantId) return;
     const versions = versionsQuery.data;
-    if (!versions || versions.length === 0) {
-      if (tenantId) {
+    if (lastHydratedTenantRef.current !== tenantId) {
+      if (versions === undefined) return;
+      lastHydratedTenantRef.current = tenantId;
+      setIsDirty(false);
+      setRawJsonDirty(false);
+      setLiveValidationErrors([]);
+      if (versions.length === 0) {
         const empty = buildEmptyConfig(tenantId);
+        setSelectedVersion(null);
         setDoc(empty);
         setRawJson(JSON.stringify(empty, null, 2));
+        return;
       }
+      const latest = versions[0];
+      setSelectedVersion(latest);
+      const parsed = safeParseJson<StoreConfigDocument>(
+        latest.configJson,
+        buildEmptyConfig(tenantId),
+      );
+      setDoc(parsed);
+      setRawJson(JSON.stringify(parsed, null, 2));
       return;
     }
 
-    const latest = versions[0];
-    setSelectedVersion(latest);
-    const parsed = safeParseJson<StoreConfigDocument>(
-      latest.configJson,
-      buildEmptyConfig(tenantId!),
-    );
-    setDoc(parsed);
-    setRawJson(JSON.stringify(parsed, null, 2));
-  }, [versionsQuery.data, tenantId]);
+    if (!isDirty && !rawJsonDirty && versions && versions.length > 0) {
+      setSelectedVersion((curr) => {
+        if (!curr) return versions[0];
+        return versions.find((v) => v.id === curr.id) ?? curr;
+      });
+    }
+  }, [versionsQuery.data, tenantId, isDirty, rawJsonDirty]);
 
   const validationErrors = useMemo<ConfigValidationErrorItem[]>(() => {
     if (!selectedVersion?.validationErrorsJson) return [];
@@ -385,6 +402,7 @@ export function VisualConfigurationStudioPage() {
     onSuccess: (saved) => {
       toast.success(`${t.studio.toastDraftSaved}: v${saved.versionNumber}`);
       setSelectedVersion(saved);
+      setIsDirty(false);
       setLiveValidationErrors([]);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
     },
@@ -421,10 +439,11 @@ export function VisualConfigurationStudioPage() {
     }
   }
 
-  function syncDoc(next: StoreConfigDocument) {
+  function syncDoc(next: StoreConfigDocument, markDirty = true) {
     setDoc(next);
     setRawJson(JSON.stringify(next, null, 2));
     setRawJsonDirty(false);
+    setIsDirty(markDirty);
   }
 
   function navigateSection(next: StudioSection) {
@@ -495,6 +514,8 @@ export function VisualConfigurationStudioPage() {
     setIsValidating(true);
     try {
       const saved = await configApi.upsertDraft(tenantId!, payload);
+      setSelectedVersion(saved);
+      setIsDirty(false);
       const validated = await configApi.validateVersion(tenantId!, saved.id);
       setSelectedVersion(validated);
       setLiveValidationErrors([]);
@@ -523,6 +544,8 @@ export function VisualConfigurationStudioPage() {
     setIsPublishing(true);
     try {
       const saved = await configApi.upsertDraft(tenantId!, payload);
+      setSelectedVersion(saved);
+      setIsDirty(false);
       const validated = await configApi.validateVersion(tenantId!, saved.id);
       setSelectedVersion(validated);
       setLiveValidationErrors([]);
@@ -619,9 +642,34 @@ export function VisualConfigurationStudioPage() {
       return;
     }
     const parsedPrice = Number(shipPrice);
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-      toast.error(locale === 'en' ? 'Enter a valid non-negative price' : 'Düzgün qiymət daxil edin');
+    if (
+      !Number.isFinite(parsedPrice) ||
+      parsedPrice < 0 ||
+      Math.round(parsedPrice * 100) / 100 !== parsedPrice
+    ) {
+      toast.error(
+        locale === 'en'
+          ? 'Enter a valid non-negative price with at most 2 decimal places'
+          : 'Qiymət 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+      );
       return;
+    }
+    let parsedFreeOver: number | null = null;
+    if (shipFreeOver.trim()) {
+      const freeOverVal = Number(shipFreeOver);
+      if (
+        !Number.isFinite(freeOverVal) ||
+        freeOverVal < 0 ||
+        Math.round(freeOverVal * 100) / 100 !== freeOverVal
+      ) {
+        toast.error(
+          locale === 'en'
+            ? 'Free-over threshold must be a non-negative number with at most 2 decimal places'
+            : 'Pulsuz çatdırılma limiti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+        );
+        return;
+      }
+      parsedFreeOver = freeOverVal;
     }
     const cleanId =
       shipName
@@ -635,7 +683,7 @@ export function VisualConfigurationStudioPage() {
       name: shipName.trim(),
       description: shipDesc.trim() || null,
       price: parsedPrice,
-      freeOverAmount: shipFreeOver.trim() ? Number(shipFreeOver) : null,
+      freeOverAmount: parsedFreeOver,
       estimatedDays: shipDays.trim() || null,
       enabled: true,
     };
@@ -1646,6 +1694,18 @@ export function VisualConfigurationStudioPage() {
               </button>
             </div>
 
+            {(doc.modules?.shipping &&
+              (doc.shippingMethods ?? []).filter((m) => m.enabled).length === 0) ? (
+              <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-surface text-on-amber-surface flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <p className="font-body text-[12px] leading-relaxed">
+                  {locale === 'en'
+                    ? 'Shipping is enabled, but no active shipping methods are configured. Storefront checkout will fail with NoShippingMethodsConfigured until at least one method is added and enabled.'
+                    : 'Çatdırılma modulu aktivdir, lakin heç bir aktiv çatdırılma tarifi yoxdur. Ən azı bir aktiv çatdırılma tarifi əlavə edilməyənə qədər sifariş rəsmiləşdirməsi (checkout) NoShippingMethodsConfigured xətası ilə uğursuz olacaq.'}
+                </p>
+              </div>
+            ) : null}
+
             {(doc.shippingMethods ?? []).length === 0 ? (
               <p className="font-body text-[13px] text-on-surface-variant py-6 text-center border border-dashed border-outline rounded-lg">
                 {locale === 'en'
@@ -1957,7 +2017,7 @@ export function VisualConfigurationStudioPage() {
                           version.configJson,
                           buildEmptyConfig(tenantId!),
                         );
-                        syncDoc(parsed);
+                        syncDoc(parsed, false);
                       }}
                       className={`w-full text-left p-2.5 rounded-lg border transition-colors flex items-start gap-2.5 ${
                         isSelected

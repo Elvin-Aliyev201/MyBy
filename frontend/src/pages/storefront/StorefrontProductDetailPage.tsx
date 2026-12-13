@@ -14,7 +14,7 @@ import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { StatusPill } from '@/components/ui/Primitives';
+import { EmptyState, StatusPill } from '@/components/ui/Primitives';
 import {
   extractProblemMessage,
   formatAttributeValue,
@@ -47,16 +47,26 @@ export function StorefrontProductDetailPage() {
     retry: false,
   });
 
+  const modules = configQuery.data?.config.modules;
+  const productsEnabled = Boolean(modules?.products);
+  const cartEnabled = Boolean(modules?.cart);
+  const wishlistEnabled = Boolean(modules?.wishlist);
+  const reviewsEnabled = Boolean(modules?.reviews);
+  const variantsEnabled = Boolean(modules?.variants);
+  const supportEnabled = Boolean(modules?.support);
+
   const productQuery = useQuery({
     queryKey: ['storefront', 'product', slug, productSlug],
     queryFn: () => storefrontApi.getProductBySlug(slug!, productSlug!),
-    enabled: Boolean(slug && productSlug),
+    enabled: Boolean(slug && productSlug && productsEnabled),
+    retry: false,
   });
 
   const cartQuery = useQuery({
     queryKey: ['cart', slug],
     queryFn: () => ordersApi.getCart(slug!),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug && cartEnabled),
+    retry: false,
   });
 
   const addMutation = useMutation({
@@ -75,11 +85,6 @@ export function StorefrontProductDetailPage() {
   });
 
   const product = productQuery.data;
-  const modules = configQuery.data?.config.modules;
-  const wishlistEnabled = Boolean(modules?.wishlist);
-  const reviewsEnabled = Boolean(modules?.reviews);
-  const variantsEnabled = Boolean(modules?.variants);
-  const supportEnabled = Boolean(modules?.support);
 
   const variantsQuery = useQuery({
     queryKey: ['storefront', 'variants', slug, productSlug],
@@ -135,20 +140,40 @@ export function StorefrontProductDetailPage() {
 
         <div className="flex items-center gap-2">
           <LanguageSwitcher />
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container"
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span className="font-mono text-[12px] tabular-nums">({cartCount})</span>
-          </button>
+          {cartEnabled ? (
+            <button
+              type="button"
+              onClick={openDrawer}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span className="font-mono text-[12px] tabular-nums">({cartCount})</span>
+            </button>
+          ) : null}
         </div>
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto p-6">
-        {productQuery.isLoading ? (
+        {configQuery.isLoading || (productsEnabled && productQuery.isLoading) ? (
           <div className="h-96 bg-surface-container rounded-xl animate-pulse" />
+        ) : configQuery.data && modules?.products === false ? (
+          <EmptyState
+            icon={<Package className="w-5 h-5" />}
+            title={locale === 'en' ? 'Products Module Disabled' : 'Məhsullar Modulu Söndürülüb'}
+            description={
+              locale === 'en'
+                ? 'This storefront currently has the products catalog turned off.'
+                : 'Bu mağaza hazırda məhsullar kataloqunu söndürüb.'
+            }
+            action={
+              <Link
+                to={`/s/${slug}`}
+                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
+              >
+                {t.storefront.backToCatalog}
+              </Link>
+            }
+          />
         ) : !product ? (
           <div className="p-8 border border-outline rounded-xl text-center">
             <p className="font-headline text-[18px]">{t.storefront.productNotFound}</p>
@@ -156,7 +181,7 @@ export function StorefrontProductDetailPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 flex flex-col gap-3">
-              <div className="sf-card sf-card-image glass-surface border border-outline rounded-xl p-8 flex items-center justify-center overflow-hidden">
+              <div className="sf-card sf-card-image border border-outline p-8 flex items-center justify-center overflow-hidden">
                 {product.imageUrls[selectedImage] ? (
                   <img
                     src={resolveMediaUrl(product.imageUrls[selectedImage])}
@@ -231,7 +256,7 @@ export function StorefrontProductDetailPage() {
                             {formatCurrency(displayCompareAtPrice, product.currency)}
                           </span>
                           {discountPct > 0 ? (
-                            <span className="px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-mono text-[11px] font-semibold">
+                            <span className="sf-badge px-2.5 py-0.5 font-mono text-[11px] font-semibold">
                               -{discountPct}%
                             </span>
                           ) : null}
@@ -289,70 +314,80 @@ export function StorefrontProductDetailPage() {
                 </section>
               ) : null}
 
-              <div className="flex items-center gap-3 pt-4 border-t border-outline">
-                <div className="inline-flex items-center border border-outline rounded bg-surface">
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="w-10 h-10 flex items-center justify-center hover:bg-surface-container"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="w-10 text-center font-mono text-[13px] tabular-nums">
-                    {quantity}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setQuantity((q) => Math.min(Math.max(1, displayStock), q + 1))
-                    }
-                    className="w-10 h-10 flex items-center justify-center hover:bg-surface-container"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
+              {cartEnabled || wishlistEnabled ? (
+                <div className="flex items-center gap-3 pt-4 border-t border-outline">
+                  {cartEnabled ? (
+                    <>
+                      <div className="inline-flex items-center border border-outline rounded bg-surface">
+                        <button
+                          type="button"
+                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                          className="w-10 h-10 flex items-center justify-center hover:bg-surface-container"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-10 text-center font-mono text-[13px] tabular-nums">
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQuantity((q) => Math.min(Math.max(1, displayStock), q + 1))
+                          }
+                          className="w-10 h-10 flex items-center justify-center hover:bg-surface-container"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={
+                          displayStock <= 0 ||
+                          addMutation.isPending ||
+                          (variantsEnabled && variantsQuery.isLoading)
+                        }
+                        onClick={() => addMutation.mutate()}
+                        className="sf-btn-primary flex-1 py-2.5 px-6 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
+                      >
+                        {addMutation.isPending ? t.storefront.adding : t.storefront.addToCart}
+                      </button>
+                    </>
+                  ) : null}
+
+                  {wishlistEnabled && slug ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toggleWishlist(slug, {
+                          id: product.id,
+                          slug: product.slug,
+                          title: product.title,
+                          price: displayPrice,
+                          currency: product.currency,
+                          imageUrl: product.imageUrls[0] ?? null,
+                        })
+                      }
+                      className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded border font-label text-[13px] font-medium transition-colors ${
+                        isWishlisted
+                          ? 'bg-primary text-on-primary border-primary'
+                          : 'bg-surface text-on-surface border-outline hover:border-primary'
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
+                      <span>
+                        {locale === 'en'
+                          ? isWishlisted
+                            ? 'Remove'
+                            : 'Wishlist'
+                          : isWishlisted
+                            ? 'Çıxar'
+                            : 'Sevimlilərə at'}
+                      </span>
+                    </button>
+                  ) : null}
                 </div>
-
-                <button
-                  type="button"
-                  disabled={displayStock <= 0 || addMutation.isPending}
-                  onClick={() => addMutation.mutate()}
-                  className="sf-btn-primary flex-1 py-2.5 px-6 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
-                >
-                  {addMutation.isPending ? t.storefront.adding : t.storefront.addToCart}
-                </button>
-
-                {wishlistEnabled && slug ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      toggleWishlist(slug, {
-                        id: product.id,
-                        slug: product.slug,
-                        title: product.title,
-                        price: displayPrice,
-                        currency: product.currency,
-                        imageUrl: product.imageUrls[0] ?? null,
-                      })
-                    }
-                    className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded border font-label text-[13px] font-medium transition-colors ${
-                      isWishlisted
-                        ? 'bg-primary text-on-primary border-primary'
-                        : 'bg-surface text-on-surface border-outline hover:border-primary'
-                    }`}
-                  >
-                    <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
-                    <span>
-                      {locale === 'en'
-                        ? isWishlisted
-                          ? 'Remove'
-                          : 'Wishlist'
-                        : isWishlisted
-                          ? 'Çıxar'
-                          : 'Sevimlilərə at'}
-                    </span>
-                  </button>
-                ) : null}
-              </div>
+              ) : null}
 
               {product.attributes.length > 0 ? (
                 <section className="flex flex-col gap-3 pt-4 border-t border-outline">
@@ -363,7 +398,7 @@ export function StorefrontProductDetailPage() {
                     {product.attributes.map((attr) => (
                       <div
                         key={attr.key}
-                        className="px-3.5 py-2.5 flex items-center justify-between gap-4 bg-white/40"
+                        className="px-3.5 py-2.5 flex items-center justify-between gap-4 bg-surface-container-low/60"
                       >
                         <span className="font-label text-[12px] text-on-surface-variant">
                           {attr.displayName}
@@ -387,7 +422,7 @@ export function StorefrontProductDetailPage() {
         ) : null}
       </main>
 
-      {slug ? <CartDrawer slug={slug} /> : null}
+      {slug && cartEnabled ? <CartDrawer slug={slug} /> : null}
       {supportEnabled ? (
         <StorefrontSupportWidget support={configQuery.data?.config.support} />
       ) : null}

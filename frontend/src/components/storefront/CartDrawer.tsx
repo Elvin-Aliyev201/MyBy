@@ -25,8 +25,15 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ productId, quantity }: { productId: string; quantity: number }) =>
-      ordersApi.updateCartItem(slug, productId, quantity),
+    mutationFn: ({
+      productId,
+      quantity,
+      variantId,
+    }: {
+      productId: string;
+      quantity: number;
+      variantId?: string | null;
+    }) => ordersApi.updateCartItem(slug, productId, quantity, variantId),
     onSuccess: (updated) => {
       queryClient.setQueryData(['cart', slug], updated);
     },
@@ -34,13 +41,21 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
   });
 
   const removeMutation = useMutation({
-    mutationFn: (productId: string) => ordersApi.removeCartItem(slug, productId),
+    mutationFn: ({
+      productId,
+      variantId,
+    }: {
+      productId: string;
+      variantId?: string | null;
+    }) => ordersApi.removeCartItem(slug, productId, variantId),
     onSuccess: (updated) => {
       queryClient.setQueryData(['cart', slug], updated);
       toast.success(t.cart.removedToast);
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
+
+  const isMutating = updateMutation.isPending || removeMutation.isPending;
 
   if (!isOpen) return null;
 
@@ -52,7 +67,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="fixed inset-0 bg-primary/30 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
         onClick={closeDrawer}
       />
 
@@ -111,16 +126,20 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                     <div className="inline-flex items-center border border-outline rounded bg-surface">
                       <button
                         type="button"
-                        disabled={updateMutation.isPending}
+                        disabled={isMutating}
                         onClick={() =>
                           item.quantity <= 1
-                            ? removeMutation.mutate(item.productId)
+                            ? removeMutation.mutate({
+                                productId: item.productId,
+                                variantId: item.variantId,
+                              })
                             : updateMutation.mutate({
                                 productId: item.productId,
                                 quantity: item.quantity - 1,
+                                variantId: item.variantId,
                               })
                         }
-                        className="w-7 h-7 flex items-center justify-center hover:bg-surface-container"
+                        className="w-7 h-7 flex items-center justify-center hover:bg-surface-container disabled:opacity-40"
                         aria-label="Decrease quantity"
                       >
                         <Minus className="w-3 h-3" />
@@ -130,14 +149,15 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                       </span>
                       <button
                         type="button"
-                        disabled={updateMutation.isPending}
+                        disabled={isMutating}
                         onClick={() =>
                           updateMutation.mutate({
                             productId: item.productId,
                             quantity: item.quantity + 1,
+                            variantId: item.variantId,
                           })
                         }
-                        className="w-7 h-7 flex items-center justify-center hover:bg-surface-container"
+                        className="w-7 h-7 flex items-center justify-center hover:bg-surface-container disabled:opacity-40"
                         aria-label="Increase quantity"
                       >
                         <Plus className="w-3 h-3" />
@@ -150,8 +170,14 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                       </span>
                       <button
                         type="button"
-                        onClick={() => removeMutation.mutate(item.productId)}
-                        className="text-on-surface-variant hover:text-status-error p-1"
+                        disabled={isMutating}
+                        onClick={() =>
+                          removeMutation.mutate({
+                            productId: item.productId,
+                            variantId: item.variantId,
+                          })
+                        }
+                        className="text-on-surface-variant hover:text-status-error p-1 disabled:opacity-40"
                         aria-label="Remove item"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -188,7 +214,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
               closeDrawer();
               navigate(`/s/${slug}/checkout`);
             }}
-            className="w-full py-3 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40 transition-opacity"
+            className="sf-btn-primary w-full py-3 px-4 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40 transition-opacity"
           >
             {t.cart.proceedToCheckout}
           </button>

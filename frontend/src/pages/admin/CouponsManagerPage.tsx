@@ -132,6 +132,37 @@ export function CouponsManagerPage() {
       toast.error(copy.validationErr);
       return;
     }
+    if (discountType === CouponDiscountType.Percentage && parsedVal > 100) {
+      toast.error(
+        isAz
+          ? 'Faiz endirimi 100-dən böyük ola bilməz'
+          : 'Percentage discount cannot exceed 100%',
+      );
+      return;
+    }
+    if (Math.round(parsedVal * 100) / 100 !== parsedVal) {
+      toast.error(
+        isAz
+          ? 'Endirim dəyəri ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır'
+          : 'Discount value must have at most 2 decimal places',
+      );
+      return;
+    }
+    if (minOrderAmount.trim()) {
+      const parsedMin = Number(minOrderAmount);
+      if (
+        !Number.isFinite(parsedMin) ||
+        parsedMin < 0 ||
+        Math.round(parsedMin * 100) / 100 !== parsedMin
+      ) {
+        toast.error(
+          isAz
+            ? 'Minimum sifariş məbləği 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır'
+            : 'Minimum order amount must be non-negative with at most 2 decimal places',
+        );
+        return;
+      }
+    }
     createMutation.mutate();
   }
 
