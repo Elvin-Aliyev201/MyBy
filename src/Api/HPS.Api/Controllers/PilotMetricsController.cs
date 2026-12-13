@@ -179,7 +179,12 @@ public sealed class PilotMetricsController(
                 storeRevenue));
         }
 
-        var snapshot = telemetry.GetSnapshot();
+        var tenantSlugs = tenants
+            .Select(t => t.Slug)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .ToList();
+
+        var snapshot = telemetry.GetSnapshot(tenantIds, tenantSlugs);
 
         var funnel = new PilotFunnelMetrics(
             tenants.Count,

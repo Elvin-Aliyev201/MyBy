@@ -49,7 +49,8 @@ public sealed class CreateCouponCommandHandler(
             command.DiscountValue,
             command.MinOrderAmount,
             command.MaxUsageCount,
-            command.ExpiresAtUtc);
+            command.ExpiresAtUtc,
+            command.IsActive);
 
         couponRepository.Add(coupon);
         await ordersUnitOfWork.SaveChangesAsync(cancellationToken);

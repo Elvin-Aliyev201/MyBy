@@ -201,6 +201,26 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             errors.Add(ConfigurationErrors.ModuleDependencyCheckoutFeaturesRequireCartAndOrders());
         }
 
+        if ((modules.Filters || modules.Search) && !modules.Products)
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                ConfigurationErrors.ValMod001Code,
+                "Filters and Search modules cannot be enabled unless Products module is enabled."));
+        }
+
+        var filtersTargetBuiltInCategory = !modules.Categories &&
+            (document.Filters ?? []).Any(f =>
+                f.Enabled &&
+                (f.TargetAttributes ?? []).Any(a =>
+                    string.Equals(a?.Trim(), StoreConfigValidationRules.BuiltInCategoryTarget, StringComparison.OrdinalIgnoreCase)));
+
+        if (filtersTargetBuiltInCategory)
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                ConfigurationErrors.ValMod001Code,
+                "Categories module must be enabled when an active filter targets 'built_in:category'."));
+        }
+
         var filtersTargetCustomAttributes = modules.Filters &&
             (document.Filters ?? []).Any(f => f.Enabled && (f.TargetAttributes ?? []).Any(t => !StoreConfigValidationRules.IsBuiltInTarget(t)));
         var searchTargetsCustomAttributes = modules.Search &&

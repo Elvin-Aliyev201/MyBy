@@ -22,7 +22,9 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
     private const string CartSessionHeader = "X-Cart-Session";
     private const string CustomerSessionHeader = "X-Customer-Session";
     private const string MissingCartSessionErrorCode = "Orders.MissingCartSession";
-    private const string MissingCartSessionMessage = "The 'X-Cart-Session' header is required.";
+    private const string MissingCartSessionMessage = "The 'X-Cart-Session' header is required and must be between 16 and 128 characters.";
+    private const int MinSessionTokenLength = 16;
+    private const int MaxSessionTokenLength = 128;
 
     [HttpGet]
     [ProducesResponseType(typeof(CartResponse), StatusCodes.Status200OK)]
@@ -158,8 +160,12 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
             var raw = values.FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(raw))
             {
-                sessionToken = raw.Trim();
-                return true;
+                var trimmed = raw.Trim();
+                if (trimmed.Length is >= MinSessionTokenLength and <= MaxSessionTokenLength)
+                {
+                    sessionToken = trimmed;
+                    return true;
+                }
             }
         }
 

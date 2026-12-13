@@ -112,6 +112,7 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
         var facets = totalCount == 0
             ? BuildEmptyFacets(query.FacetRequests)
             : await ComputeFacetsAsync(
+                query.TenantId,
                 filteredQuery,
                 query.FacetRequests,
                 categoriesById,
@@ -369,6 +370,7 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
         };
 
     private async Task<IReadOnlyList<DiscoveryFacetSnapshot>> ComputeFacetsAsync(
+        Guid tenantId,
         IQueryable<Product> filteredQuery,
         IReadOnlyList<DiscoveryFacetRequest> facetRequests,
         IReadOnlyDictionary<Guid, string> categoriesById,
@@ -456,7 +458,8 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
             var distinctRangeIds = rangeDefIds.Distinct().ToArray();
             var rangeAggs = await dbContext.ProductAttributeValues
                 .AsNoTracking()
-                .Where(v => distinctRangeIds.Contains(v.AttributeDefinitionId) &&
+                .Where(v => v.TenantId == tenantId &&
+                            distinctRangeIds.Contains(v.AttributeDefinitionId) &&
                             filteredProductIdsQuery.Contains(v.ProductId) &&
                             v.ValueNumber != null)
                 .GroupBy(v => v.AttributeDefinitionId)
@@ -480,7 +483,8 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
             var distinctBoolIds = boolDefIds.Distinct().ToArray();
             var boolAggs = await dbContext.ProductAttributeValues
                 .AsNoTracking()
-                .Where(v => distinctBoolIds.Contains(v.AttributeDefinitionId) &&
+                .Where(v => v.TenantId == tenantId &&
+                            distinctBoolIds.Contains(v.AttributeDefinitionId) &&
                             filteredProductIdsQuery.Contains(v.ProductId) &&
                             v.ValueBoolean != null)
                 .GroupBy(v => new { v.AttributeDefinitionId, Value = v.ValueBoolean!.Value })
@@ -507,7 +511,8 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
             var distinctSelectIds = selectDefIds.Distinct().ToArray();
             var selectAggs = await dbContext.ProductAttributeValues
                 .AsNoTracking()
-                .Where(v => distinctSelectIds.Contains(v.AttributeDefinitionId) &&
+                .Where(v => v.TenantId == tenantId &&
+                            distinctSelectIds.Contains(v.AttributeDefinitionId) &&
                             filteredProductIdsQuery.Contains(v.ProductId) &&
                             v.ValueText != null)
                 .GroupBy(v => new { v.AttributeDefinitionId, Value = v.ValueText! })
@@ -535,7 +540,8 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
             var distinctMultiIds = multiSelectDefIds.Distinct().ToArray();
             var multiRows = await dbContext.ProductAttributeValues
                 .AsNoTracking()
-                .Where(v => distinctMultiIds.Contains(v.AttributeDefinitionId) &&
+                .Where(v => v.TenantId == tenantId &&
+                            distinctMultiIds.Contains(v.AttributeDefinitionId) &&
                             filteredProductIdsQuery.Contains(v.ProductId) &&
                             v.ValueArrayJson != null)
                 .Select(v => new { v.AttributeDefinitionId, ValueArrayJson = v.ValueArrayJson! })

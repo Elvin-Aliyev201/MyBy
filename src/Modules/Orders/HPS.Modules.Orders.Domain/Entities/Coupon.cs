@@ -20,7 +20,8 @@ public sealed class Coupon : AggregateRoot, IAuditableEntity
         decimal discountValue,
         decimal? minOrderAmount,
         int? maxUsageCount,
-        DateTime? expiresAtUtc)
+        DateTime? expiresAtUtc,
+        bool isActive)
         : base(id)
     {
         TenantId = tenantId;
@@ -32,7 +33,7 @@ public sealed class Coupon : AggregateRoot, IAuditableEntity
         MaxUsageCount = maxUsageCount;
         CurrentUsageCount = 0;
         ExpiresAtUtc = expiresAtUtc;
-        IsActive = true;
+        IsActive = isActive;
     }
 
     public Guid TenantId { get; private set; }
@@ -61,7 +62,8 @@ public sealed class Coupon : AggregateRoot, IAuditableEntity
         decimal discountValue,
         decimal? minOrderAmount,
         int? maxUsageCount,
-        DateTime? expiresAtUtc)
+        DateTime? expiresAtUtc,
+        bool isActive = true)
     {
         if (tenantId == Guid.Empty)
         {
@@ -94,6 +96,11 @@ public sealed class Coupon : AggregateRoot, IAuditableEntity
 
         var trimmedCode = code.Trim();
         var normalizedCode = NormalizeCode(trimmedCode);
+        var normalizedExpiresAtUtc = expiresAtUtc.HasValue
+            ? (expiresAtUtc.Value.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(expiresAtUtc.Value, DateTimeKind.Utc)
+                : expiresAtUtc.Value.ToUniversalTime())
+            : (DateTime?)null;
 
         return new Coupon(
             Guid.NewGuid(),
@@ -104,7 +111,8 @@ public sealed class Coupon : AggregateRoot, IAuditableEntity
             discountValue,
             minOrderAmount,
             maxUsageCount,
-            expiresAtUtc);
+            normalizedExpiresAtUtc,
+            isActive);
     }
 
     public void SetActive(bool isActive)
