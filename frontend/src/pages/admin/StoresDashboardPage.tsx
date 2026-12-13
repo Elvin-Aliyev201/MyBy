@@ -1,76 +1,30 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Plus, Settings, Store } from 'lucide-react';
-import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useTranslation } from '@/i18n/useTranslation';
+import { StoreOnboardingWizardModal } from '@/components/admin/StoreOnboardingWizardModal';
 import {
   EmptyState,
   LoadingCardSkeleton,
-  Modal,
   StatusPill,
 } from '@/components/ui/Primitives';
 import {
-  extractProblemMessage,
   formatDateTime,
-  slugify,
   tenantStatusLabel,
 } from '@/lib/format';
 import { TenantStatus } from '@/types/api';
 
 export function StoresDashboardPage() {
-  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const setActiveTenantId = useAuthStore((s) => s.setActiveTenantId);
   const [createOpen, setCreateOpen] = useState(false);
 
-  const createStoreSchema = useMemo(
-    () =>
-      z.object({
-        name: z.string().min(2, t.stores.errNameMin),
-        slug: z
-          .string()
-          .min(2, t.stores.errSlugFormat)
-          .regex(/^[a-z0-9-]+$/, t.stores.errSlugFormat),
-      }),
-    [t],
-  );
-
-  type CreateStoreValues = z.infer<typeof createStoreSchema>;
-
   const tenantsQuery = useQuery({
     queryKey: ['tenants', 'mine'],
     queryFn: tenantsApi.getMyTenants,
-  });
-
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    reset,
-    formState: { errors },
-  } = useForm<CreateStoreValues>({
-    resolver: zodResolver(createStoreSchema),
-    defaultValues: { name: '', slug: '' },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: tenantsApi.createTenant,
-    onSuccess: (created) => {
-      toast.success(`"${created.name}" ${t.stores.storeCreated}`);
-      setActiveTenantId(created.id);
-      queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
-      reset();
-      setCreateOpen(false);
-    },
-    onError: (err) => {
-      toast.error(extractProblemMessage(err));
-    },
   });
 
   const tenants = tenantsQuery.data ?? [];
@@ -207,75 +161,10 @@ export function StoresDashboardPage() {
         </div>
       )}
 
-      <Modal
+      <StoreOnboardingWizardModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title={t.stores.modalTitle}
-        subtitle={t.stores.modalSubtitle}
-      >
-        <form
-          onSubmit={handleSubmit((values) => createMutation.mutate(values))}
-          className="flex flex-col gap-4"
-        >
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium text-on-surface">
-              {t.stores.displayNameLabel}
-            </span>
-            <input
-              type="text"
-              placeholder={t.stores.displayNamePlaceholder}
-              {...register('name', {
-                onChange: (e) => setValue('slug', slugify(e.target.value)),
-              })}
-              className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
-            />
-            {errors.name ? (
-              <span className="font-mono text-[11px] text-status-error">
-                {errors.name.message}
-              </span>
-            ) : null}
-          </label>
-
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium text-on-surface">
-              {t.stores.slugLabel}
-            </span>
-            <div className="flex items-center border border-outline rounded-sm bg-surface-container-low overflow-hidden focus-within:border-primary">
-              <span className="px-3 py-2 font-mono text-[12px] text-on-surface-variant border-r border-outline">
-                /s/
-              </span>
-              <input
-                type="text"
-                placeholder="apex-electronics"
-                {...register('slug')}
-                className="flex-1 px-3 py-2 bg-surface font-mono text-[13px] text-on-surface focus:outline-none"
-              />
-            </div>
-            {errors.slug ? (
-              <span className="font-mono text-[11px] text-status-error">
-                {errors.slug.message}
-              </span>
-            ) : null}
-          </label>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-outline">
-            <button
-              type="button"
-              onClick={() => setCreateOpen(false)}
-              className="px-4 py-2 bg-surface border border-outline rounded font-label text-[13px] text-on-surface hover:bg-surface-container"
-            >
-              {t.common.cancel}
-            </button>
-            <button
-              type="submit"
-              disabled={createMutation.isPending}
-              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
-            >
-              {createMutation.isPending ? t.stores.provisioning : t.stores.createStorefront}
-            </button>
-          </div>
-        </form>
-      </Modal>
+      />
     </div>
   );
 }
