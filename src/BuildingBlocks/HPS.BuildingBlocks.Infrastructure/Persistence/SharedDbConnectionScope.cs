@@ -68,11 +68,22 @@ public sealed class SharedDbConnectionScope : ISharedTransactionCoordinator, IAs
 
     private async Task DetachAndClearTransactionAsync()
     {
+        if (_currentTransaction is null)
+        {
+            return;
+        }
+
         foreach (var context in _enlistedContexts)
         {
-            if (context.Database.CurrentTransaction is not null)
+            try
             {
-                await context.Database.UseTransactionAsync(null);
+                if (context.Database.CurrentTransaction is not null)
+                {
+                    await context.Database.UseTransactionAsync(null);
+                }
+            }
+            catch (ObjectDisposedException)
+            {
             }
         }
 
@@ -86,6 +97,7 @@ public sealed class SharedDbConnectionScope : ISharedTransactionCoordinator, IAs
     public async ValueTask DisposeAsync()
     {
         await DetachAndClearTransactionAsync();
+        _enlistedContexts.Clear();
 
         if (_connection is not null)
         {
@@ -96,6 +108,7 @@ public sealed class SharedDbConnectionScope : ISharedTransactionCoordinator, IAs
 
     public void Dispose()
     {
+        _enlistedContexts.Clear();
         _currentTransaction?.Dispose();
         _currentTransaction = null;
         _connection?.Dispose();
