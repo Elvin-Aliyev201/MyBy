@@ -19,6 +19,7 @@ using HPS.Modules.Identity.Presentation.DependencyInjection;
 using HPS.Modules.Orders.Application.DependencyInjection;
 using HPS.Modules.Orders.Infrastructure.DependencyInjection;
 using HPS.Modules.Orders.Presentation.DependencyInjection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
 using Scalar.AspNetCore;
@@ -28,8 +29,8 @@ const string ApiRateLimitPolicy = "api";
 const string SensitiveRateLimitPolicy = "sensitive";
 const string HealthEndpointPath = "/health";
 const string UploadsRequestPath = "/uploads";
-const string WebRootFolderName = "wwwroot";
-const string UploadsFolderName = "uploads";
+const string NoSniffHeaderName = "X-Content-Type-Options";
+const string NoSniffHeaderValue = "nosniff";
 
 DotEnvLoader.Load();
 
@@ -129,16 +130,27 @@ builder.Services.AddControllers()
 
 var app = builder.Build();
 
-var uploadsRoot = Path.Combine(app.Environment.ContentRootPath, WebRootFolderName, UploadsFolderName);
+var uploadsRoot = LocalMediaStorageService.ResolveUploadsRoot(app.Environment);
 Directory.CreateDirectory(uploadsRoot);
 
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+    ForwardLimit = 2
+};
+forwardedHeadersOptions.KnownIPNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+
 app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseForwardedHeaders(forwardedHeadersOptions);
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(uploadsRoot),
-    RequestPath = UploadsRequestPath
+    RequestPath = UploadsRequestPath,
+    OnPrepareResponse = ctx =>
+        ctx.Context.Response.Headers.Append(NoSniffHeaderName, NoSniffHeaderValue)
 });
 
 app.UseCors(DefaultCorsPolicy);

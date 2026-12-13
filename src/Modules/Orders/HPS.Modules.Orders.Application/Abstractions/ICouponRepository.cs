@@ -28,4 +28,15 @@ public interface ICouponRepository : IRepository<Coupon>
         Guid tenantId,
         string normalizedCode,
         CancellationToken cancellationToken = default);
+
+    Task<bool> TryIncrementUsageAtomicAsync(
+        Guid tenantId,
+        Guid couponId,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default);
+
+    Task DecrementUsageAtomicAsync(
+        Guid tenantId,
+        Guid couponId,
+        CancellationToken cancellationToken = default);
 }

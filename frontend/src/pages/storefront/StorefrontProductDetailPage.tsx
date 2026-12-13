@@ -33,6 +33,12 @@ export function StorefrontProductDetailPage() {
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
 
+  useEffect(() => {
+    setSelectedImage(0);
+    setQuantity(1);
+    setSelectedVariantId(null);
+  }, [productSlug]);
+
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
     queryFn: () => storefrontApi.getConfig(slug!),
@@ -54,7 +60,11 @@ export function StorefrontProductDetailPage() {
 
   const addMutation = useMutation({
     mutationFn: () =>
-      ordersApi.addCartItem(slug!, { productId: productQuery.data!.id, quantity }),
+      ordersApi.addCartItem(slug!, {
+        productId: productQuery.data!.id,
+        quantity,
+        variantId: selectedVariant?.id ?? null,
+      }),
     onSuccess: (updated) => {
       queryClient.setQueryData(['cart', slug], updated);
       toast.success(t.storefront.addedToCart);
@@ -312,7 +322,7 @@ export function StorefrontProductDetailPage() {
                         id: product.id,
                         slug: product.slug,
                         title: product.title,
-                        price: product.price,
+                        price: displayPrice,
                         currency: product.currency,
                         imageUrl: product.imageUrls[0] ?? null,
                       })

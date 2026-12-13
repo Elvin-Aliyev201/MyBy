@@ -28,9 +28,8 @@ public interface IOrderRepository : IRepository<Order>
         int pageSize,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<Order>> GetByCustomerContactAsNoTrackingAsync(
+    Task<IReadOnlyList<Order>> GetByStoreCustomerIdAsNoTrackingAsync(
         Guid tenantId,
-        string email,
-        string phone,
+        Guid storeCustomerId,
         CancellationToken cancellationToken = default);
 }

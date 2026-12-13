@@ -169,7 +169,11 @@ export function StorefrontDiscoveryPage() {
   );
 
   const headerSearchWidget = headerSlot?.searchWidgets[0];
+  const activeAnySearchWidget =
+    headerSearchWidget ??
+    (layout?.slots ?? []).flatMap((slot) => slot.searchWidgets)[0];
   const modules = configQuery.data?.config.modules;
+  const canSearchByBrand = Boolean(modules?.search) && Boolean(activeAnySearchWidget);
   const banners = configQuery.data?.config.banners ?? [];
   const bannersEnabled = Boolean(modules?.banners);
   const wishlistEnabled = Boolean(modules?.wishlist);
@@ -486,6 +490,23 @@ export function StorefrontDiscoveryPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {activeBrands.map((brand) => {
+                  if (!canSearchByBrand || !activeAnySearchWidget) {
+                    return (
+                      <span
+                        key={brand.id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-outline bg-surface/85 text-on-surface font-label text-[12px] font-medium"
+                      >
+                        {brand.logoUrl ? (
+                          <img
+                            src={resolveMediaUrl(brand.logoUrl)}
+                            alt={brand.name}
+                            className="w-4 h-4 rounded-full object-contain bg-white"
+                          />
+                        ) : null}
+                        <span>{brand.name}</span>
+                      </span>
+                    );
+                  }
                   const isSelected =
                     debouncedSearch.toLowerCase() === brand.name.toLowerCase();
                   return (
@@ -497,9 +518,7 @@ export function StorefrontDiscoveryPage() {
                           setSearchInput('');
                           setDebouncedSearch('');
                         } else {
-                          if (headerSearchWidget) {
-                            setActiveSearchId(headerSearchWidget.id);
-                          }
+                          setActiveSearchId(activeAnySearchWidget.id);
                           setSearchInput(brand.name);
                           setDebouncedSearch(brand.name);
                         }

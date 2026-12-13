@@ -8,6 +8,7 @@ internal static class OrdersApplicationConstants
     public const int SessionTokenMaxLength = 128;
     public const int MaxCartItemQuantity = 1000;
     public const int CartExpirationDays = 7;
+    public const int CustomerSessionExpirationDays = 30;
 
     public const int OrderNumberMaxLength = 32;
     public const int CustomerNameMaxLength = 150;

@@ -30,6 +30,7 @@ public sealed class Cart : AggregateRoot, IAuditableEntity
     public string SessionToken { get; private set; } = string.Empty;
     public CartStatus Status { get; private set; }
     public DateTime ExpiresAtUtc { get; private set; }
+    public byte[] RowVersion { get; private set; } = [];
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
 
@@ -57,19 +58,22 @@ public sealed class Cart : AggregateRoot, IAuditableEntity
         string skuSnapshot,
         int quantity,
         decimal unitPriceSnapshot,
-        string currency)
+        string currency,
+        Guid? variantId = null,
+        string? variantNameSnapshot = null)
     {
         var normalizedCurrency = currency.Trim().ToUpperInvariant();
-        var existing = _items.FirstOrDefault(i => i.ProductId == productId);
+        var normalizedVariantId = variantId == Guid.Empty ? null : variantId;
+        var existing = _items.FirstOrDefault(i => i.ProductId == productId && i.VariantId == normalizedVariantId);
 
-        if (_items.Any(i => i.ProductId != productId && !string.Equals(i.Currency, normalizedCurrency, StringComparison.OrdinalIgnoreCase)))
+        if (_items.Any(i => (i.ProductId != productId || i.VariantId != normalizedVariantId) && !string.Equals(i.Currency, normalizedCurrency, StringComparison.OrdinalIgnoreCase)))
         {
             return OrdersErrors.CurrencyMismatch;
         }
 
         if (existing is not null)
         {
-            existing.Update(productTitleSnapshot, skuSnapshot, quantity, unitPriceSnapshot, normalizedCurrency);
+            existing.Update(productTitleSnapshot, skuSnapshot, quantity, unitPriceSnapshot, normalizedCurrency, variantNameSnapshot);
             return Result.Success();
         }
 
@@ -80,14 +84,17 @@ public sealed class Cart : AggregateRoot, IAuditableEntity
             skuSnapshot,
             quantity,
             unitPriceSnapshot,
-            normalizedCurrency));
+            normalizedCurrency,
+            normalizedVariantId,
+            variantNameSnapshot));
 
         return Result.Success();
     }
 
-    public Result UpdateItemQuantity(Guid productId, int quantity)
+    public Result UpdateItemQuantity(Guid productId, int quantity, Guid? variantId = null)
     {
-        var existing = _items.FirstOrDefault(i => i.ProductId == productId);
+        var normalizedVariantId = variantId == Guid.Empty ? null : variantId;
+        var existing = _items.FirstOrDefault(i => i.ProductId == productId && i.VariantId == normalizedVariantId);
         if (existing is null)
         {
             return OrdersErrors.CartItemNotFound;
@@ -98,14 +105,16 @@ public sealed class Cart : AggregateRoot, IAuditableEntity
             existing.SkuSnapshot,
             quantity,
             existing.UnitPriceSnapshot,
-            existing.Currency);
+            existing.Currency,
+            existing.VariantNameSnapshot);
 
         return Result.Success();
     }
 
-    public Result RemoveItem(Guid productId)
+    public Result RemoveItem(Guid productId, Guid? variantId = null)
     {
-        var existing = _items.FirstOrDefault(i => i.ProductId == productId);
+        var normalizedVariantId = variantId == Guid.Empty ? null : variantId;
+        var existing = _items.FirstOrDefault(i => i.ProductId == productId && i.VariantId == normalizedVariantId);
         if (existing is null)
         {
             return OrdersErrors.CartItemNotFound;

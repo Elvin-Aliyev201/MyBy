@@ -36,6 +36,12 @@ internal static partial class StoreConfigValidationRules
     public const string SearchWidgetType = "search";
     public const string HexMetaKey = "hex";
     public const string UnknownWidgetId = "<unknown>";
+    public const string NavigationTargetTypeUrl = "url";
+    public const string NavigationTargetTypeExternal = "external";
+    public const string ShippingMethodsSectionKey = "shippingMethods";
+    public const string UnsafeScriptFragment = "<script";
+    public const string UnsafeJavascriptScheme = "javascript:";
+    public const string HtmlTagPattern = "<\\/?[a-zA-Z!][^>]*>";
 
     public static readonly IReadOnlySet<string> SupportedDataTypes = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -102,6 +108,9 @@ internal static partial class StoreConfigValidationRules
 
     [GeneratedRegex(HexColorPattern, RegexOptions.CultureInvariant)]
     public static partial Regex HexColorRegex();
+
+    [GeneratedRegex(HtmlTagPattern, RegexOptions.CultureInvariant)]
+    public static partial Regex HtmlTagRegex();
 
     public static bool IsBuiltInTarget(string? target) =>
         string.Equals(target, BuiltInPriceTarget, StringComparison.Ordinal) ||

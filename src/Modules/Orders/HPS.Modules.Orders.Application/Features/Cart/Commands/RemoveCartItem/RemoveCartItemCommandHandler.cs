@@ -43,7 +43,8 @@ public sealed class RemoveCartItemCommandHandler(
             return OrdersErrors.CartNotFound;
         }
 
-        var removeResult = cart.RemoveItem(command.ProductId);
+        var normalizedVariantId = command.VariantId == Guid.Empty ? null : command.VariantId;
+        var removeResult = cart.RemoveItem(command.ProductId, normalizedVariantId);
         if (removeResult.IsFailure)
         {
             return removeResult.Error;

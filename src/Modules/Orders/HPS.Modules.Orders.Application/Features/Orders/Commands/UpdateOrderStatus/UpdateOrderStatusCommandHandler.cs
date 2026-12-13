@@ -53,6 +53,7 @@ public sealed class UpdateOrderStatusCommandHandler(
         if (command.Status == OrderStatus.Cancelled)
         {
             var quantitiesByProductId = order.Items
+                .Where(i => !i.VariantId.HasValue)
                 .GroupBy(i => i.ProductId)
                 .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
 
@@ -61,6 +62,19 @@ public sealed class UpdateOrderStatusCommandHandler(
                 await catalogCheckoutService.ReleaseStockAsync(
                     command.TenantId,
                     quantitiesByProductId,
+                    cancellationToken);
+            }
+
+            var quantitiesByVariantId = order.Items
+                .Where(i => i.VariantId.HasValue)
+                .GroupBy(i => i.VariantId!.Value)
+                .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+
+            if (quantitiesByVariantId.Count > 0)
+            {
+                await catalogCheckoutService.ReleaseVariantStockAsync(
+                    command.TenantId,
+                    quantitiesByVariantId,
                     cancellationToken);
             }
         }

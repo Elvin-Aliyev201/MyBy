@@ -13,7 +13,8 @@ public sealed class UpdateStoreCustomerMeCommandHandler(
     IStoreConfigReader storeConfigReader,
     IStoreCustomerRepository storeCustomerRepository,
     IOrderRepository orderRepository,
-    IOrdersUnitOfWork ordersUnitOfWork)
+    IOrdersUnitOfWork ordersUnitOfWork,
+    IDateTimeProvider dateTimeProvider)
     : ICommandHandler<UpdateStoreCustomerMeCommand, StoreCustomerMeResponse>
 {
     public async Task<Result<StoreCustomerMeResponse>> HandleAsync(
@@ -35,6 +36,7 @@ public sealed class UpdateStoreCustomerMeCommandHandler(
         var customer = await storeCustomerRepository.GetBySessionTokenAsync(
             tenantId,
             command.SessionToken.Trim(),
+            dateTimeProvider.UtcNow,
             cancellationToken);
 
         if (customer is null)
@@ -49,10 +51,9 @@ public sealed class UpdateStoreCustomerMeCommandHandler(
 
         await ordersUnitOfWork.SaveChangesAsync(cancellationToken);
 
-        var orders = await orderRepository.GetByCustomerContactAsNoTrackingAsync(
+        var orders = await orderRepository.GetByStoreCustomerIdAsNoTrackingAsync(
             tenantId,
-            customer.Email,
-            customer.Phone,
+            customer.Id,
             cancellationToken);
 
         return customer.ToStoreCustomerMeResponse(orders);

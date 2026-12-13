@@ -34,6 +34,7 @@ public sealed class AddCartItemCommandHandler(
         }
 
         var tenantId = guardResult.Value;
+        var normalizedVariantId = command.VariantId == Guid.Empty ? null : command.VariantId;
 
         var product = await catalogCheckoutService.GetProductForCheckoutAsync(
             tenantId,
@@ -45,6 +46,22 @@ public sealed class AddCartItemCommandHandler(
             return OrdersErrors.ProductNotFoundOrInactive;
         }
 
+        CheckoutVariantSnapshot? variant = null;
+        if (normalizedVariantId.HasValue)
+        {
+            var variantsById = await catalogCheckoutService.GetVariantsForCheckoutAsync(
+                tenantId,
+                [normalizedVariantId.Value],
+                cancellationToken);
+
+            if (!variantsById.TryGetValue(normalizedVariantId.Value, out variant) ||
+                !variant.IsActive ||
+                variant.ProductId != product.Id)
+            {
+                return OrdersErrors.VariantNotFoundOrInactive;
+            }
+        }
+
         var utcNow = dateTimeProvider.UtcNow;
         var sessionToken = command.SessionToken.Trim();
         var cart = await cartRepository.GetActiveBySessionAsync(
@@ -54,10 +71,11 @@ public sealed class AddCartItemCommandHandler(
             cancellationToken);
 
         var existingQuantity = cart?.Items
-            .FirstOrDefault(i => i.ProductId == command.ProductId)?.Quantity ?? 0;
+            .FirstOrDefault(i => i.ProductId == command.ProductId && i.VariantId == normalizedVariantId)?.Quantity ?? 0;
 
         var resultingQuantity = existingQuantity + command.Quantity;
-        if (product.StockQuantity < resultingQuantity)
+        var availableStock = variant?.StockQuantity ?? product.StockQuantity;
+        if (availableStock < resultingQuantity)
         {
             return OrdersErrors.InsufficientStock;
         }
@@ -71,13 +89,18 @@ public sealed class AddCartItemCommandHandler(
             cart.ExtendExpiration(expiresAtUtc);
         }
 
+        var itemSku = variant?.Sku ?? product.Sku;
+        var itemPrice = variant?.Price ?? product.Price;
+
         var addResult = cart.AddOrUpdateItem(
             product.Id,
             product.Title,
-            product.Sku,
+            itemSku,
             resultingQuantity,
-            product.Price,
-            product.Currency);
+            itemPrice,
+            product.Currency,
+            variant?.VariantId,
+            variant?.Name);
 
         if (addResult.IsFailure)
         {

@@ -77,4 +77,12 @@ export const customersApi = {
     );
     return data;
   },
+
+  async logoutCustomer(slug: string, sessionToken: string): Promise<void> {
+    await apiClient.post(
+      `/api/v1/storefront/${slug}/customers/logout`,
+      null,
+      { headers: customerHeaders(sessionToken) },
+    );
+  },
 };

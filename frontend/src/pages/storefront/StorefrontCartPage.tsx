@@ -85,7 +85,12 @@ export function StorefrontCartPage() {
                   <p className="font-label text-[14px] font-medium text-on-surface">
                     {item.productTitleSnapshot}
                   </p>
-                  <p className="font-mono text-[12px] text-on-surface-variant">
+                  {item.variantNameSnapshot ? (
+                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[11px] text-on-surface-variant">
+                      {item.variantNameSnapshot}
+                    </span>
+                  ) : null}
+                  <p className="font-mono text-[12px] text-on-surface-variant mt-0.5">
                     {item.skuSnapshot} · {formatCurrency(item.unitPriceSnapshot, item.currency)}
                   </p>
                 </div>

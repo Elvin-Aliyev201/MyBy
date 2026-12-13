@@ -2,6 +2,7 @@ import { AxiosError } from 'axios';
 import { getDictionary } from '@/i18n/useTranslation';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
 import { useLocaleStore } from '@/i18n/localeStore';
+import { sanitizeMediaUrl } from '@/lib/safeUrl';
 import {
   CatalogAttributeDataType,
   ConfigVersionStatus,
@@ -40,13 +41,14 @@ export function formatDateTime(iso: string | null | undefined): string {
 }
 
 export function resolveMediaUrl(url: string | null | undefined): string {
-  if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
-    return url;
+  const sanitized = sanitizeMediaUrl(url);
+  if (!sanitized) return '';
+  const lower = sanitized.toLowerCase();
+  if (lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('data:')) {
+    return sanitized;
   }
   const base = import.meta.env.VITE_API_BASE_URL ?? '';
-  const normalized = url.startsWith('/') ? url : `/${url}`;
-  return `${base}${normalized}`;
+  return `${base}${sanitized}`;
 }
 
 export function slugify(value: string): string {

@@ -47,5 +47,9 @@ public sealed class CheckoutCartCommandValidator : AbstractValidator<CheckoutCar
         RuleFor(x => x.ShippingMethodId)
             .MaximumLength(OrdersApplicationConstants.ShippingMethodIdMaxLength)
             .When(x => !string.IsNullOrWhiteSpace(x.ShippingMethodId));
+
+        RuleFor(x => x.CustomerSessionToken)
+            .MaximumLength(OrdersApplicationConstants.SessionTokenMaxLength)
+            .When(x => !string.IsNullOrWhiteSpace(x.CustomerSessionToken));
     }
 }

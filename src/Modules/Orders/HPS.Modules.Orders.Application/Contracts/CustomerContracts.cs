@@ -52,5 +52,9 @@ public sealed record UpdateStoreCustomerMeCommand(
     string Phone,
     string? DefaultAddress) : ICommand<StoreCustomerMeResponse>;
 
+public sealed record LogoutStoreCustomerCommand(
+    string StoreSlug,
+    string SessionToken) : ICommand;
+
 public sealed record GetTenantCustomersQuery(Guid TenantId)
     : IQuery<IReadOnlyList<AdminCustomerSummaryResponse>>;

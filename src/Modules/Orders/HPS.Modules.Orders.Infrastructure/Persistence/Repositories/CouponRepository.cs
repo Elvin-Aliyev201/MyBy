@@ -65,4 +65,39 @@ internal sealed class CouponRepository(OrdersDbContext dbContext)
                 c => c.TenantId == tenantId && c.NormalizedCode == normalizedCode,
                 cancellationToken);
     }
+
+    public async Task<bool> TryIncrementUsageAtomicAsync(
+        Guid tenantId,
+        Guid couponId,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        var affected = await DbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE [orders].[Coupons]
+            SET [CurrentUsageCount] = [CurrentUsageCount] + 1, [UpdatedAtUtc] = {utcNow}
+            WHERE [TenantId] = {tenantId}
+              AND [Id] = {couponId}
+              AND [IsActive] = 1
+              AND ([ExpiresAtUtc] IS NULL OR [ExpiresAtUtc] > {utcNow})
+              AND ([MaxUsageCount] IS NULL OR [CurrentUsageCount] < [MaxUsageCount])
+            """,
+            cancellationToken);
+
+        return affected > 0;
+    }
+
+    public async Task DecrementUsageAtomicAsync(
+        Guid tenantId,
+        Guid couponId,
+        CancellationToken cancellationToken = default)
+    {
+        await DbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE [orders].[Coupons]
+            SET [CurrentUsageCount] = CASE WHEN [CurrentUsageCount] > 0 THEN [CurrentUsageCount] - 1 ELSE 0 END
+            WHERE [TenantId] = {tenantId} AND [Id] = {couponId}
+            """,
+            cancellationToken);
+    }
 }

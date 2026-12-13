@@ -22,6 +22,11 @@ internal sealed class OrderItemConfiguration : IEntityTypeConfiguration<OrderIte
         builder.Property(i => i.ProductId)
             .IsRequired();
 
+        builder.Property(i => i.VariantId);
+
+        builder.Property(i => i.VariantNameSnapshot)
+            .HasMaxLength(150);
+
         builder.Property(i => i.ProductTitleSnapshot)
             .IsRequired()
             .HasMaxLength(200);

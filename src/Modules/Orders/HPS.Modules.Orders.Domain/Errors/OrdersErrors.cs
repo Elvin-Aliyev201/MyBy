@@ -36,6 +36,10 @@ public static class OrdersErrors
         "Orders.ProductNotFoundOrInactive",
         "The requested product was not found or is no longer active.");
 
+    public static readonly Error VariantNotFoundOrInactive = Error.NotFound(
+        "Orders.VariantNotFoundOrInactive",
+        "The requested product variant was not found or is no longer active.");
+
     public static readonly Error InsufficientStock = Error.Validation(
         "Orders.InsufficientStock",
         "Insufficient stock is available for the requested product quantity.");

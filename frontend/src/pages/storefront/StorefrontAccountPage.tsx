@@ -443,8 +443,18 @@ export function StorefrontAccountPage() {
 
               <button
                 type="button"
-                onClick={() => {
-                  if (slug) clearSession(slug);
+                onClick={async () => {
+                  if (slug && session?.sessionToken) {
+                    await customersApi
+                      .logoutCustomer(slug, session.sessionToken)
+                      .catch(() => {});
+                  }
+                  if (slug) {
+                    queryClient.removeQueries({
+                      queryKey: ['storefront', 'customer-me', slug],
+                    });
+                    clearSession(slug);
+                  }
                   toast.success(copy.signedOutToast);
                 }}
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-outline bg-surface hover:bg-surface-container font-label text-[13px] font-medium text-on-surface transition-colors"
@@ -461,7 +471,14 @@ export function StorefrontAccountPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => slug && clearSession(slug)}
+                  onClick={() => {
+                    if (slug) {
+                      queryClient.removeQueries({
+                        queryKey: ['storefront', 'customer-me', slug],
+                      });
+                      clearSession(slug);
+                    }
+                  }}
                   className="px-3 py-1.5 rounded bg-primary text-on-primary font-label text-[12px] font-medium"
                 >
                   {copy.signInTab}
