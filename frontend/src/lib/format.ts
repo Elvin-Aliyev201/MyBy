@@ -315,3 +315,14 @@ export function safeParseJson<T>(raw: string | null | undefined, fallback: T): T
     return fallback;
   }
 }
+
+export function formatPrice(value: number, currency = 'AZN'): string {
+  const hasFraction = Math.round(value * 100) % 100 !== 0;
+  const [whole = '0', fraction] = value.toFixed(hasFraction ? 2 : 0).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${grouped}${fraction ? `,${fraction}` : ''} ${currency}`;
+}
+
+export function formatNumber(value: number): string {
+  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
