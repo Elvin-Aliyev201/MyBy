@@ -49,6 +49,7 @@ builder.Services.AddJwtAuthentication();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton<LocalMediaStorageService>();
+builder.Services.AddSingleton<PilotTelemetryService>();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>

@@ -8,6 +8,7 @@ import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { AccountSecurityPage } from '@/pages/auth/AccountSecurityPage';
 import { StoresDashboardPage } from '@/pages/admin/StoresDashboardPage';
+import { PilotMetricsPage } from '@/pages/admin/PilotMetricsPage';
 import { StoreSettingsPage } from '@/pages/admin/StoreSettingsPage';
 import { VisualConfigurationStudioPage } from '@/pages/admin/VisualConfigurationStudioPage';
 import { CategoriesManagerPage } from '@/pages/admin/CategoriesManagerPage';
@@ -64,6 +65,7 @@ export function App() {
           >
             <Route index element={<Navigate to="/admin/stores" replace />} />
             <Route path="stores" element={<StoresDashboardPage />} />
+            <Route path="metrics" element={<PilotMetricsPage />} />
             <Route path="security" element={<AccountSecurityPage />} />
             <Route path="stores/:tenantId/studio" element={<VisualConfigurationStudioPage />} />
             <Route path="stores/:tenantId/categories" element={<CategoriesManagerPage />} />
