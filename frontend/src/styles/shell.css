@@ -53,9 +53,9 @@
 .topbar__brand {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   flex: 0 0 var(--brand-w);
-  padding: 0 24px;
+  padding: 0 18px;
   background: linear-gradient(180deg, var(--navy-900), var(--navy-850));
   border-bottom: 1px solid var(--navy-line);
   margin-bottom: -1px;
@@ -78,9 +78,11 @@
 
 .topbar__product {
   color: #e7eef9;
-  font-size: var(--fs-15);
+  font-size: var(--fs-13);
   font-weight: 600;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar__main {
@@ -548,8 +550,8 @@
 
 @media (max-width: 1440px) {
   :root {
-    --brand-w: 300px;
     --sidebar-w: 248px;
+    --brand-w: var(--sidebar-w);
   }
 
   .topbar__search {
@@ -567,7 +569,7 @@
   }
 
   :root {
-    --brand-w: 248px;
+    --brand-w: var(--sidebar-w);
   }
 
   .topbar__product {
