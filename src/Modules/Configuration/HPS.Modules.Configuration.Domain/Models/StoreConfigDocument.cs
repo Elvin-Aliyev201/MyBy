@@ -12,5 +12,6 @@ public sealed record StoreConfigDocument
     public IReadOnlyList<BannerWidgetConfig>? Banners { get; init; }
     public IReadOnlyList<ShippingMethodConfig>? ShippingMethods { get; init; }
     public SupportConfig? Support { get; init; }
+    public ThemeConfig? Theme { get; init; }
     public LayoutConfig Layout { get; init; } = new();
 }

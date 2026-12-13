@@ -30,7 +30,9 @@ import { configApi } from '@/api/configApi';
 import { useTranslation } from '@/i18n/useTranslation';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
 import { VERTICAL_PRESETS } from '@/data/verticalPresets';
+import { DEFAULT_THEME } from '@/lib/themeTokens';
 import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
+import { ThemeEditorSection } from '@/components/studio/ThemeEditorSection';
 import { Modal, StatusPill } from '@/components/ui/Primitives';
 import {
   configStatusLabel,
@@ -66,6 +68,7 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
   return {
     schemaVersion: '1.0',
     storeId,
+    theme: structuredClone(DEFAULT_THEME),
     modules: {
       products: true,
       categories: true,
@@ -158,7 +161,7 @@ const MODULE_ITEMS: { key: keyof ModulesConfig; label: string }[] = [
   { key: 'support', label: 'Support & FAQ' },
 ];
 
-type StudioSection = 'layout' | 'modules' | 'attributes' | 'engine' | 'versions';
+type StudioSection = 'layout' | 'theme' | 'modules' | 'attributes' | 'engine' | 'versions';
 
 const MODULE_GROUPS: {
   id: string;
@@ -270,6 +273,7 @@ export function VisualConfigurationStudioPage() {
 
   const rawSectionParam = searchParams.get('section');
   const activeSection: StudioSection =
+    rawSectionParam === 'theme' ||
     rawSectionParam === 'modules' ||
     rawSectionParam === 'attributes' ||
     rawSectionParam === 'engine' ||
@@ -1441,6 +1445,12 @@ export function VisualConfigurationStudioPage() {
             </div>
           </aside>
         </div>
+      ) : activeSection === 'theme' ? (
+        <ThemeEditorSection
+          theme={doc.theme}
+          onChange={(nextTheme) => syncDoc({ ...doc, theme: nextTheme })}
+          locale={locale}
+        />
       ) : activeSection === 'modules' ? (
         <div className="flex-1 p-6 max-w-5xl w-full mx-auto flex flex-col gap-6">
           <div className="flex flex-wrap items-start justify-between gap-4">

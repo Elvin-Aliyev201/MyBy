@@ -234,6 +234,54 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       fix: 'Rename the offending key or label using plain text without reserved system prefixes.',
     },
   },
+  'VAL-THM-001': {
+    az: {
+      title: 'Tema rəng kontrastı yetərsizdir (WCAG AA)',
+      summary: 'Mətn və fon rəngləri arasındakı oxunaqlılıq nisbəti tələb olunan 4.5:1 həddindən aşağıdır (məs: onPrimary/primary və ya textPrimary/background/surface).',
+      fix: '"Tema & Dizayn" bölməsində "Avtomatik Kontrast Düzəlt" düyməsini sıxın və ya daha tünd/açıq rəng seçin.',
+    },
+    en: {
+      title: 'Insufficient theme contrast (WCAG AA)',
+      summary: 'The contrast ratio between foreground and background theme colors is below the required 4.5:1 threshold (e.g., onPrimary/primary or textPrimary/background/surface).',
+      fix: 'Open "Theme & Design" and click "Auto-fix Contrast" or pick a higher-contrast color pair.',
+    },
+  },
+  'VAL-THM-002': {
+    az: {
+      title: 'Yanlış tema HEX rəng formatı',
+      summary: 'Tema palitrasında rəng dəyərlərindən biri boşdur və ya standart 6 simvollu #RRGGBB HEX formatında deyil.',
+      fix: '"Tema & Dizayn" bölməsində bütün rəng sahələrinin #RRGGBB formatında (məs: #0A0A0B) olduğunu yoxlayın.',
+    },
+    en: {
+      title: 'Invalid theme HEX color format',
+      summary: 'One or more theme palette tokens are missing or not formatted as a 6-digit #RRGGBB hex color.',
+      fix: 'Ensure every color token in "Theme & Design" uses a valid #RRGGBB value (e.g., #0A0A0B).',
+    },
+  },
+  'VAL-THM-003': {
+    az: {
+      title: 'İcazə verilməyən şrift seçilib',
+      summary: 'Konfiqurasiyada göstərilən şrift platformanın təsdiqlənmiş şrift siyahısında deyil.',
+      fix: '"Tema & Dizayn" bölməsindən təsdiqlənmiş şrift cütlüklərindən və ya icazəli şrift siyahısından birini seçin.',
+    },
+    en: {
+      title: 'Theme font is not allowed',
+      summary: 'A configured font family is outside the platform’s curated font whitelist.',
+      fix: 'Select a font pairing or individual font from the allowed list in "Theme & Design".',
+    },
+  },
+  'VAL-THM-004': {
+    az: {
+      title: 'Yanlış tema komponent üslubu',
+      summary: 'Kart üslubu, künc radiusu, şəkil nisbəti, düymə forması və ya nişan üslubu üçün dəstəklənməyən dəyər daxil edilib.',
+      fix: '"Tema & Dizayn" bölməsində komponent seçimlərindən mövcud variantlardan birini seçin və ya hazır tema tətbiq edin.',
+    },
+    en: {
+      title: 'Unsupported theme component style',
+      summary: 'An invalid option was supplied for card style, corner radius, image ratio, button variant, or badge style.',
+      fix: 'Pick a supported option under Global Component Controls in "Theme & Design" or apply a preset.',
+    },
+  },
   'Configuration.TenantSlugAlreadyExists': {
     az: {
       title: 'Bu mağaza URL-i (slug) artıq tutulub',

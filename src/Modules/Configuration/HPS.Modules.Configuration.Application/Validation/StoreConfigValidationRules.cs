@@ -103,6 +103,64 @@ internal static partial class StoreConfigValidationRules
             [DataTypeText] = new HashSet<string>(StringComparer.Ordinal)
         };
 
+    public const string ThemeHexColorPattern = "^#[0-9A-Fa-f]{6}$";
+    public const double MinimumThemeContrastRatio = 4.5;
+
+    public static readonly IReadOnlySet<string> AllowedThemeFonts = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Plus Jakarta Sans",
+        "Inter",
+        "Playfair Display",
+        "DM Sans",
+        "Space Grotesk",
+        "IBM Plex Sans",
+        "Manrope",
+        "Outfit",
+        "Noto Sans",
+        "JetBrains Mono"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedCardStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "flat_minimal",
+        "clean_bordered",
+        "soft_shadow",
+        "frosted_glass"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedCardRadii = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "sharp",
+        "soft",
+        "rounded",
+        "pill"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedCardImageRatios = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "1:1",
+        "4:5",
+        "4:3"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedButtonVariants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "solid_sharp",
+        "solid_rounded",
+        "pill_filled",
+        "outline_minimal"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedBadgeStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "soft_pill",
+        "solid_tag",
+        "outline_mono"
+    };
+
+    [GeneratedRegex(ThemeHexColorPattern, RegexOptions.CultureInvariant)]
+    public static partial Regex ThemeHexColorRegex();
+
     [GeneratedRegex(AttributeKeyPattern, RegexOptions.CultureInvariant)]
     public static partial Regex AttributeKeyRegex();
 
