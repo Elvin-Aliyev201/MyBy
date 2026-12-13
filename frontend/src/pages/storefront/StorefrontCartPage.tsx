@@ -4,10 +4,13 @@ import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
-import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { EmptyState } from '@/components/ui/Primitives';
+import {
+  themeConfigToTokens,
+  themeDataAttributes,
+  themeToCssVars,
+} from '@/lib/themeVars';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
 
 export function StorefrontCartPage() {
@@ -62,171 +65,187 @@ export function StorefrontCartPage() {
   const cart = cartQuery.data;
   const items = cart?.items ?? [];
   const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
-  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+  const sfTokens = themeConfigToTokens(configQuery.data?.config.theme);
+  const sfStyle = themeToCssVars(sfTokens);
+  const sfAttrs = themeDataAttributes(sfTokens);
+  const storeName = configQuery.data?.storeName ?? slug ?? '';
+  const storeInitial = storeName.trim().charAt(0).toUpperCase() || 'M';
 
   return (
     <div
-      className="min-h-screen flex flex-col text-on-surface"
-      style={themeEngine.containerStyle}
-      {...themeEngine.dataAttributes}
+      className="sf sf--live min-h-screen flex flex-col"
+      style={sfStyle}
+      {...sfAttrs}
     >
-      <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
-        <Link
-          to={`/s/${slug}`}
-          className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>{t.cart.continueShopping}</span>
-        </Link>
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-[12px] text-on-surface-variant uppercase hidden sm:inline">
-            {t.cart.sessionLabel}
-          </span>
-          <LanguageSwitcher />
+      <header className="sf-header">
+        <div className="sf-header__bar">
+          <Link to={`/s/${slug}`} className="sf-brand">
+            <span className="sf-mark" aria-hidden>
+              {storeInitial}
+            </span>
+            <span className="sf-brand__name">{storeName}</span>
+          </Link>
+
+          <div className="sf-header__actions ml-auto">
+            <span className="hidden sm:inline text-[12px] uppercase tracking-wider text-[var(--sf-text-muted)] px-2">
+              {t.cart.sessionLabel}
+            </span>
+            <LanguageSwitcher />
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--outline">
+              <ArrowLeft aria-hidden />
+              <span>{t.cart.continueShopping}</span>
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
-        <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em]">
+      <main className="sf-page flex-1 w-full">
+        <h1 className="text-[28px] font-bold tracking-[-0.025em]">
           {t.cart.pageTitle}
         </h1>
 
         {configQuery.isLoading || (cartEnabled && cartQuery.isLoading) ? (
-          <div className="h-64 glass-surface border border-outline rounded-xl animate-pulse" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-8 sf-card h-64 bg-[var(--sf-surface-muted)] animate-pulse" />
+            <div className="lg:col-span-4 sf-card h-52 bg-[var(--sf-surface-muted)] animate-pulse" />
+          </div>
         ) : configQuery.data && !cartEnabled ? (
-          <EmptyState
-            icon={<ShoppingBag className="w-5 h-5" />}
-            title={locale === 'en' ? 'Cart Disabled' : 'Səbət Modulu Söndürülüb'}
-            description={
-              locale === 'en'
+          <div className="sf-empty">
+            <ShoppingBag aria-hidden />
+            <h3>{locale === 'en' ? 'Cart Disabled' : 'Səbət Modulu Söndürülüb'}</h3>
+            <p>
+              {locale === 'en'
                 ? 'This storefront currently has the shopping cart module turned off.'
-                : 'Bu mağaza hazırda səbət modulunu söndürüb.'
-            }
-            action={
-              <Link
-                to={`/s/${slug}`}
-                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
-              >
-                {t.cart.browseStorefront}
-              </Link>
-            }
-          />
+                : 'Bu mağaza hazırda səbət modulunu söndürüb.'}
+            </p>
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              {t.cart.browseStorefront}
+            </Link>
+          </div>
         ) : items.length === 0 ? (
-          <EmptyState
-            icon={<ShoppingBag className="w-5 h-5" />}
-            title={t.cart.emptyTitle}
-            description={t.cart.emptyPageDesc}
-            action={
-              <Link
-                to={`/s/${slug}`}
-                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
-              >
-                {t.cart.browseStorefront}
-              </Link>
-            }
-          />
+          <div className="sf-empty">
+            <ShoppingBag aria-hidden />
+            <h3>{t.cart.emptyTitle}</h3>
+            <p>{t.cart.emptyPageDesc}</p>
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              {t.cart.browseStorefront}
+            </Link>
+          </div>
         ) : (
-          <div className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-outline last:border-b-0"
-              >
-                <div>
-                  <p className="font-label text-[14px] font-medium text-on-surface">
-                    {item.productTitleSnapshot}
-                  </p>
-                  {item.variantNameSnapshot ? (
-                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[11px] text-on-surface-variant">
-                      {item.variantNameSnapshot}
-                    </span>
-                  ) : null}
-                  <p className="font-mono text-[12px] text-on-surface-variant mt-0.5">
-                    {item.skuSnapshot} · {formatCurrency(item.unitPriceSnapshot, item.currency)}
-                  </p>
-                </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-8 flex flex-col gap-3">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className="sf-card p-5 flex-row flex-wrap items-center justify-between gap-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-semibold text-[var(--sf-text)]">
+                      {item.productTitleSnapshot}
+                    </p>
+                    {item.variantNameSnapshot ? (
+                      <span className="sf-chip inline-block mt-1">
+                        {item.variantNameSnapshot}
+                      </span>
+                    ) : null}
+                    <p className="text-[13px] text-[var(--sf-text-muted)] mt-1 tabular-nums">
+                      {item.skuSnapshot} · {formatCurrency(item.unitPriceSnapshot, item.currency)}
+                    </p>
+                  </div>
 
-                <div className="flex items-center gap-4">
-                  <div className="inline-flex items-center border border-outline rounded bg-surface">
-                    <button
-                      type="button"
-                      disabled={isMutating}
-                      onClick={() =>
-                        item.quantity <= 1
-                          ? removeMutation.mutate({
-                              productId: item.productId,
-                              variantId: item.variantId,
-                            })
-                          : updateMutation.mutate({
-                              productId: item.productId,
-                              quantity: item.quantity - 1,
-                              variantId: item.variantId,
-                            })
-                      }
-                      className="w-8 h-8 flex items-center justify-center hover:bg-surface-container disabled:opacity-40"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="w-9 text-center font-mono text-[13px] tabular-nums">
-                      {item.quantity}
+                  <div className="flex items-center gap-4">
+                    <div className="inline-flex items-center h-9 border border-[var(--sf-border)] rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)]">
+                      <button
+                        type="button"
+                        disabled={isMutating}
+                        onClick={() =>
+                          item.quantity <= 1
+                            ? removeMutation.mutate({
+                                productId: item.productId,
+                                variantId: item.variantId,
+                              })
+                            : updateMutation.mutate({
+                                productId: item.productId,
+                                quantity: item.quantity - 1,
+                                variantId: item.variantId,
+                              })
+                        }
+                        className="w-8 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] disabled:opacity-40 transition-colors"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-9 text-center text-[13px] font-semibold tabular-nums text-[var(--sf-text)]">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isMutating}
+                        onClick={() =>
+                          updateMutation.mutate({
+                            productId: item.productId,
+                            quantity: item.quantity + 1,
+                            variantId: item.variantId,
+                          })
+                        }
+                        className="w-8 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] disabled:opacity-40 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <span className="text-[15px] font-bold tabular-nums text-[var(--sf-text)] min-w-24 text-right">
+                      {formatCurrency(item.lineTotal, item.currency)}
                     </span>
+
                     <button
                       type="button"
                       disabled={isMutating}
                       onClick={() =>
-                        updateMutation.mutate({
+                        removeMutation.mutate({
                           productId: item.productId,
-                          quantity: item.quantity + 1,
                           variantId: item.variantId,
                         })
                       }
-                      className="w-8 h-8 flex items-center justify-center hover:bg-surface-container disabled:opacity-40"
+                      className="p-2 rounded-[var(--sf-radius-control)] text-[var(--sf-text-muted)] hover:text-rose-600 hover:bg-[var(--sf-surface-muted)] disabled:opacity-40 transition-colors"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-
-                  <span className="font-mono text-[14px] font-medium tabular-nums min-w-24 text-right">
-                    {formatCurrency(item.lineTotal, item.currency)}
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={isMutating}
-                    onClick={() =>
-                      removeMutation.mutate({
-                        productId: item.productId,
-                        variantId: item.variantId,
-                      })
-                    }
-                    className="p-1.5 text-on-surface-variant hover:text-status-error disabled:opacity-40"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-outline">
-              <div>
-                <span className="font-body text-[13px] text-on-surface-variant block">
+            <aside className="lg:col-span-4 sf-card p-6 gap-4 lg:sticky lg:top-24">
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--sf-border)]">
+                <span className="text-[14px] text-[var(--sf-text-muted)]">
                   {t.cart.totalAmount}
                 </span>
-                <span className="font-mono text-[20px] font-semibold tabular-nums">
+                <span className="text-[22px] font-bold tabular-nums text-[var(--sf-text)]">
                   {formatCurrency(cart?.totalAmount ?? 0, currency)}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => navigate(`/s/${slug}/checkout`)}
-                className="sf-btn-primary px-6 py-3 font-label text-[13px] font-medium hover:opacity-90"
+                className="sf-btn sf-btn--primary sf-btn--block sf-btn--lg"
               >
                 {t.cart.proceedToCheckout}
               </button>
-            </div>
+              <Link
+                to={`/s/${slug}`}
+                className="sf-btn sf-btn--outline sf-btn--block"
+              >
+                {t.cart.continueShopping}
+              </Link>
+            </aside>
           </div>
         )}
       </main>
+
+      <footer className="sf-footer w-full">
+        <span>{storeName}</span>
+        <span>{locale === 'az' ? 'HPS Ticarət Platforması' : 'Powered by HPS'}</span>
+      </footer>
     </div>
   );
 }
