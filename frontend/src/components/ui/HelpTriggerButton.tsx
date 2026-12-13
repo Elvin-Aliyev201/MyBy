@@ -1,4 +1,5 @@
 import { HelpCircle } from 'lucide-react';
+import { cn } from '@/lib/cn';
 import { useHelpModeStore } from '@/stores/helpModeStore';
 import { useTranslation } from '@/i18n/useTranslation';
 
@@ -12,20 +13,48 @@ export function HelpTriggerButton() {
       onClick={toggle}
       data-help-key="f1Toggle"
       title="F1"
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border font-label text-[12px] font-medium transition-colors shrink-0 ${
+      className={cn(
+        'btn',
+        enabled ? 'btn--primary' : 'btn--secondary',
+        'btn--sm',
+        'shrink-0',
+      )}
+      style={
         enabled
-          ? 'bg-primary text-on-primary border-primary'
-          : 'bg-surface text-on-surface border-outline hover:bg-surface-container'
-      }`}
+          ? {
+              background: 'var(--sf-primary, var(--blue-600))',
+              borderColor: 'var(--sf-primary, var(--blue-600))',
+              color: 'var(--sf-on-primary, var(--surface))',
+              borderRadius: 'var(--sf-radius-control, var(--r-small))',
+            }
+          : {
+              background: 'var(--sf-surface, var(--surface))',
+              borderColor: 'var(--sf-border, var(--border-strong))',
+              color: 'var(--sf-text, var(--text))',
+              borderRadius: 'var(--sf-radius-control, var(--r-small))',
+            }
+      }
     >
-      <HelpCircle className="w-3.5 h-3.5" />
-      <span className="hidden sm:inline">{t.help.triggerLabel}</span>
+      <span className="btn__icon" aria-hidden>
+        <HelpCircle size={15} />
+      </span>
+      <span className="btn__label hidden sm:inline">{t.help.triggerLabel}</span>
       <kbd
-        className={`px-1 py-0.2 rounded-xs font-mono text-[10px] border ${
+        className="px-1 py-0.5 font-mono text-[10px] leading-none border"
+        style={
           enabled
-            ? 'border-on-primary/30 text-on-primary'
-            : 'border-outline bg-surface-container text-on-surface-variant'
-        }`}
+            ? {
+                borderRadius: 'var(--r-small)',
+                borderColor: 'color-mix(in srgb, var(--sf-on-primary, var(--surface)) 35%, transparent)',
+                color: 'var(--sf-on-primary, var(--surface))',
+              }
+            : {
+                borderRadius: 'var(--r-small)',
+                borderColor: 'var(--sf-border, var(--border))',
+                background: 'var(--sf-surface-muted, var(--surface-2))',
+                color: 'var(--sf-text-muted, var(--text-2))',
+              }
+        }
       >
         F1
       </kbd>

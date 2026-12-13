@@ -7,7 +7,13 @@ import {
   Upload,
 } from 'lucide-react';
 import { catalogApi } from '@/api/catalogApi';
-import { Modal } from '@/components/ui/Primitives';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Field, Select } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { Panel, PanelSection } from '@/components/ui/Panel';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Table, type TableColumn } from '@/components/ui/Table';
 import { useTranslation } from '@/i18n/useTranslation';
 import { extractProblemDetails, slugify } from '@/lib/format';
 import {
@@ -571,69 +577,167 @@ export function CsvProductImportModal({
   const progressPercent =
     progress.total > 0 ? Math.round((progress.processed / progress.total) * 100) : 0;
 
+  const categoryOptions =
+    categories.length === 0
+      ? [{ value: '', label: isEn ? 'No categories available' : 'Kateqoriya mövcud deyil' }]
+      : categories.map((cat) => ({
+          value: cat.id,
+          label: `${cat.displayName} (${cat.slug})`,
+        }));
+
+  const previewColumns: TableColumn<ParsedProductRow>[] = [
+    {
+      key: 'rowNumber',
+      header: '#',
+      render: (row) => (
+        <span className="tabular" style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
+          {row.rowNumber}
+        </span>
+      ),
+    },
+    {
+      key: 'sku',
+      header: 'SKU',
+      render: (row) => (
+        <span className="tabular" style={{ fontSize: 'var(--fs-12)', fontWeight: 600, color: 'var(--text)' }}>
+          {row.sku}
+        </span>
+      ),
+    },
+    {
+      key: 'title',
+      header: isEn ? 'Title' : 'Başlıq',
+      render: (row) => (
+        <span
+          className="block truncate"
+          style={{ maxWidth: 180, fontSize: 'var(--fs-12)', color: 'var(--text)' }}
+        >
+          {row.title}
+        </span>
+      ),
+    },
+    {
+      key: 'price',
+      header: isEn ? 'Price' : 'Qiymət',
+      render: (row) => (
+        <span className="tabular" style={{ fontSize: 'var(--fs-12)', color: 'var(--text)' }}>
+          {row.priceDisplay}
+        </span>
+      ),
+    },
+    {
+      key: 'stock',
+      header: isEn ? 'Stock' : 'Stok',
+      render: (row) => (
+        <span className="tabular" style={{ fontSize: 'var(--fs-12)', color: 'var(--text)' }}>
+          {row.stockDisplay}
+        </span>
+      ),
+    },
+    {
+      key: 'category',
+      header: isEn ? 'Category' : 'Kateqoriya',
+      render: (row) => (
+        <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
+          {row.categoryLabel}
+        </span>
+      ),
+    },
+    {
+      key: 'check',
+      header: isEn ? 'Check' : 'Yoxlama',
+      render: (row) =>
+        row.isValid ? (
+          <StatusBadge kind="boolean" value={true} label={isEn ? 'Ready' : 'Hazır'} />
+        ) : (
+          <div className="flex flex-col items-start gap-1">
+            <Badge tone="danger" icon={<AlertCircle size={14} />}>
+              {isEn ? 'Error' : 'Xəta'}
+            </Badge>
+            {row.error ? (
+              <span style={{ fontSize: 'var(--fs-11)', color: 'var(--red-700)' }}>
+                {row.error}
+              </span>
+            ) : null}
+          </div>
+        ),
+    },
+  ];
+
   return (
     <Modal
       open={open}
       onClose={handleClose}
-      maxWidthClass="max-w-4xl"
+      size="lg"
       title={isEn ? 'Bulk CSV Product Import' : 'CSV ilə Toplu Məhsul Yükləmə'}
-      subtitle={
+      description={
         isEn
           ? 'Download a store-specific CSV template, upload your rows, and import sequentially.'
           : 'Mağazanızın atributlarına uyğun nümunə CSV şablonunu yükləyin və məhsulları toplu əlavə edin.'
       }
+      footer={
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 10 }}>
+          <Button variant="secondary" disabled={importing} onClick={handleClose}>
+            {isEn ? 'Close' : 'Bağla'}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={importing || validRows.length === 0}
+            onClick={() => {
+              void handleStartImport();
+            }}
+          >
+            {importing
+              ? isEn
+                ? `Importing (${progress.processed}/${progress.total})...`
+                : `Yüklənir (${progress.processed}/${progress.total})...`
+              : isEn
+                ? `Import ${validRows.length} Valid Rows`
+                : `${validRows.length} Keçərli Sətri Yüklə`}
+          </Button>
+        </div>
+      }
     >
-      <div className="flex flex-col gap-5 max-h-[75vh] overflow-y-auto pr-1">
+      <div className="flex flex-col gap-5">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-          <label className="flex flex-col gap-1.5">
-            <span className="font-label text-[12px] font-medium text-on-surface">
-              {isEn ? 'Default Fallback Category' : 'Susmaya görə kateqoriya'}
-            </span>
-            <select
-              value={defaultCategoryId}
-              disabled={importing || categories.length === 0}
-              onChange={(e) => setDefaultCategoryId(e.target.value)}
-              className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] text-on-surface focus:border-primary focus:outline-none disabled:opacity-50"
-            >
-              {categories.length === 0 ? (
-                <option value="">
-                  {isEn ? 'No categories available' : 'Kateqoriya mövcud deyil'}
-                </option>
-              ) : (
-                categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.displayName} ({cat.slug})
-                  </option>
-                ))
-              )}
-            </select>
-            <span className="font-body text-[11px] text-on-surface-variant">
-              {isEn
+          <Field
+            label={isEn ? 'Default Fallback Category' : 'Susmaya görə kateqoriya'}
+            hint={
+              isEn
                 ? 'Used when categorySlug in CSV is empty or unrecognized.'
-                : 'CSV-də categorySlug boş və ya tanınmayan olduqda istifadə olunur.'}
-            </span>
-          </label>
+                : 'CSV-də categorySlug boş və ya tanınmayan olduqda istifadə olunur.'
+            }
+          >
+            {(id, describedBy) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                value={defaultCategoryId}
+                disabled={importing || categories.length === 0}
+                onChange={(e) => setDefaultCategoryId(e.target.value)}
+                options={categoryOptions}
+              />
+            )}
+          </Field>
 
           <div className="flex flex-wrap items-center justify-start md:justify-end gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={importing}
               onClick={handleDownloadTemplate}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-surface border border-outline-strong rounded font-label text-[13px] font-medium text-on-surface hover:bg-surface-container transition-colors disabled:opacity-50"
+              leadingIcon={<Download size={16} />}
             >
-              <Download className="w-4 h-4" />
-              <span>{isEn ? 'Download Sample CSV' : 'Nümunə CSV Yüklə'}</span>
-            </button>
+              {isEn ? 'Download Sample CSV' : 'Nümunə CSV Yüklə'}
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="primary"
               disabled={importing}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+              leadingIcon={<Upload size={16} />}
             >
-              <Upload className="w-4 h-4" />
-              <span>{isEn ? 'Select CSV File' : 'CSV Faylı Seç'}</span>
-            </button>
+              {isEn ? 'Select CSV File' : 'CSV Faylı Seç'}
+            </Button>
             <input
               ref={fileInputRef}
               type="file"
@@ -647,28 +751,63 @@ export function CsvProductImportModal({
         </div>
 
         {fileName ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-surface-container-low border border-outline rounded-lg">
-            <div className="flex items-center gap-2.5">
-              <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
-              <span className="font-mono text-[12px] text-on-surface">{fileName}</span>
-            </div>
-            {parsedRows.length > 0 ? (
-              <div className="flex items-center gap-3 font-mono text-[12px]">
-                <span className="text-on-emerald-surface bg-emerald-surface px-2.5 py-0.5 rounded-full">
-                  {validRows.length} {isEn ? 'valid' : 'keçərli'}
-                </span>
-                {invalidCount > 0 ? (
-                  <span className="text-on-rose-surface bg-rose-surface px-2.5 py-0.5 rounded-full">
-                    {invalidCount} {isEn ? 'invalid' : 'xətalı'}
+          <Panel
+            style={{
+              boxShadow: 'none',
+              background: 'var(--surface-2)',
+              borderRadius: 'var(--r-card)',
+            }}
+          >
+            <PanelSection>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <FileSpreadsheet
+                    size={18}
+                    style={{ color: 'var(--blue-600)', flexShrink: 0 }}
+                    aria-hidden
+                  />
+                  <span
+                    className="tabular truncate"
+                    style={{ fontSize: 'var(--fs-13)', fontWeight: 600, color: 'var(--text)' }}
+                  >
+                    {fileName}
                   </span>
+                </div>
+                {parsedRows.length > 0 ? (
+                  <div className="flex items-center gap-2">
+                    <Badge tone="success" dot>
+                      <span className="tabular">
+                        {validRows.length} {isEn ? 'valid' : 'keçərli'}
+                      </span>
+                    </Badge>
+                    {invalidCount > 0 ? (
+                      <Badge tone="danger" dot>
+                        <span className="tabular">
+                          {invalidCount} {isEn ? 'invalid' : 'xətalı'}
+                        </span>
+                      </Badge>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
-            ) : null}
-          </div>
+            </PanelSection>
+          </Panel>
         ) : (
-          <div className="border border-dashed border-outline-strong rounded-xl p-6 text-center flex flex-col items-center gap-2 bg-surface-container-low/60">
-            <FileSpreadsheet className="w-6 h-6 text-on-surface-variant" />
-            <p className="font-body text-[13px] text-on-surface-variant">
+          <div
+            style={{
+              border: '1.5px dashed var(--border-strong)',
+              borderRadius: 'var(--r-card)',
+              padding: 24,
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 8,
+              background: 'var(--surface-2)',
+            }}
+          >
+            <FileSpreadsheet size={20} style={{ color: 'var(--text-3)' }} aria-hidden />
+            <p style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)' }}>
               {isEn
                 ? 'Choose a .csv file (comma or semicolon delimited, UTF-8) to preview and import products.'
                 : 'Önizləmə və idxal üçün .csv faylı (vergül və ya nöqtəli vergül ayırıcılı, UTF-8) seçin.'}
@@ -677,93 +816,51 @@ export function CsvProductImportModal({
         )}
 
         {parseError ? (
-          <div className="px-4 py-3 rounded-lg bg-rose-surface border border-status-error/30 text-on-rose-surface font-body text-[13px]">
+          <div
+            role="alert"
+            style={{
+              padding: '12px 16px',
+              borderRadius: 'var(--r-control)',
+              background: 'var(--red-50)',
+              border: '1px solid var(--red-line)',
+              color: 'var(--red-700)',
+              fontSize: 'var(--fs-13)',
+            }}
+          >
             {parseError}
           </div>
         ) : null}
 
         {previewRows.length > 0 ? (
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase text-on-surface-variant">
+          <Panel
+            flush
+            style={{
+              boxShadow: 'none',
+              borderRadius: 'var(--r-card)',
+              overflow: 'hidden',
+            }}
+            title={
+              <span style={{ fontSize: 'var(--fs-14)' }}>
                 {isEn
                   ? `Preview (${previewRows.length} of ${parsedRows.length} rows)`
                   : `Önizləmə (${parsedRows.length} sətirdən ilk ${previewRows.length})`}
               </span>
-            </div>
-
-            <div className="border border-outline rounded-xl overflow-x-auto bg-surface">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-surface-container-low border-b border-outline">
-                  <tr>
-                    <th className="px-3 py-2 font-label text-[11px] font-medium text-on-surface-variant">
-                      #
-                    </th>
-                    <th className="px-3 py-2 font-label text-[11px] font-medium text-on-surface-variant">
-                      SKU
-                    </th>
-                    <th className="px-3 py-2 font-label text-[11px] font-medium text-on-surface-variant">
-                      {isEn ? 'Title' : 'Başlıq'}
-                    </th>
-                    <th className="px-3 py-2 font-label text-[11px] font-medium text-on-surface-variant">
-                      {isEn ? 'Price' : 'Qiymət'}
-                    </th>
-                    <th className="px-3 py-2 font-label text-[11px] font-medium text-on-surface-variant">
-                      {isEn ? 'Stock' : 'Stok'}
-                    </th>
-                    <th className="px-3 py-2 font-label text-[11px] font-medium text-on-surface-variant">
-                      {isEn ? 'Category' : 'Kateqoriya'}
-                    </th>
-                    <th className="px-3 py-2 font-label text-[11px] font-medium text-on-surface-variant">
-                      {isEn ? 'Check' : 'Yoxlama'}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline">
-                  {previewRows.map((row) => (
-                    <tr key={row.rowNumber} className="hover:bg-surface-container-low/60">
-                      <td className="px-3 py-2 font-mono text-[11px] text-on-surface-variant">
-                        {row.rowNumber}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-[12px] text-on-surface">
-                        {row.sku}
-                      </td>
-                      <td className="px-3 py-2 font-body text-[12px] text-on-surface max-w-[180px] truncate">
-                        {row.title}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-[12px] text-on-surface">
-                        {row.priceDisplay}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-[12px] text-on-surface">
-                        {row.stockDisplay}
-                      </td>
-                      <td className="px-3 py-2 font-body text-[12px] text-on-surface-variant">
-                        {row.categoryLabel}
-                      </td>
-                      <td className="px-3 py-2">
-                        {row.isValid ? (
-                          <span className="inline-flex items-center gap-1 font-label text-[11px] text-status-active">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{isEn ? 'Ready' : 'Hazır'}</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 font-body text-[11px] text-status-error">
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                            <span>{row.error}</span>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+            }
+          >
+            <Table
+              columns={previewColumns}
+              data={previewRows}
+              rowKey={(row) => String(row.rowNumber)}
+            />
+          </Panel>
         ) : null}
 
         {importing || progress.total > 0 ? (
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between font-mono text-[12px] text-on-surface">
+            <div
+              className="flex items-center justify-between tabular"
+              style={{ fontSize: 'var(--fs-12)', color: 'var(--text)' }}
+            >
               <span>
                 {importing
                   ? isEn
@@ -777,84 +874,84 @@ export function CsvProductImportModal({
                 {progress.processed} / {progress.total} ({progressPercent}%)
               </span>
             </div>
-            <div className="w-full h-2 bg-surface-container rounded-full overflow-hidden border border-outline">
+            <div
+              style={{
+                width: '100%',
+                height: 8,
+                background: 'var(--surface-3)',
+                borderRadius: 'var(--r-pill)',
+                overflow: 'hidden',
+                border: '1px solid var(--border)',
+              }}
+            >
               <div
-                className="h-full bg-primary transition-all duration-200"
-                style={{ width: `${progressPercent}%` }}
+                style={{
+                  height: '100%',
+                  width: `${progressPercent}%`,
+                  background: 'var(--blue-600)',
+                  transition: 'width 200ms var(--ease-out)',
+                }}
               />
             </div>
           </div>
         ) : null}
 
         {summary ? (
-          <div className="flex flex-col gap-3 p-4 rounded-xl border border-outline bg-surface-container-low">
-            <div className="flex flex-wrap items-center gap-3 font-body text-[13px]">
-              <span className="inline-flex items-center gap-1.5 font-medium text-on-emerald-surface bg-emerald-surface px-3 py-1 rounded-full">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>
-                  {summary.importedCount}{' '}
-                  {isEn ? 'products imported' : 'məhsul uğurla yükləndi'}
-                </span>
-              </span>
-              {summary.failedRows.length > 0 ? (
-                <span className="inline-flex items-center gap-1.5 font-medium text-on-rose-surface bg-rose-surface px-3 py-1 rounded-full">
-                  <AlertCircle className="w-4 h-4" />
-                  <span>
-                    {summary.failedRows.length} {isEn ? 'failed' : 'uğursuz sətir'}
-                  </span>
-                </span>
-              ) : null}
-            </div>
-
-            {summary.failedRows.length > 0 ? (
-              <div className="flex flex-col gap-2 max-h-44 overflow-y-auto">
-                {summary.failedRows.map((failed) => (
-                  <div
-                    key={`${failed.rowNumber}-${failed.sku}`}
-                    className="p-2.5 rounded-lg bg-rose-surface/70 border border-status-error/25 text-[12px]"
-                  >
-                    <div className="font-mono text-on-rose-surface font-medium">
-                      {isEn ? 'Row' : 'Sətir'} #{failed.rowNumber} · {failed.sku}
-                    </div>
-                    <div className="font-body text-on-surface mt-0.5">{failed.reason}</div>
-                    {failed.fix ? (
-                      <div className="font-body text-on-surface-variant mt-0.5">
-                        {isEn ? 'Fix' : 'Həll'}: {failed.fix}
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-outline">
-          <button
-            type="button"
-            disabled={importing}
-            onClick={handleClose}
-            className="px-4 py-2 bg-surface border border-outline-strong rounded font-label text-[13px] font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
-          >
-            {isEn ? 'Close' : 'Bağla'}
-          </button>
-          <button
-            type="button"
-            disabled={importing || validRows.length === 0}
-            onClick={() => {
-              void handleStartImport();
+          <Panel
+            style={{
+              boxShadow: 'none',
+              background: 'var(--surface-2)',
+              borderRadius: 'var(--r-card)',
             }}
-            className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
           >
-            {importing
-              ? isEn
-                ? `Importing (${progress.processed}/${progress.total})...`
-                : `Yüklənir (${progress.processed}/${progress.total})...`
-              : isEn
-                ? `Import ${validRows.length} Valid Rows`
-                : `${validRows.length} Keçərli Sətri Yüklə`}
-          </button>
-        </div>
+            <PanelSection>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Badge tone="success" icon={<CheckCircle2 size={15} />}>
+                    <span className="tabular">
+                      {summary.importedCount}{' '}
+                      {isEn ? 'products imported' : 'məhsul uğurla yükləndi'}
+                    </span>
+                  </Badge>
+                  {summary.failedRows.length > 0 ? (
+                    <Badge tone="danger" icon={<AlertCircle size={15} />}>
+                      <span className="tabular">
+                        {summary.failedRows.length} {isEn ? 'failed' : 'uğursuz sətir'}
+                      </span>
+                    </Badge>
+                  ) : null}
+                </div>
+
+                {summary.failedRows.length > 0 ? (
+                  <div className="flex flex-col gap-2 max-h-44 overflow-y-auto">
+                    {summary.failedRows.map((failed) => (
+                      <div
+                        key={`${failed.rowNumber}-${failed.sku}`}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 'var(--r-control)',
+                          background: 'var(--red-50)',
+                          border: '1px solid var(--red-line)',
+                          fontSize: 'var(--fs-12)',
+                        }}
+                      >
+                        <div className="tabular" style={{ color: 'var(--red-700)', fontWeight: 600 }}>
+                          {isEn ? 'Row' : 'Sətir'} #{failed.rowNumber} · {failed.sku}
+                        </div>
+                        <div style={{ color: 'var(--text)', marginTop: 2 }}>{failed.reason}</div>
+                        {failed.fix ? (
+                          <div style={{ color: 'var(--text-2)', marginTop: 2 }}>
+                            {isEn ? 'Fix' : 'Həll'}: {failed.fix}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </PanelSection>
+          </Panel>
+        ) : null}
       </div>
     </Modal>
   );
