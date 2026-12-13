@@ -24,14 +24,15 @@ public static class CatalogInfrastructureExtensions
 
         services.AddBuildingBlocksInfrastructure();
 
-        var connectionString = configuration.GetConnectionString(DefaultConnectionName)
+        _ = configuration.GetConnectionString(DefaultConnectionName)
             ?? throw new InvalidOperationException($"Connection string '{DefaultConnectionName}' is not configured.");
 
         services.AddDbContext<CatalogDbContext>((sp, options) =>
         {
             var auditableInterceptor = sp.GetRequiredService<AuditableEntityInterceptor>();
+            var sharedScope = sp.GetRequiredService<SharedDbConnectionScope>();
             options.UseSqlServer(
-                    connectionString,
+                    sharedScope.Connection,
                     sql => sql.MigrationsHistoryTable(
                         CatalogSchemas.MigrationsHistoryTable,
                         CatalogSchemas.Schema))

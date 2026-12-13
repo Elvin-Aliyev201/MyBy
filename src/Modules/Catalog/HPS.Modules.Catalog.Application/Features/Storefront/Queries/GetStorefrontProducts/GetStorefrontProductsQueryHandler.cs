@@ -33,12 +33,7 @@ public sealed class GetStorefrontProductsQueryHandler(
             normalizedStoreSlug,
             cancellationToken))
         {
-            return new PagedResponse<ProductResponse>(
-                [],
-                query.Page,
-                query.PageSize,
-                0,
-                0);
+            return CatalogErrors.ProductsModuleDisabled;
         }
 
         Guid? categoryId = null;

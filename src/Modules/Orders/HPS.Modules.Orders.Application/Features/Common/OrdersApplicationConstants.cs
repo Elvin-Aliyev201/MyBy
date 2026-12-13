@@ -20,6 +20,7 @@ internal static class OrdersApplicationConstants
     public const int NotesMaxLength = 1000;
     public const int CouponCodeMaxLength = 64;
     public const int ShippingMethodIdMaxLength = 120;
+    public const int MaxPage = 10_000;
     public const int MaxPageSize = 100;
 
     public const string OrderNumberPrefix = "HPS";

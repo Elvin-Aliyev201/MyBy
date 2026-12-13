@@ -11,6 +11,7 @@ internal sealed record ConfigDocModules
     public bool Orders { get; init; }
     public bool Coupons { get; init; }
     public bool Shipping { get; init; }
+    public bool Variants { get; init; }
     public bool Customers { get; init; }
 }
 
@@ -33,8 +34,13 @@ internal sealed record CheckoutStoreContext(
     Guid TenantId,
     bool CouponsEnabled,
     bool ShippingEnabled,
+    bool VariantsEnabled,
     IReadOnlyList<ConfigShippingMethod> ShippingMethods,
     IReadOnlyList<ConfigShippingMethod> EnabledShippingMethods);
+
+internal sealed record CartStoreContext(
+    Guid TenantId,
+    bool VariantsEnabled);
 
 internal static class StoreModuleGuardHelper
 {
@@ -49,6 +55,7 @@ internal static class StoreModuleGuardHelper
         bool OrdersEnabled,
         bool CouponsEnabled,
         bool ShippingEnabled,
+        bool VariantsEnabled,
         bool CustomersEnabled,
         IReadOnlyList<ConfigShippingMethod> ShippingMethods);
 
@@ -72,6 +79,31 @@ internal static class StoreModuleGuardHelper
         return contextResult.Value.CartEnabled
             ? contextResult.Value.TenantId
             : OrdersErrors.CartModuleDisabled;
+    }
+
+    public static async Task<Result<CartStoreContext>> EnsureCartContextAsync(
+        ITenantLookupService tenantLookupService,
+        IStoreConfigReader storeConfigReader,
+        string storeSlug,
+        CancellationToken cancellationToken)
+    {
+        var contextResult = await ResolveModuleContextAsync(
+            tenantLookupService,
+            storeConfigReader,
+            storeSlug,
+            cancellationToken);
+
+        if (contextResult.IsFailure)
+        {
+            return contextResult.Error;
+        }
+
+        if (!contextResult.Value.CartEnabled)
+        {
+            return OrdersErrors.CartModuleDisabled;
+        }
+
+        return new CartStoreContext(contextResult.Value.TenantId, contextResult.Value.VariantsEnabled);
     }
 
     public static async Task<Result<Guid>> EnsureOrdersEnabledAsync(
@@ -175,6 +207,7 @@ internal static class StoreModuleGuardHelper
             contextResult.Value.TenantId,
             contextResult.Value.CouponsEnabled,
             contextResult.Value.ShippingEnabled,
+            contextResult.Value.VariantsEnabled,
             contextResult.Value.ShippingMethods,
             enabledShippingMethods);
     }
@@ -195,7 +228,7 @@ internal static class StoreModuleGuardHelper
         var snapshot = await storeConfigReader.GetPublishedBySlugAsync(normalizedSlug, cancellationToken);
         if (snapshot is null)
         {
-            return new StoreModuleContext(tenant.Id, false, false, false, false, false, []);
+            return new StoreModuleContext(tenant.Id, false, false, false, false, false, false, []);
         }
 
         var doc = ParseConfigDocument(snapshot.ConfigJson);
@@ -208,6 +241,7 @@ internal static class StoreModuleGuardHelper
             modules?.Orders ?? false,
             modules?.Coupons ?? false,
             modules?.Shipping ?? false,
+            modules?.Variants ?? false,
             modules?.Customers ?? false,
             shippingMethods);
     }

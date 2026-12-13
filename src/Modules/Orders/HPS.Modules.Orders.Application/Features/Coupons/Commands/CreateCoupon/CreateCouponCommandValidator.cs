@@ -20,7 +20,8 @@ public sealed class CreateCouponCommandValidator : AbstractValidator<CreateCoupo
             .IsInEnum();
 
         RuleFor(x => x.DiscountValue)
-            .GreaterThan(0m);
+            .GreaterThan(0m)
+            .PrecisionScale(18, 2, false);
 
         RuleFor(x => x.DiscountValue)
             .LessThanOrEqualTo(100m)
@@ -28,6 +29,7 @@ public sealed class CreateCouponCommandValidator : AbstractValidator<CreateCoupo
 
         RuleFor(x => x.MinOrderAmount)
             .GreaterThanOrEqualTo(0m)
+            .PrecisionScale(18, 2, false)
             .When(x => x.MinOrderAmount.HasValue);
 
         RuleFor(x => x.MaxUsageCount)

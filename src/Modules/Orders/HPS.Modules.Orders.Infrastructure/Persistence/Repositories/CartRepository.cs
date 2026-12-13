@@ -45,4 +45,25 @@ internal sealed class CartRepository(OrdersDbContext dbContext)
                     && c.ExpiresAtUtc > utcNow,
                 cancellationToken);
     }
+
+    public async Task<bool> TryLockActiveCartAsync(
+        Guid tenantId,
+        Guid cartId,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        var count = await DbContext.Database
+            .SqlQuery<int>(
+                $"""
+                SELECT COUNT(1) AS [Value]
+                FROM [orders].[Carts] WITH (UPDLOCK, ROWLOCK)
+                WHERE [TenantId] = {tenantId}
+                    AND [Id] = {cartId}
+                    AND [Status] = 'Active'
+                    AND [ExpiresAtUtc] > {utcNow}
+                """)
+            .FirstAsync(cancellationToken);
+
+        return count > 0;
+    }
 }

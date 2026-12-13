@@ -88,6 +88,10 @@ public static class OrdersErrors
         "Orders.InvalidShippingMethod",
         "The selected shipping method is invalid or unavailable.");
 
+    public static readonly Error NoShippingMethodsConfigured = Error.Validation(
+        "Orders.NoShippingMethodsConfigured",
+        "Shipping is enabled for this store, but no active shipping methods are configured.");
+
     public static readonly Error CustomersModuleDisabled = Error.Validation(
         "Orders.CustomersModuleDisabled",
         "The customers module is disabled for this store.");
@@ -103,4 +107,20 @@ public static class OrdersErrors
     public static readonly Error CustomerSessionInvalid = Error.Unauthorized(
         "Orders.CustomerSessionInvalid",
         "The customer session token is missing or invalid.");
+
+    public static readonly Error CheckoutConcurrencyConflict = Error.Conflict(
+        "Orders.CheckoutConcurrencyConflict",
+        "This cart is already being checked out or has already been converted.");
+
+    public static readonly Error OrderConcurrencyConflict = Error.Conflict(
+        "Orders.OrderConcurrencyConflict",
+        "This order was modified concurrently. Reload and try again.");
+
+    public static readonly Error VariantsModuleDisabled = Error.Validation(
+        "Orders.VariantsModuleDisabled",
+        "The variants module is disabled for this store.");
+
+    public static readonly Error ShippingModuleDisabled = Error.Validation(
+        "Orders.ShippingModuleDisabled",
+        "The shipping module is disabled for this store.");
 }

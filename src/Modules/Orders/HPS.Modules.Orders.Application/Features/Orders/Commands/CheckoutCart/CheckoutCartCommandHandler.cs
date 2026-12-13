@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Data;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Orders.Application.Abstractions;
@@ -20,9 +21,13 @@ public sealed class CheckoutCartCommandHandler(
     ICouponRepository couponRepository,
     IStoreCustomerRepository storeCustomerRepository,
     IOrdersUnitOfWork ordersUnitOfWork,
+    ISharedTransactionCoordinator sharedTransactionCoordinator,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<CheckoutCartCommand, OrderResponse>
 {
+    private const int MaxOrderNumberAttempts = 3;
+    private const string OrderNumberIndexName = "IX_Orders_TenantId_OrderNumber";
+    private const string CartIdIndexName = "IX_Orders_CartId";
     public async Task<Result<OrderResponse>> HandleAsync(
         CheckoutCartCommand command,
         CancellationToken cancellationToken)
@@ -85,9 +90,16 @@ public sealed class CheckoutCartCommandHandler(
             .Distinct()
             .ToArray();
 
-        var variantsById = variantIds.Length > 0
-            ? await catalogCheckoutService.GetVariantsForCheckoutAsync(tenantId, variantIds, cancellationToken)
-            : new Dictionary<Guid, CheckoutVariantSnapshot>();
+        IReadOnlyDictionary<Guid, CheckoutVariantSnapshot> variantsById = new Dictionary<Guid, CheckoutVariantSnapshot>();
+        if (variantIds.Length > 0)
+        {
+            if (!storeContext.VariantsEnabled)
+            {
+                return OrdersErrors.VariantsModuleDisabled;
+            }
+
+            variantsById = await catalogCheckoutService.GetVariantsForCheckoutAsync(tenantId, variantIds, cancellationToken);
+        }
 
         var validationResult = BuildOrderItems(cart.Items, productsById, variantsById);
         if (validationResult.IsFailure)
@@ -96,7 +108,7 @@ public sealed class CheckoutCartCommandHandler(
         }
 
         var (orderCurrency, quantitiesByProductId, quantitiesByVariantId, orderItems) = validationResult.Value;
-        var subtotal = orderItems.Sum(i => i.UnitPrice * i.Quantity);
+        var subtotal = Math.Round(orderItems.Sum(i => Math.Round(i.UnitPrice, 2, MidpointRounding.AwayFromZero) * i.Quantity), 2, MidpointRounding.AwayFromZero);
 
         Coupon? appliedCoupon = null;
         var discountAmount = 0m;
@@ -133,8 +145,18 @@ public sealed class CheckoutCartCommandHandler(
         string? shippingMethodName = null;
         var shippingFee = 0m;
 
-        if (storeContext.ShippingEnabled && storeContext.EnabledShippingMethods.Count > 0)
+        if (!storeContext.ShippingEnabled && !string.IsNullOrWhiteSpace(command.ShippingMethodId))
         {
+            return OrdersErrors.ShippingModuleDisabled;
+        }
+
+        if (storeContext.ShippingEnabled)
+        {
+            if (storeContext.EnabledShippingMethods.Count == 0)
+            {
+                return OrdersErrors.NoShippingMethodsConfigured;
+            }
+
             if (string.IsNullOrWhiteSpace(command.ShippingMethodId))
             {
                 return OrdersErrors.InvalidShippingMethod;
@@ -152,133 +174,124 @@ public sealed class CheckoutCartCommandHandler(
             shippingMethodName = shippingMethod.Name;
             shippingFee = shippingMethod.FreeOverAmount.HasValue && subtotal >= shippingMethod.FreeOverAmount.Value
                 ? 0m
-                : Math.Max(0m, shippingMethod.Price);
+                : Math.Round(Math.Max(0m, shippingMethod.Price), 2, MidpointRounding.AwayFromZero);
         }
 
-        if (quantitiesByProductId.Count > 0)
+        for (var attempt = 1; attempt <= MaxOrderNumberAttempts; attempt++)
         {
-            var reserveResult = await catalogCheckoutService.ReserveStockAsync(
-                tenantId,
-                quantitiesByProductId,
-                cancellationToken);
+            await using var transaction = await sharedTransactionCoordinator.BeginTransactionAsync(cancellationToken);
 
-            if (reserveResult.IsFailure)
+            var locked = await cartRepository.TryLockActiveCartAsync(tenantId, cart.Id, utcNow, cancellationToken);
+            if (!locked)
             {
-                return reserveResult.Error;
+                await transaction.RollbackAsync(CancellationToken.None);
+                return OrdersErrors.CheckoutConcurrencyConflict;
             }
-        }
 
-        if (quantitiesByVariantId.Count > 0)
-        {
-            var reserveVariantResult = await catalogCheckoutService.ReserveVariantStockAsync(
-                tenantId,
-                quantitiesByVariantId,
-                cancellationToken);
-
-            if (reserveVariantResult.IsFailure)
+            if (quantitiesByProductId.Count > 0)
             {
-                if (quantitiesByProductId.Count > 0)
-                {
-                    await catalogCheckoutService.ReleaseStockAsync(
-                        tenantId,
-                        quantitiesByProductId,
-                        CancellationToken.None);
-                }
-
-                return reserveVariantResult.Error;
-            }
-        }
-
-        var couponIncremented = false;
-        if (appliedCoupon is not null)
-        {
-            couponIncremented = await couponRepository.TryIncrementUsageAtomicAsync(
-                tenantId,
-                appliedCoupon.Id,
-                utcNow,
-                cancellationToken);
-
-            if (!couponIncremented)
-            {
-                await ReleaseAllReservedStockAsync(
-                    catalogCheckoutService,
+                var reserveResult = await catalogCheckoutService.ReserveStockAsync(
                     tenantId,
                     quantitiesByProductId,
-                    quantitiesByVariantId);
+                    cancellationToken);
 
-                return OrdersErrors.CouponUsageLimitReached;
+                if (reserveResult.IsFailure)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    return reserveResult.Error;
+                }
             }
-        }
 
-        var orderNumber = GenerateOrderNumber(utcNow);
-
-        var order = OrderEntity.Create(
-            tenantId,
-            orderNumber,
-            command.CustomerName,
-            command.CustomerPhone,
-            command.CustomerEmail,
-            command.ShippingAddress,
-            command.Notes,
-            command.PaymentMethod,
-            orderCurrency,
-            orderItems,
-            discountAmount,
-            appliedCouponCode,
-            shippingMethodName,
-            shippingFee,
-            storeCustomerId);
-
-        orderRepository.Add(order);
-        cart.MarkConverted();
-
-        try
-        {
-            await ordersUnitOfWork.SaveChangesAsync(cancellationToken);
-        }
-        catch
-        {
-            await ReleaseAllReservedStockAsync(
-                catalogCheckoutService,
-                tenantId,
-                quantitiesByProductId,
-                quantitiesByVariantId);
-
-            if (couponIncremented && appliedCoupon is not null)
+            if (quantitiesByVariantId.Count > 0)
             {
-                await couponRepository.DecrementUsageAtomicAsync(
+                var reserveVariantResult = await catalogCheckoutService.ReserveVariantStockAsync(
+                    tenantId,
+                    quantitiesByVariantId,
+                    cancellationToken);
+
+                if (reserveVariantResult.IsFailure)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    return reserveVariantResult.Error;
+                }
+            }
+
+            if (appliedCoupon is not null)
+            {
+                var couponIncremented = await couponRepository.TryIncrementUsageAtomicAsync(
                     tenantId,
                     appliedCoupon.Id,
-                    CancellationToken.None);
+                    utcNow,
+                    cancellationToken);
+
+                if (!couponIncremented)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    return OrdersErrors.CouponUsageLimitReached;
+                }
             }
 
-            throw;
-        }
+            var orderNumber = GenerateOrderNumber(utcNow);
 
-        return order.ToOrderResponse();
-    }
-
-    private static async Task ReleaseAllReservedStockAsync(
-        ICatalogCheckoutService catalogCheckoutService,
-        Guid tenantId,
-        IReadOnlyDictionary<Guid, int> quantitiesByProductId,
-        IReadOnlyDictionary<Guid, int> quantitiesByVariantId)
-    {
-        if (quantitiesByVariantId.Count > 0)
-        {
-            await catalogCheckoutService.ReleaseVariantStockAsync(
+            var order = OrderEntity.Create(
                 tenantId,
-                quantitiesByVariantId,
-                CancellationToken.None);
+                orderNumber,
+                command.CustomerName,
+                command.CustomerPhone,
+                command.CustomerEmail,
+                command.ShippingAddress,
+                command.Notes,
+                command.PaymentMethod,
+                orderCurrency,
+                orderItems,
+                discountAmount,
+                appliedCouponCode,
+                shippingMethodName,
+                shippingFee,
+                storeCustomerId,
+                cart.Id);
+
+            orderRepository.Add(order);
+            cart.MarkConverted();
+
+            var saveOutcome = await ordersUnitOfWork.SaveChangesSafeAsync(cancellationToken);
+            if (saveOutcome.Status == PersistenceSaveStatus.Succeeded)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return order.ToOrderResponse();
+            }
+
+            await transaction.RollbackAsync(CancellationToken.None);
+
+            if (saveOutcome.Status == PersistenceSaveStatus.ConcurrencyConflict ||
+                (saveOutcome.ConstraintDetail?.Contains(CartIdIndexName, StringComparison.OrdinalIgnoreCase) ?? false))
+            {
+                return OrdersErrors.CheckoutConcurrencyConflict;
+            }
+
+            if (saveOutcome.Status == PersistenceSaveStatus.UniqueConstraintViolation &&
+                (saveOutcome.ConstraintDetail?.Contains(OrderNumberIndexName, StringComparison.OrdinalIgnoreCase) ?? false) &&
+                attempt < MaxOrderNumberAttempts)
+            {
+                ordersUnitOfWork.ClearTracker();
+                cart = await cartRepository.GetActiveBySessionAsync(
+                    tenantId,
+                    command.SessionToken.Trim(),
+                    utcNow,
+                    cancellationToken);
+
+                if (cart is null)
+                {
+                    return OrdersErrors.CheckoutConcurrencyConflict;
+                }
+
+                continue;
+            }
+
+            throw new InvalidOperationException($"Checkout failed due to database constraint violation: {saveOutcome.ConstraintDetail}");
         }
 
-        if (quantitiesByProductId.Count > 0)
-        {
-            await catalogCheckoutService.ReleaseStockAsync(
-                tenantId,
-                quantitiesByProductId,
-                CancellationToken.None);
-        }
+        return OrdersErrors.CheckoutConcurrencyConflict;
     }
 
     private static Result<(

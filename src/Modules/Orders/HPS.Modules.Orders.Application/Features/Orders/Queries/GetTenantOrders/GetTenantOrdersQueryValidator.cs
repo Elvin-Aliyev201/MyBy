@@ -16,7 +16,7 @@ public sealed class GetTenantOrdersQueryValidator : AbstractValidator<GetTenantO
             .When(x => x.Status.HasValue);
 
         RuleFor(x => x.Page)
-            .GreaterThanOrEqualTo(1);
+            .InclusiveBetween(1, OrdersApplicationConstants.MaxPage);
 
         RuleFor(x => x.PageSize)
             .InclusiveBetween(1, OrdersApplicationConstants.MaxPageSize);

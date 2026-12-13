@@ -28,6 +28,11 @@ internal sealed class CartItemConfiguration : IEntityTypeConfiguration<CartItem>
         builder.HasIndex(i => new { i.CartId, i.ProductId, i.VariantId })
             .IsUnique();
 
+        builder.HasIndex(i => new { i.CartId, i.ProductId })
+            .IsUnique()
+            .HasFilter("[VariantId] IS NULL")
+            .HasDatabaseName("IX_CartItems_CartId_ProductId_NoVariant");
+
         builder.Property(i => i.ProductTitleSnapshot)
             .IsRequired()
             .HasMaxLength(200);

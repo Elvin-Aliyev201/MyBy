@@ -27,6 +27,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         Guid id,
         Guid tenantId,
         Guid? storeCustomerId,
+        Guid? cartId,
         string orderNumber,
         string customerName,
         string customerPhone,
@@ -39,6 +40,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
     {
         TenantId = tenantId;
         StoreCustomerId = storeCustomerId;
+        CartId = cartId;
         OrderNumber = orderNumber;
         CustomerName = customerName;
         CustomerPhone = customerPhone;
@@ -52,6 +54,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
 
     public Guid TenantId { get; private set; }
     public Guid? StoreCustomerId { get; private set; }
+    public Guid? CartId { get; private set; }
     public string OrderNumber { get; private set; } = string.Empty;
     public string CustomerName { get; private set; } = string.Empty;
     public string CustomerPhone { get; private set; } = string.Empty;
@@ -67,6 +70,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
     public string? ShippingMethodName { get; private set; }
     public decimal ShippingFee { get; private set; }
     public decimal TotalAmount { get; private set; }
+    public byte[] RowVersion { get; private set; } = [];
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
 
@@ -87,7 +91,8 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         string? couponCode = null,
         string? shippingMethodName = null,
         decimal shippingFee = 0m,
-        Guid? storeCustomerId = null)
+        Guid? storeCustomerId = null,
+        Guid? cartId = null)
     {
         if (tenantId == Guid.Empty)
         {
@@ -104,11 +109,13 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         ArgumentOutOfRangeException.ThrowIfNegative(shippingFee);
 
         var normalizedCustomerId = storeCustomerId == Guid.Empty ? null : storeCustomerId;
+        var normalizedCartId = cartId == Guid.Empty ? null : cartId;
 
         var order = new Order(
             Guid.NewGuid(),
             tenantId,
             normalizedCustomerId,
+            normalizedCartId,
             orderNumber.Trim(),
             customerName.Trim(),
             customerPhone.Trim(),
@@ -137,12 +144,15 @@ public sealed class Order : AggregateRoot, IAuditableEntity
             throw new InvalidOperationException("Order must contain at least one item.");
         }
 
-        order.SubtotalAmount = order._items.Sum(i => i.LineTotal);
-        order.DiscountAmount = discountAmount;
+        order.SubtotalAmount = Math.Round(order._items.Sum(i => i.LineTotal), 2, MidpointRounding.AwayFromZero);
+        order.DiscountAmount = Math.Round(discountAmount, 2, MidpointRounding.AwayFromZero);
         order.CouponCode = string.IsNullOrWhiteSpace(couponCode) ? null : couponCode.Trim();
         order.ShippingMethodName = string.IsNullOrWhiteSpace(shippingMethodName) ? null : shippingMethodName.Trim();
-        order.ShippingFee = shippingFee;
-        order.TotalAmount = Math.Max(0m, order.SubtotalAmount - order.DiscountAmount + order.ShippingFee);
+        order.ShippingFee = Math.Round(shippingFee, 2, MidpointRounding.AwayFromZero);
+        order.TotalAmount = Math.Round(
+            Math.Max(0m, order.SubtotalAmount - order.DiscountAmount + order.ShippingFee),
+            2,
+            MidpointRounding.AwayFromZero);
         return order;
     }
 

@@ -22,7 +22,7 @@ public sealed class AddCartItemCommandHandler(
         AddCartItemCommand command,
         CancellationToken cancellationToken)
     {
-        var guardResult = await StoreModuleGuardHelper.EnsureCartEnabledAsync(
+        var guardResult = await StoreModuleGuardHelper.EnsureCartContextAsync(
             tenantLookupService,
             storeConfigReader,
             command.StoreSlug,
@@ -33,8 +33,13 @@ public sealed class AddCartItemCommandHandler(
             return guardResult.Error;
         }
 
-        var tenantId = guardResult.Value;
+        var tenantId = guardResult.Value.TenantId;
         var normalizedVariantId = command.VariantId == Guid.Empty ? null : command.VariantId;
+
+        if (normalizedVariantId.HasValue && !guardResult.Value.VariantsEnabled)
+        {
+            return OrdersErrors.VariantsModuleDisabled;
+        }
 
         var product = await catalogCheckoutService.GetProductForCheckoutAsync(
             tenantId,

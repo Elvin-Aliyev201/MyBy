@@ -32,7 +32,7 @@ public sealed class GetStorefrontProductBySlugQueryHandler(
             normalizedStoreSlug,
             cancellationToken))
         {
-            return CatalogErrors.ProductNotFound;
+            return CatalogErrors.ProductsModuleDisabled;
         }
 
         var normalizedProductSlug = query.ProductSlug.Trim().ToLowerInvariant();

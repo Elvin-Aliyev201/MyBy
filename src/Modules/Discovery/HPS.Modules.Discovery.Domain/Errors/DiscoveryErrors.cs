@@ -20,6 +20,10 @@ public static class DiscoveryErrors
         "Discovery.SearchModuleDisabled",
         "The search module is disabled for this store.");
 
+    public static readonly Error ProductsModuleDisabled = Error.Validation(
+        "Discovery.ProductsModuleDisabled",
+        "The products module is disabled for this store.");
+
     public static Error UnknownOrDisabledFilter(string filterId) =>
         Error.Validation(
             "Discovery.UnknownOrDisabledFilter",

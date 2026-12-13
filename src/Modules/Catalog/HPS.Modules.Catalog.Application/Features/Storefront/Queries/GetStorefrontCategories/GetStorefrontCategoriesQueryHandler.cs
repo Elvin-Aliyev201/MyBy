@@ -10,6 +10,7 @@ namespace HPS.Modules.Catalog.Application.Features.Storefront.Queries.GetStorefr
 
 public sealed class GetStorefrontCategoriesQueryHandler(
     ITenantLookupService tenantLookupService,
+    IStoreConfigReader storeConfigReader,
     ICategoryRepository categoryRepository)
     : IQueryHandler<GetStorefrontCategoriesQuery, IReadOnlyList<CategoryResponse>>
 {
@@ -22,6 +23,16 @@ public sealed class GetStorefrontCategoriesQueryHandler(
         if (tenant is null || !tenant.IsActive)
         {
             return CatalogErrors.TenantNotFound;
+        }
+
+        var moduleState = await StorefrontModuleGuardHelper.GetModuleStateAsync(
+            storeConfigReader,
+            normalizedStoreSlug,
+            cancellationToken);
+
+        if (!moduleState.CategoriesEnabled)
+        {
+            return CatalogErrors.CategoriesModuleDisabled;
         }
 
         var categories = await categoryRepository.GetActiveByTenantAsync(tenant.Id, cancellationToken);

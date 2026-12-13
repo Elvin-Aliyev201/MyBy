@@ -34,7 +34,12 @@ public sealed class GetStorefrontProductVariantsQueryHandler(
 
         if (!moduleState.ProductsEnabled)
         {
-            return CatalogErrors.ProductNotFound;
+            return CatalogErrors.ProductsModuleDisabled;
+        }
+
+        if (!moduleState.VariantsEnabled)
+        {
+            return CatalogErrors.VariantsModuleDisabled;
         }
 
         var normalizedProductSlug = query.ProductSlug.Trim().ToLowerInvariant();
@@ -54,11 +59,6 @@ public sealed class GetStorefrontProductVariantsQueryHandler(
         if (!activeCategories.Any(c => c.Id == product.CategoryId))
         {
             return CatalogErrors.ProductNotFound;
-        }
-
-        if (!moduleState.VariantsEnabled)
-        {
-            return Array.Empty<ProductVariantResponse>();
         }
 
         var variants = await productVariantRepository.GetActiveByProductAsync(

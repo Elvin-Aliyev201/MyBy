@@ -10,6 +10,7 @@ namespace HPS.Modules.Catalog.Application.Features.Storefront.Queries.GetStorefr
 
 public sealed class GetStorefrontBrandsQueryHandler(
     ITenantLookupService tenantLookupService,
+    IStoreConfigReader storeConfigReader,
     IBrandRepository brandRepository)
     : IQueryHandler<GetStorefrontBrandsQuery, IReadOnlyList<BrandResponse>>
 {
@@ -22,6 +23,16 @@ public sealed class GetStorefrontBrandsQueryHandler(
         if (tenant is null || !tenant.IsActive)
         {
             return CatalogErrors.TenantNotFound;
+        }
+
+        var moduleState = await StorefrontModuleGuardHelper.GetModuleStateAsync(
+            storeConfigReader,
+            normalizedStoreSlug,
+            cancellationToken);
+
+        if (!moduleState.BrandsEnabled)
+        {
+            return CatalogErrors.BrandsModuleDisabled;
         }
 
         var brands = await brandRepository.GetActiveByTenantAsync(tenant.Id, cancellationToken);

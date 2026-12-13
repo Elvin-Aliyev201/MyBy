@@ -40,7 +40,7 @@ public sealed class AuthController(
             request.Email,
             request.Password,
             request.FullName,
-            request.DefaultTenantId,
+            null,
             GetClientIpAddress());
 
         var result = await Sender.SendAsync(command, cancellationToken);

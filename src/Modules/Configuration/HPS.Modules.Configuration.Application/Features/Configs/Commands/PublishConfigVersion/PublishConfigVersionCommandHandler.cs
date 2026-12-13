@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Data;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Configuration.Application.Abstractions;
@@ -22,6 +23,7 @@ public sealed class PublishConfigVersionCommandHandler(
     IStoreConfigValidator storeConfigValidator,
     ICatalogAttributeSyncService catalogAttributeSyncService,
     IConfigurationUnitOfWork unitOfWork,
+    ISharedTransactionCoordinator sharedTransactionCoordinator,
     ICurrentUserContext currentUserContext,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<PublishConfigVersionCommand, StoreConfigVersionResponse>
@@ -59,25 +61,23 @@ public sealed class PublishConfigVersionCommandHandler(
             return ConfigurationErrors.ConfigVersionNotFound;
         }
 
-        if (target.Status == ConfigVersionStatus.Draft)
-        {
-            var validationResult = await ConfigVersionValidationHelper.ValidateAndMarkAsync(
-                tenant.Id,
-                target,
-                storeConfigSerializer,
-                storeConfigValidator,
-                layoutSlotRepository,
-                unitOfWork,
-                saveOnSuccess: false,
-                cancellationToken);
-            if (validationResult.IsFailure)
-            {
-                return Result.Failure<StoreConfigVersionResponse>(validationResult.Errors);
-            }
-        }
-        else if (target.Status != ConfigVersionStatus.Validated)
+        if (!target.IsEditable)
         {
             return ConfigurationErrors.ConfigVersionNotValidated;
+        }
+
+        var validationResult = await ConfigVersionValidationHelper.ValidateAndMarkAsync(
+            tenant.Id,
+            target,
+            storeConfigSerializer,
+            storeConfigValidator,
+            layoutSlotRepository,
+            unitOfWork,
+            saveOnSuccess: false,
+            cancellationToken);
+        if (validationResult.IsFailure)
+        {
+            return Result.Failure<StoreConfigVersionResponse>(validationResult.Errors);
         }
 
         var deserializeResult = storeConfigSerializer.Deserialize(target.ConfigJson);
@@ -96,33 +96,47 @@ public sealed class PublishConfigVersionCommandHandler(
             return safeSyncResult.Error;
         }
 
+        await using var transaction = await sharedTransactionCoordinator.BeginTransactionAsync(cancellationToken);
+
         var currentPublished = await storeConfigVersionRepository.GetPublishedByTenantAsync(
             command.TenantId,
             cancellationToken);
         if (currentPublished is not null && currentPublished.Id != target.Id)
         {
             currentPublished.Archive();
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            var archiveSave = await unitOfWork.SaveChangesSafeAsync(cancellationToken);
+            if (!archiveSave.IsSucceeded)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                return ConfigurationErrors.ConfigPublishConflict;
+            }
         }
 
         var publishResult = target.Publish(dateTimeProvider.UtcNow);
         if (publishResult.IsFailure)
         {
+            await transaction.RollbackAsync(CancellationToken.None);
             return publishResult.Error;
         }
 
         tenant.ActivateConfigVersion(target.Id);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        var publishSave = await unitOfWork.SaveChangesSafeAsync(cancellationToken);
+        if (!publishSave.IsSucceeded)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            return ConfigurationErrors.ConfigPublishConflict;
+        }
 
         await catalogAttributeSyncService.SyncAttributesAsync(
             tenant.Id,
             syncItems,
             cancellationToken);
 
+        await transaction.CommitAsync(cancellationToken);
         return target.ToStoreConfigVersionResponse();
     }
 
-    private static IReadOnlyList<CatalogAttributeSyncItem> MapCatalogAttributes(
+    internal static IReadOnlyList<CatalogAttributeSyncItem> MapCatalogAttributes(
         IReadOnlyList<AttributeDefinitionConfig>? attributes)
     {
         if (attributes is null || attributes.Count == 0)

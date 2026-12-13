@@ -1,11 +1,19 @@
+using HPS.BuildingBlocks.Infrastructure.Persistence;
 using HPS.Modules.Catalog.Domain.Entities;
 using HPS.Modules.Catalog.Infrastructure.Constants;
 using Microsoft.EntityFrameworkCore;
 
 namespace HPS.Modules.Catalog.Infrastructure.Persistence;
 
-public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
+public sealed class CatalogDbContext : DbContext
 {
+    public CatalogDbContext(
+        DbContextOptions<CatalogDbContext> options,
+        SharedDbConnectionScope? sharedScope = null)
+        : base(options)
+    {
+        sharedScope?.Enlist(this);
+    }
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<ProductAttributeDefinition> ProductAttributeDefinitions => Set<ProductAttributeDefinition>();
