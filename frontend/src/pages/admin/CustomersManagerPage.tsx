@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, Users } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { customersApi } from '@/api/customersApi';
-import { EmptyState, LoadingCardSkeleton } from '@/components/ui/Primitives';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { TextInput } from '@/components/ui/Field';
+import { Panel } from '@/components/ui/Panel';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { Table, type TableColumn } from '@/components/ui/Table';
 import { useTranslation } from '@/i18n/useTranslation';
 import { formatDateTime } from '@/lib/format';
+import type { AdminCustomerSummaryResponse } from '@/types/api';
 
 export function CustomersManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
@@ -51,97 +58,145 @@ export function CustomersManagerPage() {
       )
     : customers;
 
-  return (
-    <div className="p-6 max-w-6xl mx-auto flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            {copy.title}
-          </h1>
-          <p className="font-body text-[14px] text-on-surface-variant">{copy.subtitle}</p>
-        </div>
+  const columns: TableColumn<AdminCustomerSummaryResponse>[] = [
+    {
+      key: 'fullName',
+      header: copy.colName,
+      render: (customer) => (
+        <span style={{ fontWeight: 650, color: 'var(--text)' }}>{customer.fullName}</span>
+      ),
+    },
+    {
+      key: 'email',
+      header: copy.colEmail,
+      render: (customer) => (
+        <span style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)' }}>
+          {customer.email}
+        </span>
+      ),
+    },
+    {
+      key: 'phone',
+      header: copy.colPhone,
+      render: (customer) => (
+        <span
+          className="tabular"
+          style={{
+            fontSize: 'var(--fs-13)',
+            color: 'var(--text)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {customer.phone}
+        </span>
+      ),
+    },
+    {
+      key: 'defaultAddress',
+      header: copy.colAddress,
+      render: (customer) => (
+        <span
+          style={{
+            display: 'block',
+            maxWidth: 240,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            fontSize: 'var(--fs-13)',
+            color: 'var(--text-2)',
+          }}
+        >
+          {customer.defaultAddress || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'ordersCount',
+      header: copy.colOrders,
+      render: (customer) => (
+        <Badge tone="info" className="tabular">
+          {customer.ordersCount}
+        </Badge>
+      ),
+    },
+    {
+      key: 'createdAtUtc',
+      header: copy.colCreated,
+      align: 'right',
+      render: (customer) => (
+        <span
+          className="tabular"
+          style={{
+            fontSize: 'var(--fs-12)',
+            color: 'var(--text-2)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {formatDateTime(customer.createdAtUtc)}
+        </span>
+      ),
+    },
+  ];
 
-        <div className="flex items-center gap-3">
-          <div className="relative flex items-center">
-            <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-3 pointer-events-none" />
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={copy.searchPlaceholder}
-              className="w-64 pl-8 pr-3 py-2 bg-surface border border-outline rounded-lg font-body text-[13px] focus:border-primary focus:outline-none"
-            />
-          </div>
-          <span className="px-3 py-1.5 rounded-full glass-surface border border-outline font-mono text-[12px] text-on-surface tabular-nums">
-            {filtered.length} {copy.totalSuffix}
-          </span>
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title">{copy.title}</h1>
+          <p className="page-head__desc">{copy.subtitle}</p>
         </div>
       </div>
 
+      <div className="filter-bar">
+        <div className="filter-bar__search">
+          <TextInput
+            type="search"
+            leading={<Search size={16} />}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder={copy.searchPlaceholder}
+            aria-label={copy.searchPlaceholder}
+          />
+        </div>
+        <Badge tone="neutral" className="tabular">
+          {filtered.length} {copy.totalSuffix}
+        </Badge>
+      </div>
+
       {customersQuery.isLoading ? (
-        <LoadingCardSkeleton count={3} />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={<Users className="w-5 h-5" />}
-          title={copy.emptyTitle}
-          description={copy.emptyDesc}
+        <Panel flush>
+          <div className="skeleton-stack" aria-busy="true">
+            {[0, 1, 2, 3, 4].map((index) => (
+              <Skeleton key={index} height={42} />
+            ))}
+          </div>
+        </Panel>
+      ) : customersQuery.isError ? (
+        <ErrorState
+          title={isAz ? undefined : 'Failed to load customers'}
+          description={
+            isAz ? undefined : 'Could not fetch registered customers. Please try again.'
+          }
+          retryLabel={isAz ? undefined : 'Retry'}
+          onRetry={() => void customersQuery.refetch()}
         />
       ) : (
-        <div className="glass-surface border border-outline rounded-xl overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px]">
-            <thead className="bg-surface-container-low border-b border-outline">
-              <tr>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colName}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colEmail}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colPhone}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colAddress}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colOrders}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant text-right">
-                  {copy.colCreated}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline">
-              {filtered.map((customer) => (
-                <tr
-                  key={customer.id}
-                  className="hover:bg-surface-container-low transition-colors"
-                >
-                  <td className="px-4 py-3 font-label text-[13px] font-medium text-on-surface">
-                    {customer.fullName}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[12px] text-on-surface-variant">
-                    {customer.email}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[12px] text-on-surface tabular-nums whitespace-nowrap">
-                    {customer.phone}
-                  </td>
-                  <td className="px-4 py-3 font-body text-[12px] text-on-surface-variant max-w-[240px] truncate">
-                    {customer.defaultAddress || '—'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[12px] font-semibold text-on-surface tabular-nums">
-                      {customer.ordersCount}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-on-surface-variant tabular-nums text-right whitespace-nowrap">
-                    {formatDateTime(customer.createdAtUtc)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Panel flush>
+          <Table
+            columns={columns}
+            data={filtered}
+            rowKey={(customer) => customer.id}
+            emptyTitle={copy.emptyTitle}
+            emptyDescription={copy.emptyDesc}
+            emptyActions={
+              q ? (
+                <Button variant="secondary" size="sm" onClick={() => setSearchTerm('')}>
+                  {isAz ? 'Axtarışı sıfırla' : 'Clear search'}
+                </Button>
+              ) : undefined
+            }
+          />
+        </Panel>
       )}
     </div>
   );
