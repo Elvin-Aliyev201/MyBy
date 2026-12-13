@@ -25,17 +25,11 @@
   gap: 10px;
 }
 
-.logo__word {
-  font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.logo--dark .logo__word {
+.logo--dark {
   color: #fff;
 }
 
-.logo--light .logo__word {
+.logo--light {
   color: var(--text);
 }
 

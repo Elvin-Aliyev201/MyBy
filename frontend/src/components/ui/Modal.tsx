@@ -67,7 +67,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={cn('modal', `modal--${size}`)}
+        className={cn('modal', `modal--${size}`, 'glass', 'glass--strong')}
+        data-glass-pointer
       >
         <header className="modal__head">
           <div>

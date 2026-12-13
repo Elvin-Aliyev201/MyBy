@@ -47,7 +47,7 @@ export function TopBar({
   const navigate = useNavigate();
 
   return (
-    <header className="topbar">
+    <header className="topbar glass glass--bar">
       <div className="topbar__brand">
         <IconButton
           label="Menyunu aç"

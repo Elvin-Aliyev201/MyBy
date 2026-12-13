@@ -143,13 +143,12 @@ export function HelpOverlay() {
   return (
     <>
       <div
-        className="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 flex flex-wrap items-center gap-3 max-w-[95vw]"
+        className="glass glass--dark fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 flex flex-wrap items-center gap-3 max-w-[95vw]"
+        data-glass-pointer
         style={{
-          background: 'var(--navy-900)',
-          color: 'var(--surface)',
-          border: '1px solid var(--navy-line)',
+          background: 'color-mix(in srgb, var(--navy-900) 78%, transparent)',
+          color: 'var(--navy-text)',
           borderRadius: 'var(--r-pill)',
-          boxShadow: 'var(--shadow-modal)',
         }}
       >
         <div className="flex items-center gap-2">

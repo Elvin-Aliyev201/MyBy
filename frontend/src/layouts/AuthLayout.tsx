@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { BookOpen } from 'lucide-react';
-import { Logo } from '@/components/shell/Logo';
+import { HpsLogo } from '@/components/brand/HpsLogo';
 import { Badge } from '@/components/ui/Badge';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
@@ -93,7 +93,9 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                 borderRadius: 'var(--r-small)',
               }}
             >
-              <Logo tone="dark" />
+              <span className="logo logo--dark" style={{ color: '#fff' }}>
+                <HpsLogo size={46} tagline intro />
+              </span>
             </Link>
           </div>
 

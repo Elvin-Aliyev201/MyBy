@@ -160,7 +160,7 @@ export function AdminLayout() {
 
   const footerCard =
     mode === 'platform' ? (
-      <div className="plan-card">
+      <div className="plan-card glass glass--dark" data-glass-pointer>
         <div className="plan-card__label">{t.admin.engineLabel}</div>
         <div className="plan-card__value tabular">
           {tenants.length}{' '}
@@ -171,7 +171,7 @@ export function AdminLayout() {
         ) : null}
       </div>
     ) : mode === 'storeAdmin' && activeTenant && hiddenModuleCount > 0 ? (
-      <div className="plan-card">
+      <div className="plan-card glass glass--dark" data-glass-pointer>
         <div className="plan-card__plan">
           {locale === 'en'
             ? `${hiddenModuleCount} module${hiddenModuleCount > 1 ? 's' : ''} disabled in Studio.`
