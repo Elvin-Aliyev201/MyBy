@@ -14,6 +14,8 @@ import './styles/shell.css';
 import './styles/pages.css';
 import './styles/studio.css';
 import './styles/storefront.css';
+import './styles/brand.css';
+import './styles/glass.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(

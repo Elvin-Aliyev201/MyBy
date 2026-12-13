@@ -33,7 +33,7 @@ export function AboutPlatformPage() {
 
   return (
     <div className="shell">
-      <header className="topbar">
+      <header className="topbar glass glass--bar">
         <div className="w-full max-w-6xl mx-auto px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <Link to={backHref} className="topbar__home">

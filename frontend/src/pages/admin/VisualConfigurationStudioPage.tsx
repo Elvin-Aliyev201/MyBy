@@ -1182,7 +1182,7 @@ export function VisualConfigurationStudioPage() {
 
   return (
     <div className="page page--studio">
-      <div className="studio-head" ref={studioHeadRef}>
+      <div className="studio-head glass glass--bar" ref={studioHeadRef}>
         <div className="studio-head__title-row">
           <h1 className="studio-head__title">{t.studio.title}</h1>
           <span className="studio-head__divider" aria-hidden />

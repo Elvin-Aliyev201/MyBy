@@ -53,7 +53,7 @@ export function Menu({ trigger, items, align = 'end', heading, className }: Menu
     <div ref={rootRef} className={cn('menu', className)}>
       {trigger({ open, toggle: () => setOpen((v) => !v), id, menuId })}
       {open && (
-        <div id={menuId} role="menu" className={cn('menu__list', `menu__list--${align}`)} onKeyDown={onMenuKey}>
+        <div id={menuId} role="menu" className={cn('menu__list', `menu__list--${align}`, 'glass', 'glass--strong')} onKeyDown={onMenuKey}>
           {heading && <div className="menu__heading">{heading}</div>}
           {items.map((item) => (
             <button

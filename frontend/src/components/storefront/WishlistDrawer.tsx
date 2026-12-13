@@ -43,9 +43,10 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
       />
 
       <aside
-        className="relative z-10 w-full max-w-md border-l flex flex-col justify-between h-full"
+        className="glass glass--strong relative z-10 w-full max-w-md border-l flex flex-col justify-between h-full"
+        data-glass-pointer
         style={{
-          background: 'var(--sf-surface, var(--surface))',
+          background: 'color-mix(in srgb, var(--sf-surface, var(--surface)) 86%, transparent)',
           borderColor: 'var(--sf-border, var(--border))',
           color: 'var(--sf-text, var(--text))',
           fontFamily: 'var(--sf-font-body, var(--font-ui))',
@@ -192,7 +193,7 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
             className="p-6 border-t flex items-center justify-between gap-3"
             style={{
               borderColor: 'var(--sf-border, var(--border))',
-              background: 'var(--sf-surface-muted, var(--surface-2))',
+              background: 'color-mix(in srgb, var(--sf-surface-muted, var(--surface-2)) 68%, transparent)',
             }}
           >
             <span

@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
 import { HelpOverlay } from '@/components/help/HelpOverlay';
 import { AdminLayout } from '@/layouts/AdminLayout';
+import { useGlassPointer } from '@/lib/useGlassPointer';
 
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
@@ -107,6 +108,8 @@ function RouteFallback() {
 }
 
 export function App() {
+  useGlassPointer();
+
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
