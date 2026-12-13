@@ -1,26 +1,46 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Cpu, ExternalLink, LayoutDashboard, Plus, Settings, Store } from 'lucide-react';
+import {
+  Copy,
+  ExternalLink,
+  LayoutDashboard,
+  PenSquare,
+  Plus,
+  Search,
+  Settings,
+  Store,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { StoreOnboardingWizardModal } from '@/components/admin/StoreOnboardingWizardModal';
-import {
-  EmptyState,
-  LoadingCardSkeleton,
-  StatusPill,
-} from '@/components/ui/Primitives';
-import {
-  formatDateTime,
-  tenantStatusLabel,
-} from '@/lib/format';
-import { TenantStatus } from '@/types/api';
+import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { TextInput } from '@/components/ui/Field';
+import { Segmented } from '@/components/ui/Segmented';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { cn } from '@/lib/cn';
+import { formatDateTime, tenantStatusLabel } from '@/lib/format';
+import { TenantStatus, type TenantResponse } from '@/types/api';
+
+type StatusFilter = 'all' | 'active' | 'suspended';
+
+const COVER_GRADIENTS = [
+  'linear-gradient(135deg, var(--navy-900), var(--blue-700))',
+  'linear-gradient(135deg, var(--navy-850), var(--navy-700))',
+  'linear-gradient(135deg, var(--blue-700), var(--blue-500))',
+  'linear-gradient(135deg, var(--navy-950), var(--blue-600))',
+] as const;
 
 export function StoresDashboardPage() {
   const { t, locale } = useTranslation();
   const setActiveTenantId = useAuthStore((s) => s.setActiveTenantId);
   const [createOpen, setCreateOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   const tenantsQuery = useQuery({
     queryKey: ['tenants', 'mine'],
@@ -29,137 +49,284 @@ export function StoresDashboardPage() {
 
   const tenants = tenantsQuery.data ?? [];
 
+  const filteredTenants = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return tenants.filter((tenant) => {
+      if (statusFilter === 'active' && tenant.status !== TenantStatus.Active) return false;
+      if (statusFilter === 'suspended' && tenant.status !== TenantStatus.Suspended) return false;
+      if (query && !`${tenant.name} ${tenant.slug}`.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }, [tenants, search, statusFilter]);
+
+  const copyStorefrontUrl = async (tenant: TenantResponse) => {
+    const path = `/s/${tenant.slug}`;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      toast.success(
+        locale === 'en' ? `Storefront URL copied: ${path}` : `Vitrin linki kopyalandı: ${path}`,
+      );
+    } catch {
+      toast.error(
+        locale === 'en'
+          ? 'Could not copy storefront URL.'
+          : 'Link kopyalanmadı. Brauzer mübadilə buferinə icazə vermir.',
+      );
+    }
+  };
+
   return (
-    <div className="p-6 max-w-6xl mx-auto flex flex-col gap-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            {t.stores.title}
-          </h1>
-          <p className="font-body text-[14px] text-on-surface-variant">
-            {t.stores.subtitle}
-          </p>
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title">{t.stores.title}</h1>
+          <p className="page-head__desc">{t.stores.subtitle}</p>
         </div>
-        <button
-          type="button"
-          data-help-key="createStore"
-          onClick={() => setCreateOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 active:scale-[0.98] transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{t.stores.createStore}</span>
-        </button>
+        <div className="page-head__actions">
+          <Button
+            variant="primary"
+            size="lg"
+            leadingIcon={<Plus />}
+            data-help-key="createStore"
+            onClick={() => setCreateOpen(true)}
+          >
+            {t.stores.createStore}
+          </Button>
+        </div>
       </div>
 
-      {tenantsQuery.isLoading ? (
-        <LoadingCardSkeleton count={3} />
-      ) : tenants.length === 0 ? (
-        <EmptyState
-          icon={<Store className="w-5 h-5" />}
-          title={t.stores.emptyTitle}
-          description={t.stores.emptyDesc}
-          action={
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t.stores.createFirst}</span>
-            </button>
-          }
-        />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-          {tenants.map((tenant, idx) => {
-            const isActive = tenant.status === TenantStatus.Active;
-            return (
-              <article
-                key={tenant.id}
-                className="glass-surface border border-outline rounded-xl p-6 flex flex-col justify-between gap-5 hover:border-outline-strong"
-              >
-                <div className="flex flex-col gap-4">
-                  <header className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h2 className="font-headline text-[18px] font-semibold text-on-surface truncate">
-                        {tenant.name}
-                      </h2>
-                      <p className="font-mono text-[12px] text-on-surface-variant truncate">
-                        /s/{tenant.slug}
-                      </p>
-                    </div>
-                    <StatusPill
-                      tone={isActive ? 'active' : 'draft'}
-                      label={tenantStatusLabel(tenant.status)}
-                      breathe={isActive}
-                    />
-                  </header>
+      {!tenantsQuery.isLoading && !tenantsQuery.isError && tenants.length > 0 && (
+        <div className="filter-bar">
+          <div className="filter-bar__search">
+            <TextInput
+              leading={<Search size={16} />}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={
+                locale === 'en'
+                  ? 'Search by store name or slug...'
+                  : 'Mağaza adı və ya slug üzrə axtar...'
+              }
+              aria-label={locale === 'en' ? 'Search stores' : 'Mağaza axtarışı'}
+            />
+          </div>
+          <Segmented
+            value={statusFilter}
+            onChange={setStatusFilter}
+            label={t.common.status}
+            options={[
+              { value: 'all', label: t.common.all },
+              { value: 'active', label: t.statuses.active },
+              { value: 'suspended', label: t.statuses.suspended },
+            ]}
+          />
+        </div>
+      )}
 
-                  <div className="p-3 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-label text-[11px] text-on-surface-variant">
-                        {t.stores.activeConfig}
-                      </span>
-                      <span className="font-mono text-[11px] text-on-surface">
-                        {tenant.activeConfigVersionId
-                          ? t.stores.publishedLive
-                          : t.stores.notPublished}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-label text-[11px] text-on-surface-variant">
-                        {t.stores.createdAt}
-                      </span>
-                      <span className="font-mono text-[11px] text-on-surface tabular-nums">
-                        {formatDateTime(tenant.createdAtUtc)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-label text-[11px] text-on-surface-variant">
-                        {t.stores.storefrontUrl}
-                      </span>
-                      <Link
-                        to={`/s/${tenant.slug}`}
-                        target="_blank"
-                        className="inline-flex items-center gap-1 font-mono text-[11px] text-on-surface hover:underline"
-                      >
-                        <span>{t.common.open}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
+      {tenantsQuery.isLoading ? (
+        <div className="store-grid" aria-busy="true">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="store-card">
+              <div className="store-card__head">
+                <Skeleton width={88} height={88} style={{ borderRadius: 18, flexShrink: 0 }} />
+                <div className="store-card__titles" style={{ flex: 1 }}>
+                  <Skeleton width="65%" height={24} />
+                  <Skeleton width="35%" height={24} />
+                </div>
+              </div>
+              <Skeleton width="100%" height={72} style={{ borderRadius: 14 }} />
+              <Skeleton width="100%" height={48} style={{ borderRadius: 14 }} />
+              <div className="store-card__actions">
+                <Skeleton width={120} height={46} style={{ borderRadius: 10 }} />
+                <Skeleton width={140} height={46} style={{ borderRadius: 10 }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : tenantsQuery.isError ? (
+        <ErrorState onRetry={() => void tenantsQuery.refetch()} />
+      ) : tenants.length === 0 ? (
+        <div className="panel empty">
+          <span className="empty__icon">
+            <Store size={24} aria-hidden />
+          </span>
+          <h2 className="empty__title">{t.stores.emptyTitle}</h2>
+          <p className="empty__text">{t.stores.emptyDesc}</p>
+          <div className="empty__actions">
+            <Button
+              variant="primary"
+              leadingIcon={<Plus />}
+              onClick={() => setCreateOpen(true)}
+            >
+              {t.stores.createFirst}
+            </Button>
+          </div>
+        </div>
+      ) : filteredTenants.length === 0 ? (
+        <div className="panel empty">
+          <span className="empty__icon">
+            <Store size={24} aria-hidden />
+          </span>
+          <h2 className="empty__title">
+            {locale === 'en' ? 'No matching stores found' : 'Axtarışa uyğun mağaza yoxdur'}
+          </h2>
+          <p className="empty__text">
+            {locale === 'en'
+              ? 'Check the store name or slug, or reset the status filter.'
+              : 'Adı və ya vitrin linkini yoxlayın, ya da filtrləri sıfırlayın.'}
+          </p>
+          <div className="empty__actions">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('all');
+              }}
+            >
+              {locale === 'en' ? 'Reset filters' : 'Filtrləri sıfırla'}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="store-grid">
+          {filteredTenants.map((tenant, idx) => {
+            const isActive = tenant.status === TenantStatus.Active;
+            const storefrontPath = `/s/${tenant.slug}`;
+
+            return (
+              <article key={tenant.id} className="store-card">
+                <header className="store-card__head">
+                  <div
+                    className="store-cover"
+                    style={{ background: COVER_GRADIENTS[idx % COVER_GRADIENTS.length] }}
+                    aria-hidden="true"
+                  >
+                    <Store size={32} />
+                  </div>
+                  <div className="store-card__titles">
+                    <h2 className="store-card__name">{tenant.name}</h2>
+                    <div className="store-card__tags">
+                      <StatusBadge
+                        kind="tenant"
+                        value={tenant.status}
+                        label={tenantStatusLabel(tenant.status)}
+                      />
                     </div>
                   </div>
+                </header>
+
+                <dl className="store-config">
+                  <div>
+                    <dt>{t.stores.activeConfig}</dt>
+                    <dd className="tabular">
+                      {tenant.activeConfigVersionId
+                        ? t.stores.publishedLive
+                        : t.stores.notPublished}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t.stores.createdAt}</dt>
+                    <dd className="tabular">{formatDateTime(tenant.createdAtUtc)}</dd>
+                  </div>
+                </dl>
+
+                <div className="store-url">
+                  <span className="store-url__label">{t.stores.storefrontUrl}</span>
+                  <Link
+                    to={storefrontPath}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="store-url__link"
+                  >
+                    {storefrontPath}
+                    <ExternalLink size={14} aria-hidden />
+                  </Link>
+                  <button
+                    type="button"
+                    className="store-url__copy"
+                    onClick={() => void copyStorefrontUrl(tenant)}
+                    aria-label={`${tenant.name} ${t.stores.storefrontUrl}`}
+                  >
+                    <Copy size={16} aria-hidden />
+                  </button>
+                  <span
+                    className={cn(
+                      'store-url__state',
+                      isActive ? 'store-url__state--active' : 'store-url__state--suspended',
+                    )}
+                  >
+                    {tenantStatusLabel(tenant.status)}
+                  </span>
                 </div>
 
-                <footer className="flex items-center gap-2 pt-3 border-t border-outline">
+                <footer className="store-card__actions">
+                  <Link
+                    to={storefrontPath}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn--ghost btn--md"
+                  >
+                    <span className="btn__icon" aria-hidden>
+                      <ExternalLink size={16} />
+                    </span>
+                    <span className="btn__label">
+                      {locale === 'en' ? 'Storefront' : 'Vitrin'}
+                    </span>
+                  </Link>
                   <Link
                     to={`/admin/stores/${tenant.id}/products`}
                     onClick={() => setActiveTenantId(tenant.id)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 transition-opacity"
+                    className="btn btn--secondary btn--md"
                   >
-                    <LayoutDashboard className="w-3.5 h-3.5" />
-                    <span>{locale === 'en' ? 'Admin Panel' : 'Admin Panel'}</span>
+                    <span className="btn__icon" aria-hidden>
+                      <LayoutDashboard size={16} />
+                    </span>
+                    <span className="btn__label">Admin Panel</span>
                   </Link>
                   <Link
                     to={`/admin/stores/${tenant.id}/studio?section=layout`}
                     data-help-key={idx === 0 ? 'openStudio' : undefined}
                     onClick={() => setActiveTenantId(tenant.id)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
+                    className="btn btn--primary btn--md"
                   >
-                    <Cpu className="w-3.5 h-3.5" />
-                    <span>{locale === 'en' ? 'Visual Studio' : 'Vizual Studio'}</span>
+                    <span className="btn__icon" aria-hidden>
+                      <PenSquare size={16} />
+                    </span>
+                    <span className="btn__label">
+                      {locale === 'en' ? 'Visual Studio' : 'Vizual Studio'}
+                    </span>
                   </Link>
                   <Link
                     to={`/admin/stores/${tenant.id}/settings`}
                     onClick={() => setActiveTenantId(tenant.id)}
                     aria-label={`${tenant.name} ${t.admin.navSettings}`}
-                    className="inline-flex items-center justify-center w-9 h-9 bg-surface border border-outline rounded hover:bg-surface-container transition-colors shrink-0"
+                    title={`${tenant.name} ${t.admin.navSettings}`}
+                    className="icon-btn icon-btn--light"
                   >
-                    <Settings className="w-4 h-4 text-on-surface" />
+                    <Settings size={18} aria-hidden />
                   </Link>
                 </footer>
               </article>
             );
           })}
+
+          {!search && statusFilter === 'all' && (
+            <button
+              type="button"
+              className="store-add"
+              onClick={() => setCreateOpen(true)}
+            >
+              <span className="store-add__icon">
+                <Plus size={22} aria-hidden />
+              </span>
+              <span className="store-add__title">{t.stores.createStore}</span>
+              <span className="store-add__text">
+                {locale === 'en'
+                  ? 'Launch a new storefront with isolated catalog and Visual Studio.'
+                  : 'Öz kataloqu və Visual Studio-su olan yeni vitrin yaradın.'}
+              </span>
+            </button>
+          )}
         </div>
       )}
 
