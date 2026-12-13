@@ -102,6 +102,7 @@ public sealed class PublishConfigVersionCommandHandler(
         if (currentPublished is not null && currentPublished.Id != target.Id)
         {
             currentPublished.Archive();
+            await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         var publishResult = target.Publish(dateTimeProvider.UtcNow);

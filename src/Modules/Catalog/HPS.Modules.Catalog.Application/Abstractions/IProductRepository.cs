@@ -8,6 +8,7 @@ public interface IProductRepository : IRepository<Product>
 {
     Task<Product?> GetByIdWithAttributesAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
     Task<Product?> GetByIdWithAttributesAsNoTrackingAsync(Guid tenantId, Guid productId, CancellationToken cancellationToken = default);
+    Task<Product?> GetBySlugAsync(Guid tenantId, string slug, bool activeOnly = false, CancellationToken cancellationToken = default);
     Task<Product?> GetBySlugWithAttributesAsync(Guid tenantId, string slug, bool activeOnly = false, CancellationToken cancellationToken = default);
     Task<bool> ExistsBySkuAsync(Guid tenantId, string sku, Guid? excludeProductId = null, CancellationToken cancellationToken = default);
     Task<bool> ExistsBySlugAsync(Guid tenantId, string slug, Guid? excludeProductId = null, CancellationToken cancellationToken = default);

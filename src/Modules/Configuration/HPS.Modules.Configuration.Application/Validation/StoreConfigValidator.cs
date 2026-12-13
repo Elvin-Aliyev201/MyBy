@@ -54,6 +54,11 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             errors.Add(ConfigurationErrors.ModuleDependencyOrdersRequiresCartAndProducts());
         }
 
+        if ((modules.Wishlist || modules.Compare || modules.Reviews) && !modules.Products)
+        {
+            errors.Add(ConfigurationErrors.ModuleDependencyCommerceFeaturesRequireProducts());
+        }
+
         var filtersTargetCustomAttributes = modules.Filters &&
             (document.Filters ?? []).Any(f => f.Enabled && (f.TargetAttributes ?? []).Any(t => !StoreConfigValidationRules.IsBuiltInTarget(t)));
         var searchTargetsCustomAttributes = modules.Search &&

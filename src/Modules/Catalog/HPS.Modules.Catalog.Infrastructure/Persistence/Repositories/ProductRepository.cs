@@ -38,16 +38,32 @@ internal sealed class ProductRepository(CatalogDbContext dbContext)
                 cancellationToken);
     }
 
+    public async Task<Product?> GetBySlugAsync(
+        Guid tenantId,
+        string slug,
+        bool activeOnly = false,
+        CancellationToken cancellationToken = default)
+    {
+        return await BuildSlugQuery(tenantId, slug, activeOnly)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<Product?> GetBySlugWithAttributesAsync(
         Guid tenantId,
         string slug,
         bool activeOnly = false,
         CancellationToken cancellationToken = default)
     {
+        return await BuildSlugQuery(tenantId, slug, activeOnly)
+            .Include(p => p.AttributeValues)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private IQueryable<Product> BuildSlugQuery(Guid tenantId, string slug, bool activeOnly)
+    {
         var normalizedSlug = NormalizeValue(slug);
         var query = DbSet
             .AsNoTracking()
-            .Include(p => p.AttributeValues)
             .Where(p => p.TenantId == tenantId && p.NormalizedSlug == normalizedSlug);
 
         if (activeOnly)
@@ -55,7 +71,7 @@ internal sealed class ProductRepository(CatalogDbContext dbContext)
             query = query.Where(p => p.Status == ProductStatus.Active);
         }
 
-        return await query.FirstOrDefaultAsync(cancellationToken);
+        return query;
     }
 
     public async Task<bool> ExistsBySkuAsync(

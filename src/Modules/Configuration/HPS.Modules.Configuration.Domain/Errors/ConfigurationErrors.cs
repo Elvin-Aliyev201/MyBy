@@ -58,6 +58,11 @@ public static class ConfigurationErrors
             ValMod001Code,
             "Orders module cannot be enabled unless Cart and Products modules are enabled.");
 
+    public static Error ModuleDependencyCommerceFeaturesRequireProducts() =>
+        Error.Validation(
+            ValMod001Code,
+            "Wishlist, Compare, and Reviews modules cannot be enabled unless Products module is enabled.");
+
     public static Error ModuleDependencyAttributesRequired() =>
         Error.Validation(
             ValMod002Code,

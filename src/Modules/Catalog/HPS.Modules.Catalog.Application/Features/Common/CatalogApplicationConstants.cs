@@ -15,6 +15,14 @@ internal static class CatalogApplicationConstants
     public const int TitleMaxLength = 200;
     public const int MaxPageSize = 100;
 
+    public const int ReviewMinRating = 1;
+    public const int ReviewMaxRating = 5;
+    public const int ReviewAuthorNameMinLength = 2;
+    public const int ReviewAuthorNameMaxLength = 120;
+    public const int ReviewTitleMaxLength = 200;
+    public const int ReviewCommentMinLength = 3;
+    public const int ReviewCommentMaxLength = 2000;
+
     public static readonly Error UnauthorizedError = Error.Unauthorized(
         "Catalog.Unauthorized",
         "Authentication is required to perform this action.");

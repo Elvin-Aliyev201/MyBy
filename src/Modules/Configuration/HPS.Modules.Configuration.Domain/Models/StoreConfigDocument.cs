@@ -9,5 +9,6 @@ public sealed record StoreConfigDocument
     public IReadOnlyList<FilterWidgetConfig> Filters { get; init; } = [];
     public IReadOnlyList<SearchWidgetConfig> Search { get; init; } = [];
     public IReadOnlyList<NavigationItemConfig>? Navigation { get; init; }
+    public IReadOnlyList<BannerWidgetConfig>? Banners { get; init; }
     public LayoutConfig Layout { get; init; } = new();
 }

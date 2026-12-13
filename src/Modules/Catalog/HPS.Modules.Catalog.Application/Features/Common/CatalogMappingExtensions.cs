@@ -108,4 +108,20 @@ internal static class CatalogMappingExtensions
             totalCount,
             totalPages);
     }
+
+    public static ProductReviewDto ToProductReviewDto(
+        this ProductReview review,
+        string productTitle)
+    {
+        return new ProductReviewDto(
+            review.Id,
+            review.ProductId,
+            productTitle,
+            review.AuthorName,
+            review.Rating,
+            review.Title,
+            review.Comment,
+            review.IsApproved,
+            review.CreatedAtUtc);
+    }
 }

@@ -44,6 +44,10 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         search: true,
         cart: true,
         orders: true,
+        banners: true,
+        wishlist: true,
+        compare: true,
+        reviews: true,
       },
       attributes: [
         {
@@ -179,6 +183,20 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           enabled: true,
         },
       ],
+      banners: [
+        {
+          id: 'banner-tech-promo',
+          title: 'Yeni Nəsil Texnologiya Kolleksiyası',
+          subtitle: 'Yüksək performanslı noutbuklar və aksesuarlarda xüsusi təkliflər.',
+          badgeText: 'YENİ MƏHSULLAR',
+          imageUrl: null,
+          ctaLabel: null,
+          ctaUrl: null,
+          placementSlot: 'above_product_grid',
+          sortOrder: 1,
+          enabled: true,
+        },
+      ],
       layout: {
         activeSlots: [
           'header',
@@ -222,6 +240,10 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         search: true,
         cart: true,
         orders: true,
+        banners: true,
+        wishlist: true,
+        compare: true,
+        reviews: true,
       },
       attributes: [
         {
@@ -389,6 +411,20 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           enabled: true,
         },
       ],
+      banners: [
+        {
+          id: 'banner-fashion-season',
+          title: 'Mövsümün Seçilmiş Üslubları',
+          subtitle: 'Təbii parçalar və gündəlik zəriflik bir arada.',
+          badgeText: 'YENİ KOLLEKSİYA',
+          imageUrl: null,
+          ctaLabel: null,
+          ctaUrl: null,
+          placementSlot: 'above_product_grid',
+          sortOrder: 1,
+          enabled: true,
+        },
+      ],
       layout: {
         activeSlots: [
           'header',
@@ -432,6 +468,10 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         search: true,
         cart: true,
         orders: true,
+        banners: true,
+        wishlist: true,
+        compare: true,
+        reviews: true,
       },
       attributes: [
         {
@@ -578,6 +618,20 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           targetValue: '',
           placementSlot: 'header',
           sortOrder: 3,
+          enabled: true,
+        },
+      ],
+      banners: [
+        {
+          id: 'banner-furniture-living',
+          title: 'Eviniz Üçün Minimalist İnteryer',
+          subtitle: 'Təbii palıd və mərmər detallı müasir mebel dizaynları.',
+          badgeText: 'DİZAYN SEÇİMİ',
+          imageUrl: null,
+          ctaLabel: null,
+          ctaUrl: null,
+          placementSlot: 'above_product_grid',
+          sortOrder: 1,
           enabled: true,
         },
       ],

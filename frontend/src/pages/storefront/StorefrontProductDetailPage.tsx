@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Minus, Package, Plus, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Heart, Minus, Package, Plus, ShoppingBag } from 'lucide-react';
 import { toast } from 'sonner';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
+import { useWishlistStore } from '@/stores/wishlistStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
+import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusPill } from '@/components/ui/Primitives';
 import {
@@ -20,11 +22,20 @@ import {
 export function StorefrontProductDetailPage() {
   const { slug, productSlug } = useParams<{ slug: string; productSlug: string }>();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const openDrawer = useCartUiStore((s) => s.openDrawer);
+  const wishlistBySlug = useWishlistStore((s) => s.bySlug);
+  const toggleWishlist = useWishlistStore((s) => s.toggleItem);
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
+
+  const configQuery = useQuery({
+    queryKey: ['storefront', 'config', slug],
+    queryFn: () => storefrontApi.getConfig(slug!),
+    enabled: Boolean(slug),
+    retry: false,
+  });
 
   const productQuery = useQuery({
     queryKey: ['storefront', 'product', slug, productSlug],
@@ -50,6 +61,11 @@ export function StorefrontProductDetailPage() {
   });
 
   const product = productQuery.data;
+  const modules = configQuery.data?.config.modules;
+  const wishlistEnabled = Boolean(modules?.wishlist);
+  const reviewsEnabled = Boolean(modules?.reviews);
+  const wishlistItems = slug ? (wishlistBySlug[slug] ?? []) : [];
+  const isWishlisted = product ? wishlistItems.some((item) => item.id === product.id) : false;
   const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
 
   return (
@@ -179,6 +195,38 @@ export function StorefrontProductDetailPage() {
                 >
                   {addMutation.isPending ? t.storefront.adding : t.storefront.addToCart}
                 </button>
+
+                {wishlistEnabled && slug ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      toggleWishlist(slug, {
+                        id: product.id,
+                        slug: product.slug,
+                        title: product.title,
+                        price: product.price,
+                        currency: product.currency,
+                        imageUrl: product.imageUrls[0] ?? null,
+                      })
+                    }
+                    className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded border font-label text-[13px] font-medium transition-colors ${
+                      isWishlisted
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface text-on-surface border-outline hover:border-primary'
+                    }`}
+                  >
+                    <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
+                    <span>
+                      {locale === 'en'
+                        ? isWishlisted
+                          ? 'Remove'
+                          : 'Wishlist'
+                        : isWishlisted
+                          ? 'Çıxar'
+                          : 'Sevimlilərə at'}
+                    </span>
+                  </button>
+                ) : null}
               </div>
 
               {product.attributes.length > 0 ? (
@@ -206,6 +254,12 @@ export function StorefrontProductDetailPage() {
             </div>
           </div>
         )}
+
+        {product && reviewsEnabled && slug && productSlug ? (
+          <div className="mt-10 pt-8 border-t border-outline">
+            <ProductReviewsSection slug={slug} productSlug={productSlug} />
+          </div>
+        ) : null}
       </main>
 
       {slug ? <CartDrawer slug={slug} /> : null}

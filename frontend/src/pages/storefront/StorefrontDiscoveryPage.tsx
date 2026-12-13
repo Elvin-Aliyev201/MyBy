@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Package, Search, ShoppingBag, X } from 'lucide-react';
+import { BookOpen, Heart, Package, Scale, Search, ShoppingBag, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
+import { useWishlistStore } from '@/stores/wishlistStore';
+import { useCompareStore } from '@/stores/compareStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
+import { WishlistDrawer } from '@/components/storefront/WishlistDrawer';
+import { CompareBarAndModal } from '@/components/storefront/CompareBarAndModal';
+import { StorefrontBannerSlot } from '@/components/storefront/StorefrontBannerSlot';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
@@ -29,8 +34,13 @@ export function StorefrontDiscoveryPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const openDrawer = useCartUiStore((s) => s.openDrawer);
+  const openWishlistDrawer = useWishlistStore((s) => s.openDrawer);
+  const wishlistBySlug = useWishlistStore((s) => s.bySlug);
+  const toggleWishlist = useWishlistStore((s) => s.toggleItem);
+  const compareBySlug = useCompareStore((s) => s.bySlug);
+  const toggleCompare = useCompareStore((s) => s.toggleItem);
 
   const queryCategory = searchParams.get('category');
   const [categorySlug, setCategorySlug] = useState<string | null>(queryCategory);
@@ -156,6 +166,13 @@ export function StorefrontDiscoveryPage() {
   );
 
   const headerSearchWidget = headerSlot?.searchWidgets[0];
+  const modules = configQuery.data?.config.modules;
+  const banners = configQuery.data?.config.banners ?? [];
+  const bannersEnabled = Boolean(modules?.banners);
+  const wishlistEnabled = Boolean(modules?.wishlist);
+  const compareEnabled = Boolean(modules?.compare);
+  const wishlistItems = slug ? (wishlistBySlug[slug] ?? []) : [];
+  const compareItems = slug ? (compareBySlug[slug] ?? []) : [];
   const configuredNavs = configQuery.data?.config.navigation ?? [];
   const headerNavs = configuredNavs.filter((n) => n.placementSlot === 'header');
   const topBarNavs = configuredNavs.filter((n) => n.placementSlot === 'top_bar');
@@ -234,6 +251,19 @@ export function StorefrontDiscoveryPage() {
           <div data-help-key="languageSwitcher" data-help-label="AZ / EN">
             <LanguageSwitcher />
           </div>
+          {wishlistEnabled ? (
+            <button
+              type="button"
+              onClick={openWishlistDrawer}
+              aria-label={t.studio.modules.wishlist}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
+            >
+              <Heart className="w-4 h-4 text-on-surface" />
+              <span className="font-mono text-[12px] text-on-surface tabular-nums">
+                ({wishlistItems.length})
+              </span>
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={openDrawer}
@@ -248,6 +278,12 @@ export function StorefrontDiscoveryPage() {
           </button>
         </div>
       </header>
+
+      {bannersEnabled && banners.some((b) => b.enabled && b.placementSlot === 'top_bar') ? (
+        <div className="px-6 pt-3">
+          <StorefrontBannerSlot banners={banners} slotKey="top_bar" />
+        </div>
+      ) : null}
 
       {topBarSlot || categories.length > 0 ? (
         <div className="border-b border-outline glass-bar px-6 py-3 flex items-center gap-3 overflow-x-auto">
@@ -366,6 +402,10 @@ export function StorefrontDiscoveryPage() {
         ) : null}
 
         <main className="flex-1 p-6 flex flex-col gap-6 bg-transparent min-w-0">
+          {bannersEnabled ? (
+            <StorefrontBannerSlot banners={banners} slotKey="category_header" />
+          ) : null}
+
           {categoryHeaderSlot &&
           (categoryHeaderSlot.filterWidgets.length > 0 ||
             categoryHeaderSlot.searchWidgets.length > 0) ? (
@@ -400,6 +440,10 @@ export function StorefrontDiscoveryPage() {
                 ))}
               </div>
             </section>
+          ) : null}
+
+          {bannersEnabled ? (
+            <StorefrontBannerSlot banners={banners} slotKey="above_product_grid" />
           ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -489,6 +533,8 @@ export function StorefrontDiscoveryPage() {
               {(searchData?.products ?? []).map((product) => {
                 const thumb = product.imageUrls[0];
                 const highlights = product.attributes.slice(0, 2);
+                const isWishlisted = wishlistItems.some((item) => item.id === product.id);
+                const isCompared = compareItems.some((item) => item.id === product.id);
                 return (
                   <article
                     key={product.id}
@@ -496,6 +542,60 @@ export function StorefrontDiscoveryPage() {
                   >
                     <Link to={`/s/${slug}/p/${product.slug}`} className="block flex-1">
                       <div className="relative aspect-square bg-white/45 p-4 flex items-center justify-center overflow-hidden">
+                        {(wishlistEnabled || compareEnabled) && slug ? (
+                          <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+                            {wishlistEnabled ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  toggleWishlist(slug, {
+                                    id: product.id,
+                                    slug: product.slug,
+                                    title: product.title,
+                                    price: product.price,
+                                    currency: product.currency,
+                                    imageUrl: product.imageUrls[0] ?? null,
+                                  });
+                                }}
+                                aria-label={t.studio.modules.wishlist}
+                                className={`w-8 h-8 rounded-full border flex items-center justify-center backdrop-blur-md transition-colors ${
+                                  isWishlisted
+                                    ? 'bg-primary text-on-primary border-primary'
+                                    : 'bg-surface/85 text-on-surface-variant border-outline hover:text-on-surface hover:border-primary'
+                                }`}
+                              >
+                                <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-current' : ''}`} />
+                              </button>
+                            ) : null}
+                            {compareEnabled ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  const result = toggleCompare(slug, product);
+                                  if (result === 'limit') {
+                                    toast.info(
+                                      locale === 'en'
+                                        ? 'You can compare up to 4 products'
+                                        : 'Ən çox 4 məhsulu müqayisə edə bilərsiniz',
+                                    );
+                                  }
+                                }}
+                                aria-label={t.studio.modules.compare}
+                                className={`w-8 h-8 rounded-full border flex items-center justify-center backdrop-blur-md transition-colors ${
+                                  isCompared
+                                    ? 'bg-primary text-on-primary border-primary'
+                                    : 'bg-surface/85 text-on-surface-variant border-outline hover:text-on-surface hover:border-primary'
+                                }`}
+                              >
+                                <Scale className="w-3.5 h-3.5" />
+                              </button>
+                            ) : null}
+                          </div>
+                        ) : null}
                         {thumb ? (
                           <img
                             src={resolveMediaUrl(thumb)}
@@ -598,6 +698,10 @@ export function StorefrontDiscoveryPage() {
       </div>
 
       {slug ? <CartDrawer slug={slug} storeName={layout?.storeName} /> : null}
+      {slug && wishlistEnabled ? (
+        <WishlistDrawer slug={slug} onAddToCart={(pid) => addToCartMutation.mutate(pid)} />
+      ) : null}
+      {slug && compareEnabled ? <CompareBarAndModal slug={slug} /> : null}
     </div>
   );
 }
