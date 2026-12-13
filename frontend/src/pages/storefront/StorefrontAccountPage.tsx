@@ -15,19 +15,22 @@ import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
-import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { EmptyState, StatusPill } from '@/components/ui/Primitives';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
   extractProblemMessage,
   formatCurrency,
   formatDateTime,
   orderStatusLabel,
 } from '@/lib/format';
-import { OrderStatus } from '@/types/api';
+import {
+  themeConfigToTokens,
+  themeDataAttributes,
+  themeToCssVars,
+} from '@/lib/themeVars';
 
 type AuthTab = 'login' | 'register';
 
@@ -237,82 +240,76 @@ export function StorefrontAccountPage() {
     updateProfileMutation.mutate();
   }
 
-  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+  const themeTokens = themeConfigToTokens(configQuery.data?.config.theme);
+  const sfStyle = themeToCssVars(themeTokens);
+  const sfAttrs = themeDataAttributes(themeTokens);
+  const storeDisplayName = configQuery.data?.storeName ?? slug ?? 'Store';
 
   return (
-    <div
-      className="min-h-screen flex flex-col text-on-surface"
-      style={themeEngine.containerStyle}
-      {...themeEngine.dataAttributes}
-    >
-      <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <Link
-            to={`/s/${slug}`}
-            className="font-headline text-[16px] font-bold text-on-surface tracking-tight uppercase shrink-0"
-          >
-            {configQuery.data?.storeName ?? slug}
-          </Link>
-          <Link
-            to={`/s/${slug}`}
-            className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">{t.storefront.backToCatalog}</span>
-          </Link>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <LanguageSwitcher />
-          {cartEnabled ? (
-            <button
-              type="button"
-              onClick={openDrawer}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors"
-            >
-              <ShoppingBag className="w-4 h-4 text-on-surface" />
-              <span className="font-mono text-[12px] text-on-surface tabular-nums">
-                ({cartCount})
+    <div className="sf sf--live min-h-screen flex flex-col" style={sfStyle} {...sfAttrs}>
+      <header className="sf-header">
+        <div className="sf-header__bar justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link to={`/s/${slug}`} className="sf-brand">
+              <span className="sf-mark" aria-hidden="true">
+                {storeDisplayName.trim().charAt(0).toUpperCase() || 'M'}
               </span>
-            </button>
-          ) : null}
+              <span className="sf-brand__name">{storeDisplayName}</span>
+            </Link>
+            <Link
+              to={`/s/${slug}`}
+              className="sf-btn sf-btn--outline h-9 px-3 text-[13px]"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">{t.storefront.backToCatalog}</span>
+            </Link>
+          </div>
+
+          <div className="sf-header__actions">
+            <LanguageSwitcher />
+            {cartEnabled ? (
+              <button
+                type="button"
+                onClick={openDrawer}
+                className="sf-btn sf-btn--primary sf-cart-btn"
+              >
+                <ShoppingBag aria-hidden="true" />
+                <span className="sf-cart-btn__count tabular-nums">{cartCount}</span>
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto p-6 flex flex-col gap-6">
+      <main className="sf-page flex-1 w-full max-w-5xl">
         {!configQuery.isLoading && !customersEnabled ? (
-          <EmptyState
-            icon={<User className="w-5 h-5" />}
-            title={copy.disabledTitle}
-            description={copy.disabledDesc}
-            action={
-              <Link
-                to={`/s/${slug}`}
-                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
-              >
-                {t.storefront.backToCatalog}
-              </Link>
-            }
-          />
+          <div className="sf-empty bg-[var(--sf-surface)]">
+            <User aria-hidden="true" />
+            <h3>{copy.disabledTitle}</h3>
+            <p className="max-w-md text-[14px]">{copy.disabledDesc}</p>
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              {t.storefront.backToCatalog}
+            </Link>
+          </div>
         ) : !session ? (
-          <div className="max-w-md w-full mx-auto my-6 glass-card border border-outline-strong rounded-2xl p-6 flex flex-col gap-5">
+          <div className="max-w-md w-full mx-auto my-6 sf-card p-6 flex flex-col gap-5 border border-[var(--sf-border)]">
             <div className="flex flex-col gap-1">
-              <h1 className="font-headline text-[24px] font-bold tracking-[-0.02em] text-on-surface">
+              <h1 className="text-[24px] font-bold tracking-[-0.02em]">
                 {copy.pageTitle}
               </h1>
-              <p className="font-body text-[13px] text-on-surface-variant">
+              <p className="text-[13px] text-[var(--sf-text-muted)]">
                 {copy.pageSubtitle}
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface-container border border-outline">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-[var(--sf-radius-control)] bg-[var(--sf-surface-muted)] border border-[var(--sf-border)]">
               <button
                 type="button"
                 onClick={() => setTab('login')}
-                className={`py-2 rounded-md font-label text-[13px] font-medium transition-colors ${
+                className={`py-2 rounded-[calc(var(--sf-radius-control)-2px)] text-[13px] font-semibold transition-colors ${
                   tab === 'login'
-                    ? 'bg-surface text-on-surface shadow-xs border border-outline'
-                    : 'text-on-surface-variant hover:text-on-surface'
+                    ? 'bg-[var(--sf-surface)] text-[var(--sf-text)] border border-[var(--sf-border)] shadow-xs'
+                    : 'text-[var(--sf-text-muted)] hover:text-[var(--sf-text)]'
                 }`}
               >
                 {copy.signInTab}
@@ -320,10 +317,10 @@ export function StorefrontAccountPage() {
               <button
                 type="button"
                 onClick={() => setTab('register')}
-                className={`py-2 rounded-md font-label text-[13px] font-medium transition-colors ${
+                className={`py-2 rounded-[calc(var(--sf-radius-control)-2px)] text-[13px] font-semibold transition-colors ${
                   tab === 'register'
-                    ? 'bg-surface text-on-surface shadow-xs border border-outline'
-                    : 'text-on-surface-variant hover:text-on-surface'
+                    ? 'bg-[var(--sf-surface)] text-[var(--sf-text)] border border-[var(--sf-border)] shadow-xs'
+                    : 'text-[var(--sf-text-muted)] hover:text-[var(--sf-text)]'
                 }`}
               >
                 {copy.registerTab}
@@ -332,89 +329,101 @@ export function StorefrontAccountPage() {
 
             {tab === 'login' ? (
               <form onSubmit={handleLoginSubmit} className="flex flex-col gap-4">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">{copy.email}</span>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {copy.email}
+                  </span>
                   <input
                     type="email"
                     required
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="leyla@example.com"
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                    className="w-full h-[42px] px-3.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>
 
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">{copy.password}</span>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {copy.password}
+                  </span>
                   <input
                     type="password"
                     required
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                    className="w-full h-[42px] px-3.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={loginMutation.isPending}
-                  className="sf-btn-primary w-full py-2.5 px-4 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
+                  className="sf-btn sf-btn--primary sf-btn--block"
                 >
                   {loginMutation.isPending ? t.common.loading : copy.signInBtn}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleRegisterSubmit} className="flex flex-col gap-3.5">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">{copy.fullName}</span>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {copy.fullName}
+                  </span>
                   <input
                     type="text"
                     required
                     value={regFullName}
                     onChange={(e) => setRegFullName(e.target.value)}
                     placeholder="Leyla Əliyeva"
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                    className="w-full h-[42px] px-3.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] font-medium">{copy.email}</span>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                      {copy.email}
+                    </span>
                     <input
                       type="email"
                       required
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
                       placeholder="leyla@example.com"
-                      className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                      className="w-full h-[42px] px-3.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                     />
                   </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] font-medium">{copy.phone}</span>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                      {copy.phone}
+                    </span>
                     <input
                       type="tel"
                       required
                       value={regPhone}
                       onChange={(e) => setRegPhone(e.target.value)}
                       placeholder="+994 55 892 32 81"
-                      className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                      className="w-full h-[42px] px-3.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] font-mono text-[13px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                     />
                   </label>
                 </div>
 
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">{copy.password}</span>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {copy.password}
+                  </span>
                   <input
                     type="password"
                     required
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                    className="w-full h-[42px] px-3.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>
 
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
                     {copy.address} ({t.common.optional})
                   </span>
                   <input
@@ -422,14 +431,14 @@ export function StorefrontAccountPage() {
                     value={regAddress}
                     onChange={(e) => setRegAddress(e.target.value)}
                     placeholder="28 May küç., Bakı"
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                    className="w-full h-[42px] px-3.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={registerMutation.isPending}
-                  className="sf-btn-primary w-full py-2.5 px-4 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50 mt-1"
+                  className="sf-btn sf-btn--primary sf-btn--block mt-1"
                 >
                   {registerMutation.isPending ? t.common.loading : copy.registerBtn}
                 </button>
@@ -440,14 +449,20 @@ export function StorefrontAccountPage() {
           <>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full glass-obsidian flex items-center justify-center text-white shrink-0">
+                <div
+                  className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    background: 'var(--sf-primary)',
+                    color: 'var(--sf-on-primary)',
+                  }}
+                >
                   <User className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="font-headline text-[24px] font-bold tracking-[-0.02em] text-on-surface">
+                  <h1 className="text-[24px] font-bold tracking-[-0.02em]">
                     {meQuery.data?.fullName ?? session.fullName}
                   </h1>
-                  <p className="font-mono text-[12px] text-on-surface-variant">
+                  <p className="font-mono text-[12px] text-[var(--sf-text-muted)]">
                     {meQuery.data?.email ?? session.email}
                   </p>
                 </div>
@@ -469,18 +484,23 @@ export function StorefrontAccountPage() {
                   }
                   toast.success(copy.signedOutToast);
                 }}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-outline bg-surface hover:bg-surface-container font-label text-[13px] font-medium text-on-surface transition-colors"
+                className="sf-btn sf-btn--outline"
               >
-                <LogOut className="w-4 h-4 text-on-surface-variant" />
+                <LogOut className="w-4 h-4 text-[var(--sf-text-muted)]" />
                 <span>{copy.signOut}</span>
               </button>
             </div>
 
             {meQuery.isError ? (
-              <div className="p-4 rounded-xl bg-rose-surface border border-outline flex flex-wrap items-center justify-between gap-3">
-                <p className="font-body text-[13px] text-on-rose-surface">
-                  {copy.sessionExpiredNotice}
-                </p>
+              <div
+                className="p-4 rounded-[var(--sf-radius-card)] border flex flex-wrap items-center justify-between gap-3"
+                style={{
+                  background: 'var(--red-50)',
+                  borderColor: 'var(--red-line)',
+                  color: 'var(--red-700)',
+                }}
+              >
+                <p className="text-[13px] font-medium">{copy.sessionExpiredNotice}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -491,7 +511,7 @@ export function StorefrontAccountPage() {
                       clearSession(slug);
                     }
                   }}
-                  className="sf-btn-primary px-3 py-1.5 font-label text-[12px] font-medium"
+                  className="sf-btn sf-btn--primary h-9 px-3 text-[12px]"
                 >
                   {copy.signInTab}
                 </button>
@@ -501,58 +521,66 @@ export function StorefrontAccountPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <form
                 onSubmit={handleProfileSubmit}
-                className="lg:col-span-5 glass-surface border border-outline rounded-xl p-5 flex flex-col gap-4"
+                className="lg:col-span-5 sf-card p-5 flex flex-col gap-4 border border-[var(--sf-border)]"
               >
-                <h2 className="font-headline text-[16px] font-semibold text-on-surface pb-2.5 border-b border-outline">
+                <h2 className="text-[16px] font-semibold pb-2.5 border-b border-[var(--sf-border)]">
                   {copy.profileTitle}
                 </h2>
 
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">{copy.email}</span>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {copy.email}
+                  </span>
                   <input
                     type="email"
                     readOnly
                     value={meQuery.data?.email ?? session.email}
-                    className="px-3 py-2 bg-surface-container-low border border-outline rounded-sm font-mono text-[12px] text-on-surface-variant"
+                    className="w-full h-[40px] px-3 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface-muted)] font-mono text-[12px] text-[var(--sf-text-muted)]"
                   />
                 </label>
 
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">{copy.fullName}</span>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {copy.fullName}
+                  </span>
                   <input
                     type="text"
                     required
                     value={profileName}
                     onChange={(e) => setProfileName(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                    className="w-full h-[40px] px-3 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[13px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>
 
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">{copy.phone}</span>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {copy.phone}
+                  </span>
                   <input
                     type="tel"
                     required
                     value={profilePhone}
                     onChange={(e) => setProfilePhone(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                    className="w-full h-[40px] px-3 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] font-mono text-[13px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>
 
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">{copy.address}</span>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {copy.address}
+                  </span>
                   <textarea
                     rows={2}
                     value={profileAddress}
                     onChange={(e) => setProfileAddress(e.target.value)}
-                    className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                    className="w-full px-3 py-2 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[13px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={updateProfileMutation.isPending}
-                  className="sf-btn-primary w-full py-2.5 px-4 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
+                  className="sf-btn sf-btn--primary sf-btn--block"
                 >
                   {updateProfileMutation.isPending ? t.common.saving : copy.saveProfile}
                 </button>
@@ -560,80 +588,74 @@ export function StorefrontAccountPage() {
 
               <section className="lg:col-span-7 flex flex-col gap-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-headline text-[16px] font-semibold text-on-surface">
+                  <h2 className="text-[16px] font-semibold">
                     {copy.ordersTitle} ({orders.length})
                   </h2>
                 </div>
 
                 {meQuery.isLoading ? (
-                  <div className="h-48 glass-surface border border-outline rounded-xl animate-pulse" />
+                  <div className="h-48 sf-card border border-[var(--sf-border)] animate-pulse" />
                 ) : orders.length === 0 ? (
-                  <EmptyState
-                    icon={<Package className="w-5 h-5" />}
-                    title={copy.ordersEmptyTitle}
-                    description={copy.ordersEmptyDesc}
-                  />
+                  <div className="sf-empty bg-[var(--sf-surface)]">
+                    <Package aria-hidden="true" />
+                    <h3>{copy.ordersEmptyTitle}</h3>
+                    <p className="max-w-md text-[14px]">{copy.ordersEmptyDesc}</p>
+                  </div>
                 ) : (
-                  <div className="glass-surface border border-outline rounded-xl overflow-x-auto">
+                  <div className="sf-card border border-[var(--sf-border)] overflow-x-auto">
                     <table className="w-full text-left border-collapse">
-                      <thead className="bg-surface-container-low border-b border-outline">
+                      <thead className="bg-[var(--sf-surface-muted)] border-b border-[var(--sf-border)]">
                         <tr>
-                          <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
+                          <th className="px-4 py-3 text-[12px] font-semibold text-[var(--sf-text-muted)]">
                             {copy.colOrderNo}
                           </th>
-                          <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
+                          <th className="px-4 py-3 text-[12px] font-semibold text-[var(--sf-text-muted)]">
                             {copy.colDate}
                           </th>
-                          <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
+                          <th className="px-4 py-3 text-[12px] font-semibold text-[var(--sf-text-muted)]">
                             {copy.colTotal}
                           </th>
-                          <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
+                          <th className="px-4 py-3 text-[12px] font-semibold text-[var(--sf-text-muted)]">
                             {copy.colStatus}
                           </th>
-                          <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant text-right">
+                          <th className="px-4 py-3 text-[12px] font-semibold text-[var(--sf-text-muted)] text-right">
                             {t.common.actions}
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-outline">
-                        {orders.map((o) => {
-                          const tone =
-                            o.status === OrderStatus.Completed
-                              ? 'active'
-                              : o.status === OrderStatus.Cancelled
-                                ? 'error'
-                                : o.status === OrderStatus.Confirmed
-                                  ? 'neutral'
-                                  : 'draft';
-                          return (
-                            <tr
-                              key={o.id}
-                              className="hover:bg-surface-container-low transition-colors"
-                            >
-                              <td className="px-4 py-3 font-mono text-[12px] font-semibold text-on-surface">
-                                {o.orderNumber}
-                              </td>
-                              <td className="px-4 py-3 font-mono text-[11px] text-on-surface-variant tabular-nums whitespace-nowrap">
-                                {formatDateTime(o.createdAtUtc)}
-                              </td>
-                              <td className="px-4 py-3 font-mono text-[12px] font-medium text-on-surface tabular-nums whitespace-nowrap">
-                                {formatCurrency(o.totalAmount, o.currency)}
-                              </td>
-                              <td className="px-4 py-3">
-                                <StatusPill tone={tone} label={orderStatusLabel(o.status)} />
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                <Link
-                                  to={`/s/${slug}/orders/${encodeURIComponent(o.orderNumber)}?phone=${encodeURIComponent(o.customerPhone)}`}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline bg-surface hover:border-primary font-label text-[11px] font-medium text-on-surface"
-                                >
-                                  <span>{copy.viewOrder}</span>
-                                  <ExternalLink className="w-3 h-3" />
-                                </Link>
-                              </td>
-                            </tr>
-                          );
-                        })}
+                      <tbody>
+                        {orders.map((o) => (
+                          <tr
+                            key={o.id}
+                            className="border-b border-[var(--sf-border)] last:border-b-0 hover:bg-[var(--sf-surface-muted)] transition-colors"
+                          >
+                            <td className="px-4 py-3 font-mono text-[12px] font-semibold text-[var(--sf-text)]">
+                              {o.orderNumber}
+                            </td>
+                            <td className="px-4 py-3 font-mono text-[11px] text-[var(--sf-text-muted)] tabular-nums whitespace-nowrap">
+                              {formatDateTime(o.createdAtUtc)}
+                            </td>
+                            <td className="px-4 py-3 font-mono text-[12px] font-medium text-[var(--sf-text)] tabular-nums whitespace-nowrap">
+                              {formatCurrency(o.totalAmount, o.currency)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <StatusBadge
+                                kind="order"
+                                value={o.status}
+                                label={orderStatusLabel(o.status)}
+                              />
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <Link
+                                to={`/s/${slug}/orders/${encodeURIComponent(o.orderNumber)}?phone=${encodeURIComponent(o.customerPhone)}`}
+                                className="sf-btn sf-btn--outline h-8 px-2.5 text-[11px]"
+                              >
+                                <span>{copy.viewOrder}</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </Link>
+                            </td>
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>
@@ -643,6 +665,11 @@ export function StorefrontAccountPage() {
           </>
         )}
       </main>
+
+      <footer className="sf-footer w-full">
+        <span>{storeDisplayName}</span>
+        <span>{copy.pageTitle}</span>
+      </footer>
 
       {slug && cartEnabled ? <CartDrawer slug={slug} storeName={configQuery.data?.storeName} /> : null}
       {supportEnabled ? (
