@@ -163,6 +163,12 @@ export interface Dictionary {
     newDraft: string;
     loadSample: string;
     sampleLoadedToast: string;
+    presetModalTitle: string;
+    presetModalSubtitle: string;
+    presetApplyBtn: string;
+    presetAttributesCount: string;
+    presetFiltersCount: string;
+    presetAppliedToast: string;
     rawJson: string;
     visualMap: string;
     saveDraft: string;
