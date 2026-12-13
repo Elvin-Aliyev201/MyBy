@@ -268,7 +268,27 @@ Bütün storefront sorğularının 90%-dən çoxu **SQL Server-ə dəymədən** 
 
 ---
 
-## 8. Mərhələli İcra Yol Xəritəsi (`v1.0 GO` — 5 Faza)
+## 8. Sütun 7 — Platform SuperAdmin Paneli (HPS Komandası və Control Plane)
+
+Mağaza sahiblərinin idarəetmə panelindən tam izolyasiya olunmuş, yalnız HPS komandasının platformanı idarə etməsi üçün nəzərdə tutulan **Platform Control Plane** qatıdır.
+
+### 8.1. Rol, İzolyasiya və Təhlükəsizlik Sərhədi
+- **Ayrı Rollar (`Identity`):** `SuperAdmin` (tam platforma idarəetməsi) və `PlatformSupport` (yalnız oxuma + dəstək əməliyyatları). Standart `Merchant` / `StoreStaff` hesabları bu endpoint-lərə qətiyyən buraxılmır.
+- **Sərt API və Route İzolyasiyası:** Backend-də ayrıca `/api/v1/superadmin/*` prefiksi (`[Authorize(Roles = "SuperAdmin,PlatformSupport")]`), frontend-də isə ayrı `/superadmin/*` shell və naviqasiyası.
+- **Dəyişdirilməz Platform Audit Log:** Hər kritik SuperAdmin əməliyyatı (mağaza bloklama, plan dəyişmə, limit artırma, impersonation, feature flag açma) `ActorUserId`, `TargetTenantId`, `Action`, `Reason`, `IpAddress` və `CreatedAtUtc` sahələri ilə silinməz audit cədvəlinə yazılır.
+
+### 8.2. SuperAdmin Əsas İmkanları
+| Bölmə | Funksionallıq | Biznes / Əməliyyat Məqsədi |
+| :--- | :--- | :--- |
+| **Tenant Registry** | Bütün mağazaların siyahısı, axtarışı, statusu (`Active`, `Suspended`, `Draft`), aktiv konfiqurasiya versiyası, məhsul/sifariş sayı və 1 kliklə `Suspend` / bərpa | Ödəniş gecikdikdə və ya sui-istifadə zamanı mağazanı dərhal dayandırmaq |
+| **Audited Impersonation** | Şifrə soruşmadan müştəri dəstəyi üçün mağaza admin panelinə **vaxt limitli (15 dəq) + audit log-lu** giriş ("Mağaza sahibi kimi bax") | Müştərinin qarşılaşdığı `VAL-*` və ya kataloq problemini saniyələr içində araşdırmaq |
+| **Planlar və Kvotlar** | `Starter`, `Pro`, `Enterprise` planları; mağaza sayı, məhsul limiti, aktiv modul icazələri, media/sifariş kvotası, sınaq müddəti (`Trial`) və faktura tarixçəsi | SaaS aylıq abunəlik gəlirini və resurs istifadəsini avtomatik idarə etmək |
+| **Qlobal Telemetriya** | Platforma üzrə ümumi dövriyyə (GMV), aktiv mağaza artımı, gündəlik sifariş, API p95 gecikmələri, `4xx`/`5xx` və top `VAL-*` konfiqurasiya xətaları | Sistem sağlamlığını, böyüməni və darboğazları real vaxtda görmək |
+| **Blueprint & Feature Flags** | Sektor şablonlarının (`Industry Blueprint`), rəsmi tema presetlərinin və eksperimental funksiyaların (`Feature Flag`) seçilmiş pilot mağazalara açılması | Yeni funksiyaları əvvəlcə 5–10 pilot mağazada təhlükəsiz test etmək |
+
+---
+
+## 9. Mərhələli İcra Yol Xəritəsi (`v1.0 GO` — 5 Faza)
 
 Hər fazaya keçid **dəqiq ölçülə bilən Hazırlıq Qapısı (Readiness Gate)** ilə bağlanmalıdır:
 
@@ -276,13 +296,13 @@ Hər fazaya keçid **dəqiq ölçülə bilən Hazırlıq Qapısı (Readiness Gat
 | :--- | :--- | :--- | :--- |
 | **Faza 1** | **Design Tokens & Sektor Blueprint-ləri** | `theme` JSON sxemi + runtime CSS variables + `VAL-THM-001` kontrast yoxlaması + 5 sektor Blueprint-i (*Electronics, Fashion, Barber Shop, Cosmetics, Furniture*) | Hər 5 sektor 1 kliklə tam işlək vitrin qurur, tema dəyişəndə bütün kart/düymələr yenilənir |
 | **Faza 2** | **Tam Semantik Drag & Drop Builder (`v2.0`)** | `<header>`, `<nav>`, `<main>` (Home/Kataloq/PDP), `<aside>` (Sidebar/Drawer) və `<footer>` bölgələri üçün `@dnd-kit` Builder + Undo/Redo + Mobile/Desktop ön izləmə + `StoreConfigDocument v2.0` | Biznes sahibi kod yazmadan saytının bütün semantik hissələrini 10 dəqiqəyə tam fərdiləşdirir |
-| **Faza 3** | **Enterprise Admin & Ödəniş/Kuryer** | Analitika Dashboard + Tenant RBAC + Audit Log + PDF Faktura + İadələr + `IPaymentGateway` (lokal bank/Epoint) + Bildiriş Worker (WhatsApp/Email/Telegram) | Real mağaza ödəniş alıb, faktura çıxarıb, sifarişi sonlandıra bilir |
+| **Faza 3** | **Enterprise Admin, SuperAdmin v1 & Ödəniş/Kuryer** | Analitika Dashboard + Tenant RBAC + Audit Log + PDF Faktura + İadələr + `IPaymentGateway` (lokal bank/Epoint) + Bildiriş Worker (WhatsApp/Email/Telegram) + **SuperAdmin Control Plane v1** (`/superadmin`, Tenant siyahısı, `Suspend`/bərpa, Platform Audit Log, Audited Impersonation) | Real mağaza ödəniş alıb, faktura çıxarıb, sifarişi sonlandıra bilir; HPS komandası bütün mağazaları mərkəzdən idarə edir |
 | **Faza 4** | **Scale İnfrastrukturu (Redis + Search + Storage)** | `.NET HybridCache` (Redis) + Distributed Rate Limiter + S3/R2 Media + Meilisearch inteqrasiyası + Read Replica routing + `Outbox` Worker | API tam stateless olur; 2+ node arxasında səbət/keş/rate-limit sinxron işləyir |
-| **Faza 5** | **Custom Domain, Abunəlik & Load Test (`GO`)** | Custom Domain + Avtomatik SSL + SaaS Plan Kvotları + **`k6` Stress Testi (100 tenant × paralel trafik)** + Təhlükəsizlik Pen-Testi | p95 Read `< 80 ms`, p95 Checkout `< 250 ms`, 0 overselling, **0 Critical/High boşluq → GO!** |
+| **Faza 5** | **Custom Domain, Abunəlik, SuperAdmin v2 & Load Test (`GO`)** | Custom Domain + Avtomatik SSL + SaaS Plan Kvotları + **SuperAdmin v2** (Plan/kvot idarəetməsi, qlobal GMV/sağlamlıq telemetriyası, Blueprint & Feature Flags) + **`k6` Stress Testi (100 tenant × paralel trafik)** + Təhlükəsizlik Pen-Testi | p95 Read `< 80 ms`, p95 Checkout `< 250 ms`, 0 overselling, **0 Critical/High boşluq → GO!** |
 
 ---
 
-## 9. Ehtiyatlı Olmalı Yerler və Risk Matrisi
+## 10. Ehtiyatlı Olmalı Yerler və Risk Matrisi
 
 | # | Risk / Tələ | Səbəbi və Təsiri | Arxitektura Həlli |
 | :--- | :--- | :--- | :--- |
