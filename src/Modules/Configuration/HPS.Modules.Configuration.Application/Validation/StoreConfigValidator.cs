@@ -26,8 +26,141 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateNavigation(document.Navigation ?? [], errors);
         ValidateShippingMethods(document.ShippingMethods ?? [], errors);
         ValidateSupport(document.Support, errors);
+        ValidateTheme(document.Theme, errors);
 
         return errors;
+    }
+
+    private static void ValidateTheme(ThemeConfig? theme, List<Error> errors)
+    {
+        if (theme is null)
+        {
+            return;
+        }
+
+        ValidateThemeColors(theme.Colors ?? new ThemeColorsConfig(), errors);
+        ValidateThemeTypography(theme.Typography, errors);
+        ValidateThemeComponents(theme.Components, errors);
+    }
+
+    private static void ValidateThemeColors(ThemeColorsConfig colors, List<Error> errors)
+    {
+        var tokens = new (string Name, string Value)[]
+        {
+            ("background", colors.Background),
+            ("surface", colors.Surface),
+            ("primary", colors.Primary),
+            ("onPrimary", colors.OnPrimary),
+            ("accent", colors.Accent),
+            ("textPrimary", colors.TextPrimary),
+            ("textSecondary", colors.TextSecondary),
+            ("border", colors.Border)
+        };
+
+        foreach (var (name, value) in tokens)
+        {
+            if (!IsValidThemeHex(value))
+            {
+                errors.Add(ConfigurationErrors.ThemeColorInvalid(name));
+            }
+        }
+
+        ValidateContrastPair("onPrimary", colors.OnPrimary, "primary", colors.Primary, errors);
+        ValidateContrastPair("textPrimary", colors.TextPrimary, "background", colors.Background, errors);
+        ValidateContrastPair("textPrimary", colors.TextPrimary, "surface", colors.Surface, errors);
+    }
+
+    private static bool IsValidThemeHex(string? value) =>
+        !string.IsNullOrEmpty(value) && StoreConfigValidationRules.ThemeHexColorRegex().IsMatch(value);
+
+    private static void ValidateContrastPair(
+        string foregroundName,
+        string foreground,
+        string backgroundName,
+        string background,
+        List<Error> errors)
+    {
+        if (!IsValidThemeHex(foreground) || !IsValidThemeHex(background))
+        {
+            return;
+        }
+
+        var ratio = ComputeContrastRatio(foreground, background);
+        if (ratio < StoreConfigValidationRules.MinimumThemeContrastRatio)
+        {
+            errors.Add(ConfigurationErrors.ThemeContrastInsufficient(foregroundName, backgroundName, ratio));
+        }
+    }
+
+    private static double ComputeContrastRatio(string firstHex, string secondHex)
+    {
+        var first = ComputeRelativeLuminance(firstHex);
+        var second = ComputeRelativeLuminance(secondHex);
+        var lighter = Math.Max(first, second);
+        var darker = Math.Min(first, second);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static double ComputeRelativeLuminance(string hex)
+    {
+        var red = LinearizeChannel(Convert.ToInt32(hex.Substring(1, 2), 16));
+        var green = LinearizeChannel(Convert.ToInt32(hex.Substring(3, 2), 16));
+        var blue = LinearizeChannel(Convert.ToInt32(hex.Substring(5, 2), 16));
+        return (0.2126 * red) + (0.7152 * green) + (0.0722 * blue);
+    }
+
+    private static double LinearizeChannel(int channel)
+    {
+        var normalized = channel / 255.0;
+        return normalized <= 0.03928
+            ? normalized / 12.92
+            : Math.Pow((normalized + 0.055) / 1.055, 2.4);
+    }
+
+    private static void ValidateThemeTypography(ThemeTypographyConfig? typography, List<Error> errors)
+    {
+        if (typography is null)
+        {
+            return;
+        }
+
+        ValidateThemeFont("headingFont", typography.HeadingFont, errors);
+        ValidateThemeFont("bodyFont", typography.BodyFont, errors);
+        ValidateThemeFont("monoFont", typography.MonoFont, errors);
+    }
+
+    private static void ValidateThemeFont(string token, string value, List<Error> errors)
+    {
+        if (!StoreConfigValidationRules.AllowedThemeFonts.Contains(value ?? string.Empty))
+        {
+            errors.Add(ConfigurationErrors.ThemeFontNotAllowed(token, value ?? string.Empty));
+        }
+    }
+
+    private static void ValidateThemeComponents(ThemeComponentsConfig? components, List<Error> errors)
+    {
+        if (components is null)
+        {
+            return;
+        }
+
+        ValidateThemeComponent("cardStyle", components.CardStyle, StoreConfigValidationRules.AllowedCardStyles, errors);
+        ValidateThemeComponent("cardRadius", components.CardRadius, StoreConfigValidationRules.AllowedCardRadii, errors);
+        ValidateThemeComponent("cardImageRatio", components.CardImageRatio, StoreConfigValidationRules.AllowedCardImageRatios, errors);
+        ValidateThemeComponent("buttonVariant", components.ButtonVariant, StoreConfigValidationRules.AllowedButtonVariants, errors);
+        ValidateThemeComponent("badgeStyle", components.BadgeStyle, StoreConfigValidationRules.AllowedBadgeStyles, errors);
+    }
+
+    private static void ValidateThemeComponent(
+        string token,
+        string value,
+        IReadOnlySet<string> allowedValues,
+        List<Error> errors)
+    {
+        if (!allowedValues.Contains(value ?? string.Empty))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, value ?? string.Empty));
+        }
     }
 
     private static void ValidateSchemaVersion(StoreConfigDocument document, List<Error> errors)

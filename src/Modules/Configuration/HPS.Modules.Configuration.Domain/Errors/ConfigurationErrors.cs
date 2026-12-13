@@ -18,6 +18,30 @@ public static class ConfigurationErrors
     public const string ValLay002Code = "VAL-LAY-002";
     public const string ValLay003Code = "VAL-LAY-003";
     public const string ValSafe001Code = "VAL-SAFE-001";
+    public const string ValThm001Code = "VAL-THM-001";
+    public const string ValThm002Code = "VAL-THM-002";
+    public const string ValThm003Code = "VAL-THM-003";
+    public const string ValThm004Code = "VAL-THM-004";
+
+    public static Error ThemeContrastInsufficient(string foregroundToken, string backgroundToken, double ratio) =>
+        Error.Validation(
+            ValThm001Code,
+            $"Theme colors '{foregroundToken}' and '{backgroundToken}' have WCAG contrast ratio {ratio:0.00}, which is below the required 4.5.");
+
+    public static Error ThemeColorInvalid(string token) =>
+        Error.Validation(
+            ValThm002Code,
+            $"Theme color token '{token}' is missing or is not a valid #RRGGBB hex color.");
+
+    public static Error ThemeFontNotAllowed(string token, string value) =>
+        Error.Validation(
+            ValThm003Code,
+            $"Theme font '{token}' value '{value}' is not in the allowed font whitelist.");
+
+    public static Error ThemeComponentStyleNotAllowed(string token, string value) =>
+        Error.Validation(
+            ValThm004Code,
+            $"Theme component '{token}' value '{value}' is not an allowed option.");
 
     public static readonly Error TenantSlugAlreadyExists = Error.Conflict(
         "Configuration.TenantSlugAlreadyExists",

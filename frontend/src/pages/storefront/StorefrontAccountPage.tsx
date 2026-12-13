@@ -15,6 +15,7 @@ import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
+import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
@@ -233,8 +234,14 @@ export function StorefrontAccountPage() {
     updateProfileMutation.mutate();
   }
 
+  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
+    <div
+      className="min-h-screen flex flex-col text-on-surface"
+      style={themeEngine.containerStyle}
+      {...themeEngine.dataAttributes}
+    >
       <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <Link

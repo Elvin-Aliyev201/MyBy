@@ -4,6 +4,7 @@ import { ArrowLeft, ShoppingBag } from 'lucide-react';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
+import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
@@ -37,8 +38,14 @@ export function StorefrontCustomPage() {
 
   const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
 
+  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
+    <div
+      className="min-h-screen flex flex-col text-on-surface"
+      style={themeEngine.containerStyle}
+      {...themeEngine.dataAttributes}
+    >
       <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
         <Link
           to={`/s/${slug}`}

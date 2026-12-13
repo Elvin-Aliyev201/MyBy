@@ -1,4 +1,10 @@
-import type { ShippingMethodConfig, StoreConfigDocument } from '@/types/api';
+import type { ShippingMethodConfig, StoreConfigDocument, ThemeConfig } from '@/types/api';
+import { THEME_PRESETS } from '@/lib/themeTokens';
+
+function starterTheme(presetId: string): ThemeConfig {
+  const preset = THEME_PRESETS.find((p) => p.id === presetId) ?? THEME_PRESETS[0];
+  return structuredClone(preset.theme);
+}
 
 const STARTER_SHIPPING_METHODS: ShippingMethodConfig[] = [
   {
@@ -30,7 +36,7 @@ const STARTER_SHIPPING_METHODS: ShippingMethodConfig[] = [
   },
 ];
 
-export type VerticalPresetId = 'electronics' | 'fashion' | 'furniture';
+export type VerticalPresetId = 'electronics' | 'fashion' | 'barber' | 'cosmetics' | 'furniture';
 
 export interface VerticalPresetLocaleMeta {
   name: string;
@@ -65,6 +71,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
     build: (storeId: string): StoreConfigDocument => ({
       schemaVersion: '1.0',
       storeId,
+      theme: starterTheme('tech-cobalt'),
       modules: {
         products: true,
         categories: true,
@@ -289,6 +296,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
     build: (storeId: string): StoreConfigDocument => ({
       schemaVersion: '1.0',
       storeId,
+      theme: starterTheme('minimal-ivory'),
       modules: {
         products: true,
         categories: true,
@@ -528,6 +536,486 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
     }),
   },
   {
+    id: 'barber',
+    placementBadge: 'left_sidebar + top_bar',
+    az: {
+      name: 'Barber Shop & Kişi Baxımı',
+      description:
+        'Saç tipi, tutma gücü, parıltı/mat finish, qoxu notları və həcm filtrləri ilə peşəkar kişi baxımı vitrini.',
+      strategyLabel: 'Sol Panel + Üst Zolaq',
+    },
+    en: {
+      name: 'Barber Shop & Grooming',
+      description:
+        'Men’s grooming & barbershop catalog with hair type, hold strength, finish, scent notes, and volume filters.',
+      strategyLabel: 'Left Sidebar + Top Bar',
+    },
+    build: (storeId: string): StoreConfigDocument => ({
+      schemaVersion: '1.0',
+      storeId,
+      theme: starterTheme('barber-noir-gold'),
+      modules: {
+        products: true,
+        categories: true,
+        brands: true,
+        attributes: true,
+        filters: true,
+        search: true,
+        cart: true,
+        orders: true,
+        banners: true,
+        wishlist: true,
+        compare: true,
+        reviews: true,
+        coupons: true,
+        shipping: true,
+        variants: true,
+        customers: true,
+        support: true,
+      },
+      attributes: [
+        {
+          key: 'hair_type',
+          displayName: 'Saç Tipi (Hair Type)',
+          dataType: 'select',
+          options: [
+            { value: 'straight', label: 'Düz (Straight)' },
+            { value: 'wavy', label: 'Dalğalı (Wavy)' },
+            { value: 'curly', label: 'Qıvrım (Curly)' },
+            { value: 'fine', label: 'İncə (Fine)' },
+            { value: 'thick', label: 'Qalın (Thick)' },
+          ],
+          required: true,
+          filterable: true,
+          searchable: true,
+        },
+        {
+          key: 'hold_strength',
+          displayName: 'Tutma Gücü (Hold)',
+          dataType: 'select',
+          options: [
+            { value: 'light', label: 'Yüngül (Light)' },
+            { value: 'medium', label: 'Orta (Medium)' },
+            { value: 'strong', label: 'Güclü (Strong)' },
+            { value: 'extreme', label: 'Ekstrem (Extreme)' },
+          ],
+          required: false,
+          filterable: true,
+          searchable: true,
+        },
+        {
+          key: 'finish_type',
+          displayName: 'Finish Növü',
+          dataType: 'select',
+          options: [
+            { value: 'matte', label: 'Mat (Matte)' },
+            { value: 'natural', label: 'Təbii (Natural)' },
+            { value: 'semi_shine', label: 'Yarım-Parlaq (Semi-Shine)' },
+            { value: 'high_shine', label: 'Parlaq (High Shine)' },
+          ],
+          required: false,
+          filterable: true,
+          searchable: false,
+        },
+        {
+          key: 'scent_notes',
+          displayName: 'Qoxu Notları (Scent)',
+          dataType: 'multi-select',
+          options: [
+            { value: 'cedarwood', label: 'Sidr Ağacı (Cedarwood)' },
+            { value: 'bergamot', label: 'Berqamot (Bergamot)' },
+            { value: 'tobacco_vanilla', label: 'Tütün & Vanil' },
+            { value: 'sandalwood', label: 'Səndəl Ağacı' },
+            { value: 'menthol', label: 'Mentol & Təravət' },
+          ],
+          required: false,
+          filterable: true,
+          searchable: true,
+        },
+        {
+          key: 'volume_ml',
+          displayName: 'Həcm (Volume)',
+          dataType: 'select',
+          options: [
+            { value: '50ml', label: '50 ml' },
+            { value: '100ml', label: '100 ml' },
+            { value: '250ml', label: '250 ml' },
+          ],
+          required: false,
+          filterable: true,
+          searchable: false,
+        },
+      ],
+      filters: [
+        {
+          id: 'barber-hold-top',
+          displayName: 'Tutma Gücü',
+          targetAttributes: ['hold_strength'],
+          filterType: 'pill_select',
+          placementSlot: 'top_bar',
+          sortOrder: 1,
+          collapsedByDefault: false,
+          enabled: true,
+        },
+        {
+          id: 'barber-volume-top',
+          displayName: 'Həcm',
+          targetAttributes: ['volume_ml'],
+          filterType: 'pill_select',
+          placementSlot: 'top_bar',
+          sortOrder: 2,
+          collapsedByDefault: false,
+          enabled: true,
+        },
+        {
+          id: 'barber-hair-type-left',
+          displayName: 'Saç Tipi',
+          targetAttributes: ['hair_type'],
+          filterType: 'checkbox',
+          placementSlot: 'left_sidebar',
+          sortOrder: 1,
+          collapsedByDefault: false,
+          enabled: true,
+        },
+        {
+          id: 'barber-finish-left',
+          displayName: 'Finish',
+          targetAttributes: ['finish_type'],
+          filterType: 'radio',
+          placementSlot: 'left_sidebar',
+          sortOrder: 2,
+          collapsedByDefault: false,
+          enabled: true,
+        },
+        {
+          id: 'barber-scent-left',
+          displayName: 'Qoxu Notları',
+          targetAttributes: ['scent_notes'],
+          filterType: 'checkbox',
+          placementSlot: 'left_sidebar',
+          sortOrder: 3,
+          collapsedByDefault: false,
+          enabled: true,
+        },
+      ],
+      search: [
+        {
+          id: 'header-barber-search',
+          displayName: 'Barber Kataloq Axtarışı',
+          placeholder: 'Pomada, saqqal yağı, qoxu və ya tutma gücü axtar...',
+          builtInFields: ['title', 'sku', 'description'],
+          targetAttributes: ['hair_type', 'hold_strength', 'scent_notes'],
+          placementSlot: 'header',
+          matchStrategy: 'contains',
+          minChars: 2,
+          sortOrder: 1,
+          enabled: true,
+        },
+      ],
+      navigation: [
+        {
+          id: 'nav-home',
+          label: 'Ana Səhifə',
+          targetType: 'home',
+          targetValue: '',
+          placementSlot: 'header',
+          sortOrder: 1,
+          enabled: true,
+        },
+        {
+          id: 'nav-about',
+          label: 'Haqqımızda',
+          targetType: 'page',
+          targetValue: 'haqqimizda',
+          pageTitle: 'Barber Studiyamız Haqqında',
+          pageContent:
+            'Usta bərbərlər tərəfindən seçilmiş pomadalar, saqqal yağları və gündəlik kişi baxım məhsulları.\n\nBakı daxilində sürətli çatdırılma və orijinal brend zəmanəti.',
+          placementSlot: 'header',
+          sortOrder: 2,
+          enabled: true,
+        },
+        {
+          id: 'nav-track',
+          label: 'Sifarişi İzlə',
+          targetType: 'track_order',
+          targetValue: '',
+          placementSlot: 'header',
+          sortOrder: 3,
+          enabled: true,
+        },
+      ],
+      banners: [
+        {
+          id: 'banner-barber-grooming',
+          title: 'Peşəkar Kişi Baxımı & Stil Kolleksiyası',
+          subtitle: 'Mat gil, saqqal yağları və premium bərbər ləvazimatlarında xüsusi seçimlər.',
+          badgeText: 'BARBER SEÇİMİ',
+          imageUrl: null,
+          ctaLabel: null,
+          ctaUrl: null,
+          placementSlot: 'above_product_grid',
+          sortOrder: 1,
+          enabled: true,
+        },
+      ],
+      shippingMethods: STARTER_SHIPPING_METHODS.map((m) => ({ ...m })),
+      support: {
+        whatsAppPhone: '+994 55 892 32 81',
+        supportPhone: '+994 55 892 32 81',
+        workingHours: 'Hər gün 09:00 – 21:00',
+        faqs: [
+          {
+            id: 'barber-faq-1',
+            question: 'Saç tipimə uyğun pomada və ya gili necə seçməliyəm?',
+            answer: 'İncə və düz saçlar üçün mat finish və orta tutma güclü gil, qalın və dalğalı saçlar üçün isə güclü tutma təklif edən pomadalar uyğundur.',
+          },
+          {
+            id: 'barber-faq-2',
+            question: 'Məhsullar orijinal brendlərə aiddirmi?',
+            answer: 'Bəli, bütün saqqal yağları, şampunlar və stil məhsulları rəsmi distribyutorlardan təmin olunur.',
+          },
+          {
+            id: 'barber-faq-3',
+            question: 'Sifarişim Bakı daxilində nə vaxt çatdırılır?',
+            answer: 'Standart kuryer 1–2 gün ərzində, Ekspress xidmət isə 2 saat ərzində ünvana çatdırır.',
+          },
+        ],
+      },
+      layout: {
+        activeSlots: ['header', 'top_bar', 'left_sidebar', 'above_product_grid'],
+        slotTitles: {
+          top_bar: 'Tutma Gücü & Həcm',
+          left_sidebar: 'Saç, Finish & Qoxu',
+        },
+      },
+    }),
+  },
+  {
+    id: 'cosmetics',
+    placementBadge: 'top_bar + left_sidebar',
+    az: {
+      name: 'Kosmetika & Parfümeriya',
+      description:
+        'Dəri tipi, həcm (ml), SPF qoruma səviyyəsi və orqanik tərkib filtrləri ilə zərif gözəllik vitrini.',
+      strategyLabel: 'Üst Zolaq + Sol Panel',
+    },
+    en: {
+      name: 'Cosmetics & Perfumery',
+      description:
+        'Beauty & skincare storefront with skin type, volume (ml), SPF protection level, and organic filters.',
+      strategyLabel: 'Top Bar + Left Sidebar',
+    },
+    build: (storeId: string): StoreConfigDocument => ({
+      schemaVersion: '1.0',
+      storeId,
+      theme: starterTheme('editorial-rose'),
+      modules: {
+        products: true,
+        categories: true,
+        brands: true,
+        attributes: true,
+        filters: true,
+        search: true,
+        cart: true,
+        orders: true,
+        banners: true,
+        wishlist: true,
+        compare: true,
+        reviews: true,
+        coupons: true,
+        shipping: true,
+        variants: true,
+        customers: true,
+        support: true,
+      },
+      attributes: [
+        {
+          key: 'skin_type',
+          displayName: 'Dəri Tipi (Skin Type)',
+          dataType: 'select',
+          options: [
+            { value: 'normal', label: 'Normal' },
+            { value: 'dry', label: 'Quru (Dry)' },
+            { value: 'oily', label: 'Yağlı (Oily)' },
+            { value: 'combination', label: 'Qarışıq (Combination)' },
+            { value: 'sensitive', label: 'Həssas (Sensitive)' },
+          ],
+          required: true,
+          filterable: true,
+          searchable: true,
+        },
+        {
+          key: 'volume_ml',
+          displayName: 'Həcm (Volume)',
+          dataType: 'select',
+          options: [
+            { value: '30ml', label: '30 ml' },
+            { value: '50ml', label: '50 ml' },
+            { value: '100ml', label: '100 ml' },
+            { value: '200ml', label: '200 ml' },
+          ],
+          required: false,
+          filterable: true,
+          searchable: false,
+        },
+        {
+          key: 'spf_level',
+          displayName: 'SPF Qoruma',
+          dataType: 'select',
+          options: [
+            { value: 'none', label: 'SPF Yoxdur' },
+            { value: 'spf15', label: 'SPF 15' },
+            { value: 'spf30', label: 'SPF 30' },
+            { value: 'spf50', label: 'SPF 50+' },
+          ],
+          required: false,
+          filterable: true,
+          searchable: true,
+        },
+        {
+          key: 'organic',
+          displayName: 'Orqanik Tərkib (Organic)',
+          dataType: 'boolean',
+          required: false,
+          filterable: true,
+          searchable: false,
+        },
+      ],
+      filters: [
+        {
+          id: 'cosmetics-skin-top',
+          displayName: 'Dəri Tipi',
+          targetAttributes: ['skin_type'],
+          filterType: 'pill_select',
+          placementSlot: 'top_bar',
+          sortOrder: 1,
+          collapsedByDefault: false,
+          enabled: true,
+        },
+        {
+          id: 'cosmetics-spf-top',
+          displayName: 'SPF Səviyyəsi',
+          targetAttributes: ['spf_level'],
+          filterType: 'pill_select',
+          placementSlot: 'top_bar',
+          sortOrder: 2,
+          collapsedByDefault: false,
+          enabled: true,
+        },
+        {
+          id: 'cosmetics-volume-left',
+          displayName: 'Həcm (ml)',
+          targetAttributes: ['volume_ml'],
+          filterType: 'checkbox',
+          placementSlot: 'left_sidebar',
+          sortOrder: 1,
+          collapsedByDefault: false,
+          enabled: true,
+        },
+        {
+          id: 'cosmetics-organic-left',
+          displayName: 'Yalnız Orqanik',
+          targetAttributes: ['organic'],
+          filterType: 'toggle',
+          placementSlot: 'left_sidebar',
+          sortOrder: 2,
+          collapsedByDefault: false,
+          enabled: true,
+        },
+      ],
+      search: [
+        {
+          id: 'header-cosmetics-search',
+          displayName: 'Gözəllik & Baxım Axtarışı',
+          placeholder: 'Serum, parfüm, SPF və ya dəri tipi axtar...',
+          builtInFields: ['title', 'sku', 'description'],
+          targetAttributes: ['skin_type', 'spf_level'],
+          placementSlot: 'header',
+          matchStrategy: 'contains',
+          minChars: 2,
+          sortOrder: 1,
+          enabled: true,
+        },
+      ],
+      navigation: [
+        {
+          id: 'nav-home',
+          label: 'Ana Səhifə',
+          targetType: 'home',
+          targetValue: '',
+          placementSlot: 'header',
+          sortOrder: 1,
+          enabled: true,
+        },
+        {
+          id: 'nav-about',
+          label: 'Haqqımızda',
+          targetType: 'page',
+          targetValue: 'haqqimizda',
+          pageTitle: 'Gözəllik Butikimiz Haqqında',
+          pageContent:
+            'Dermatoloji yoxlamadan keçmiş dəriyə qulluq vasitələri, niş parfümeriya və təbii kosmetika kolleksiyası.\n\nHər dəri tipinə uyğun şəffaf tərkib və peşəkar məsləhət.',
+          placementSlot: 'header',
+          sortOrder: 2,
+          enabled: true,
+        },
+        {
+          id: 'nav-track',
+          label: 'Sifarişi İzlə',
+          targetType: 'track_order',
+          targetValue: '',
+          placementSlot: 'header',
+          sortOrder: 3,
+          enabled: true,
+        },
+      ],
+      banners: [
+        {
+          id: 'banner-cosmetics-glow',
+          title: 'Dəriniz Üçün Zərif Qulluq & Niş Parfümlər',
+          subtitle: 'Həssas dərilər üçün orqanik serumlar, SPF qoruyucular və yeni ətirlər.',
+          badgeText: 'YENİ MÖVSÜM',
+          imageUrl: null,
+          ctaLabel: null,
+          ctaUrl: null,
+          placementSlot: 'above_product_grid',
+          sortOrder: 1,
+          enabled: true,
+        },
+      ],
+      shippingMethods: STARTER_SHIPPING_METHODS.map((m) => ({ ...m })),
+      support: {
+        whatsAppPhone: '+994 55 892 32 81',
+        supportPhone: '+994 55 892 32 81',
+        workingHours: 'Hər gün 09:00 – 21:00',
+        faqs: [
+          {
+            id: 'cosm-faq-1',
+            question: 'Həssas dəri üçün uyğun məhsulları necə tapa bilərəm?',
+            answer: 'Üst paneldəki "Dəri Tipi" filtrindən "Həssas" seçimini və sol paneldən "Yalnız Orqanik" açarını aktivləşdirə bilərsiniz.',
+          },
+          {
+            id: 'cosm-faq-2',
+            question: 'Parfüm və kosmetika məhsullarının orijinallığına zəmanət varmı?',
+            answer: 'Bəli, bütün məhsullar orijinal qablaşdırmada, seriya kodu ilə yoxlanıla bilən şəkildə təqdim olunur.',
+          },
+          {
+            id: 'cosm-faq-3',
+            question: 'Hədiyyə qablaşdırması mümkündürmü?',
+            answer: 'Bəli, sifariş qeydlərində bildirdiyiniz halda xüsusi hədiyyə qutusu ilə çatdırılma edirik.',
+          },
+        ],
+      },
+      layout: {
+        activeSlots: ['header', 'top_bar', 'left_sidebar', 'above_product_grid'],
+        slotTitles: {
+          top_bar: 'Dəri Tipi & SPF',
+          left_sidebar: 'Həcm & Tərkib',
+        },
+      },
+    }),
+  },
+  {
     id: 'furniture',
     placementBadge: 'right_sidebar + top_bar',
     az: {
@@ -545,6 +1033,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
     build: (storeId: string): StoreConfigDocument => ({
       schemaVersion: '1.0',
       storeId,
+      theme: starterTheme('minimal-ivory'),
       modules: {
         products: true,
         categories: true,

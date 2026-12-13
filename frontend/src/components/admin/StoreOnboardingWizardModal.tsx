@@ -11,6 +11,7 @@ import {
   Layers,
   Loader2,
   Rocket,
+  Scissors,
   Shirt,
   Sofa,
   Sparkles,
@@ -51,6 +52,8 @@ const SLUG_REGEX = /^[a-z0-9-]+$/;
 const PRESET_ICONS: Record<TemplateSelection, typeof Cpu> = {
   electronics: Cpu,
   fashion: Shirt,
+  barber: Scissors,
+  cosmetics: Sparkles,
   furniture: Sofa,
   blank: Layers,
 };
@@ -175,10 +178,15 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
     () =>
       VERTICAL_PRESETS.map((preset) => {
         const doc = preset.build('preview');
+        const colors = doc.theme?.colors;
+        const themeDots = colors
+          ? [colors.background, colors.primary, colors.accent, colors.textPrimary]
+          : [];
         return {
           preset,
           attributeCount: doc.attributes.length,
           filterCount: doc.filters.length,
+          themeDots,
         };
       }),
     [],
@@ -476,7 +484,7 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
           <div className="flex flex-col gap-3">
             <p className="font-body text-[13px] text-on-surface-variant">{copy.templatePrompt}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {presetSummaries.map(({ preset, attributeCount, filterCount }) => {
+              {presetSummaries.map(({ preset, attributeCount, filterCount, themeDots }) => {
                 const isSelected = selectedPreset === preset.id;
                 const meta = preset[lang];
                 const Icon = PRESET_ICONS[preset.id];
@@ -528,14 +536,27 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3 pt-2 border-t border-outline/80 font-mono text-[11px] text-on-surface-variant">
-                      <span>
-                        {attributeCount} {copy.attributesLabel}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        {filterCount} {copy.filtersLabel}
-                      </span>
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-outline/80 font-mono text-[11px] text-on-surface-variant">
+                      <div className="flex items-center gap-2.5">
+                        <span>
+                          {attributeCount} {copy.attributesLabel}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          {filterCount} {copy.filtersLabel}
+                        </span>
+                      </div>
+                      {themeDots.length > 0 ? (
+                        <div className="flex items-center gap-1 shrink-0" aria-hidden="true">
+                          {themeDots.map((hex, idx) => (
+                            <span
+                              key={`${preset.id}-dot-${idx}`}
+                              className="w-3 h-3 rounded-full border border-black/15"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   </button>
                 );

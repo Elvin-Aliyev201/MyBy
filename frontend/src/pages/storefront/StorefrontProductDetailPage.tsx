@@ -8,6 +8,7 @@ import { ordersApi } from '@/api/ordersApi';
 import { variantsApi } from '@/api/variantsApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
+import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
@@ -115,8 +116,14 @@ export function StorefrontProductDetailPage() {
   const isWishlisted = product ? wishlistItems.some((item) => item.id === product.id) : false;
   const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
 
+  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
+    <div
+      className="min-h-screen flex flex-col text-on-surface"
+      style={themeEngine.containerStyle}
+      {...themeEngine.dataAttributes}
+    >
       <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
         <Link
           to={`/s/${slug}`}
@@ -149,7 +156,7 @@ export function StorefrontProductDetailPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 flex flex-col gap-3">
-              <div className="aspect-square glass-surface border border-outline rounded-xl p-8 flex items-center justify-center overflow-hidden">
+              <div className="sf-card sf-card-image glass-surface border border-outline rounded-xl p-8 flex items-center justify-center overflow-hidden">
                 {product.imageUrls[selectedImage] ? (
                   <img
                     src={resolveMediaUrl(product.imageUrls[selectedImage])}
@@ -309,7 +316,7 @@ export function StorefrontProductDetailPage() {
                   type="button"
                   disabled={displayStock <= 0 || addMutation.isPending}
                   onClick={() => addMutation.mutate()}
-                  className="flex-1 py-2.5 px-6 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
+                  className="sf-btn-primary flex-1 py-2.5 px-6 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
                 >
                   {addMutation.isPending ? t.storefront.adding : t.storefront.addToCart}
                 </button>

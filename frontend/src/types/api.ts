@@ -236,6 +236,61 @@ export interface SupportConfig {
   faqs?: SupportFaqItemConfig[] | null;
 }
 
+export type ThemeCardStyle =
+  | 'flat_minimal'
+  | 'clean_bordered'
+  | 'soft_shadow'
+  | 'frosted_glass';
+
+export type ThemeCardRadius = 'sharp' | 'soft' | 'rounded' | 'pill';
+
+export type ThemeImageRatio = '1:1' | '4:5' | '4:3';
+
+export type ThemeButtonVariant =
+  | 'solid_sharp'
+  | 'solid_rounded'
+  | 'pill_filled'
+  | 'outline_minimal';
+
+export type ThemeBadgeStyle = 'soft_pill' | 'solid_tag' | 'outline_mono';
+
+export interface ThemeColorsConfig {
+  background: string;
+  surface: string;
+  primary: string;
+  onPrimary: string;
+  accent: string;
+  textPrimary: string;
+  textSecondary: string;
+  border: string;
+}
+
+export interface ThemeTypographyConfig {
+  headingFont: string;
+  bodyFont: string;
+  monoFont: string;
+}
+
+export interface ThemeComponentsConfig {
+  cardStyle: ThemeCardStyle;
+  cardRadius: ThemeCardRadius;
+  cardImageRatio: ThemeImageRatio;
+  buttonVariant: ThemeButtonVariant;
+  badgeStyle: ThemeBadgeStyle;
+}
+
+export interface ThemeEffectsConfig {
+  enableGlassmorphism: boolean;
+}
+
+export interface ThemeConfig {
+  presetId?: string | null;
+  colors: ThemeColorsConfig;
+  typography: ThemeTypographyConfig;
+  components: ThemeComponentsConfig;
+  effects?: ThemeEffectsConfig | null;
+}
+
 export interface StoreConfigDocument {
   schemaVersion: string;
   storeId: string;
@@ -247,6 +302,7 @@ export interface StoreConfigDocument {
   banners?: BannerWidgetConfig[] | null;
   shippingMethods?: ShippingMethodConfig[] | null;
   support?: SupportConfig | null;
+  theme?: ThemeConfig | null;
   layout: LayoutConfig;
 }
 

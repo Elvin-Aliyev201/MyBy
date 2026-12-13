@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
+import { storefrontApi } from '@/api/storefrontApi';
+import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { EmptyState } from '@/components/ui/Primitives';
@@ -37,8 +39,19 @@ export function StorefrontCartPage() {
   const items = cart?.items ?? [];
   const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
 
+  const configQuery = useQuery({
+    queryKey: ['storefront', 'config', slug],
+    queryFn: () => storefrontApi.getConfig(slug!),
+    enabled: Boolean(slug),
+  });
+  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
+    <div
+      className="min-h-screen flex flex-col text-on-surface"
+      style={themeEngine.containerStyle}
+      {...themeEngine.dataAttributes}
+    >
       <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
         <Link
           to={`/s/${slug}`}

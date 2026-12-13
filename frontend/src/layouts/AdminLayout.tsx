@@ -26,6 +26,7 @@ import {
   LogOut,
   MessageSquareText,
   Package,
+  Palette,
   ReceiptText,
   Settings,
   ShieldCheck,
@@ -53,7 +54,7 @@ import {
 } from '@/types/api';
 
 type WorkspaceMode = 'platform' | 'storeAdmin' | 'studio';
-type StudioSectionKey = 'layout' | 'modules' | 'attributes' | 'engine' | 'versions';
+type StudioSectionKey = 'layout' | 'theme' | 'modules' | 'attributes' | 'engine' | 'versions';
 
 interface AdminNavItem {
   to: string;
@@ -120,6 +121,7 @@ export function AdminLayout() {
 
   const rawSection = searchParams.get('section');
   const currentStudioSection: StudioSectionKey =
+    rawSection === 'theme' ||
     rawSection === 'modules' ||
     rawSection === 'attributes' ||
     rawSection === 'engine' ||
@@ -251,6 +253,11 @@ export function AdminLayout() {
         label:
           locale === 'en' ? 'Layout & Widgets (6 Slots)' : 'Layout & Widget-lər (6 Slot)',
         icon: <LayoutGrid className="w-4 h-4" />,
+      },
+      {
+        key: 'theme',
+        label: locale === 'en' ? 'Theme & Design' : 'Tema & Dizayn',
+        icon: <Palette className="w-4 h-4" />,
       },
       {
         key: 'modules',

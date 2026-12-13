@@ -10,6 +10,7 @@ import { useCartUiStore } from '@/stores/cartUiStore';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
 import { useCompareStore } from '@/stores/compareStore';
+import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { WishlistDrawer } from '@/components/storefront/WishlistDrawer';
@@ -196,8 +197,14 @@ export function StorefrontDiscoveryPage() {
   const headerNavs = configuredNavs.filter((n) => n.placementSlot === 'header');
   const topBarNavs = configuredNavs.filter((n) => n.placementSlot === 'top_bar');
 
+  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
+    <div
+      className="min-h-screen flex flex-col text-on-surface"
+      style={themeEngine.containerStyle}
+      {...themeEngine.dataAttributes}
+    >
       <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
         <Link
           to={`/s/${slug}`}
@@ -648,10 +655,10 @@ export function StorefrontDiscoveryPage() {
                 return (
                   <article
                     key={product.id}
-                    className="product-card glass-surface border border-outline rounded-lg overflow-hidden flex flex-col justify-between"
+                    className="product-card sf-card glass-surface border border-outline rounded-lg overflow-hidden flex flex-col justify-between"
                   >
                     <Link to={`/s/${slug}/p/${product.slug}`} className="block flex-1">
-                      <div className="relative aspect-square bg-white/45 p-4 flex items-center justify-center overflow-hidden">
+                      <div className="sf-card-image relative bg-white/45 p-4 flex items-center justify-center overflow-hidden">
                         {hasDiscount && discountPct > 0 ? (
                           <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-full bg-primary text-on-primary font-mono text-[11px] font-semibold tracking-tight">
                             -{discountPct}%

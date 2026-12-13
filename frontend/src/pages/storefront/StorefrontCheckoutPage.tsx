@@ -10,6 +10,7 @@ import { couponsApi } from '@/api/couponsApi';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
+import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
@@ -194,8 +195,14 @@ export function StorefrontCheckoutPage() {
 
   const selectedPayment = watch('paymentMethod');
 
+  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
+    <div
+      className="min-h-screen flex flex-col text-on-surface"
+      style={themeEngine.containerStyle}
+      {...themeEngine.dataAttributes}
+    >
       <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
         <Link
           to={`/s/${slug}`}
