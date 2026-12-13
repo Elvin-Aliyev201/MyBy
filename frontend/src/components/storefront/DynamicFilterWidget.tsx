@@ -85,19 +85,28 @@ export function DynamicFilterWidget({
         </span>
         {widget.options.map((opt) => {
           const active = selectedValues.includes(opt.value);
+          const swatchHex =
+            opt.meta?.hex ?? (widget.filterType === 'color_swatch' ? '#0A0A0B' : undefined);
           return (
             <button
               key={opt.value}
               type="button"
               onClick={() => toggleOption(opt.value)}
-              className={`px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
                 active
                   ? 'bg-primary text-on-primary border-primary'
                   : 'bg-surface text-on-surface border-outline hover:border-primary'
               }`}
             >
-              {opt.label}
-              <span className="ml-1 opacity-70 font-mono text-[10px]">({opt.count})</span>
+              {swatchHex ? (
+                <span
+                  aria-hidden="true"
+                  className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                  style={{ backgroundColor: swatchHex }}
+                />
+              ) : null}
+              <span>{opt.label}</span>
+              <span className="opacity-70 font-mono text-[10px]">({opt.count})</span>
             </button>
           );
         })}

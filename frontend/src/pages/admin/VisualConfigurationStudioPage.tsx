@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
 import { useTranslation } from '@/i18n/useTranslation';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
+import { VERTICAL_PRESETS } from '@/data/verticalPresets';
 import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
 import { Modal, StatusPill } from '@/components/ui/Primitives';
 import {
@@ -103,171 +104,6 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
       activeSlots: ['header', 'left_sidebar', 'above_product_grid'],
       slotTitles: {
         left_sidebar: 'Filters',
-      },
-    },
-  };
-}
-
-function buildElectronicsPreset(storeId: string): StoreConfigDocument {
-  return {
-    schemaVersion: '1.0',
-    storeId,
-    modules: {
-      products: true,
-      categories: true,
-      brands: true,
-      attributes: true,
-      filters: true,
-      search: true,
-      cart: true,
-      orders: true,
-    },
-    attributes: [
-      {
-        key: 'ram_gb',
-        displayName: 'RAM Capacity',
-        dataType: 'range',
-        unit: 'GB',
-        rangeBounds: { min: 8, max: 128, step: 8 },
-        required: true,
-        filterable: true,
-        searchable: true,
-      },
-      {
-        key: 'storage_ssd',
-        displayName: 'SSD Storage',
-        dataType: 'select',
-        options: [
-          { value: '256gb', label: '256 GB' },
-          { value: '512gb', label: '512 GB' },
-          { value: '1tb', label: '1 TB' },
-        ],
-        required: false,
-        filterable: true,
-        searchable: true,
-      },
-      {
-        key: 'finish_color',
-        displayName: 'Chassis Finish',
-        dataType: 'select',
-        options: [
-          { value: 'obsidian', label: 'Obsidian Black', meta: { hex: '#0A0A0B' } },
-          { value: 'titanium', label: 'Natural Titanium', meta: { hex: '#8E8E93' } },
-          { value: 'silver', label: 'Studio Silver', meta: { hex: '#E5E5E7' } },
-        ],
-        required: false,
-        filterable: true,
-        searchable: false,
-      },
-      {
-        key: 'in_stock_ready',
-        displayName: 'Express Dispatch',
-        dataType: 'boolean',
-        required: false,
-        filterable: true,
-        searchable: false,
-      },
-    ],
-    filters: [
-      {
-        id: 'ram-range-filter',
-        displayName: 'Memory (RAM)',
-        targetAttributes: ['ram_gb'],
-        filterType: 'range_slider',
-        placementSlot: 'left_sidebar',
-        sortOrder: 1,
-        collapsedByDefault: false,
-        enabled: true,
-      },
-      {
-        id: 'storage-pill-filter',
-        displayName: 'SSD Tier',
-        targetAttributes: ['storage_ssd'],
-        filterType: 'pill_select',
-        placementSlot: 'top_bar',
-        sortOrder: 1,
-        collapsedByDefault: false,
-        enabled: true,
-      },
-      {
-        id: 'color-swatch-filter',
-        displayName: 'Finish',
-        targetAttributes: ['finish_color'],
-        filterType: 'color_swatch',
-        placementSlot: 'left_sidebar',
-        sortOrder: 2,
-        collapsedByDefault: false,
-        enabled: true,
-      },
-      {
-        id: 'dispatch-toggle',
-        displayName: 'Express Dispatch',
-        targetAttributes: ['in_stock_ready'],
-        filterType: 'toggle',
-        placementSlot: 'left_sidebar',
-        sortOrder: 3,
-        collapsedByDefault: false,
-        enabled: true,
-      },
-    ],
-    search: [
-      {
-        id: 'header-tech-search',
-        displayName: 'Technical Specs Search',
-        placeholder: 'Search SKU, title, or RAM specs...',
-        builtInFields: ['title', 'sku', 'description'],
-        targetAttributes: ['ram_gb', 'storage_ssd'],
-        placementSlot: 'header',
-        matchStrategy: 'contains',
-        minChars: 2,
-        sortOrder: 1,
-        enabled: true,
-      },
-    ],
-    navigation: [
-      {
-        id: 'nav-home',
-        label: 'Ana Səhifə',
-        targetType: 'home',
-        targetValue: '',
-        placementSlot: 'header',
-        sortOrder: 1,
-        enabled: true,
-      },
-      {
-        id: 'nav-about',
-        label: 'Haqqımızda',
-        targetType: 'page',
-        targetValue: 'haqqimizda',
-        pageTitle: 'Mağazamız Haqqında',
-        pageContent:
-          'Biz keyfiyyətli məhsullar, şəffaf texniki göstəricilər və sürətli çatdırılma təqdim edirik.\n\nSifarişlərinizi sayt üzərindən rahatlıqla izləyə bilərsiniz.',
-        placementSlot: 'header',
-        sortOrder: 2,
-        enabled: true,
-      },
-      {
-        id: 'nav-track',
-        label: 'Sifarişi İzlə',
-        targetType: 'track_order',
-        targetValue: '',
-        placementSlot: 'header',
-        sortOrder: 3,
-        enabled: true,
-      },
-    ],
-    layout: {
-      activeSlots: [
-        'header',
-        'top_bar',
-        'left_sidebar',
-        'right_sidebar',
-        'category_header',
-        'above_product_grid',
-      ],
-      slotTitles: {
-        top_bar: 'Quick Spec Filters',
-        left_sidebar: 'Technical Facets',
       },
     },
   };
@@ -359,6 +195,7 @@ export function VisualConfigurationStudioPage() {
   const [valPulse, setValPulse] = useState(false);
   const [liveValidationErrors, setLiveValidationErrors] = useState<ProblemValidationError[]>([]);
   const [hoveredSlot, setHoveredSlot] = useState<ConfigPlacementSlot | null>(null);
+  const [presetModalOpen, setPresetModalOpen] = useState(false);
 
   const [attrModalOpen, setAttrModalOpen] = useState(false);
   const [newAttrKey, setNewAttrKey] = useState('');
@@ -781,10 +618,7 @@ export function VisualConfigurationStudioPage() {
           <button
             type="button"
             data-help-key="loadSample"
-            onClick={() => {
-              syncDoc(buildElectronicsPreset(tenantId!));
-              toast.info(t.studio.sampleLoadedToast);
-            }}
+            onClick={() => setPresetModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -1325,6 +1159,68 @@ export function VisualConfigurationStudioPage() {
         </aside>
       </div>
 
+      {/* Vertical Preset Picker Modal */}
+      <Modal
+        open={presetModalOpen}
+        onClose={() => setPresetModalOpen(false)}
+        title={t.studio.presetModalTitle}
+        subtitle={t.studio.presetModalSubtitle}
+        maxWidthClass="max-w-4xl"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {VERTICAL_PRESETS.map((preset) => {
+            const meta = preset[locale];
+            const previewDoc = preset.build(tenantId ?? '');
+            return (
+              <div
+                key={preset.id}
+                className="glass-surface border border-outline rounded-xl p-4 flex flex-col justify-between gap-4 hover:border-primary/40"
+              >
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-col gap-1.5">
+                    <h3 className="font-headline text-[15px] font-semibold text-on-surface tracking-tight">
+                      {meta.name}
+                    </h3>
+                    <span className="self-start px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface-variant">
+                      {preset.placementBadge}
+                    </span>
+                    <span className="font-label text-[11px] font-medium text-on-surface-variant">
+                      {meta.strategyLabel}
+                    </span>
+                  </div>
+                  <p className="font-body text-[12px] text-on-surface-variant leading-relaxed">
+                    {meta.description}
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-3 pt-3 border-t border-outline">
+                  <div className="flex items-center justify-between font-mono text-[11px] text-on-surface tabular-nums">
+                    <span>
+                      {previewDoc.attributes.length} {t.studio.presetAttributesCount}
+                    </span>
+                    <span>
+                      {previewDoc.filters.length} {t.studio.presetFiltersCount}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      syncDoc(preset.build(tenantId!));
+                      setPresetModalOpen(false);
+                      toast.info(`${meta.name} ${t.studio.presetAppliedToast}`);
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 active:scale-[0.98] transition-all"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{t.studio.presetApplyBtn}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Modal>
+
       {/* Add Attribute Modal */}
       <Modal
         open={attrModalOpen}
@@ -1819,7 +1715,7 @@ export function VisualConfigurationStudioPage() {
         </div>
       </Modal>
 
-      {hoveredSlot && !widgetModalSlot ? (
+      {hoveredSlot && !widgetModalSlot && !presetModalOpen ? (
         <div
           aria-live="polite"
           className="fixed bottom-6 right-6 z-40 w-[352px] glass-obsidian rounded-2xl p-4 pointer-events-none hidden md:block"
