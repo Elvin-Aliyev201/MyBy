@@ -4,6 +4,7 @@ using HPS.Modules.Orders.Application.Abstractions;
 using HPS.Modules.Orders.Infrastructure.Constants;
 using HPS.Modules.Orders.Infrastructure.Persistence;
 using HPS.Modules.Orders.Infrastructure.Persistence.Repositories;
+using HPS.Modules.Orders.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,8 @@ public static class OrdersInfrastructureExtensions
         services.AddScoped<ICartRepository, CartRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<ICouponRepository, CouponRepository>();
+        services.AddScoped<IStoreCustomerRepository, StoreCustomerRepository>();
+        services.AddScoped<ICustomerPasswordHasher, CustomerPasswordHasher>();
         services.AddScoped<IOrdersUnitOfWork, OrdersUnitOfWork>();
 
         return services;

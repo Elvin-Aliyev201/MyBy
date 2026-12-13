@@ -11,6 +11,7 @@ public sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options) :
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<StoreCustomer> StoreCustomers => Set<StoreCustomer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

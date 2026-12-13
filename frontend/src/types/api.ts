@@ -127,6 +127,9 @@ export interface ModulesConfig {
   reviews?: boolean;
   coupons?: boolean;
   shipping?: boolean;
+  variants?: boolean;
+  customers?: boolean;
+  support?: boolean;
 }
 
 export interface AttributeOptionConfig {
@@ -219,6 +222,20 @@ export interface ShippingMethodConfig {
   enabled: boolean;
 }
 
+export interface SupportFaqItemConfig {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+export interface SupportConfig {
+  whatsAppPhone?: string | null;
+  supportPhone?: string | null;
+  supportEmail?: string | null;
+  workingHours?: string | null;
+  faqs?: SupportFaqItemConfig[] | null;
+}
+
 export interface StoreConfigDocument {
   schemaVersion: string;
   storeId: string;
@@ -229,6 +246,7 @@ export interface StoreConfigDocument {
   navigation?: NavigationItemConfig[] | null;
   banners?: BannerWidgetConfig[] | null;
   shippingMethods?: ShippingMethodConfig[] | null;
+  support?: SupportConfig | null;
   layout: LayoutConfig;
 }
 
@@ -601,4 +619,49 @@ export interface ProductReviewsSummaryResponse {
   averageRating: number;
   totalCount: number;
   reviews: ProductReviewResponse[];
+}
+
+export interface ProductVariantResponse {
+  id: string;
+  tenantId: string;
+  productId: string;
+  sku: string;
+  name: string;
+  options: Record<string, string>;
+  price: number;
+  compareAtPrice: number | null;
+  stockQuantity: number;
+  isActive: boolean;
+  sortOrder: number;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface StoreCustomerAuthResponse {
+  customerId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  defaultAddress: string | null;
+  sessionToken: string;
+}
+
+export interface StoreCustomerMeResponse {
+  customerId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  defaultAddress: string | null;
+  createdAtUtc: string;
+  orders: OrderResponse[];
+}
+
+export interface AdminCustomerSummaryResponse {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  defaultAddress: string | null;
+  ordersCount: number;
+  createdAtUtc: string;
 }

@@ -190,6 +190,9 @@ export interface Dictionary {
       reviews: string;
       coupons: string;
       shipping: string;
+      variants: string;
+      customers: string;
+      support: string;
     };
     customAttributes: string;
     noAttributesHint: string;

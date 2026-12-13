@@ -139,4 +139,24 @@ internal static class CatalogMappingExtensions
             review.IsApproved,
             review.CreatedAtUtc);
     }
+
+    public static ProductVariantResponse ToProductVariantResponse(this ProductVariant variant)
+    {
+        var options = CatalogJsonHelper.DeserializeVariantOptions(variant.OptionsJson);
+
+        return new ProductVariantResponse(
+            variant.Id,
+            variant.TenantId,
+            variant.ProductId,
+            variant.Sku,
+            variant.Name,
+            options,
+            variant.Price,
+            variant.CompareAtPrice,
+            variant.StockQuantity,
+            variant.IsActive,
+            variant.SortOrder,
+            variant.CreatedAtUtc,
+            variant.UpdatedAtUtc);
+    }
 }

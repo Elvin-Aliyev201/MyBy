@@ -978,6 +978,78 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       fix: 'Refresh the checkout page and select an active shipping method.',
     },
   },
+  'Catalog.VariantNotFound': {
+    az: {
+      title: 'Məhsul variantı tapılmadı',
+      summary: 'Seçilmiş məhsul variantı silinib və ya artıq mövcud deyil.',
+      fix: 'Məhsul səhifəsini yeniləyin və mövcud variantlardan birini seçin.',
+    },
+    en: {
+      title: 'Product variant not found',
+      summary: 'The requested product variant no longer exists.',
+      fix: 'Refresh the product view and choose an active variant.',
+    },
+  },
+  'Catalog.VariantSkuAlreadyExists': {
+    az: {
+      title: 'Bu variant SKU kodu artıq istifadə olunub',
+      summary: 'Mağazada eyni SKU kodu ilə başqa məhsul və ya variant mövcuddur.',
+      fix: 'Variant üçün unikal SKU kodu (məs: "PRO-16-512") daxil edin.',
+    },
+    en: {
+      title: 'Variant SKU already exists',
+      summary: 'Another product or variant in this store already uses this SKU.',
+      fix: 'Enter a unique SKU code for this variant.',
+    },
+  },
+  'Orders.CustomersModuleDisabled': {
+    az: {
+      title: 'Müştəri hesabları modulu söndürülüb',
+      summary: 'Bu mağazada müştəri qeydiyyatı və kabinet funksiyası aktiv deyil.',
+      fix: 'Admin Studiyada "Müştəri Hesabları" modulunu aktivləşdirib konfiqurasiyanı canlı yayımlayın.',
+    },
+    en: {
+      title: 'Customer accounts module is disabled',
+      summary: 'Customer registration and account portal are turned off for this store.',
+      fix: 'Enable the Customer Accounts module in Configuration Studio and publish live.',
+    },
+  },
+  'Orders.CustomerEmailAlreadyExists': {
+    az: {
+      title: 'Bu e-poçt ilə müştəri artıq var',
+      summary: 'Bu mağazada göstərilən e-poçt ünvanı ilə artıq qeydiyyat mövcuddur.',
+      fix: '"Daxil Ol" bölməsindən mövcud hesabınızla giriş edin və ya başqa e-poçt istifadə edin.',
+    },
+    en: {
+      title: 'Customer email already registered',
+      summary: 'An account with this email address already exists in this store.',
+      fix: 'Sign in with your existing account or register using another email.',
+    },
+  },
+  'Orders.CustomerInvalidCredentials': {
+    az: {
+      title: 'Müştəri e-poçtu və ya şifrəsi yanlışdır',
+      summary: 'Daxil etdiyiniz e-poçt və ya şifrə məlumatları uyğun gəlmədi.',
+      fix: 'E-poçt ünvanını və şifrəni diqqətlə yoxlayıb yenidən cəhd edin.',
+    },
+    en: {
+      title: 'Invalid customer credentials',
+      summary: 'The email or password you entered is incorrect.',
+      fix: 'Double-check your email and password, then try signing in again.',
+    },
+  },
+  'Orders.CustomerSessionInvalid': {
+    az: {
+      title: 'Müştəri sessiyası etibarsızdır',
+      summary: 'Alıcı hesab sessiyanızın müddəti bitib və ya etibarsızdır.',
+      fix: 'Hesabdan çıxıb yenidən "Daxil Ol" edin.',
+    },
+    en: {
+      title: 'Customer session is invalid',
+      summary: 'Your shopper session token has expired or is no longer valid.',
+      fix: 'Sign out and sign back in to your customer account.',
+    },
+  },
   HTTP_400: {
     az: {
       title: 'Göndərilən məlumatlar natamamdır',

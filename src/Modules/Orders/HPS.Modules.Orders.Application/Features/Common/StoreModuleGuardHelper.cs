@@ -11,6 +11,7 @@ internal sealed record ConfigDocModules
     public bool Orders { get; init; }
     public bool Coupons { get; init; }
     public bool Shipping { get; init; }
+    public bool Customers { get; init; }
 }
 
 internal sealed record ConfigShippingMethod
@@ -47,6 +48,7 @@ internal static class StoreModuleGuardHelper
         bool OrdersEnabled,
         bool CouponsEnabled,
         bool ShippingEnabled,
+        bool CustomersEnabled,
         IReadOnlyList<ConfigShippingMethod> ShippingMethods);
 
     public static async Task<Result<Guid>> EnsureCartEnabledAsync(
@@ -115,6 +117,28 @@ internal static class StoreModuleGuardHelper
             : OrdersErrors.CouponsModuleDisabled;
     }
 
+    public static async Task<Result<Guid>> EnsureCustomersEnabledAsync(
+        ITenantLookupService tenantLookupService,
+        IStoreConfigReader storeConfigReader,
+        string storeSlug,
+        CancellationToken cancellationToken)
+    {
+        var contextResult = await ResolveModuleContextAsync(
+            tenantLookupService,
+            storeConfigReader,
+            storeSlug,
+            cancellationToken);
+
+        if (contextResult.IsFailure)
+        {
+            return contextResult.Error;
+        }
+
+        return contextResult.Value.CustomersEnabled
+            ? contextResult.Value.TenantId
+            : OrdersErrors.CustomersModuleDisabled;
+    }
+
     public static async Task<Result<CheckoutStoreContext>> EnsureCheckoutContextAsync(
         ITenantLookupService tenantLookupService,
         IStoreConfigReader storeConfigReader,
@@ -165,7 +189,7 @@ internal static class StoreModuleGuardHelper
         var snapshot = await storeConfigReader.GetPublishedBySlugAsync(normalizedSlug, cancellationToken);
         if (snapshot is null)
         {
-            return new StoreModuleContext(tenant.Id, false, false, false, false, []);
+            return new StoreModuleContext(tenant.Id, false, false, false, false, false, []);
         }
 
         var doc = ParseConfigDocument(snapshot.ConfigJson);
@@ -178,6 +202,7 @@ internal static class StoreModuleGuardHelper
             modules?.Orders ?? false,
             modules?.Coupons ?? false,
             modules?.Shipping ?? false,
+            modules?.Customers ?? false,
             shippingMethods);
     }
 

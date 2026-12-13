@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   Store,
   TicketPercent,
+  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
@@ -243,6 +244,13 @@ export function AdminLayout() {
                 >
                   <ReceiptText className="w-4 h-4" />
                   <span>{t.admin.navOrders}</span>
+                </NavLink>
+                <NavLink
+                  to={`/admin/stores/${activeTenant.id}/customers`}
+                  className={navItemClass}
+                >
+                  <Users className="w-4 h-4" />
+                  <span>{locale === 'en' ? 'Customers' : 'Müştərilər'}</span>
                 </NavLink>
                 <NavLink
                   to={`/admin/stores/${activeTenant.id}/coupons`}

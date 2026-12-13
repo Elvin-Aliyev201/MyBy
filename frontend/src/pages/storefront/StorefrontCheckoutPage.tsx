@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { couponsApi } from '@/api/couponsApi';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
+import { useCustomerAuthStore } from '@/stores/customerAuthStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
@@ -79,6 +80,7 @@ export function StorefrontCheckoutPage() {
   const {
     register,
     watch,
+    getValues,
     setValue,
     handleSubmit,
     formState: { errors },
@@ -93,6 +95,25 @@ export function StorefrontCheckoutPage() {
       paymentMethod: PaymentMethod.CashOnDelivery,
     },
   });
+
+  const customerSession = useCustomerAuthStore((s) => (slug ? s.bySlug[slug] : undefined));
+
+  useEffect(() => {
+    if (!customerSession) return;
+    const current = getValues();
+    if (!current.customerName && customerSession.fullName) {
+      setValue('customerName', customerSession.fullName);
+    }
+    if (!current.customerPhone && customerSession.phone) {
+      setValue('customerPhone', customerSession.phone);
+    }
+    if (!current.customerEmail && customerSession.email) {
+      setValue('customerEmail', customerSession.email);
+    }
+    if (!current.shippingAddress && customerSession.defaultAddress) {
+      setValue('shippingAddress', customerSession.defaultAddress);
+    }
+  }, [customerSession, getValues, setValue]);
 
   const cart = cartQuery.data;
   const items = cart?.items ?? [];

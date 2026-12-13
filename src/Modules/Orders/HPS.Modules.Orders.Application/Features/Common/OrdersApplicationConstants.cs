@@ -13,6 +13,8 @@ internal static class OrdersApplicationConstants
     public const int CustomerNameMaxLength = 150;
     public const int CustomerPhoneMaxLength = 40;
     public const int CustomerEmailMaxLength = 256;
+    public const int CustomerPasswordMinLength = 6;
+    public const int CustomerPasswordMaxLength = 128;
     public const int ShippingAddressMaxLength = 500;
     public const int NotesMaxLength = 1000;
     public const int CouponCodeMaxLength = 64;

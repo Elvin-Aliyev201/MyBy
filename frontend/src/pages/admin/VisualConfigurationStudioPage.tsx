@@ -10,6 +10,7 @@ import {
   Lightbulb,
   Link2,
   Megaphone,
+  MessageCircle,
   Pencil,
   Plus,
   Rocket,
@@ -54,6 +55,8 @@ import {
   type ShippingMethodConfig,
   type StoreConfigDocument,
   type StoreConfigVersionResponse,
+  type SupportConfig,
+  type SupportFaqItemConfig,
 } from '@/types/api';
 
 function buildEmptyConfig(storeId: string): StoreConfigDocument {
@@ -75,6 +78,9 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
       reviews: false,
       coupons: false,
       shipping: false,
+      variants: false,
+      customers: false,
+      support: false,
     },
     attributes: [],
     filters: [],
@@ -114,6 +120,12 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
     ],
     banners: [],
     shippingMethods: [],
+    support: {
+      whatsAppPhone: '+994 55 892 32 81',
+      supportPhone: '+994 55 892 32 81',
+      workingHours: 'Hər gün 09:00 – 21:00',
+      faqs: [],
+    },
     layout: {
       activeSlots: ['header', 'left_sidebar', 'above_product_grid'],
       slotTitles: {
@@ -138,6 +150,9 @@ const MODULE_ITEMS: { key: keyof ModulesConfig; label: string }[] = [
   { key: 'reviews', label: 'Reviews' },
   { key: 'coupons', label: 'Coupons' },
   { key: 'shipping', label: 'Shipping' },
+  { key: 'variants', label: 'Product Variants' },
+  { key: 'customers', label: 'Customer Accounts' },
+  { key: 'support', label: 'Support & FAQ' },
 ];
 
 const DATA_TYPE_OPTIONS: { value: ConfigAttributeDataType; label: string }[] = [
@@ -255,6 +270,10 @@ export function VisualConfigurationStudioPage() {
   const [shipPrice, setShipPrice] = useState('5');
   const [shipFreeOver, setShipFreeOver] = useState('');
   const [shipDays, setShipDays] = useState('');
+
+  const [faqModalOpen, setFaqModalOpen] = useState(false);
+  const [faqQuestion, setFaqQuestion] = useState('');
+  const [faqAnswer, setFaqAnswer] = useState('');
 
   const slotsQuery = useQuery({
     queryKey: ['layout-slots'],
@@ -548,6 +567,50 @@ export function VisualConfigurationStudioPage() {
     syncDoc({
       ...doc,
       shippingMethods: (doc.shippingMethods ?? []).filter((m) => m.id !== methodId),
+    });
+  }
+
+  function updateSupportConfig(patch: Partial<SupportConfig>) {
+    const current: SupportConfig = doc.support ?? {
+      whatsAppPhone: '+994 55 892 32 81',
+      supportPhone: '+994 55 892 32 81',
+      workingHours: 'Hər gün 09:00 – 21:00',
+      faqs: [],
+    };
+    syncDoc({
+      ...doc,
+      support: {
+        ...current,
+        ...patch,
+      },
+    });
+  }
+
+  function handleAddFaq() {
+    if (!faqQuestion.trim() || !faqAnswer.trim()) {
+      toast.error(
+        locale === 'en'
+          ? 'Both FAQ question and answer are required'
+          : 'Sual və cavab sahələri tələb olunur',
+      );
+      return;
+    }
+    const existingFaqs = doc.support?.faqs ?? [];
+    const nextFaq: SupportFaqItemConfig = {
+      id: `faq-${Date.now()}`,
+      question: faqQuestion.trim(),
+      answer: faqAnswer.trim(),
+    };
+    updateSupportConfig({ faqs: [...existingFaqs, nextFaq] });
+    setFaqQuestion('');
+    setFaqAnswer('');
+    setFaqModalOpen(false);
+    toast.success(locale === 'en' ? 'FAQ item added' : 'FAQ sualı əlavə edildi');
+  }
+
+  function handleRemoveFaq(faqId: string) {
+    updateSupportConfig({
+      faqs: (doc.support?.faqs ?? []).filter((f) => f.id !== faqId),
     });
   }
 
@@ -1038,6 +1101,92 @@ export function VisualConfigurationStudioPage() {
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <MessageCircle className="w-3.5 h-3.5 text-on-surface-variant" />
+                <h2 className="font-headline text-[14px] font-semibold text-on-surface">
+                  {locale === 'en' ? 'Support (WhatsApp & FAQ)' : 'Dəstək (WhatsApp & FAQ)'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFaqModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
+              >
+                <Plus className="w-3 h-3" />
+                <span>FAQ</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[11px] text-on-surface-variant">
+                  {locale === 'en' ? 'WhatsApp Phone' : 'WhatsApp Nömrəsi'}
+                </span>
+                <input
+                  type="tel"
+                  value={doc.support?.whatsAppPhone ?? '+994 55 892 32 81'}
+                  onChange={(e) =>
+                    updateSupportConfig({
+                      whatsAppPhone: e.target.value,
+                      supportPhone: doc.support?.supportPhone || e.target.value,
+                    })
+                  }
+                  placeholder="+994 55 892 32 81"
+                  className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px] focus:border-primary focus:outline-none"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[11px] text-on-surface-variant">
+                  {locale === 'en' ? 'Working Hours' : 'İş Saatları'}
+                </span>
+                <input
+                  type="text"
+                  value={doc.support?.workingHours ?? 'Hər gün 09:00 – 21:00'}
+                  onChange={(e) => updateSupportConfig({ workingHours: e.target.value })}
+                  placeholder="Hər gün 09:00 – 21:00"
+                  className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-body text-[12px] focus:border-primary focus:outline-none"
+                />
+              </label>
+            </div>
+
+            {(doc.support?.faqs ?? []).length === 0 ? (
+              <p className="font-body text-[11px] text-on-surface-variant">
+                {locale === 'en'
+                  ? 'No FAQ entries yet. Add common shopper questions.'
+                  : 'Hələ FAQ yoxdur. Tez-tez verilən sualları əlavə edin.'}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {(doc.support?.faqs ?? []).map((faq) => (
+                  <div
+                    key={faq.id}
+                    className="p-2 rounded border border-outline bg-surface-container-low flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-label text-[12px] font-medium text-on-surface truncate">
+                        {faq.question}
+                      </p>
+                      <p className="font-body text-[11px] text-on-surface-variant line-clamp-2">
+                        {faq.answer}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFaq(faq.id)}
+                      aria-label={`Delete ${faq.question}`}
+                      className="text-on-surface-variant hover:text-status-error p-1 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -1674,6 +1823,69 @@ export function VisualConfigurationStudioPage() {
             <button
               type="button"
               onClick={handleAddShippingMethod}
+              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
+            >
+              {t.common.add}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Add Support FAQ Modal */}
+      <Modal
+        open={faqModalOpen}
+        onClose={() => setFaqModalOpen(false)}
+        title={locale === 'en' ? 'Add FAQ Item' : 'Tez-tez Verilən Sual Əlavə Et'}
+        subtitle={
+          locale === 'en'
+            ? 'Displayed inside the floating storefront support widget.'
+            : 'Vitrin səhifəsindəki üzən dəstək vidjetində göstərilir.'
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-[12px] font-medium">
+              {locale === 'en' ? 'Question' : 'Sual'}
+            </span>
+            <input
+              type="text"
+              placeholder={
+                locale === 'en'
+                  ? 'How long does delivery take?'
+                  : 'Çatdırılma neçə günə həyata keçirilir?'
+              }
+              value={faqQuestion}
+              onChange={(e) => setFaqQuestion(e.target.value)}
+              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-[12px] font-medium">
+              {locale === 'en' ? 'Answer' : 'Cavab'}
+            </span>
+            <textarea
+              rows={3}
+              placeholder={
+                locale === 'en'
+                  ? 'Baku orders arrive within 1–2 business days.'
+                  : 'Bakı daxilində sifarişlər 1–2 iş günü ərzində çatdırılır.'
+              }
+              value={faqAnswer}
+              onChange={(e) => setFaqAnswer(e.target.value)}
+              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
+            <button
+              type="button"
+              onClick={() => setFaqModalOpen(false)}
+              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
+            >
+              {t.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={handleAddFaq}
               className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
             >
               {t.common.add}

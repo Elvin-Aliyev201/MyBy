@@ -83,4 +83,25 @@ internal sealed class OrderRepository(OrdersDbContext dbContext)
 
         return (items, totalCount);
     }
+
+    public async Task<IReadOnlyList<Order>> GetByCustomerContactAsNoTrackingAsync(
+        Guid tenantId,
+        string email,
+        string phone,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var normalizedPhone = phone.Trim();
+
+        return await DbSet
+            .AsNoTracking()
+            .Include(o => o.Items)
+            .Where(o =>
+                o.TenantId == tenantId &&
+                ((o.CustomerEmail != null && o.CustomerEmail == normalizedEmail) ||
+                 o.CustomerPhone == normalizedPhone))
+            .OrderByDescending(o => o.CreatedAtUtc)
+            .ThenBy(o => o.Id)
+            .ToListAsync(cancellationToken);
+    }
 }

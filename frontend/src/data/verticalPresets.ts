@@ -80,6 +80,9 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         reviews: true,
         coupons: true,
         shipping: true,
+        variants: true,
+        customers: true,
+        support: true,
       },
       attributes: [
         {
@@ -230,6 +233,28 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         },
       ],
       shippingMethods: STARTER_SHIPPING_METHODS.map((m) => ({ ...m })),
+      support: {
+        whatsAppPhone: '+994 55 892 32 81',
+        supportPhone: '+994 55 892 32 81',
+        workingHours: 'Hər gün 09:00 – 21:00',
+        faqs: [
+          {
+            id: 'elec-faq-1',
+            question: 'Cihazlara rəsmi zəmanət verilirmi?',
+            answer: 'Bəli, bütün noutbuk və texnoloji avadanlıqlara 12–24 ay rəsmi mağaza zəmanəti təqdim olunur.',
+          },
+          {
+            id: 'elec-faq-2',
+            question: 'Bakı daxilində çatdırılma nə qədər vaxt aparır?',
+            answer: 'Standart kuryer 1–2 iş günü ərzində, Ekspress xidmət isə 2 saat ərzində ünvana çatdırır.',
+          },
+          {
+            id: 'elec-faq-3',
+            question: 'Sifarişi mağazadan özüm götürə bilərəmmi?',
+            answer: 'Bəli, checkout zamanı "Mağazadan Təhvil" seçimini edərək mərkəzi filialımızdan ödənişsiz təhvil ala bilərsiniz.',
+          },
+        ],
+      },
       layout: {
         activeSlots: [
           'header',
@@ -279,6 +304,9 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         reviews: true,
         coupons: true,
         shipping: true,
+        variants: true,
+        customers: true,
+        support: true,
       },
       attributes: [
         {
@@ -461,6 +489,28 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         },
       ],
       shippingMethods: STARTER_SHIPPING_METHODS.map((m) => ({ ...m })),
+      support: {
+        whatsAppPhone: '+994 55 892 32 81',
+        supportPhone: '+994 55 892 32 81',
+        workingHours: 'Hər gün 09:00 – 21:00',
+        faqs: [
+          {
+            id: 'fashion-faq-1',
+            question: 'Ölçü uyğun gəlməsə dəyişdirmək mümkündürmü?',
+            answer: 'Bəli, etiketi çıxarılmamış geyimləri 14 gün ərzində ödənişsiz olaraq başqa ölçü ilə dəyişdirə bilərsiniz.',
+          },
+          {
+            id: 'fashion-faq-2',
+            question: 'Kuryer çatdırılma zamanı yoxlamaq imkanı varmı?',
+            answer: 'Bəli, sifarişinizi kuryerin yanında yoxlayıb uyğunluğunu təsdiqləyə bilərsiniz.',
+          },
+          {
+            id: 'fashion-faq-3',
+            question: 'Parça tərkibi və qulluq qaydaları harada göstərilir?',
+            answer: 'Hər məhsulun səhifəsində "Texniki Göstəricilər" bölməsində material və mövsüm məlumatları əks olunur.',
+          },
+        ],
+      },
       layout: {
         activeSlots: [
           'header',
@@ -510,6 +560,9 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         reviews: true,
         coupons: true,
         shipping: true,
+        variants: true,
+        customers: true,
+        support: true,
       },
       attributes: [
         {
@@ -674,6 +727,28 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         },
       ],
       shippingMethods: STARTER_SHIPPING_METHODS.map((m) => ({ ...m })),
+      support: {
+        whatsAppPhone: '+994 55 892 32 81',
+        supportPhone: '+994 55 892 32 81',
+        workingHours: 'Hər gün 09:00 – 21:00',
+        faqs: [
+          {
+            id: 'furn-faq-1',
+            question: 'Mebellərin quraşdırılması qiymətə daxildirmi?',
+            answer: '"Quraşdırma Daxildir" nişanlı bütün mebellər ustalarımız tərəfindən ünvanda ödənişsiz yığılır.',
+          },
+          {
+            id: 'furn-faq-2',
+            question: 'Fərdi ölçü və ya rəng sifarişi mümkündürmü?',
+            answer: 'Bəli, WhatsApp dəstək xəttimizlə əlaqə saxlayaraq seçilmiş modellər üçün ölçü və parça rəngi sifariş edə bilərsiniz.',
+          },
+          {
+            id: 'furn-faq-3',
+            question: 'İri ölçülü mebellər neçə günə çatdırılır?',
+            answer: 'Anbarda hazır olan modellər Bakı və Abşeron üzrə 1–2 gün ərzində quraşdırma ilə birlikdə çatdırılır.',
+          },
+        ],
+      },
       layout: {
         activeSlots: ['header', 'top_bar', 'right_sidebar', 'above_product_grid'],
         slotTitles: {

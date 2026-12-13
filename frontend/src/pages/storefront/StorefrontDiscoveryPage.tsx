@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, BookOpen, Heart, Package, Scale, Search, ShoppingBag, X } from 'lucide-react';
+import { Award, BookOpen, Heart, Package, Scale, Search, ShoppingBag, User, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { brandsApi } from '@/api/brandsApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
+import { useCustomerAuthStore } from '@/stores/customerAuthStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
 import { useCompareStore } from '@/stores/compareStore';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -14,6 +15,7 @@ import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { WishlistDrawer } from '@/components/storefront/WishlistDrawer';
 import { CompareBarAndModal } from '@/components/storefront/CompareBarAndModal';
 import { StorefrontBannerSlot } from '@/components/storefront/StorefrontBannerSlot';
+import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
@@ -173,6 +175,10 @@ export function StorefrontDiscoveryPage() {
   const wishlistEnabled = Boolean(modules?.wishlist);
   const compareEnabled = Boolean(modules?.compare);
   const brandsEnabled = Boolean(modules?.brands);
+  const customersEnabled = Boolean(modules?.customers);
+  const supportEnabled = Boolean(modules?.support);
+  const customerSession = useCustomerAuthStore((s) => (slug ? s.bySlug[slug] : undefined));
+  const customerFirstName = customerSession?.fullName?.trim().split(/\s+/)[0] ?? '';
   const brandsQuery = useQuery({
     queryKey: ['storefront', 'brands', slug],
     queryFn: () => brandsApi.getStorefrontBrands(slug!),
@@ -260,6 +266,21 @@ export function StorefrontDiscoveryPage() {
           <div data-help-key="languageSwitcher" data-help-label="AZ / EN">
             <LanguageSwitcher />
           </div>
+          {customersEnabled && slug ? (
+            <Link
+              to={`/s/${slug}/account`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
+            >
+              <User className="w-4 h-4 text-on-surface" />
+              <span className="font-label text-[12px] font-medium text-on-surface hidden sm:inline">
+                {customerSession
+                  ? customerFirstName
+                  : locale === 'en'
+                    ? 'Account'
+                    : 'Hesabım'}
+              </span>
+            </Link>
+          ) : null}
           {wishlistEnabled ? (
             <button
               type="button"
@@ -784,6 +805,9 @@ export function StorefrontDiscoveryPage() {
         <WishlistDrawer slug={slug} onAddToCart={(pid) => addToCartMutation.mutate(pid)} />
       ) : null}
       {slug && compareEnabled ? <CompareBarAndModal slug={slug} /> : null}
+      {supportEnabled ? (
+        <StorefrontSupportWidget support={configQuery.data?.config.support} />
+      ) : null}
     </div>
   );
 }

@@ -112,4 +112,47 @@ internal static class OrdersMappingExtensions
             totalCount,
             totalPages);
     }
+
+    public static StoreCustomerAuthResponse ToStoreCustomerAuthResponse(this StoreCustomer customer)
+    {
+        return new StoreCustomerAuthResponse(
+            customer.Id,
+            customer.FullName,
+            customer.Email,
+            customer.Phone,
+            customer.DefaultAddress,
+            customer.SessionToken);
+    }
+
+    public static StoreCustomerMeResponse ToStoreCustomerMeResponse(
+        this StoreCustomer customer,
+        IReadOnlyList<OrderEntity> orders)
+    {
+        var orderResponses = orders
+            .Select(o => o.ToOrderResponse())
+            .ToList();
+
+        return new StoreCustomerMeResponse(
+            customer.Id,
+            customer.FullName,
+            customer.Email,
+            customer.Phone,
+            customer.DefaultAddress,
+            customer.CreatedAtUtc,
+            orderResponses);
+    }
+
+    public static AdminCustomerSummaryResponse ToAdminCustomerSummaryResponse(
+        this StoreCustomer customer,
+        int ordersCount)
+    {
+        return new AdminCustomerSummaryResponse(
+            customer.Id,
+            customer.FullName,
+            customer.Email,
+            customer.Phone,
+            customer.DefaultAddress,
+            ordersCount,
+            customer.CreatedAtUtc);
+    }
 }

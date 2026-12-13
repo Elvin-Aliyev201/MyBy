@@ -42,6 +42,7 @@ public static class CatalogInfrastructureExtensions
         services.AddScoped<IBrandRepository, BrandRepository>();
         services.AddScoped<IProductAttributeDefinitionRepository, ProductAttributeDefinitionRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IProductVariantRepository, ProductVariantRepository>();
         services.AddScoped<IProductReviewRepository, ProductReviewRepository>();
         services.AddScoped<ICatalogUnitOfWork, CatalogUnitOfWork>();
         services.AddScoped<IDiscoveryCatalogReader, DiscoveryCatalogReader>();
