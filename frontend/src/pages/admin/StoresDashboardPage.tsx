@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ExternalLink, Plus, Settings, Store } from 'lucide-react';
+import { Cpu, ExternalLink, LayoutDashboard, Plus, Settings, Store } from 'lucide-react';
 import { tenantsApi } from '@/api/tenantsApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -18,7 +18,7 @@ import {
 import { TenantStatus } from '@/types/api';
 
 export function StoresDashboardPage() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const setActiveTenantId = useAuthStore((s) => s.setActiveTenantId);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -132,25 +132,27 @@ export function StoresDashboardPage() {
 
                 <footer className="flex items-center gap-2 pt-3 border-t border-outline">
                   <Link
-                    to={`/admin/stores/${tenant.id}/studio`}
-                    data-help-key={idx === 0 ? 'openStudio' : undefined}
-                    onClick={() => setActiveTenantId(tenant.id)}
-                    className="flex-1 inline-flex items-center justify-center py-2 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 transition-opacity"
-                  >
-                    {t.stores.openStudio}
-                  </Link>
-                  <Link
                     to={`/admin/stores/${tenant.id}/products`}
                     onClick={() => setActiveTenantId(tenant.id)}
-                    className="inline-flex items-center justify-center py-2 px-3 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 transition-opacity"
                   >
-                    {t.stores.catalogBtn}
+                    <LayoutDashboard className="w-3.5 h-3.5" />
+                    <span>{locale === 'en' ? 'Admin Panel' : 'Admin Panel'}</span>
+                  </Link>
+                  <Link
+                    to={`/admin/stores/${tenant.id}/studio?section=layout`}
+                    data-help-key={idx === 0 ? 'openStudio' : undefined}
+                    onClick={() => setActiveTenantId(tenant.id)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
+                  >
+                    <Cpu className="w-3.5 h-3.5" />
+                    <span>{locale === 'en' ? 'Visual Studio' : 'Vizual Studio'}</span>
                   </Link>
                   <Link
                     to={`/admin/stores/${tenant.id}/settings`}
                     onClick={() => setActiveTenantId(tenant.id)}
                     aria-label={`${tenant.name} ${t.admin.navSettings}`}
-                    className="inline-flex items-center justify-center w-9 h-9 bg-surface border border-outline rounded hover:bg-surface-container transition-colors"
+                    className="inline-flex items-center justify-center w-9 h-9 bg-surface border border-outline rounded hover:bg-surface-container transition-colors shrink-0"
                   >
                     <Settings className="w-4 h-4 text-on-surface" />
                   </Link>

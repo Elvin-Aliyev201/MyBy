@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowRight,
+  Blocks,
   CheckCircle2,
   Code2,
   Eye,
+  FileCode2,
   GripVertical,
   LayoutGrid,
   Lightbulb,
@@ -155,6 +158,50 @@ const MODULE_ITEMS: { key: keyof ModulesConfig; label: string }[] = [
   { key: 'support', label: 'Support & FAQ' },
 ];
 
+type StudioSection = 'layout' | 'modules' | 'attributes' | 'engine' | 'versions';
+
+const MODULE_GROUPS: {
+  id: string;
+  titleAz: string;
+  titleEn: string;
+  descAz: string;
+  descEn: string;
+  keys: (keyof ModulesConfig)[];
+}[] = [
+  {
+    id: 'core',
+    titleAz: 'Əsas Ticarət',
+    titleEn: 'Core Commerce',
+    descAz: 'Məhsul kataloqu, kateqoriyalar, brendlər, səbət və sifariş axını.',
+    descEn: 'Product catalog, categories, brands, cart, and checkout flow.',
+    keys: ['products', 'categories', 'brands', 'cart', 'orders'],
+  },
+  {
+    id: 'discovery',
+    titleAz: 'Kəşf & Dizayn',
+    titleEn: 'Discovery & Layout',
+    descAz: 'Dinamik atribut sxemi, filtr vidjetləri, axtarış və reklam bannerləri.',
+    descEn: 'Dynamic attribute schema, filter widgets, search, and promotional banners.',
+    keys: ['attributes', 'filters', 'search', 'banners'],
+  },
+  {
+    id: 'conversion',
+    titleAz: 'Konversiya & Marketinq',
+    titleEn: 'Conversion & Marketing',
+    descAz: 'Məhsul variantları, seçilmişlər, müqayisə, rəylər və promo kuponlar.',
+    descEn: 'Product variants, wishlist, compare, reviews, and promo coupons.',
+    keys: ['variants', 'wishlist', 'compare', 'reviews', 'coupons'],
+  },
+  {
+    id: 'operations',
+    titleAz: 'Əməliyyat & Dəstək',
+    titleEn: 'Operations & Support',
+    descAz: 'Çatdırılma tarifləri, müştəri kabineti və WhatsApp / FAQ dəstəyi.',
+    descEn: 'Shipping rates, customer accounts, and WhatsApp / FAQ support.',
+    keys: ['shipping', 'customers', 'support'],
+  },
+];
+
 const DATA_TYPE_OPTIONS: { value: ConfigAttributeDataType; label: string }[] = [
   { value: 'select', label: 'select' },
   { value: 'multi-select', label: 'multi-select' },
@@ -216,17 +263,28 @@ function getCompatibleFilterTypes(
 
 export function VisualConfigurationStudioPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
   const helpLabels = getErrorHelpLabels(locale);
+
+  const rawSectionParam = searchParams.get('section');
+  const activeSection: StudioSection =
+    rawSectionParam === 'modules' ||
+    rawSectionParam === 'attributes' ||
+    rawSectionParam === 'engine' ||
+    rawSectionParam === 'versions'
+      ? rawSectionParam
+      : 'layout';
 
   const [doc, setDoc] = useState<StoreConfigDocument>(() =>
     buildEmptyConfig(tenantId ?? ''),
   );
   const [selectedVersion, setSelectedVersion] =
     useState<StoreConfigVersionResponse | null>(null);
-  const [jsonMode, setJsonMode] = useState(false);
   const [rawJson, setRawJson] = useState('');
+  const [rawJsonDirty, setRawJsonDirty] = useState(false);
+  const rawJsonRef = useRef<HTMLTextAreaElement | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [valPulse, setValPulse] = useState(false);
@@ -362,10 +420,11 @@ export function VisualConfigurationStudioPage() {
   function syncDoc(next: StoreConfigDocument) {
     setDoc(next);
     setRawJson(JSON.stringify(next, null, 2));
+    setRawJsonDirty(false);
   }
 
-  function handleToggleJsonMode() {
-    if (jsonMode) {
+  function navigateSection(next: StudioSection) {
+    if (activeSection === 'versions' && rawJsonDirty && next !== 'versions') {
       const parsed = parseConfigJson(rawJson);
       if (!parsed) {
         toast.error(t.studio.toastInvalidJson);
@@ -373,21 +432,46 @@ export function VisualConfigurationStudioPage() {
       }
       setDoc(parsed);
       setRawJson(JSON.stringify(parsed, null, 2));
-      setJsonMode(false);
+      setRawJsonDirty(false);
+    } else if (next === 'versions' && !rawJsonDirty) {
+      setRawJson(JSON.stringify(doc, null, 2));
+    }
+    setSearchParams({ section: next }, { replace: true });
+  }
+
+  function handleToggleJsonSection() {
+    if (activeSection === 'versions') {
+      navigateSection('layout');
       return;
     }
     setRawJson(JSON.stringify(doc, null, 2));
-    setJsonMode(true);
+    setRawJsonDirty(false);
+    setSearchParams({ section: 'versions' }, { replace: true });
+    requestAnimationFrame(() => rawJsonRef.current?.focus());
+  }
+
+  function handleApplyRawJson() {
+    const parsed = parseConfigJson(rawJson);
+    if (!parsed) {
+      toast.error(t.studio.toastInvalidJson);
+      return;
+    }
+    syncDoc(parsed);
+    toast.success(
+      locale === 'en' ? 'JSON applied to visual editor.' : 'JSON vizual redaktora tətbiq edildi.',
+    );
   }
 
   function resolveCurrentPayload(): StoreConfigDocument | null {
-    if (jsonMode) {
+    if (activeSection === 'versions' && rawJsonDirty) {
       const parsed = parseConfigJson(rawJson);
       if (!parsed) {
         toast.error(t.studio.toastInvalidJson);
         return null;
       }
       setDoc(parsed);
+      setRawJson(JSON.stringify(parsed, null, 2));
+      setRawJsonDirty(false);
       return parsed;
     }
     return { ...doc, storeId: tenantId! };
@@ -867,12 +951,19 @@ export function VisualConfigurationStudioPage() {
   }
 
   const slotDefs = slotsQuery.data ?? [];
+  const activeValidationList =
+    liveValidationErrors.length > 0 ? liveValidationErrors : validationErrors;
+  const enabledModuleCount = MODULE_ITEMS.filter((item) =>
+    Boolean(doc.modules?.[item.key]),
+  ).length;
+  const previewSlotKey: ConfigPlacementSlot = hoveredSlot ?? 'header';
+  const previewSlotDef = slotDefs.find((s) => s.slotKey === previewSlotKey);
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-3.5rem)]">
       {/* Studio Action Subbar */}
       <div className="glass-bar border-b border-outline px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <h1 className="font-headline text-[18px] font-semibold text-on-surface">
             {t.studio.title}
           </h1>
@@ -881,7 +972,7 @@ export function VisualConfigurationStudioPage() {
               tone={
                 selectedVersion.status === ConfigVersionStatus.Published
                   ? 'active'
-                  : validationErrors.length > 0
+                  : activeValidationList.length > 0
                     ? 'error'
                     : 'draft'
               }
@@ -893,6 +984,20 @@ export function VisualConfigurationStudioPage() {
           ) : (
             <StatusPill tone="draft" label={t.studio.newDraft} mono />
           )}
+
+          {activeValidationList.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => navigateSection('versions')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-surface border border-outline font-mono text-[11px] font-semibold text-on-rose-surface hover:opacity-90"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>
+                {activeValidationList.length}{' '}
+                {locale === 'en' ? 'Validation Issue(s)' : 'Yoxlama Xətası'}
+              </span>
+            </button>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -909,15 +1014,21 @@ export function VisualConfigurationStudioPage() {
           <button
             type="button"
             data-help-key="rawJson"
-            onClick={handleToggleJsonMode}
+            onClick={handleToggleJsonSection}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 border rounded font-label text-[12px] font-medium ${
-              jsonMode
+              activeSection === 'versions'
                 ? 'bg-primary text-on-primary border-primary'
                 : 'bg-surface text-on-surface border-outline hover:bg-surface-container'
             }`}
           >
-            {jsonMode ? <LayoutGrid className="w-3.5 h-3.5" /> : <Code2 className="w-3.5 h-3.5" />}
-            <span>{jsonMode ? t.studio.visualMap : t.studio.rawJson}</span>
+            {activeSection === 'versions' ? (
+              <LayoutGrid className="w-3.5 h-3.5" />
+            ) : (
+              <Code2 className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {activeSection === 'versions' ? t.studio.visualMap : t.studio.rawJson}
+            </span>
           </button>
 
           <button
@@ -955,280 +1066,19 @@ export function VisualConfigurationStudioPage() {
         </div>
       </div>
 
-      {/* 3-Zone Workspace */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
-        {/* LEFT ZONE: Module Switches & Custom Attribute Builder */}
-        <aside className="lg:col-span-3 glass-sidebar border-b lg:border-b-0 lg:border-r border-outline p-4 flex flex-col gap-6">
-          <section className="flex flex-col gap-3">
-            <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-              {t.studio.moduleSwitches}
-            </h2>
-            <div className="flex flex-col gap-1.5">
-              {MODULE_ITEMS.map((item) => {
-                const enabled = Boolean(doc.modules?.[item.key]);
-                return (
-                  <div
-                    key={item.key}
-                    className="flex items-center justify-between px-3 py-2 rounded border border-outline bg-surface-container-low"
-                  >
-                    <span className="font-label text-[12px] font-medium text-on-surface">
-                      {t.studio.modules[item.key]}
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={enabled}
-                      onClick={() => handleToggleModule(item.key)}
-                      className={`w-9 h-5 rounded-full p-0.5 flex items-center transition-colors ${
-                        enabled
-                          ? 'bg-primary justify-end'
-                          : 'bg-outline-strong justify-start'
-                      }`}
-                    >
-                      <span className="w-4 h-4 rounded-full bg-on-primary" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
+      {/* Section Content Area */}
+      {activeSection === 'layout' ? (
+        <div className="flex-1 p-6 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <section className="lg:col-span-8 flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-                {t.studio.customAttributes}
+              <h2 className="font-headline text-[16px] font-semibold text-on-surface">
+                {t.studio.mapTitle}
               </h2>
-              <button
-                type="button"
-                data-help-key="addAttribute"
-                onClick={() => setAttrModalOpen(true)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
-              >
-                <Plus className="w-3 h-3" />
-                <span>{t.common.add}</span>
-              </button>
+              <span className="font-mono text-[11px] text-on-surface-variant">
+                {doc.layout.activeSlots.length} {t.studio.slotsActiveSuffix}
+              </span>
             </div>
 
-            {doc.attributes.length === 0 ? (
-              <p className="font-body text-[12px] text-on-surface-variant">
-                {t.studio.noAttributesHint}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {doc.attributes.map((attr) => (
-                  <div
-                    key={attr.key}
-                    className="p-2.5 rounded border border-outline bg-surface-container-low flex items-start justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-label text-[12px] font-medium text-on-surface truncate">
-                        {attr.displayName}
-                      </p>
-                      <p className="font-mono text-[11px] text-on-surface-variant truncate">
-                        {attr.key} · {attr.dataType}
-                        {attr.unit ? ` (${attr.unit})` : ''}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAttribute(attr.key)}
-                      aria-label={`Delete ${attr.key}`}
-                      className="text-on-surface-variant hover:text-status-error p-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Truck className="w-3.5 h-3.5 text-on-surface-variant" />
-                <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-                  {locale === 'en' ? 'Shipping Methods' : 'Çatdırılma Tarifləri'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShippingModalOpen(true)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
-              >
-                <Plus className="w-3 h-3" />
-                <span>{t.common.add}</span>
-              </button>
-            </div>
-
-            {(doc.shippingMethods ?? []).length === 0 ? (
-              <p className="font-body text-[12px] text-on-surface-variant">
-                {locale === 'en'
-                  ? 'No shipping methods configured yet. Add courier or pickup rates.'
-                  : 'Hələ çatdırılma tarifi yoxdur. Kuryer və ya mağazadan təhvil əlavə edin.'}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {(doc.shippingMethods ?? []).map((method) => (
-                  <div
-                    key={method.id}
-                    className="p-2.5 rounded border border-outline bg-surface-container-low flex items-start justify-between gap-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <p className="font-label text-[12px] font-medium text-on-surface truncate">
-                          {method.name}
-                        </p>
-                      </div>
-                      <p className="font-mono text-[11px] text-on-surface-variant truncate tabular-nums">
-                        {method.price === 0
-                          ? locale === 'en'
-                            ? 'Free'
-                            : 'Pulsuz'
-                          : formatCurrency(method.price)}
-                        {method.freeOverAmount != null
-                          ? ` · ${locale === 'en' ? 'Free ≥' : 'Pulsuz ≥'} ${method.freeOverAmount}`
-                          : ''}
-                        {method.estimatedDays ? ` · ${method.estimatedDays}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={method.enabled}
-                        onClick={() => handleToggleShippingMethod(method.id)}
-                        className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
-                          method.enabled
-                            ? 'bg-primary justify-end'
-                            : 'bg-outline-strong justify-start'
-                        }`}
-                      >
-                        <span className="w-3 h-3 rounded-full bg-on-primary" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveShippingMethod(method.id)}
-                        aria-label={`Delete ${method.name}`}
-                        className="text-on-surface-variant hover:text-status-error p-1"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <MessageCircle className="w-3.5 h-3.5 text-on-surface-variant" />
-                <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-                  {locale === 'en' ? 'Support (WhatsApp & FAQ)' : 'Dəstək (WhatsApp & FAQ)'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFaqModalOpen(true)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
-              >
-                <Plus className="w-3 h-3" />
-                <span>FAQ</span>
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[11px] text-on-surface-variant">
-                  {locale === 'en' ? 'WhatsApp Phone' : 'WhatsApp Nömrəsi'}
-                </span>
-                <input
-                  type="tel"
-                  value={doc.support?.whatsAppPhone ?? '+994 55 892 32 81'}
-                  onChange={(e) =>
-                    updateSupportConfig({
-                      whatsAppPhone: e.target.value,
-                      supportPhone: doc.support?.supportPhone || e.target.value,
-                    })
-                  }
-                  placeholder="+994 55 892 32 81"
-                  className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px] focus:border-primary focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[11px] text-on-surface-variant">
-                  {locale === 'en' ? 'Working Hours' : 'İş Saatları'}
-                </span>
-                <input
-                  type="text"
-                  value={doc.support?.workingHours ?? 'Hər gün 09:00 – 21:00'}
-                  onChange={(e) => updateSupportConfig({ workingHours: e.target.value })}
-                  placeholder="Hər gün 09:00 – 21:00"
-                  className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-body text-[12px] focus:border-primary focus:outline-none"
-                />
-              </label>
-            </div>
-
-            {(doc.support?.faqs ?? []).length === 0 ? (
-              <p className="font-body text-[11px] text-on-surface-variant">
-                {locale === 'en'
-                  ? 'No FAQ entries yet. Add common shopper questions.'
-                  : 'Hələ FAQ yoxdur. Tez-tez verilən sualları əlavə edin.'}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-1.5">
-                {(doc.support?.faqs ?? []).map((faq) => (
-                  <div
-                    key={faq.id}
-                    className="p-2 rounded border border-outline bg-surface-container-low flex items-start justify-between gap-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-label text-[12px] font-medium text-on-surface truncate">
-                        {faq.question}
-                      </p>
-                      <p className="font-body text-[11px] text-on-surface-variant line-clamp-2">
-                        {faq.answer}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveFaq(faq.id)}
-                      aria-label={`Delete ${faq.question}`}
-                      className="text-on-surface-variant hover:text-status-error p-1 shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </aside>
-
-        {/* CENTER ZONE: 6-Slot Layout Configuration Map or Raw JSON */}
-        <section className="lg:col-span-6 p-6 flex flex-col gap-4 bg-transparent">
-          <div className="flex items-center justify-between">
-            <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-              {jsonMode ? t.studio.rawJsonTitle : t.studio.mapTitle}
-            </h2>
-            <span className="font-mono text-[11px] text-on-surface-variant">
-              {jsonMode
-                ? t.studio.liveSchema
-                : `${doc.layout.activeSlots.length} ${t.studio.slotsActiveSuffix}`}
-            </span>
-          </div>
-
-          {jsonMode ? (
-            <textarea
-              value={rawJson}
-              onChange={(e) => setRawJson(e.target.value)}
-              spellCheck={false}
-              className="w-full min-h-[640px] p-4 glass-surface border border-outline rounded-xl font-mono text-[12px] text-on-surface focus:border-primary focus:outline-none"
-            />
-          ) : (
             <div className="glass-surface border border-outline rounded-xl p-4 flex flex-col gap-3">
               {PLACEMENT_SLOTS.map((slotKey, slotIdx) => {
                 const slotDef = slotDefs.find((s) => s.slotKey === slotKey);
@@ -1517,25 +1367,473 @@ export function VisualConfigurationStudioPage() {
                 );
               })}
             </div>
-          )}
-        </section>
+          </section>
 
-        {/* RIGHT ZONE: Validation Logs & Version History */}
-        <aside className="lg:col-span-3 glass-sidebar border-t lg:border-t-0 lg:border-l border-outline p-4 flex flex-col gap-6">
-          <section className="flex flex-col gap-3">
-            <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-              {t.studio.validationEngine}
-            </h2>
+          <aside className="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-20">
+            <div className="glass-obsidian rounded-2xl p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-white/70">
+                  {hoveredSlot
+                    ? locale === 'en'
+                      ? 'Active Slot Preview'
+                      : 'Aktiv Slot Ön İzləməsi'
+                    : locale === 'en'
+                      ? 'Storefront Slot Map'
+                      : 'Vitrin Slot Xəritəsi'}
+                </span>
+                <span className="font-mono text-[10px] text-white/60">
+                  {hoveredSlot ?? (locale === 'en' ? 'Hover any slot' : 'Slota yaxınlaşdırın')}
+                </span>
+              </div>
+              <SlotPlacementPreview
+                slotKey={previewSlotKey}
+                slotDisplayName={previewSlotDef?.displayName}
+                layoutOrientation={previewSlotDef?.layoutOrientation}
+                maxWidgets={previewSlotDef?.maxWidgets}
+                darkShell
+              />
+            </div>
 
-            <div
-              className={`p-3.5 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-2 ${
-                valPulse ? 'val-pulse-once' : ''
-              }`}
+            <div className="glass-surface border border-outline rounded-xl p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-headline text-[14px] font-semibold text-on-surface">
+                  {t.studio.validationEngine}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => navigateSection('versions')}
+                  className="inline-flex items-center gap-1 font-label text-[11px] font-medium text-primary hover:underline"
+                >
+                  <span>{locale === 'en' ? 'Details & JSON' : 'Təfərrüat & JSON'}</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              {activeValidationList.length > 0 ? (
+                <div className="p-3 rounded-lg bg-rose-surface border border-outline flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 text-status-error shrink-0" />
+                    <span className="font-label text-[12px] font-medium text-on-rose-surface">
+                      {activeValidationList.length}{' '}
+                      {locale === 'en' ? 'issue(s) found' : 'xəta aşkarlandı'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigateSection('versions')}
+                    className="px-2.5 py-1 rounded bg-surface border border-outline font-label text-[11px] font-medium text-on-surface hover:bg-surface-container"
+                  >
+                    {locale === 'en' ? 'Inspect' : 'Bax'}
+                  </button>
+                </div>
+              ) : selectedVersion?.status === ConfigVersionStatus.Validated ||
+                selectedVersion?.status === ConfigVersionStatus.Published ? (
+                <div className="flex items-center gap-2 text-on-surface">
+                  <span className="w-2 h-2 rounded-full bg-status-active dot-breathe shrink-0" />
+                  <span className="font-mono text-[11px]">{t.studio.valPassedSchema}</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-on-surface-variant">
+                  <span className="w-2 h-2 rounded-full bg-status-draft shrink-0" />
+                  <span className="font-mono text-[11px]">{t.studio.valClickHint}</span>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      ) : activeSection === 'modules' ? (
+        <div className="flex-1 p-6 max-w-5xl w-full mx-auto flex flex-col gap-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2.5">
+                <Blocks className="w-5 h-5 text-primary" />
+                <h2 className="font-headline text-[22px] font-bold tracking-tight text-on-surface">
+                  {t.studio.moduleSwitches}
+                </h2>
+                <StatusPill
+                  tone="active"
+                  label={`${enabledModuleCount} / ${MODULE_ITEMS.length} ${
+                    locale === 'en' ? 'active' : 'aktiv'
+                  }`}
+                  mono
+                />
+              </div>
+              <p className="font-body text-[13px] text-on-surface-variant">
+                {locale === 'en'
+                  ? 'Toggle capabilities for this storefront. Active modules also control which operational tools appear in the Store Admin Panel after publishing.'
+                  : 'Bu mağaza üçün modulları aktiv və ya deaktiv edin. Yayımlandıqdan sonra Mağaza Admin Panelinin menyusu da aktiv modullara uyğun yenilənir.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {MODULE_GROUPS.map((group) => (
+              <section
+                key={group.id}
+                className="glass-surface border border-outline rounded-xl p-5 flex flex-col gap-3.5"
+              >
+                <div className="flex flex-col gap-0.5">
+                  <h3 className="font-headline text-[15px] font-semibold text-on-surface">
+                    {locale === 'en' ? group.titleEn : group.titleAz}
+                  </h3>
+                  <p className="font-body text-[12px] text-on-surface-variant">
+                    {locale === 'en' ? group.descEn : group.descAz}
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  {group.keys.map((key) => {
+                    const enabled = Boolean(doc.modules?.[key]);
+                    return (
+                      <div
+                        key={key}
+                        className="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-outline bg-surface-container-low"
+                      >
+                        <div className="min-w-0 pr-3">
+                          <span className="font-label text-[13px] font-medium text-on-surface block">
+                            {t.studio.modules[key]}
+                          </span>
+                          <span className="font-mono text-[10px] text-on-surface-variant">
+                            modules.{key}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          onClick={() => handleToggleModule(key)}
+                          className={`w-10 h-5 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
+                            enabled
+                              ? 'bg-primary justify-end'
+                              : 'bg-outline-strong justify-start'
+                          }`}
+                        >
+                          <span className="w-4 h-4 rounded-full bg-on-primary" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        </div>
+      ) : activeSection === 'attributes' ? (
+        <div className="flex-1 p-6 max-w-5xl w-full mx-auto flex flex-col gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2.5">
+                <Sliders className="w-5 h-5 text-primary" />
+                <h2 className="font-headline text-[22px] font-bold tracking-tight text-on-surface">
+                  {t.studio.customAttributes}
+                </h2>
+                <StatusPill
+                  tone="neutral"
+                  label={`${doc.attributes.length} ${
+                    locale === 'en' ? 'defined' : 'atribut'
+                  }`}
+                  mono
+                />
+              </div>
+              <p className="font-body text-[13px] text-on-surface-variant">
+                {locale === 'en'
+                  ? 'Define vertical-agnostic product specifications (RAM, Size, Color, Material) used in filters and search.'
+                  : 'Məhsullara əlavə olunacaq fərdi xüsusiyyətləri (RAM, Ölçü, Rəng, Material) və tiplərini təyin edin.'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              data-help-key="addAttribute"
+              onClick={() => setAttrModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
             >
-              {(liveValidationErrors.length > 0 ? liveValidationErrors : validationErrors).length >
-              0 ? (
-                (liveValidationErrors.length > 0 ? liveValidationErrors : validationErrors).map(
-                  (err, idx) => {
+              <Plus className="w-4 h-4" />
+              <span>{t.studio.addAttrSubmit}</span>
+            </button>
+          </div>
+
+          {doc.attributes.length === 0 ? (
+            <div className="glass-surface border border-dashed border-outline-strong rounded-xl p-10 text-center flex flex-col items-center gap-3">
+              <p className="font-body text-[14px] text-on-surface-variant max-w-md">
+                {t.studio.noAttributesHint}
+              </p>
+              <button
+                type="button"
+                onClick={() => setAttrModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{t.studio.addAttrSubmit}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {doc.attributes.map((attr) => (
+                <article
+                  key={attr.key}
+                  className="glass-surface border border-outline rounded-xl p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="font-headline text-[15px] font-semibold text-on-surface truncate">
+                        {attr.displayName}
+                      </h3>
+                      <p className="font-mono text-[11px] text-on-surface-variant truncate mt-0.5">
+                        {attr.key} · {attr.dataType}
+                        {attr.unit ? ` (${attr.unit})` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAttribute(attr.key)}
+                      aria-label={`Delete ${attr.key}`}
+                      className="text-on-surface-variant hover:text-status-error p-1 shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {attr.options && attr.options.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-outline">
+                      {attr.options.map((opt) => (
+                        <span
+                          key={opt.value}
+                          className="px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface"
+                        >
+                          {opt.label}
+                        </span>
+                      ))}
+                    </div>
+                  ) : attr.rangeBounds ? (
+                    <div className="pt-2 border-t border-outline font-mono text-[11px] text-on-surface-variant tabular-nums">
+                      {attr.rangeBounds.min} – {attr.rangeBounds.max} (step{' '}
+                      {attr.rangeBounds.step})
+                    </div>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : activeSection === 'engine' ? (
+        <div className="flex-1 p-6 max-w-5xl w-full mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          <section className="glass-surface border border-outline rounded-xl p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Truck className="w-4 h-4 text-primary" />
+                <h2 className="font-headline text-[16px] font-semibold text-on-surface">
+                  {locale === 'en' ? 'Shipping Methods' : 'Çatdırılma Tarifləri'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShippingModalOpen(true)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-[12px] font-medium hover:opacity-90"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t.common.add}</span>
+              </button>
+            </div>
+
+            {(doc.shippingMethods ?? []).length === 0 ? (
+              <p className="font-body text-[13px] text-on-surface-variant py-6 text-center border border-dashed border-outline rounded-lg">
+                {locale === 'en'
+                  ? 'No shipping methods configured yet. Add courier or pickup rates.'
+                  : 'Hələ çatdırılma tarifi yoxdur. Kuryer və ya mağazadan təhvil əlavə edin.'}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                {(doc.shippingMethods ?? []).map((method) => (
+                  <div
+                    key={method.id}
+                    className="p-3 rounded-lg border border-outline bg-surface-container-low flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-label text-[13px] font-medium text-on-surface truncate">
+                        {method.name}
+                      </p>
+                      {method.description ? (
+                        <p className="font-body text-[11px] text-on-surface-variant truncate">
+                          {method.description}
+                        </p>
+                      ) : null}
+                      <p className="font-mono text-[11px] text-on-surface-variant truncate tabular-nums mt-0.5">
+                        {method.price === 0
+                          ? locale === 'en'
+                            ? 'Free'
+                            : 'Pulsuz'
+                          : formatCurrency(method.price)}
+                        {method.freeOverAmount != null
+                          ? ` · ${locale === 'en' ? 'Free ≥' : 'Pulsuz ≥'} ${method.freeOverAmount}`
+                          : ''}
+                        {method.estimatedDays ? ` · ${method.estimatedDays}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={method.enabled}
+                        onClick={() => handleToggleShippingMethod(method.id)}
+                        className={`w-8 h-4 rounded-full p-0.5 flex items-center transition-colors ${
+                          method.enabled
+                            ? 'bg-primary justify-end'
+                            : 'bg-outline-strong justify-start'
+                        }`}
+                      >
+                        <span className="w-3 h-3 rounded-full bg-on-primary" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveShippingMethod(method.id)}
+                        aria-label={`Delete ${method.name}`}
+                        className="text-on-surface-variant hover:text-status-error p-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="glass-surface border border-outline rounded-xl p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MessageCircle className="w-4 h-4 text-primary" />
+                <h2 className="font-headline text-[16px] font-semibold text-on-surface">
+                  {locale === 'en' ? 'Support (WhatsApp & FAQ)' : 'Dəstək (WhatsApp & FAQ)'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFaqModalOpen(true)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-[12px] font-medium hover:opacity-90"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>FAQ</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium text-on-surface-variant">
+                  {locale === 'en' ? 'WhatsApp Phone' : 'WhatsApp Nömrəsi'}
+                </span>
+                <input
+                  type="tel"
+                  value={doc.support?.whatsAppPhone ?? '+994 55 892 32 81'}
+                  onChange={(e) =>
+                    updateSupportConfig({
+                      whatsAppPhone: e.target.value,
+                      supportPhone: doc.support?.supportPhone || e.target.value,
+                    })
+                  }
+                  placeholder="+994 55 892 32 81"
+                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[12px] focus:border-primary focus:outline-none"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium text-on-surface-variant">
+                  {locale === 'en' ? 'Working Hours' : 'İş Saatları'}
+                </span>
+                <input
+                  type="text"
+                  value={doc.support?.workingHours ?? 'Hər gün 09:00 – 21:00'}
+                  onChange={(e) => updateSupportConfig({ workingHours: e.target.value })}
+                  placeholder="Hər gün 09:00 – 21:00"
+                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[12px] focus:border-primary focus:outline-none"
+                />
+              </label>
+            </div>
+
+            {(doc.support?.faqs ?? []).length === 0 ? (
+              <p className="font-body text-[13px] text-on-surface-variant py-6 text-center border border-dashed border-outline rounded-lg">
+                {locale === 'en'
+                  ? 'No FAQ entries yet. Add common shopper questions.'
+                  : 'Hələ FAQ yoxdur. Tez-tez verilən sualları əlavə edin.'}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {(doc.support?.faqs ?? []).map((faq) => (
+                  <div
+                    key={faq.id}
+                    className="p-3 rounded-lg border border-outline bg-surface-container-low flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-label text-[13px] font-medium text-on-surface">
+                        {faq.question}
+                      </p>
+                      <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
+                        {faq.answer}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFaq(faq.id)}
+                      aria-label={`Delete ${faq.question}`}
+                      className="text-on-surface-variant hover:text-status-error p-1 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        <div className="flex-1 p-6 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <section className="lg:col-span-7 flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FileCode2 className="w-4 h-4 text-primary" />
+                <h2 className="font-headline text-[16px] font-semibold text-on-surface">
+                  {t.studio.rawJsonTitle}
+                </h2>
+                <span className="font-mono text-[11px] text-on-surface-variant">
+                  {t.studio.liveSchema}
+                </span>
+              </div>
+              {rawJsonDirty ? (
+                <button
+                  type="button"
+                  onClick={handleApplyRawJson}
+                  className="px-3 py-1 rounded bg-primary text-on-primary font-label text-[11px] font-medium hover:opacity-90"
+                >
+                  {locale === 'en' ? 'Apply JSON Changes' : 'JSON Dəyişikliklərini Tətbiq Et'}
+                </button>
+              ) : null}
+            </div>
+
+            <textarea
+              ref={rawJsonRef}
+              value={rawJson}
+              onChange={(e) => {
+                setRawJson(e.target.value);
+                setRawJsonDirty(true);
+              }}
+              spellCheck={false}
+              className="w-full min-h-[620px] p-4 glass-surface border border-outline rounded-xl font-mono text-[12px] text-on-surface focus:border-primary focus:outline-none"
+            />
+          </section>
+
+          <aside className="lg:col-span-5 glass-surface border border-outline rounded-xl p-5 flex flex-col gap-6">
+            <section className="flex flex-col gap-3">
+              <h2 className="font-headline text-[15px] font-semibold text-on-surface">
+                {t.studio.validationEngine}
+              </h2>
+
+              <div
+                className={`p-3.5 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-2 ${
+                  valPulse ? 'val-pulse-once' : ''
+                }`}
+              >
+                {activeValidationList.length > 0 ? (
+                  activeValidationList.map((err, idx) => {
                     const code =
                       'code' in err
                         ? (err.code ?? 'VAL-ERR')
@@ -1594,91 +1892,91 @@ export function VisualConfigurationStudioPage() {
                         ) : null}
                       </div>
                     );
-                  },
-                )
-              ) : selectedVersion?.status === ConfigVersionStatus.Validated ||
-                selectedVersion?.status === ConfigVersionStatus.Published ? (
-                <>
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-status-active dot-breathe" />
-                    <span className="font-mono text-[11px] text-on-surface">
-                      {t.studio.valPassedSchema}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-status-active" />
-                    <span className="font-mono text-[11px] text-on-surface">
-                      {t.studio.valPassedLayout}
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-status-draft" />
-                  <span className="font-mono text-[11px] text-on-surface-variant">
-                    {t.studio.valClickHint}
-                  </span>
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
-            <h2 className="font-headline text-[14px] font-semibold text-on-surface">
-              {t.studio.versionHistory}
-            </h2>
-
-            <div className="flex flex-col gap-2 max-h-96 overflow-y-auto">
-              {(versionsQuery.data ?? []).map((version) => {
-                const isSelected = selectedVersion?.id === version.id;
-                const dotColor =
-                  version.status === ConfigVersionStatus.Published
-                    ? 'bg-status-active dot-breathe'
-                    : version.status === ConfigVersionStatus.Validated
-                      ? 'bg-primary'
-                      : version.status === ConfigVersionStatus.Draft
-                        ? 'bg-status-draft'
-                        : 'bg-outline-strong';
-
-                return (
-                  <button
-                    key={version.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedVersion(version);
-                      const parsed = safeParseJson<StoreConfigDocument>(
-                        version.configJson,
-                        buildEmptyConfig(tenantId!),
-                      );
-                      syncDoc(parsed);
-                    }}
-                    className={`w-full text-left p-2.5 rounded-lg border transition-colors flex items-start gap-2.5 ${
-                      isSelected
-                        ? 'border-primary bg-surface-container-low'
-                        : 'border-outline bg-surface hover:bg-surface-container-low'
-                    }`}
-                  >
-                    <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotColor}`} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[12px] font-medium text-on-surface tabular-nums">
-                          v{version.versionNumber}.0
-                        </span>
-                        <span className="font-label text-[11px] text-on-surface-variant">
-                          {configStatusLabel(version.status)}
-                        </span>
-                      </div>
-                      <p className="font-mono text-[10px] text-on-surface-variant truncate mt-0.5">
-                        {formatDateTime(version.publishedAtUtc ?? version.createdAtUtc)}
-                      </p>
+                  })
+                ) : selectedVersion?.status === ConfigVersionStatus.Validated ||
+                  selectedVersion?.status === ConfigVersionStatus.Published ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-status-active dot-breathe" />
+                      <span className="font-mono text-[11px] text-on-surface">
+                        {t.studio.valPassedSchema}
+                      </span>
                     </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        </aside>
-      </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-status-active" />
+                      <span className="font-mono text-[11px] text-on-surface">
+                        {t.studio.valPassedLayout}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-status-draft" />
+                    <span className="font-mono text-[11px] text-on-surface-variant">
+                      {t.studio.valClickHint}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="flex flex-col gap-3 pt-4 border-t border-outline">
+              <h2 className="font-headline text-[15px] font-semibold text-on-surface">
+                {t.studio.versionHistory}
+              </h2>
+
+              <div className="flex flex-col gap-2 max-h-96 overflow-y-auto">
+                {(versionsQuery.data ?? []).map((version) => {
+                  const isSelected = selectedVersion?.id === version.id;
+                  const dotColor =
+                    version.status === ConfigVersionStatus.Published
+                      ? 'bg-status-active dot-breathe'
+                      : version.status === ConfigVersionStatus.Validated
+                        ? 'bg-primary'
+                        : version.status === ConfigVersionStatus.Draft
+                          ? 'bg-status-draft'
+                          : 'bg-outline-strong';
+
+                  return (
+                    <button
+                      key={version.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedVersion(version);
+                        const parsed = safeParseJson<StoreConfigDocument>(
+                          version.configJson,
+                          buildEmptyConfig(tenantId!),
+                        );
+                        syncDoc(parsed);
+                      }}
+                      className={`w-full text-left p-2.5 rounded-lg border transition-colors flex items-start gap-2.5 ${
+                        isSelected
+                          ? 'border-primary bg-surface-container-low'
+                          : 'border-outline bg-surface hover:bg-surface-container-low'
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotColor}`} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[12px] font-medium text-on-surface tabular-nums">
+                            v{version.versionNumber}.0
+                          </span>
+                          <span className="font-label text-[11px] text-on-surface-variant">
+                            {configStatusLabel(version.status)}
+                          </span>
+                        </div>
+                        <p className="font-mono text-[10px] text-on-surface-variant truncate mt-0.5">
+                          {formatDateTime(version.publishedAtUtc ?? version.createdAtUtc)}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </aside>
+        </div>
+      )}
 
       {/* Vertical Preset Picker Modal */}
       <Modal
@@ -2511,10 +2809,11 @@ export function VisualConfigurationStudioPage() {
         </div>
       </Modal>
 
+      {/* Floating Slot Preview on mobile/tablet only; desktop uses the sticky inspector panel */}
       {hoveredSlot && !widgetModalSlot && !presetModalOpen ? (
         <div
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-40 w-[352px] glass-obsidian rounded-2xl p-4 pointer-events-none hidden md:block"
+          className="fixed bottom-6 right-6 z-40 w-[320px] glass-obsidian rounded-2xl p-4 pointer-events-none hidden md:block lg:hidden"
         >
           <SlotPlacementPreview
             slotKey={hoveredSlot}
