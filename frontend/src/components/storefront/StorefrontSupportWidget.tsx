@@ -74,17 +74,38 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
         <div
           role="dialog"
           aria-label={copy.title}
-          className="w-[min(calc(100vw-2.5rem),360px)] glass-card border border-outline-strong rounded-2xl overflow-hidden flex flex-col"
+          className="sf-card w-[min(calc(100vw-2.5rem),360px)] border overflow-hidden flex flex-col"
+          style={{
+            background: 'var(--sf-surface, var(--surface))',
+            borderColor: 'var(--sf-border, var(--border))',
+            color: 'var(--sf-text, var(--text))',
+            boxShadow: 'var(--shadow-modal)',
+          }}
         >
-          <div className="glass-obsidian px-4 py-3.5 flex items-start justify-between gap-3">
+          <div
+            className="px-4 py-3.5 flex items-start justify-between gap-3"
+            style={{
+              background: 'var(--sf-primary, var(--blue-600))',
+              color: 'var(--sf-on-primary, var(--color-on-primary))',
+            }}
+          >
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-status-active dot-breathe shrink-0" />
-                <h3 className="font-headline text-[14px] font-semibold text-white truncate">
+                <span
+                  className="w-2 h-2 rounded-full dot-breathe shrink-0"
+                  style={{ background: 'var(--green-600)' }}
+                />
+                <h3
+                  className="text-[14px] font-semibold truncate"
+                  style={{
+                    fontFamily: 'var(--sf-font-heading, var(--font-ui))',
+                    color: 'var(--sf-on-primary, var(--color-on-primary))',
+                  }}
+                >
                   {copy.title}
                 </h3>
               </div>
-              <p className="font-body text-[11px] text-white/75 mt-0.5 leading-snug">
+              <p className="text-[11px] opacity-85 mt-0.5 leading-snug">
                 {copy.subtitle}
               </p>
             </div>
@@ -92,7 +113,11 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
               type="button"
               onClick={() => setOpen(false)}
               aria-label={isAz ? 'Bağla' : 'Close'}
-              className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors shrink-0"
+              className="w-7 h-7 rounded-full flex items-center justify-center transition-opacity hover:opacity-80 shrink-0"
+              style={{
+                background: 'color-mix(in srgb, var(--sf-on-primary, var(--surface)) 16%, transparent)',
+                color: 'var(--sf-on-primary, var(--color-on-primary))',
+              }}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -103,16 +128,26 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
               href={`https://wa.me/${toWaDigits(whatsAppDisplay)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-emerald-surface border border-status-active/35 text-on-emerald-surface hover:brightness-95 transition-all flex items-center justify-between gap-3"
+              className="w-full px-3.5 py-2.5 border hover:brightness-95 transition-all flex items-center justify-between gap-3"
+              style={{
+                borderRadius: 'var(--sf-radius-control, var(--r-control))',
+                background: 'var(--green-50)',
+                borderColor: 'var(--green-line)',
+                color: 'var(--green-700)',
+              }}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-8 h-8 rounded-lg bg-status-active text-white flex items-center justify-center shrink-0">
+                <span
+                  className="w-8 h-8 rounded-[var(--sf-radius-control,var(--r-small))] flex items-center justify-center shrink-0"
+                  style={{
+                    background: 'var(--green-600)',
+                    color: 'var(--color-on-primary)',
+                  }}
+                >
                   <MessageCircle className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-label text-[13px] font-semibold truncate">
-                    {copy.whatsappCta}
-                  </p>
+                  <p className="text-[13px] font-semibold truncate">{copy.whatsappCta}</p>
                   <p className="font-mono text-[11px] opacity-85 truncate">
                     {whatsAppDisplay}
                   </p>
@@ -124,33 +159,64 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
             <div className="grid grid-cols-1 gap-2">
               <a
                 href={toTelHref(supportPhoneDisplay)}
-                className="px-3 py-2 rounded-lg border border-outline bg-surface/85 hover:border-primary transition-colors flex items-center justify-between gap-2"
+                className="px-3 py-2 border transition-opacity hover:opacity-85 flex items-center justify-between gap-2"
+                style={{
+                  borderRadius: 'var(--sf-radius-control, var(--r-control))',
+                  borderColor: 'var(--sf-border, var(--border))',
+                  background: 'var(--sf-surface, var(--surface))',
+                  color: 'var(--sf-text, var(--text))',
+                }}
               >
-                <span className="inline-flex items-center gap-2 font-label text-[12px] font-medium text-on-surface">
-                  <Phone className="w-3.5 h-3.5 text-on-surface-variant" />
+                <span className="inline-flex items-center gap-2 text-[12px] font-medium">
+                  <Phone
+                    className="w-3.5 h-3.5"
+                    style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                  />
                   <span>{copy.callLabel}</span>
                 </span>
-                <span className="font-mono text-[12px] text-on-surface tabular-nums">
+                <span className="font-mono text-[12px] tabular-nums">
                   {supportPhoneDisplay}
                 </span>
               </a>
 
-              <div className="px-3 py-2 rounded-lg border border-outline bg-surface-container-low flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 font-label text-[12px] text-on-surface-variant">
+              <div
+                className="px-3 py-2 border flex items-center justify-between gap-2"
+                style={{
+                  borderRadius: 'var(--sf-radius-control, var(--r-control))',
+                  borderColor: 'var(--sf-border, var(--border))',
+                  background: 'var(--sf-surface-muted, var(--surface-2))',
+                }}
+              >
+                <span
+                  className="inline-flex items-center gap-2 text-[12px]"
+                  style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                >
                   <Clock className="w-3.5 h-3.5" />
                   <span>{copy.hoursLabel}</span>
                 </span>
-                <span className="font-mono text-[11px] text-on-surface">
+                <span
+                  className="font-mono text-[11px]"
+                  style={{ color: 'var(--sf-text, var(--text))' }}
+                >
                   {workingHours}
                 </span>
               </div>
             </div>
 
             {faqs.length > 0 ? (
-              <div className="pt-2 border-t border-outline flex flex-col gap-2">
+              <div
+                className="pt-2 border-t flex flex-col gap-2"
+                style={{ borderColor: 'var(--sf-border, var(--border))' }}
+              >
                 <div className="flex items-center gap-1.5">
-                  <HelpCircle className="w-3.5 h-3.5 text-on-surface-variant" />
-                  <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-on-surface-variant">
+                  <HelpCircle
+                    className="w-3.5 h-3.5"
+                    style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                  />
+                  <span
+                    className="font-mono text-[11px] font-medium uppercase tracking-wider"
+                    style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                  >
                     {copy.faqTitle}
                   </span>
                 </div>
@@ -160,7 +226,12 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
                     return (
                       <div
                         key={faq.id}
-                        className="rounded-lg border border-outline bg-surface/85 overflow-hidden"
+                        className="border overflow-hidden"
+                        style={{
+                          borderRadius: 'var(--sf-radius-control, var(--r-control))',
+                          borderColor: 'var(--sf-border, var(--border))',
+                          background: 'var(--sf-surface, var(--surface))',
+                        }}
                       >
                         <button
                           type="button"
@@ -168,19 +239,29 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
                           onClick={() =>
                             setOpenFaqId((curr) => (curr === faq.id ? null : faq.id))
                           }
-                          className="w-full px-3 py-2 text-left flex items-center justify-between gap-2 hover:bg-surface-container-low transition-colors"
+                          className="w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-opacity hover:opacity-80"
                         >
-                          <span className="font-label text-[12px] font-medium text-on-surface leading-snug">
+                          <span
+                            className="text-[12px] font-medium leading-snug"
+                            style={{ color: 'var(--sf-text, var(--text))' }}
+                          >
                             {faq.question}
                           </span>
                           <ChevronDown
-                            className={`w-3.5 h-3.5 text-on-surface-variant shrink-0 transition-transform ${
+                            className={`w-3.5 h-3.5 shrink-0 transition-transform ${
                               expanded ? 'rotate-180' : ''
                             }`}
+                            style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
                           />
                         </button>
                         {expanded ? (
-                          <div className="px-3 pb-2.5 pt-1 border-t border-outline/60 font-body text-[12px] text-on-surface-variant leading-relaxed">
+                          <div
+                            className="px-3 pb-2.5 pt-1.5 border-t text-[12px] leading-relaxed"
+                            style={{
+                              borderColor: 'var(--sf-border, var(--border))',
+                              color: 'var(--sf-text-muted, var(--text-2))',
+                            }}
+                          >
                             {faq.answer}
                           </div>
                         ) : null}
@@ -190,7 +271,10 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
                 </div>
               </div>
             ) : (
-              <p className="font-body text-[11px] text-on-surface-variant pt-1">
+              <p
+                className="text-[11px] pt-1"
+                style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+              >
                 {copy.noFaqs}
               </p>
             )}
@@ -201,9 +285,13 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="glass-obsidian inline-flex items-center gap-2 px-4 py-2.5 rounded-full font-label text-[13px] font-medium text-white hover:opacity-95 active:scale-[0.98] transition-all"
+        className="sf-btn sf-btn--primary"
+        style={{
+          borderRadius: '999px',
+          boxShadow: 'var(--shadow-raised)',
+        }}
       >
-        <MessageCircle className="w-4 h-4 text-status-active" />
+        <MessageCircle className="w-4 h-4" />
         <span>{copy.buttonLabel}</span>
       </button>
     </div>

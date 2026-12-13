@@ -42,13 +42,37 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
         onClick={closeDrawer}
       />
 
-      <aside className="relative z-10 w-full max-w-md glass-drawer border-l border-outline flex flex-col justify-between h-full">
-        <div className="p-6 border-b border-outline flex items-center justify-between">
+      <aside
+        className="relative z-10 w-full max-w-md border-l flex flex-col justify-between h-full"
+        style={{
+          background: 'var(--sf-surface, var(--surface))',
+          borderColor: 'var(--sf-border, var(--border))',
+          color: 'var(--sf-text, var(--text))',
+          fontFamily: 'var(--sf-font-body, var(--font-ui))',
+          boxShadow: 'var(--shadow-modal)',
+        }}
+      >
+        <div
+          className="p-6 border-b flex items-center justify-between"
+          style={{ borderColor: 'var(--sf-border, var(--border))' }}
+        >
           <div className="flex items-center gap-2.5">
-            <h2 className="font-headline text-[18px] font-semibold text-on-surface">
+            <h2
+              className="text-[18px] font-semibold"
+              style={{
+                fontFamily: 'var(--sf-font-heading, var(--font-ui))',
+                color: 'var(--sf-text, var(--text))',
+              }}
+            >
               {copy.title}
             </h2>
-            <span className="font-mono text-[11px] px-2.5 py-0.5 bg-surface-container border border-outline rounded-full tabular-nums">
+            <span
+              className="sf-chip font-mono text-[11px] tabular-nums"
+              style={{
+                borderColor: 'var(--sf-border, var(--border))',
+                color: 'var(--sf-text-muted, var(--text-2))',
+              }}
+            >
               {items.length} {items.length === 1 ? copy.itemSingular : copy.itemPlural}
             </span>
           </div>
@@ -56,7 +80,7 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
             type="button"
             onClick={closeDrawer}
             aria-label={t.common.close}
-            className="w-8 h-8 rounded border border-outline bg-surface flex items-center justify-center hover:bg-surface-container transition-colors"
+            className="sf-btn sf-btn--outline w-9 h-9 p-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -65,11 +89,20 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
         <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
           {items.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-16">
-              <Heart className="w-8 h-8 text-on-surface-variant" />
-              <p className="font-title text-[15px] font-semibold text-on-surface">
+              <Heart
+                className="w-8 h-8"
+                style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+              />
+              <p
+                className="text-[15px] font-semibold"
+                style={{ color: 'var(--sf-text, var(--text))' }}
+              >
                 {copy.emptyTitle}
               </p>
-              <p className="font-body text-[13px] text-on-surface-variant max-w-xs">
+              <p
+                className="text-[13px] max-w-xs"
+                style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+              >
                 {copy.emptyDesc}
               </p>
             </div>
@@ -79,12 +112,18 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
               return (
                 <div
                   key={item.id}
-                  className="flex items-start gap-3 pb-4 border-b border-outline last:border-b-0"
+                  className="flex items-start gap-3 pb-4 border-b last:border-b-0"
+                  style={{ borderColor: 'var(--sf-border, var(--border))' }}
                 >
                   <Link
                     to={`/s/${slug}/p/${item.slug}`}
                     onClick={closeDrawer}
-                    className="w-16 h-16 rounded-lg overflow-hidden border border-outline bg-surface-container-low shrink-0 flex items-center justify-center"
+                    className="w-16 h-16 overflow-hidden border shrink-0 flex items-center justify-center"
+                    style={{
+                      borderRadius: 'var(--sf-radius-media, var(--r-small))',
+                      borderColor: 'var(--sf-border, var(--border))',
+                      background: 'var(--sf-surface-muted, var(--surface-2))',
+                    }}
                   >
                     {imageSrc ? (
                       <img
@@ -94,7 +133,10 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
                         loading="lazy"
                       />
                     ) : (
-                      <Heart className="w-5 h-5 text-on-surface-variant" />
+                      <Heart
+                        className="w-5 h-5"
+                        style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                      />
                     )}
                   </Link>
 
@@ -102,12 +144,16 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
                     <Link
                       to={`/s/${slug}/p/${item.slug}`}
                       onClick={closeDrawer}
-                      className="font-label text-[13px] font-medium text-on-surface hover:underline truncate"
+                      className="text-[13px] font-semibold hover:underline truncate"
+                      style={{ color: 'var(--sf-text, var(--text))' }}
                     >
                       {item.title}
                     </Link>
 
-                    <span className="font-mono text-[13px] font-semibold text-on-surface tabular-nums">
+                    <span
+                      className="font-mono text-[13px] font-semibold tabular-nums"
+                      style={{ color: 'var(--sf-text, var(--text))' }}
+                    >
                       {formatCurrency(item.price, item.currency)}
                     </span>
 
@@ -116,7 +162,7 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
                         <button
                           type="button"
                           onClick={() => onAddToCart(item.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 sf-btn-primary font-label text-[12px] font-medium transition-opacity"
+                          className="sf-btn sf-btn--primary h-8 px-3 text-[12px]"
                         >
                           <ShoppingCart className="w-3.5 h-3.5" />
                           {copy.addToCart}
@@ -129,7 +175,7 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
                         type="button"
                         onClick={() => removeItem(slug, item.id)}
                         aria-label={copy.remove}
-                        className="text-on-surface-variant hover:text-status-error p-1.5 rounded hover:bg-surface-container transition-colors"
+                        className="sf-btn sf-btn--outline h-8 w-8 p-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -142,14 +188,23 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
         </div>
 
         {items.length > 0 ? (
-          <div className="p-6 border-t border-outline bg-surface flex items-center justify-between gap-3">
-            <span className="font-mono text-[12px] text-on-surface-variant tabular-nums">
+          <div
+            className="p-6 border-t flex items-center justify-between gap-3"
+            style={{
+              borderColor: 'var(--sf-border, var(--border))',
+              background: 'var(--sf-surface-muted, var(--surface-2))',
+            }}
+          >
+            <span
+              className="font-mono text-[12px] tabular-nums"
+              style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+            >
               {items.length} {items.length === 1 ? copy.itemSingular : copy.itemPlural}
             </span>
             <button
               type="button"
               onClick={() => clearStore(slug)}
-              className="px-3 py-1.5 rounded border border-outline bg-surface-container-low font-label text-[12px] text-on-surface-variant hover:text-status-error hover:border-status-error/40 transition-colors"
+              className="sf-btn sf-btn--outline h-8 px-3 text-[12px]"
             >
               {copy.clearAll}
             </button>
