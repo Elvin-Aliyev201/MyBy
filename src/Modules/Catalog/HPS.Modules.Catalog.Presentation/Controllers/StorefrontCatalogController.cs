@@ -5,6 +5,7 @@ using HPS.Modules.Catalog.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HPS.Modules.Catalog.Presentation.Controllers;
 
@@ -20,6 +21,7 @@ public sealed class StorefrontCatalogController(ISender sender) : ApiControllerB
     private const string ProductBySlugRoute = "products/{productSlug}";
     private const string ProductVariantsRoute = "products/{productSlug}/variants";
     private const string ProductReviewsRoute = "products/{productSlug}/reviews";
+    private const string SensitiveRateLimitPolicy = "sensitive";
 
     [HttpGet(CategoriesRoute)]
     [ProducesResponseType(typeof(IReadOnlyList<CategoryResponse>), StatusCodes.Status200OK)]
@@ -108,6 +110,7 @@ public sealed class StorefrontCatalogController(ISender sender) : ApiControllerB
     }
 
     [HttpPost(ProductReviewsRoute)]
+    [EnableRateLimiting(SensitiveRateLimitPolicy)]
     [ProducesResponseType(typeof(ProductReviewDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

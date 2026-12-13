@@ -29,6 +29,7 @@ export function StorefrontCheckoutPage() {
   const [selectedShippingId, setSelectedShippingId] = useState<string | null>(null);
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResponse | null>(null);
+  const [appliedSubtotal, setAppliedSubtotal] = useState<number | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
 
   const checkoutSchema = useMemo(
@@ -135,11 +136,24 @@ export function StorefrontCheckoutPage() {
   const discountAmount = appliedCoupon?.discountAmount ?? 0;
   const finalTotal = Math.max(0, subtotal - discountAmount + shippingFee);
 
+  useEffect(() => {
+    if (appliedCoupon && appliedSubtotal !== null && subtotal !== appliedSubtotal) {
+      setAppliedCoupon(null);
+      setAppliedSubtotal(null);
+      toast.info(
+        isAz
+          ? 'Səbət məbləği dəyişdiyi üçün promo kod sıfırlandı. Zəhmət olmasa yenidən tətbiq edin.'
+          : 'Your cart subtotal changed. Please re-apply your promo code.',
+      );
+    }
+  }, [subtotal, appliedCoupon, appliedSubtotal, isAz]);
+
   const validateCouponMutation = useMutation({
-    mutationFn: (code: string) =>
-      couponsApi.validateStorefrontCoupon(slug!, { code, subtotal }),
-    onSuccess: (res) => {
+    mutationFn: ({ code, subtotal: currentSubtotal }: { code: string; subtotal: number }) =>
+      couponsApi.validateStorefrontCoupon(slug!, { code, subtotal: currentSubtotal }),
+    onSuccess: (res, variables) => {
       setAppliedCoupon(res);
+      setAppliedSubtotal(variables.subtotal);
       setPromoError(null);
       toast.success(
         isAz
@@ -149,6 +163,7 @@ export function StorefrontCheckoutPage() {
     },
     onError: (err) => {
       setAppliedCoupon(null);
+      setAppliedSubtotal(null);
       setPromoError(extractProblemMessage(err));
     },
   });
@@ -259,6 +274,11 @@ export function StorefrontCheckoutPage() {
                 {...register('customerEmail')}
                 className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
               />
+              {errors.customerEmail ? (
+                <span className="font-mono text-[11px] text-status-error">
+                  {errors.customerEmail.message}
+                </span>
+              ) : null}
             </label>
 
             <label className="flex flex-col gap-1">
@@ -444,7 +464,12 @@ export function StorefrontCheckoutPage() {
                 <button
                   type="button"
                   disabled={!promoCodeInput.trim() || validateCouponMutation.isPending}
-                  onClick={() => validateCouponMutation.mutate(promoCodeInput.trim().toUpperCase())}
+                  onClick={() =>
+                    validateCouponMutation.mutate({
+                      code: promoCodeInput.trim().toUpperCase(),
+                      subtotal,
+                    })
+                  }
                   className="px-3.5 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 disabled:opacity-40 shrink-0"
                 >
                   {validateCouponMutation.isPending
@@ -466,6 +491,7 @@ export function StorefrontCheckoutPage() {
                     type="button"
                     onClick={() => {
                       setAppliedCoupon(null);
+                      setAppliedSubtotal(null);
                       setPromoCodeInput('');
                       setPromoError(null);
                     }}

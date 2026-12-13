@@ -20,7 +20,7 @@ internal sealed record ConfigShippingMethod
     public string Name { get; init; } = string.Empty;
     public decimal Price { get; init; }
     public decimal? FreeOverAmount { get; init; }
-    public bool Enabled { get; init; }
+    public bool Enabled { get; init; } = true;
 }
 
 internal sealed record StoreConfigFeaturesDocument
@@ -33,7 +33,8 @@ internal sealed record CheckoutStoreContext(
     Guid TenantId,
     bool CouponsEnabled,
     bool ShippingEnabled,
-    IReadOnlyList<ConfigShippingMethod> ShippingMethods);
+    IReadOnlyList<ConfigShippingMethod> ShippingMethods,
+    IReadOnlyList<ConfigShippingMethod> EnabledShippingMethods);
 
 internal static class StoreModuleGuardHelper
 {
@@ -166,11 +167,16 @@ internal static class StoreModuleGuardHelper
             return OrdersErrors.OrdersModuleDisabled;
         }
 
+        var enabledShippingMethods = contextResult.Value.ShippingMethods
+            .Where(m => m.Enabled)
+            .ToList();
+
         return new CheckoutStoreContext(
             contextResult.Value.TenantId,
             contextResult.Value.CouponsEnabled,
             contextResult.Value.ShippingEnabled,
-            contextResult.Value.ShippingMethods);
+            contextResult.Value.ShippingMethods,
+            enabledShippingMethods);
     }
 
     private static async Task<Result<StoreModuleContext>> ResolveModuleContextAsync(

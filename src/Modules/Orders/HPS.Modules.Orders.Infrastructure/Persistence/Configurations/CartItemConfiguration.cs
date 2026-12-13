@@ -20,7 +20,12 @@ internal sealed class CartItemConfiguration : IEntityTypeConfiguration<CartItem>
         builder.Property(i => i.ProductId)
             .IsRequired();
 
-        builder.HasIndex(i => new { i.CartId, i.ProductId })
+        builder.Property(i => i.VariantId);
+
+        builder.Property(i => i.VariantNameSnapshot)
+            .HasMaxLength(150);
+
+        builder.HasIndex(i => new { i.CartId, i.ProductId, i.VariantId })
             .IsUnique();
 
         builder.Property(i => i.ProductTitleSnapshot)

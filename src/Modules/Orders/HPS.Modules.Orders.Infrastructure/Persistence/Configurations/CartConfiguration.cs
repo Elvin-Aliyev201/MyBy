@@ -29,6 +29,9 @@ internal sealed class CartConfiguration : IEntityTypeConfiguration<Cart>
         builder.Property(c => c.ExpiresAtUtc)
             .IsRequired();
 
+        builder.Property(c => c.RowVersion)
+            .IsRowVersion();
+
         builder.Property(c => c.CreatedAtUtc)
             .IsRequired();
 

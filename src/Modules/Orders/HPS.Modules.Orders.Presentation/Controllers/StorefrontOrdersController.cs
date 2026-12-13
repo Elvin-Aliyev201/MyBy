@@ -5,6 +5,7 @@ using HPS.Modules.Orders.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HPS.Modules.Orders.Presentation.Controllers;
 
@@ -18,6 +19,7 @@ public sealed class StorefrontOrdersController(ISender sender) : ApiControllerBa
     private const string ValidateCouponRoute = "~/api/v1/storefront/{slug}/coupons/validate";
 
     [HttpGet(OrderNumberRoute)]
+    [EnableRateLimiting("sensitive")]
     [ProducesResponseType(typeof(OrderResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -33,6 +35,7 @@ public sealed class StorefrontOrdersController(ISender sender) : ApiControllerBa
     }
 
     [HttpPost(ValidateCouponRoute)]
+    [EnableRateLimiting("sensitive")]
     [ProducesResponseType(typeof(ValidateCouponResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

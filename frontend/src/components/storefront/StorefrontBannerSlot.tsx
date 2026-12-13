@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { resolveMediaUrl } from '@/lib/format';
+import { sanitizeHref } from '@/lib/safeUrl';
 import type { BannerWidgetConfig, ConfigPlacementSlot } from '@/types/api';
 
 interface StorefrontBannerSlotProps {
@@ -17,14 +18,17 @@ function BannerCtaLink({
   ctaUrl: string;
   compact?: boolean;
 }) {
-  const isInternal = ctaUrl.startsWith('/');
+  const safeHref = sanitizeHref(ctaUrl);
+  if (!safeHref) return null;
+
+  const isInternal = safeHref.startsWith('/');
   const className = compact
     ? 'inline-flex items-center gap-1 font-label text-[12px] font-medium text-on-surface underline underline-offset-4 hover:opacity-75 transition-opacity shrink-0'
     : 'inline-flex items-center gap-2 px-4 py-2 rounded-lg glass-cta text-on-primary font-label text-[13px] font-medium hover:opacity-90 transition-opacity w-fit';
 
   if (isInternal) {
     return (
-      <Link to={ctaUrl} className={className}>
+      <Link to={safeHref} className={className}>
         <span>{ctaLabel}</span>
         <ArrowRight className="w-3.5 h-3.5" />
       </Link>
@@ -32,7 +36,7 @@ function BannerCtaLink({
   }
 
   return (
-    <a href={ctaUrl} target="_blank" rel="noreferrer" className={className}>
+    <a href={safeHref} target="_blank" rel="noopener noreferrer" className={className}>
       <span>{ctaLabel}</span>
       <ArrowRight className="w-3.5 h-3.5" />
     </a>

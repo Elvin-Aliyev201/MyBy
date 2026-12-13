@@ -12,7 +12,8 @@ public sealed class GetStoreCustomerMeQueryHandler(
     ITenantLookupService tenantLookupService,
     IStoreConfigReader storeConfigReader,
     IStoreCustomerRepository storeCustomerRepository,
-    IOrderRepository orderRepository)
+    IOrderRepository orderRepository,
+    IDateTimeProvider dateTimeProvider)
     : IQueryHandler<GetStoreCustomerMeQuery, StoreCustomerMeResponse>
 {
     public async Task<Result<StoreCustomerMeResponse>> HandleAsync(
@@ -34,6 +35,7 @@ public sealed class GetStoreCustomerMeQueryHandler(
         var customer = await storeCustomerRepository.GetBySessionTokenAsNoTrackingAsync(
             tenantId,
             query.SessionToken.Trim(),
+            dateTimeProvider.UtcNow,
             cancellationToken);
 
         if (customer is null)
@@ -41,10 +43,9 @@ public sealed class GetStoreCustomerMeQueryHandler(
             return OrdersErrors.CustomerSessionInvalid;
         }
 
-        var orders = await orderRepository.GetByCustomerContactAsNoTrackingAsync(
+        var orders = await orderRepository.GetByStoreCustomerIdAsNoTrackingAsync(
             tenantId,
-            customer.Email,
-            customer.Phone,
+            customer.Id,
             cancellationToken);
 
         return customer.ToStoreCustomerMeResponse(orders);

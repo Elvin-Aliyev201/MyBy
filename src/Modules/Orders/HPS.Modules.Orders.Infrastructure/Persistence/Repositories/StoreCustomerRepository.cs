@@ -1,5 +1,6 @@
 using HPS.BuildingBlocks.Infrastructure.Persistence;
 using HPS.Modules.Orders.Application.Abstractions;
+using HPS.Modules.Orders.Application.Features.Common;
 using HPS.Modules.Orders.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,24 +34,44 @@ internal sealed class StoreCustomerRepository(OrdersDbContext dbContext)
 
     public async Task<StoreCustomer?> GetBySessionTokenAsync(
         Guid tenantId,
-        string sessionToken,
+        string rawSessionToken,
+        DateTime utcNow,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(rawSessionToken))
+        {
+            return null;
+        }
+
+        var tokenHash = CustomerSessionTokenGenerator.HashToken(rawSessionToken);
         return await DbSet
             .FirstOrDefaultAsync(
-                c => c.TenantId == tenantId && c.SessionToken == sessionToken,
+                c => c.TenantId == tenantId
+                    && c.SessionToken == tokenHash
+                    && c.SessionToken != string.Empty
+                    && c.SessionTokenExpiresAtUtc > utcNow,
                 cancellationToken);
     }
 
     public async Task<StoreCustomer?> GetBySessionTokenAsNoTrackingAsync(
         Guid tenantId,
-        string sessionToken,
+        string rawSessionToken,
+        DateTime utcNow,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(rawSessionToken))
+        {
+            return null;
+        }
+
+        var tokenHash = CustomerSessionTokenGenerator.HashToken(rawSessionToken);
         return await DbSet
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                c => c.TenantId == tenantId && c.SessionToken == sessionToken,
+                c => c.TenantId == tenantId
+                    && c.SessionToken == tokenHash
+                    && c.SessionToken != string.Empty
+                    && c.SessionTokenExpiresAtUtc > utcNow,
                 cancellationToken);
     }
 
@@ -68,7 +89,7 @@ internal sealed class StoreCustomerRepository(OrdersDbContext dbContext)
                 Customer = c,
                 OrdersCount = DbContext.Orders.Count(o =>
                     o.TenantId == tenantId &&
-                    ((o.CustomerEmail != null && o.CustomerEmail == c.Email) || o.CustomerPhone == c.Phone))
+                    o.StoreCustomerId == c.Id)
             })
             .ToListAsync(cancellationToken);
 

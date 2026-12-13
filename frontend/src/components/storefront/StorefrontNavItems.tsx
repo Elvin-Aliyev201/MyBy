@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { sanitizeHref } from '@/lib/safeUrl';
 import type { NavigationItemConfig } from '@/types/api';
 
 interface StorefrontNavItemsProps {
@@ -20,15 +21,19 @@ export function StorefrontNavItems({
     <>
       {sorted.map((item) => {
         if (item.targetType === 'url') {
-          const href = item.targetValue.startsWith('http')
-            ? item.targetValue
-            : `https://${item.targetValue}`;
+          const trimmed = item.targetValue.trim();
+          const safeHref =
+            sanitizeHref(trimmed) ??
+            (!trimmed.includes(':') && !trimmed.startsWith('/')
+              ? sanitizeHref(`https://${trimmed}`)
+              : null);
+          if (!safeHref) return null;
           return (
             <a
               key={item.id}
-              href={href}
+              href={safeHref}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className={className}
             >
               {item.label}

@@ -17,6 +17,7 @@ public static class ConfigurationErrors
     public const string ValLay001Code = "VAL-LAY-001";
     public const string ValLay002Code = "VAL-LAY-002";
     public const string ValLay003Code = "VAL-LAY-003";
+    public const string ValSafe001Code = "VAL-SAFE-001";
 
     public static readonly Error TenantSlugAlreadyExists = Error.Conflict(
         "Configuration.TenantSlugAlreadyExists",
@@ -127,4 +128,9 @@ public static class ConfigurationErrors
         Error.Validation(
             ValLay003Code,
             $"Slot '{slotKey}' has conflicting widget definitions: {detail}");
+
+    public static Error UnsafeConfigurationValue(string detail) =>
+        Error.Validation(
+            ValSafe001Code,
+            detail);
 }

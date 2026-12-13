@@ -12,6 +12,8 @@ internal static class OrdersMappingExtensions
         return new CartItemResponse(
             item.Id,
             item.ProductId,
+            item.VariantId,
+            item.VariantNameSnapshot,
             item.ProductTitleSnapshot,
             item.SkuSnapshot,
             item.Quantity,
@@ -42,6 +44,8 @@ internal static class OrdersMappingExtensions
         return new OrderItemResponse(
             item.Id,
             item.ProductId,
+            item.VariantId,
+            item.VariantNameSnapshot,
             item.ProductTitleSnapshot,
             item.SkuSnapshot,
             item.AttributesSnapshotJson,
@@ -113,7 +117,9 @@ internal static class OrdersMappingExtensions
             totalPages);
     }
 
-    public static StoreCustomerAuthResponse ToStoreCustomerAuthResponse(this StoreCustomer customer)
+    public static StoreCustomerAuthResponse ToStoreCustomerAuthResponse(
+        this StoreCustomer customer,
+        string rawSessionToken)
     {
         return new StoreCustomerAuthResponse(
             customer.Id,
@@ -121,7 +127,7 @@ internal static class OrdersMappingExtensions
             customer.Email,
             customer.Phone,
             customer.DefaultAddress,
-            customer.SessionToken);
+            rawSessionToken);
     }
 
     public static StoreCustomerMeResponse ToStoreCustomerMeResponse(

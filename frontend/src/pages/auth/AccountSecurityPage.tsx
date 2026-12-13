@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -14,6 +14,7 @@ import { extractProblemMessage, formatDateTime } from '@/lib/format';
 
 export function AccountSecurityPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { refreshToken, clearSession } = useAuthStore();
 
@@ -74,6 +75,7 @@ export function AccountSecurityPage() {
     } catch {
     } finally {
       clearSession();
+      queryClient.clear();
       toast.success(t.auth.sessionRevoked);
       navigate('/login');
     }

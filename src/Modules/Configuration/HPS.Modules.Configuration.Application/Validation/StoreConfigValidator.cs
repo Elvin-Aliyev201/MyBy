@@ -22,6 +22,10 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateFilters(document.Filters ?? [], attributesByKey, errors);
         ValidateSearchWidgets(document.Search ?? [], attributesByKey, errors);
         ValidateLayoutAndSlots(document, layoutSlots, errors);
+        ValidateBanners(document.Banners ?? [], errors);
+        ValidateNavigation(document.Navigation ?? [], errors);
+        ValidateShippingMethods(document.ShippingMethods ?? [], errors);
+        ValidateSupport(document.Support, errors);
 
         return errors;
     }
@@ -518,6 +522,180 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"Duplicate targetAttributes [{string.Join(", ", sortedTargets)}] in slot '{filter.PlacementSlot}'."));
             }
         }
+    }
+
+    private static void ValidateBanners(
+        IReadOnlyList<BannerWidgetConfig> banners,
+        List<Error> errors)
+    {
+        var seenBannerIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var banner in banners)
+        {
+            var bannerId = banner.Id?.Trim() ?? string.Empty;
+            var displayId = string.IsNullOrWhiteSpace(bannerId)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : bannerId;
+
+            if (!string.IsNullOrWhiteSpace(bannerId) && !seenBannerIds.Add(bannerId))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                    banner.PlacementSlot ?? string.Empty,
+                    $"Duplicate banner id '{bannerId}'."));
+            }
+
+            if (string.IsNullOrWhiteSpace(banner.Title))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Banner '{displayId}' must define a non-empty title."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(banner.CtaUrl) && !IsSafeUrl(banner.CtaUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Banner '{displayId}' has an unsafe ctaUrl '{banner.CtaUrl}'."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(banner.ImageUrl) && !IsSafeUrl(banner.ImageUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Banner '{displayId}' has an unsafe imageUrl '{banner.ImageUrl}'."));
+            }
+        }
+    }
+
+    private static void ValidateNavigation(
+        IReadOnlyList<NavigationItemConfig> navigationItems,
+        List<Error> errors)
+    {
+        foreach (var item in navigationItems)
+        {
+            var isUrlTarget = string.Equals(item.TargetType, StoreConfigValidationRules.NavigationTargetTypeUrl, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(item.TargetType, StoreConfigValidationRules.NavigationTargetTypeExternal, StringComparison.OrdinalIgnoreCase);
+
+            if (!isUrlTarget || string.IsNullOrWhiteSpace(item.TargetValue))
+            {
+                continue;
+            }
+
+            if (!IsSafeUrl(item.TargetValue))
+            {
+                var itemId = string.IsNullOrWhiteSpace(item.Id)
+                    ? StoreConfigValidationRules.UnknownWidgetId
+                    : item.Id.Trim();
+
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Navigation item '{itemId}' has an unsafe targetValue '{item.TargetValue}'."));
+            }
+        }
+    }
+
+    private static void ValidateShippingMethods(
+        IReadOnlyList<ShippingMethodConfig> shippingMethods,
+        List<Error> errors)
+    {
+        var seenMethodIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var method in shippingMethods)
+        {
+            var methodId = method.Id?.Trim() ?? string.Empty;
+            var displayId = string.IsNullOrWhiteSpace(methodId)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : methodId;
+
+            if (!string.IsNullOrWhiteSpace(methodId) && !seenMethodIds.Add(methodId))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                    StoreConfigValidationRules.ShippingMethodsSectionKey,
+                    $"Duplicate shipping method id '{methodId}'."));
+            }
+
+            if (string.IsNullOrWhiteSpace(method.Name))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' must define a non-empty name."));
+            }
+
+            if (method.Price < 0)
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' price must be non-negative."));
+            }
+
+            if (method.FreeOverAmount is < 0)
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' freeOverAmount must be non-negative."));
+            }
+        }
+    }
+
+    private static void ValidateSupport(
+        SupportConfig? support,
+        List<Error> errors)
+    {
+        if (support is null)
+        {
+            return;
+        }
+
+        if (ContainsUnsafeHtml(support.WhatsAppPhone) ||
+            ContainsUnsafeHtml(support.SupportPhone) ||
+            ContainsUnsafeHtml(support.SupportEmail) ||
+            ContainsUnsafeHtml(support.WorkingHours))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                "Support configuration contains unsafe HTML or script content."));
+        }
+
+        foreach (var faq in support.Faqs ?? [])
+        {
+            var faqId = string.IsNullOrWhiteSpace(faq.Id)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : faq.Id.Trim();
+
+            if (string.IsNullOrWhiteSpace(faq.Question) || string.IsNullOrWhiteSpace(faq.Answer))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Support FAQ '{faqId}' must define non-empty question and answer."));
+            }
+
+            if (ContainsUnsafeHtml(faq.Question) || ContainsUnsafeHtml(faq.Answer))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Support FAQ '{faqId}' contains unsafe HTML or script content."));
+            }
+        }
+    }
+
+    private static bool IsSafeUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        var trimmed = url.Trim();
+        if (trimmed.StartsWith('/'))
+        {
+            return !trimmed.StartsWith("//", StringComparison.Ordinal) &&
+                   !trimmed.StartsWith("/\\", StringComparison.Ordinal);
+        }
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+               (uri.Scheme is "http" or "https");
+    }
+
+    private static bool ContainsUnsafeHtml(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return value.Contains(StoreConfigValidationRules.UnsafeScriptFragment, StringComparison.OrdinalIgnoreCase) ||
+               value.Contains(StoreConfigValidationRules.UnsafeJavascriptScheme, StringComparison.OrdinalIgnoreCase) ||
+               StoreConfigValidationRules.HtmlTagRegex().IsMatch(value);
     }
 
     private readonly record struct WidgetPlacement(

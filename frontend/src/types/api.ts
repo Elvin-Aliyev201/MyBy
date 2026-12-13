@@ -499,6 +499,8 @@ export interface DiscoverySearchResponse {
 export interface CartItemResponse {
   id: string;
   productId: string;
+  variantId?: string | null;
+  variantNameSnapshot?: string | null;
   productTitleSnapshot: string;
   skuSnapshot: string;
   quantity: number;
@@ -521,6 +523,8 @@ export interface CartResponse {
 export interface OrderItemResponse {
   id: string;
   productId: string;
+  variantId?: string | null;
+  variantNameSnapshot?: string | null;
   productTitleSnapshot: string;
   skuSnapshot: string;
   attributesSnapshotJson: string;

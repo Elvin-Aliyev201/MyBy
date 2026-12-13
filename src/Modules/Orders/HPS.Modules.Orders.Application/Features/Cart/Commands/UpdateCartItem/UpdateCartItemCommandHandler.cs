@@ -34,6 +34,7 @@ public sealed class UpdateCartItemCommandHandler(
 
         var utcNow = dateTimeProvider.UtcNow;
         var tenantId = guardResult.Value;
+        var normalizedVariantId = command.VariantId == Guid.Empty ? null : command.VariantId;
         var cart = await cartRepository.GetActiveBySessionAsync(
             tenantId,
             command.SessionToken.Trim(),
@@ -47,7 +48,7 @@ public sealed class UpdateCartItemCommandHandler(
 
         if (command.Quantity == 0)
         {
-            var removeResult = cart.RemoveItem(command.ProductId);
+            var removeResult = cart.RemoveItem(command.ProductId, normalizedVariantId);
             if (removeResult.IsFailure)
             {
                 return removeResult.Error;
@@ -65,18 +66,40 @@ public sealed class UpdateCartItemCommandHandler(
                 return OrdersErrors.ProductNotFoundOrInactive;
             }
 
-            if (product.StockQuantity < command.Quantity)
+            CheckoutVariantSnapshot? variant = null;
+            if (normalizedVariantId.HasValue)
+            {
+                var variantsById = await catalogCheckoutService.GetVariantsForCheckoutAsync(
+                    tenantId,
+                    [normalizedVariantId.Value],
+                    cancellationToken);
+
+                if (!variantsById.TryGetValue(normalizedVariantId.Value, out variant) ||
+                    !variant.IsActive ||
+                    variant.ProductId != product.Id)
+                {
+                    return OrdersErrors.VariantNotFoundOrInactive;
+                }
+            }
+
+            var availableStock = variant?.StockQuantity ?? product.StockQuantity;
+            if (availableStock < command.Quantity)
             {
                 return OrdersErrors.InsufficientStock;
             }
 
+            var itemSku = variant?.Sku ?? product.Sku;
+            var itemPrice = variant?.Price ?? product.Price;
+
             var updateResult = cart.AddOrUpdateItem(
                 product.Id,
                 product.Title,
-                product.Sku,
+                itemSku,
                 command.Quantity,
-                product.Price,
-                product.Currency);
+                itemPrice,
+                product.Currency,
+                variant?.VariantId,
+                variant?.Name);
 
             if (updateResult.IsFailure)
             {

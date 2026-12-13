@@ -1,4 +1,5 @@
 import { apiClient, getCartSessionToken } from '@/lib/api';
+import { useCustomerAuthStore } from '@/stores/customerAuthStore';
 import type {
   CartResponse,
   OrderResponse,
@@ -54,7 +55,7 @@ export const ordersApi = {
 
   async addCartItem(
     slug: string,
-    payload: { productId: string; quantity: number },
+    payload: { productId: string; quantity: number; variantId?: string | null },
   ): Promise<CartResponse> {
     const { data } = await apiClient.post<CartResponse>(
       `/api/v1/storefront/${slug}/cart/items`,
@@ -98,10 +99,15 @@ export const ordersApi = {
       shippingMethodId?: string | null;
     },
   ): Promise<OrderResponse> {
+    const customerToken = useCustomerAuthStore.getState().bySlug[slug]?.sessionToken;
+    const headers: Record<string, string> = {
+      ...cartHeaders(slug),
+      ...(customerToken ? { 'X-Customer-Session': customerToken } : {}),
+    };
     const { data } = await apiClient.post<OrderResponse>(
       `/api/v1/storefront/${slug}/cart/checkout`,
       payload,
-      { headers: cartHeaders(slug) },
+      { headers },
     );
     return data;
   },

@@ -34,6 +34,12 @@ namespace HPS.Modules.Orders.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<string>("SessionToken")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -89,10 +95,18 @@ namespace HPS.Modules.Orders.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("UnitPriceSnapshot")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<Guid?>("VariantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("VariantNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("CartId", "ProductId")
-                        .IsUnique();
+                    b.HasIndex("CartId", "ProductId", "VariantId")
+                        .IsUnique()
+                        .HasFilter("[VariantId] IS NOT NULL");
 
                     b.ToTable("CartItems", "orders");
                 });
@@ -217,6 +231,9 @@ namespace HPS.Modules.Orders.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<Guid?>("StoreCustomerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("SubtotalAmount")
                         .HasColumnType("decimal(18,2)");
 
@@ -233,6 +250,8 @@ namespace HPS.Modules.Orders.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "OrderNumber")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "StoreCustomerId");
 
                     b.HasIndex("TenantId", "Status", "CreatedAtUtc");
 
@@ -272,6 +291,13 @@ namespace HPS.Modules.Orders.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal>("UnitPrice")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("VariantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("VariantNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.HasKey("Id");
 
@@ -322,6 +348,9 @@ namespace HPS.Modules.Orders.Infrastructure.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<DateTime>("SessionTokenExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
@@ -333,7 +362,9 @@ namespace HPS.Modules.Orders.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "NormalizedEmail")
                         .IsUnique();
 
-                    b.HasIndex("TenantId", "SessionToken");
+                    b.HasIndex("TenantId", "SessionToken")
+                        .IsUnique()
+                        .HasFilter("[SessionToken] <> ''");
 
                     b.ToTable("StoreCustomers", "orders");
                 });

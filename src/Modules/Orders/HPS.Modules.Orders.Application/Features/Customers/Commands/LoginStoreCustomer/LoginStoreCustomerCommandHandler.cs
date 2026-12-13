@@ -14,7 +14,8 @@ public sealed class LoginStoreCustomerCommandHandler(
     IStoreConfigReader storeConfigReader,
     IStoreCustomerRepository storeCustomerRepository,
     ICustomerPasswordHasher customerPasswordHasher,
-    IOrdersUnitOfWork ordersUnitOfWork)
+    IOrdersUnitOfWork ordersUnitOfWork,
+    IDateTimeProvider dateTimeProvider)
     : ICommandHandler<LoginStoreCustomerCommand, StoreCustomerAuthResponse>
 {
     public async Task<Result<StoreCustomerAuthResponse>> HandleAsync(
@@ -45,11 +46,13 @@ public sealed class LoginStoreCustomerCommandHandler(
             return OrdersErrors.CustomerInvalidCredentials;
         }
 
-        var sessionToken = CustomerSessionTokenGenerator.Generate();
-        customer.RotateSessionToken(sessionToken);
+        var rawToken = CustomerSessionTokenGenerator.Generate();
+        var tokenHash = CustomerSessionTokenGenerator.HashToken(rawToken);
+        var expiresAtUtc = dateTimeProvider.UtcNow.AddDays(OrdersApplicationConstants.CustomerSessionExpirationDays);
+        customer.RotateSessionToken(tokenHash, expiresAtUtc);
 
         await ordersUnitOfWork.SaveChangesAsync(cancellationToken);
 
-        return customer.ToStoreCustomerAuthResponse();
+        return customer.ToStoreCustomerAuthResponse(rawToken);
     }
 }

@@ -19,6 +19,7 @@ public sealed class StorefrontCustomersController(ISender sender) : ApiControlle
     private const string BaseRoute = "api/v1/storefront/{slug}/customers";
     private const string RegisterRoute = "register";
     private const string LoginRoute = "login";
+    private const string LogoutRoute = "logout";
     private const string MeRoute = "me";
     private const string CustomerSessionHeader = "X-Customer-Session";
 
@@ -63,6 +64,25 @@ public sealed class StorefrontCustomersController(ISender sender) : ApiControlle
         return ToActionResult(result, Ok);
     }
 
+    [HttpPost(LogoutRoute)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Logout(
+        [FromRoute] string slug,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCustomerSessionToken(out var sessionToken))
+        {
+            return HandleFailure(Result.Failure(OrdersErrors.CustomerSessionInvalid));
+        }
+
+        var command = new LogoutStoreCustomerCommand(slug, sessionToken);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, NoContent);
+    }
+
     [HttpGet(MeRoute)]
     [ProducesResponseType(typeof(StoreCustomerMeResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -83,6 +103,7 @@ public sealed class StorefrontCustomersController(ISender sender) : ApiControlle
     }
 
     [HttpPut(MeRoute)]
+    [EnableRateLimiting("sensitive")]
     [ProducesResponseType(typeof(StoreCustomerMeResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]

@@ -13,6 +13,15 @@ public sealed record CheckoutProductSnapshot(
     bool IsActive,
     string AttributesSnapshotJson);
 
+public sealed record CheckoutVariantSnapshot(
+    Guid VariantId,
+    Guid ProductId,
+    string Name,
+    string Sku,
+    decimal Price,
+    int StockQuantity,
+    bool IsActive);
+
 public interface ICatalogCheckoutService
 {
     Task<CheckoutProductSnapshot?> GetProductForCheckoutAsync(
@@ -25,6 +34,11 @@ public interface ICatalogCheckoutService
         IReadOnlyCollection<Guid> productIds,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyDictionary<Guid, CheckoutVariantSnapshot>> GetVariantsForCheckoutAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> variantIds,
+        CancellationToken cancellationToken = default);
+
     Task<Result> ReserveStockAsync(
         Guid tenantId,
         IReadOnlyDictionary<Guid, int> productQuantities,
@@ -33,5 +47,15 @@ public interface ICatalogCheckoutService
     Task ReleaseStockAsync(
         Guid tenantId,
         IReadOnlyDictionary<Guid, int> productQuantities,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> ReserveVariantStockAsync(
+        Guid tenantId,
+        IReadOnlyDictionary<Guid, int> variantQuantities,
+        CancellationToken cancellationToken = default);
+
+    Task ReleaseVariantStockAsync(
+        Guid tenantId,
+        IReadOnlyDictionary<Guid, int> variantQuantities,
         CancellationToken cancellationToken = default);
 }

@@ -227,6 +227,8 @@ export function VisualConfigurationStudioPage() {
     useState<StoreConfigVersionResponse | null>(null);
   const [jsonMode, setJsonMode] = useState(false);
   const [rawJson, setRawJson] = useState('');
+  const [isValidating, setIsValidating] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
   const [valPulse, setValPulse] = useState(false);
   const [liveValidationErrors, setLiveValidationErrors] = useState<ProblemValidationError[]>([]);
   const [hoveredSlot, setHoveredSlot] = useState<ConfigPlacementSlot | null>(null);
@@ -327,62 +329,66 @@ export function VisualConfigurationStudioPage() {
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
-  const validateMutation = useMutation({
-    mutationFn: (versionId: string) => configApi.validateVersion(tenantId!, versionId),
-    onSuccess: (updated) => {
-      setSelectedVersion(updated);
-      setLiveValidationErrors([]);
-      setValPulse(false);
-      requestAnimationFrame(() => setValPulse(true));
-      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
-      if (updated.status === ConfigVersionStatus.Validated) {
-        toast.success(`v${updated.versionNumber} ${t.studio.toastValPassed}`);
-      } else {
-        toast.error(`v${updated.versionNumber}: ${t.studio.toastValIssues}`);
+  function parseConfigJson(raw: string): StoreConfigDocument | null {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return null;
       }
-    },
-    onError: (err) => {
-      const parsedErrors = extractProblemValidationErrors(err);
-      setLiveValidationErrors(parsedErrors);
-      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
-      toast.error(extractProblemMessage(err));
-    },
-  });
-
-  const publishMutation = useMutation({
-    mutationFn: (versionId: string) => configApi.publishVersion(tenantId!, versionId),
-    onSuccess: (published) => {
-      setSelectedVersion(published);
-      setLiveValidationErrors([]);
-      toast.success(`v${published.versionNumber} ${t.studio.toastPublished}`);
-      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
-      queryClient.invalidateQueries({ queryKey: ['config', 'active', tenantId] });
-      queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
-      queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
-    },
-    onError: (err) => {
-      const parsedErrors = extractProblemValidationErrors(err);
-      if (parsedErrors.length > 0) setLiveValidationErrors(parsedErrors);
-      toast.error(extractProblemMessage(err));
-    },
-  });
+      const candidate = parsed as Partial<StoreConfigDocument>;
+      if (
+        !candidate.modules ||
+        typeof candidate.modules !== 'object' ||
+        Array.isArray(candidate.modules) ||
+        !Array.isArray(candidate.attributes) ||
+        !Array.isArray(candidate.filters) ||
+        !Array.isArray(candidate.search) ||
+        !candidate.layout ||
+        typeof candidate.layout !== 'object' ||
+        Array.isArray(candidate.layout) ||
+        !Array.isArray(candidate.layout.activeSlots)
+      ) {
+        return null;
+      }
+      return {
+        ...(candidate as StoreConfigDocument),
+        storeId: tenantId ?? candidate.storeId ?? '',
+      };
+    } catch {
+      return null;
+    }
+  }
 
   function syncDoc(next: StoreConfigDocument) {
     setDoc(next);
     setRawJson(JSON.stringify(next, null, 2));
   }
 
+  function handleToggleJsonMode() {
+    if (jsonMode) {
+      const parsed = parseConfigJson(rawJson);
+      if (!parsed) {
+        toast.error(t.studio.toastInvalidJson);
+        return;
+      }
+      setDoc(parsed);
+      setRawJson(JSON.stringify(parsed, null, 2));
+      setJsonMode(false);
+      return;
+    }
+    setRawJson(JSON.stringify(doc, null, 2));
+    setJsonMode(true);
+  }
+
   function resolveCurrentPayload(): StoreConfigDocument | null {
     if (jsonMode) {
-      try {
-        const parsed = JSON.parse(rawJson) as StoreConfigDocument;
-        parsed.storeId = tenantId!;
-        setDoc(parsed);
-        return parsed;
-      } catch {
+      const parsed = parseConfigJson(rawJson);
+      if (!parsed) {
         toast.error(t.studio.toastInvalidJson);
         return null;
       }
+      setDoc(parsed);
+      return parsed;
     }
     return { ...doc, storeId: tenantId! };
   }
@@ -395,8 +401,10 @@ export function VisualConfigurationStudioPage() {
   }
 
   async function handleValidateNow() {
+    if (isValidating || isPublishing) return;
     const payload = resolveCurrentPayload();
     if (!payload) return;
+    setIsValidating(true);
     try {
       const saved = await configApi.upsertDraft(tenantId!, payload);
       const validated = await configApi.validateVersion(tenantId!, saved.id);
@@ -415,12 +423,16 @@ export function VisualConfigurationStudioPage() {
       setLiveValidationErrors(parsedErrors);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
       toast.error(extractProblemMessage(err, t.studio.toastValIssues));
+    } finally {
+      setIsValidating(false);
     }
   }
 
   async function handlePublishNow() {
+    if (isValidating || isPublishing) return;
     const payload = resolveCurrentPayload();
     if (!payload) return;
+    setIsPublishing(true);
     try {
       const saved = await configApi.upsertDraft(tenantId!, payload);
       const validated = await configApi.validateVersion(tenantId!, saved.id);
@@ -443,6 +455,8 @@ export function VisualConfigurationStudioPage() {
       if (parsedErrors.length > 0) setLiveValidationErrors(parsedErrors);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
       toast.error(extractProblemMessage(err));
+    } finally {
+      setIsPublishing(false);
     }
   }
 
@@ -895,7 +909,7 @@ export function VisualConfigurationStudioPage() {
           <button
             type="button"
             data-help-key="rawJson"
-            onClick={() => setJsonMode((prev) => !prev)}
+            onClick={handleToggleJsonMode}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 border rounded font-label text-[12px] font-medium ${
               jsonMode
                 ? 'bg-primary text-on-primary border-primary'
@@ -911,7 +925,7 @@ export function VisualConfigurationStudioPage() {
             data-help-key="saveDraft"
             onClick={handleSaveDraft}
             disabled={upsertMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{t.studio.saveDraft}</span>
@@ -921,8 +935,8 @@ export function VisualConfigurationStudioPage() {
             type="button"
             data-help-key="validateConfig"
             onClick={handleValidateNow}
-            disabled={validateMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
+            disabled={isValidating}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>{t.studio.validate}</span>
@@ -932,8 +946,8 @@ export function VisualConfigurationStudioPage() {
             type="button"
             data-help-key="publishLive"
             onClick={handlePublishNow}
-            disabled={publishMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 active:scale-[0.98] transition-all"
+            disabled={isPublishing}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 active:scale-[0.98] disabled:opacity-50 transition-all"
           >
             <Rocket className="w-3.5 h-3.5" />
             <span>{t.studio.publishLive}</span>

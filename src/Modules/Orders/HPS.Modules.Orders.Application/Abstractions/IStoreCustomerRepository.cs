@@ -17,12 +17,14 @@ public interface IStoreCustomerRepository : IRepository<StoreCustomer>
 
     Task<StoreCustomer?> GetBySessionTokenAsync(
         Guid tenantId,
-        string sessionToken,
+        string rawSessionToken,
+        DateTime utcNow,
         CancellationToken cancellationToken = default);
 
     Task<StoreCustomer?> GetBySessionTokenAsNoTrackingAsync(
         Guid tenantId,
-        string sessionToken,
+        string rawSessionToken,
+        DateTime utcNow,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<(StoreCustomer Customer, int OrdersCount)>> GetWithOrdersCountByTenantAsNoTrackingAsync(

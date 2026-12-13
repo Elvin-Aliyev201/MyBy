@@ -12,6 +12,8 @@ public sealed class CartItem : Entity
         Guid id,
         Guid cartId,
         Guid productId,
+        Guid? variantId,
+        string? variantNameSnapshot,
         string productTitleSnapshot,
         string skuSnapshot,
         int quantity,
@@ -21,6 +23,8 @@ public sealed class CartItem : Entity
     {
         CartId = cartId;
         ProductId = productId;
+        VariantId = variantId;
+        VariantNameSnapshot = variantNameSnapshot;
         ProductTitleSnapshot = productTitleSnapshot;
         SkuSnapshot = skuSnapshot;
         Quantity = quantity;
@@ -30,6 +34,8 @@ public sealed class CartItem : Entity
 
     public Guid CartId { get; private set; }
     public Guid ProductId { get; private set; }
+    public Guid? VariantId { get; private set; }
+    public string? VariantNameSnapshot { get; private set; }
     public string ProductTitleSnapshot { get; private set; } = string.Empty;
     public string SkuSnapshot { get; private set; } = string.Empty;
     public int Quantity { get; private set; }
@@ -45,7 +51,9 @@ public sealed class CartItem : Entity
         string skuSnapshot,
         int quantity,
         decimal unitPriceSnapshot,
-        string currency)
+        string currency,
+        Guid? variantId = null,
+        string? variantNameSnapshot = null)
     {
         if (cartId == Guid.Empty)
         {
@@ -71,10 +79,17 @@ public sealed class CartItem : Entity
             throw new ArgumentOutOfRangeException(nameof(unitPriceSnapshot));
         }
 
+        var normalizedVariantId = variantId == Guid.Empty ? null : variantId;
+        var normalizedVariantName = string.IsNullOrWhiteSpace(variantNameSnapshot)
+            ? null
+            : variantNameSnapshot.Trim();
+
         return new CartItem(
             Guid.NewGuid(),
             cartId,
             productId,
+            normalizedVariantId,
+            normalizedVariantName,
             productTitleSnapshot.Trim(),
             skuSnapshot.Trim(),
             quantity,
@@ -87,7 +102,8 @@ public sealed class CartItem : Entity
         string sku,
         int quantity,
         decimal unitPrice,
-        string currency)
+        string currency,
+        string? variantNameSnapshot = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentException.ThrowIfNullOrWhiteSpace(sku);
@@ -108,5 +124,8 @@ public sealed class CartItem : Entity
         Quantity = quantity;
         UnitPriceSnapshot = unitPrice;
         Currency = currency.Trim().ToUpperInvariant();
+        VariantNameSnapshot = string.IsNullOrWhiteSpace(variantNameSnapshot)
+            ? null
+            : variantNameSnapshot.Trim();
     }
 }

@@ -17,7 +17,8 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
         string phone,
         string passwordHash,
         string? defaultAddress,
-        string sessionToken)
+        string sessionToken,
+        DateTime sessionTokenExpiresAtUtc)
         : base(id)
     {
         TenantId = tenantId;
@@ -28,6 +29,7 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
         PasswordHash = passwordHash;
         DefaultAddress = defaultAddress;
         SessionToken = sessionToken;
+        SessionTokenExpiresAtUtc = sessionTokenExpiresAtUtc;
     }
 
     public Guid TenantId { get; private set; }
@@ -38,6 +40,7 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
     public string PasswordHash { get; private set; } = string.Empty;
     public string? DefaultAddress { get; private set; }
     public string SessionToken { get; private set; } = string.Empty;
+    public DateTime SessionTokenExpiresAtUtc { get; private set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
 
@@ -54,7 +57,8 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
         string phone,
         string passwordHash,
         string? defaultAddress,
-        string sessionToken)
+        string sessionTokenHash,
+        DateTime sessionTokenExpiresAtUtc)
     {
         if (tenantId == Guid.Empty)
         {
@@ -65,7 +69,7 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
         ArgumentException.ThrowIfNullOrWhiteSpace(phone);
         ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionTokenHash);
 
         var normalizedEmail = NormalizeEmail(email);
         var formattedEmail = email.Trim().ToLowerInvariant();
@@ -82,7 +86,8 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
             phone.Trim(),
             passwordHash,
             formattedAddress,
-            sessionToken.Trim());
+            sessionTokenHash.Trim(),
+            sessionTokenExpiresAtUtc);
     }
 
     public void UpdateProfile(string fullName, string phone, string? defaultAddress)
@@ -97,9 +102,16 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
             : defaultAddress.Trim();
     }
 
-    public void RotateSessionToken(string sessionToken)
+    public void RotateSessionToken(string tokenHash, DateTime expiresAtUtc)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionToken);
-        SessionToken = sessionToken.Trim();
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
+        SessionToken = tokenHash.Trim();
+        SessionTokenExpiresAtUtc = expiresAtUtc;
+    }
+
+    public void RevokeSession()
+    {
+        SessionToken = string.Empty;
+        SessionTokenExpiresAtUtc = DateTime.MinValue;
     }
 }

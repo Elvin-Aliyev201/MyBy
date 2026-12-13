@@ -44,10 +44,15 @@ internal sealed class StoreCustomerConfiguration : IEntityTypeConfiguration<Stor
             .IsRequired()
             .HasMaxLength(128);
 
+        builder.Property(c => c.SessionTokenExpiresAtUtc)
+            .IsRequired();
+
         builder.HasIndex(c => new { c.TenantId, c.NormalizedEmail })
             .IsUnique();
 
-        builder.HasIndex(c => new { c.TenantId, c.SessionToken });
+        builder.HasIndex(c => new { c.TenantId, c.SessionToken })
+            .IsUnique()
+            .HasFilter("[SessionToken] <> ''");
 
         builder.Property(c => c.CreatedAtUtc)
             .IsRequired();

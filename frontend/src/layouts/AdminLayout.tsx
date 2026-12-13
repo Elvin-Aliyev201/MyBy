@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Award,
   BarChart3,
@@ -34,6 +34,7 @@ import { ConfigVersionStatus } from '@/types/api';
 export function AdminLayout() {
   const { tenantId: routeTenantId } = useParams<{ tenantId: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
   const { user, activeTenantId, refreshToken, setActiveTenantId, clearSession } =
     useAuthStore();
@@ -70,6 +71,7 @@ export function AdminLayout() {
     } catch {
     } finally {
       clearSession();
+      queryClient.clear();
       toast.success(t.auth.signedOut);
       navigate('/login');
     }

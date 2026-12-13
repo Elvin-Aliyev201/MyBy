@@ -11,7 +11,9 @@ public sealed record OrderItemInput(
     string SkuSnapshot,
     string AttributesSnapshotJson,
     int Quantity,
-    decimal UnitPrice);
+    decimal UnitPrice,
+    Guid? VariantId = null,
+    string? VariantNameSnapshot = null);
 
 public sealed class Order : AggregateRoot, IAuditableEntity
 {
@@ -24,6 +26,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
     private Order(
         Guid id,
         Guid tenantId,
+        Guid? storeCustomerId,
         string orderNumber,
         string customerName,
         string customerPhone,
@@ -35,6 +38,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         : base(id)
     {
         TenantId = tenantId;
+        StoreCustomerId = storeCustomerId;
         OrderNumber = orderNumber;
         CustomerName = customerName;
         CustomerPhone = customerPhone;
@@ -47,6 +51,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
     }
 
     public Guid TenantId { get; private set; }
+    public Guid? StoreCustomerId { get; private set; }
     public string OrderNumber { get; private set; } = string.Empty;
     public string CustomerName { get; private set; } = string.Empty;
     public string CustomerPhone { get; private set; } = string.Empty;
@@ -81,7 +86,8 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         decimal discountAmount = 0m,
         string? couponCode = null,
         string? shippingMethodName = null,
-        decimal shippingFee = 0m)
+        decimal shippingFee = 0m,
+        Guid? storeCustomerId = null)
     {
         if (tenantId == Guid.Empty)
         {
@@ -97,9 +103,12 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         ArgumentOutOfRangeException.ThrowIfNegative(discountAmount);
         ArgumentOutOfRangeException.ThrowIfNegative(shippingFee);
 
+        var normalizedCustomerId = storeCustomerId == Guid.Empty ? null : storeCustomerId;
+
         var order = new Order(
             Guid.NewGuid(),
             tenantId,
+            normalizedCustomerId,
             orderNumber.Trim(),
             customerName.Trim(),
             customerPhone.Trim(),
@@ -118,7 +127,9 @@ public sealed class Order : AggregateRoot, IAuditableEntity
                 item.SkuSnapshot,
                 item.AttributesSnapshotJson,
                 item.Quantity,
-                item.UnitPrice));
+                item.UnitPrice,
+                item.VariantId,
+                item.VariantNameSnapshot));
         }
 
         if (order._items.Count == 0)

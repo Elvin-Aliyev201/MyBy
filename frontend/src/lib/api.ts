@@ -46,9 +46,12 @@ async function performTokenRefresh(): Promise<string | null> {
 }
 
 apiClient.interceptors.request.use((config) => {
-  const token = useAuthStore.getState().accessToken;
-  if (token && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const isStorefrontRequest = (config.url ?? '').includes('/api/v1/storefront/');
+  if (!isStorefrontRequest) {
+    const token = useAuthStore.getState().accessToken;
+    if (token && !config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });
@@ -63,9 +66,16 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as RetryableRequestConfig | undefined;
     const status = error.response?.status;
     const url = originalRequest?.url ?? '';
+    const isStorefrontRequest = url.includes('/api/v1/storefront/');
 
     const isPublicAuth = PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
-    if (status === 401 && originalRequest && !originalRequest._retry && !isPublicAuth) {
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isPublicAuth &&
+      !isStorefrontRequest
+    ) {
       originalRequest._retry = true;
       if (!refreshPromise) {
         refreshPromise = performTokenRefresh().finally(() => {
