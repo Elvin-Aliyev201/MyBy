@@ -31,6 +31,8 @@ const string UploadsRequestPath = "/uploads";
 const string WebRootFolderName = "wwwroot";
 const string UploadsFolderName = "uploads";
 
+DotEnvLoader.Load();
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddBuildingBlocksApplication();

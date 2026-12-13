@@ -1,26 +1,58 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
 import { HelpOverlay } from '@/components/help/HelpOverlay';
 import { AdminLayout } from '@/layouts/AdminLayout';
-import { LoginPage } from '@/pages/auth/LoginPage';
-import { RegisterPage } from '@/pages/auth/RegisterPage';
-import { AccountSecurityPage } from '@/pages/auth/AccountSecurityPage';
-import { StoresDashboardPage } from '@/pages/admin/StoresDashboardPage';
-import { PilotMetricsPage } from '@/pages/admin/PilotMetricsPage';
-import { StoreSettingsPage } from '@/pages/admin/StoreSettingsPage';
-import { VisualConfigurationStudioPage } from '@/pages/admin/VisualConfigurationStudioPage';
-import { CategoriesManagerPage } from '@/pages/admin/CategoriesManagerPage';
-import { ProductsAttributesManagerPage } from '@/pages/admin/ProductsAttributesManagerPage';
-import { OrdersManagementPage } from '@/pages/admin/OrdersManagementPage';
-import { StorefrontDiscoveryPage } from '@/pages/storefront/StorefrontDiscoveryPage';
-import { StorefrontProductDetailPage } from '@/pages/storefront/StorefrontProductDetailPage';
-import { StorefrontCartPage } from '@/pages/storefront/StorefrontCartPage';
-import { StorefrontCheckoutPage } from '@/pages/storefront/StorefrontCheckoutPage';
-import { StorefrontOrderTrackingPage } from '@/pages/storefront/StorefrontOrderTrackingPage';
-import { StorefrontCustomPage } from '@/pages/storefront/StorefrontCustomPage';
-import { AboutPlatformPage } from '@/pages/AboutPlatformPage';
+
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const AccountSecurityPage = lazy(() =>
+  import('@/pages/auth/AccountSecurityPage').then((m) => ({ default: m.AccountSecurityPage })),
+);
+const StoresDashboardPage = lazy(() =>
+  import('@/pages/admin/StoresDashboardPage').then((m) => ({ default: m.StoresDashboardPage })),
+);
+const PilotMetricsPage = lazy(() =>
+  import('@/pages/admin/PilotMetricsPage').then((m) => ({ default: m.PilotMetricsPage })),
+);
+const StoreSettingsPage = lazy(() =>
+  import('@/pages/admin/StoreSettingsPage').then((m) => ({ default: m.StoreSettingsPage })),
+);
+const VisualConfigurationStudioPage = lazy(() =>
+  import('@/pages/admin/VisualConfigurationStudioPage').then((m) => ({ default: m.VisualConfigurationStudioPage })),
+);
+const CategoriesManagerPage = lazy(() =>
+  import('@/pages/admin/CategoriesManagerPage').then((m) => ({ default: m.CategoriesManagerPage })),
+);
+const ProductsAttributesManagerPage = lazy(() =>
+  import('@/pages/admin/ProductsAttributesManagerPage').then((m) => ({ default: m.ProductsAttributesManagerPage })),
+);
+const OrdersManagementPage = lazy(() =>
+  import('@/pages/admin/OrdersManagementPage').then((m) => ({ default: m.OrdersManagementPage })),
+);
+const StorefrontDiscoveryPage = lazy(() =>
+  import('@/pages/storefront/StorefrontDiscoveryPage').then((m) => ({ default: m.StorefrontDiscoveryPage })),
+);
+const StorefrontProductDetailPage = lazy(() =>
+  import('@/pages/storefront/StorefrontProductDetailPage').then((m) => ({ default: m.StorefrontProductDetailPage })),
+);
+const StorefrontCartPage = lazy(() =>
+  import('@/pages/storefront/StorefrontCartPage').then((m) => ({ default: m.StorefrontCartPage })),
+);
+const StorefrontCheckoutPage = lazy(() =>
+  import('@/pages/storefront/StorefrontCheckoutPage').then((m) => ({ default: m.StorefrontCheckoutPage })),
+);
+const StorefrontOrderTrackingPage = lazy(() =>
+  import('@/pages/storefront/StorefrontOrderTrackingPage').then((m) => ({ default: m.StorefrontOrderTrackingPage })),
+);
+const StorefrontCustomPage = lazy(() =>
+  import('@/pages/storefront/StorefrontCustomPage').then((m) => ({ default: m.StorefrontCustomPage })),
+);
+const AboutPlatformPage = lazy(() =>
+  import('@/pages/AboutPlatformPage').then((m) => ({ default: m.AboutPlatformPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -44,46 +76,63 @@ function RootRedirect() {
   return <Navigate to={accessToken ? '/admin/stores' : '/login'} replace />;
 }
 
+function RouteFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center px-6">
+      <div
+        role="status"
+        aria-live="polite"
+        className="glass-surface inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-medium tracking-wide text-on-surface"
+      >
+        <span className="h-2 w-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+        <span>Loading view...</span>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <HelpOverlay />
-        <Routes>
-          <Route path="/" element={<RootRedirect />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/about" element={<AboutPlatformPage />} />
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<RootRedirect />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/about" element={<AboutPlatformPage />} />
 
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute>
-                <AdminLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<Navigate to="/admin/stores" replace />} />
-            <Route path="stores" element={<StoresDashboardPage />} />
-            <Route path="metrics" element={<PilotMetricsPage />} />
-            <Route path="security" element={<AccountSecurityPage />} />
-            <Route path="stores/:tenantId/studio" element={<VisualConfigurationStudioPage />} />
-            <Route path="stores/:tenantId/categories" element={<CategoriesManagerPage />} />
-            <Route path="stores/:tenantId/products" element={<ProductsAttributesManagerPage />} />
-            <Route path="stores/:tenantId/orders" element={<OrdersManagementPage />} />
-            <Route path="stores/:tenantId/settings" element={<StoreSettingsPage />} />
-          </Route>
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute>
+                  <AdminLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<Navigate to="/admin/stores" replace />} />
+              <Route path="stores" element={<StoresDashboardPage />} />
+              <Route path="metrics" element={<PilotMetricsPage />} />
+              <Route path="security" element={<AccountSecurityPage />} />
+              <Route path="stores/:tenantId/studio" element={<VisualConfigurationStudioPage />} />
+              <Route path="stores/:tenantId/categories" element={<CategoriesManagerPage />} />
+              <Route path="stores/:tenantId/products" element={<ProductsAttributesManagerPage />} />
+              <Route path="stores/:tenantId/orders" element={<OrdersManagementPage />} />
+              <Route path="stores/:tenantId/settings" element={<StoreSettingsPage />} />
+            </Route>
 
-          <Route path="/s/:slug" element={<StorefrontDiscoveryPage />} />
-          <Route path="/s/:slug/p/:productSlug" element={<StorefrontProductDetailPage />} />
-          <Route path="/s/:slug/page/:pageSlug" element={<StorefrontCustomPage />} />
-          <Route path="/s/:slug/cart" element={<StorefrontCartPage />} />
-          <Route path="/s/:slug/checkout" element={<StorefrontCheckoutPage />} />
-          <Route path="/s/:slug/track" element={<StorefrontOrderTrackingPage />} />
-          <Route path="/s/:slug/orders/:orderNumber" element={<StorefrontOrderTrackingPage />} />
+            <Route path="/s/:slug" element={<StorefrontDiscoveryPage />} />
+            <Route path="/s/:slug/p/:productSlug" element={<StorefrontProductDetailPage />} />
+            <Route path="/s/:slug/page/:pageSlug" element={<StorefrontCustomPage />} />
+            <Route path="/s/:slug/cart" element={<StorefrontCartPage />} />
+            <Route path="/s/:slug/checkout" element={<StorefrontCheckoutPage />} />
+            <Route path="/s/:slug/track" element={<StorefrontOrderTrackingPage />} />
+            <Route path="/s/:slug/orders/:orderNumber" element={<StorefrontOrderTrackingPage />} />
 
-          <Route path="*" element={<RootRedirect />} />
-        </Routes>
+            <Route path="*" element={<RootRedirect />} />
+          </Routes>
+        </Suspense>
       </BrowserRouter>
       <Toaster
         position="bottom-right"
