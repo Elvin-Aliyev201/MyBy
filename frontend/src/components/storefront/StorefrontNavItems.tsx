@@ -11,7 +11,7 @@ interface StorefrontNavItemsProps {
 export function StorefrontNavItems({
   slug,
   items,
-  className = 'font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface transition-colors',
+  className = 'inline-flex items-center text-[13px] font-medium text-[var(--sf-text-muted,var(--text-2))] hover:text-[var(--sf-primary,var(--sf-text,var(--text)))] transition-colors',
 }: StorefrontNavItemsProps) {
   const sorted = [...items]
     .filter((item) => item.enabled)
