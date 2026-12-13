@@ -9,7 +9,14 @@ import { toast } from 'sonner';
 import { authApi } from '@/api/authApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useTranslation } from '@/i18n/useTranslation';
-import { StatusPill } from '@/components/ui/Primitives';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Field, TextInput } from '@/components/ui/Field';
+import { FormSection } from '@/components/ui/FormSection';
+import { Panel } from '@/components/ui/Panel';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 import { extractProblemMessage, formatDateTime } from '@/lib/format';
 
 export function AccountSecurityPage() {
@@ -82,143 +89,175 @@ export function AccountSecurityPage() {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto flex flex-col gap-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            {t.auth.securityTitle}
-          </h1>
-          <p className="font-body text-[14px] text-on-surface-variant">
-            {t.auth.securitySubtitle}
-          </p>
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title">{t.auth.securityTitle}</h1>
+          <p className="page-head__desc">{t.auth.securitySubtitle}</p>
         </div>
-        <StatusPill tone="active" label={t.auth.jwtActive} breathe mono />
+        <div className="page-head__actions">
+          <StatusBadge kind="boolean" value={true} label={t.auth.jwtActive} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-outline">
-            <ShieldCheck className="w-4 h-4 text-on-surface" />
-            <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-              {t.auth.identityProfile}
-            </h2>
-          </div>
-
-          {meQuery.isLoading ? (
-            <div className="h-32 bg-surface-container-low rounded animate-pulse" />
-          ) : meQuery.data ? (
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-label text-[11px] text-on-surface-variant">
-                  {t.auth.fullName}
-                </span>
-                <span className="font-title text-[14px] font-semibold text-on-surface">
-                  {meQuery.data.fullName}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="font-label text-[11px] text-on-surface-variant">
-                  {t.auth.workEmail}
-                </span>
-                <span className="font-mono text-[13px] text-on-surface">
-                  {meQuery.data.email}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="font-label text-[11px] text-on-surface-variant">
-                  {t.auth.userId}
-                </span>
-                <span className="font-mono text-[11px] text-on-surface-variant break-all">
-                  {meQuery.data.userId}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="font-label text-[11px] text-on-surface-variant">
-                  {t.auth.memberSince}
-                </span>
-                <span className="font-mono text-[12px] text-on-surface tabular-nums">
-                  {formatDateTime(meQuery.data.createdAtUtc)}
-                </span>
-              </div>
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="mt-2 w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-surface border border-outline rounded font-label text-[13px] font-medium text-on-surface hover:bg-surface-container transition-colors"
+        <Panel className="lg:col-span-5" flush>
+          <FormSection
+            title={
+              <span className="inline-flex items-center gap-2">
+                <ShieldCheck size={18} aria-hidden />
+                <span>{t.auth.identityProfile}</span>
+              </span>
+            }
+            aside={<Badge tone="info">JWT</Badge>}
+            columns={1}
+            footer={
+              <Button
+                type="button"
+                variant="secondary"
+                block
+                leadingIcon={<LogOut size={16} />}
+                onClick={handleSignOut}
+              >
+                {t.auth.revokeAndSignOut}
+              </Button>
+            }
           >
-            <LogOut className="w-4 h-4" />
-            <span>{t.auth.revokeAndSignOut}</span>
-          </button>
-        </section>
+            {meQuery.isLoading ? (
+              <div className="flex flex-col gap-3" aria-busy="true">
+                <Skeleton height={42} />
+                <Skeleton height={42} />
+                <Skeleton height={42} />
+                <Skeleton height={42} />
+              </div>
+            ) : meQuery.isError ? (
+              <ErrorState onRetry={() => void meQuery.refetch()} />
+            ) : meQuery.data ? (
+              <>
+                <Field label={t.auth.fullName}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      value={meQuery.data.fullName}
+                      readOnly
+                      style={{
+                        background: 'var(--surface-2)',
+                        color: 'var(--text)',
+                      }}
+                    />
+                  )}
+                </Field>
+                <Field label={t.auth.workEmail}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="email"
+                      value={meQuery.data.email}
+                      readOnly
+                      style={{
+                        background: 'var(--surface-2)',
+                        color: 'var(--text)',
+                      }}
+                    />
+                  )}
+                </Field>
+                <Field label={t.auth.userId}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      value={meQuery.data.userId}
+                      readOnly
+                      style={{
+                        background: 'var(--surface-2)',
+                        color: 'var(--text-2)',
+                        fontSize: 'var(--fs-12)',
+                      }}
+                    />
+                  )}
+                </Field>
+                <Field label={t.auth.memberSince}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      value={formatDateTime(meQuery.data.createdAtUtc)}
+                      readOnly
+                      className="tabular"
+                      style={{
+                        background: 'var(--surface-2)',
+                        color: 'var(--text-2)',
+                        fontSize: 'var(--fs-13)',
+                      }}
+                    />
+                  )}
+                </Field>
+              </>
+            ) : null}
+          </FormSection>
+        </Panel>
 
-        <section className="lg:col-span-7 glass-surface border border-outline rounded-xl p-6 flex flex-col gap-5">
-          <div className="flex items-center gap-2 pb-3 border-b border-outline">
-            <KeyRound className="w-4 h-4 text-on-surface" />
-            <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-              {t.auth.changePassword}
-            </h2>
-          </div>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium text-on-surface">
-                {t.auth.currentPassword}
-              </span>
-              <input
-                type="password"
-                {...register('currentPassword')}
-                className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
-              />
-              {errors.currentPassword ? (
-                <span className="font-mono text-[11px] text-status-error">
-                  {errors.currentPassword.message}
+        <Panel className="lg:col-span-7" flush>
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <FormSection
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <KeyRound size={18} aria-hidden />
+                  <span>{t.auth.changePassword}</span>
                 </span>
-              ) : null}
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium text-on-surface">
-                {t.auth.newPassword}
-              </span>
-              <input
-                type="password"
-                {...register('newPassword')}
-                className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
-              />
-              {errors.newPassword ? (
-                <span className="font-mono text-[11px] text-status-error">
-                  {errors.newPassword.message}
-                </span>
-              ) : null}
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium text-on-surface">
-                {t.auth.confirmPassword}
-              </span>
-              <input
-                type="password"
-                {...register('confirmPassword')}
-                className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
-              />
-              {errors.confirmPassword ? (
-                <span className="font-mono text-[11px] text-status-error">
-                  {errors.confirmPassword.message}
-                </span>
-              ) : null}
-            </label>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="self-start px-5 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
+              }
+              columns={1}
+              footer={
+                <Button type="submit" variant="primary" disabled={isSubmitting}>
+                  {isSubmitting ? t.auth.updating : t.auth.updatePassword}
+                </Button>
+              }
             >
-              {isSubmitting ? t.auth.updating : t.auth.updatePassword}
-            </button>
+              <Field
+                label={t.auth.currentPassword}
+                error={errors.currentPassword?.message}
+              >
+                {(id, describedBy) => (
+                  <TextInput
+                    id={id}
+                    aria-describedby={describedBy}
+                    type="password"
+                    {...register('currentPassword')}
+                  />
+                )}
+              </Field>
+
+              <Field
+                label={t.auth.newPassword}
+                error={errors.newPassword?.message}
+              >
+                {(id, describedBy) => (
+                  <TextInput
+                    id={id}
+                    aria-describedby={describedBy}
+                    type="password"
+                    {...register('newPassword')}
+                  />
+                )}
+              </Field>
+
+              <Field
+                label={t.auth.confirmPassword}
+                error={errors.confirmPassword?.message}
+              >
+                {(id, describedBy) => (
+                  <TextInput
+                    id={id}
+                    aria-describedby={describedBy}
+                    type="password"
+                    {...register('confirmPassword')}
+                  />
+                )}
+              </Field>
+            </FormSection>
           </form>
-        </section>
+        </Panel>
       </div>
     </div>
   );
