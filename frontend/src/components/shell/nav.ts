@@ -29,6 +29,7 @@ export interface ShellNavItem {
   icon: LucideIcon;
   count?: number;
   match?: string;
+  matchFn?: (pathname: string) => boolean;
   end?: boolean;
 }
 
@@ -45,6 +46,7 @@ export function buildPlatformTopNav(tenantId: string | null): ShellNavItem[] {
       to: tenantId ? `/admin/stores/${tenantId}/products` : '/admin/stores',
       label: 'Admin Panel',
       icon: Box,
+      matchFn: (pathname) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$))/.test(pathname),
     },
     { to: '/admin/metrics', label: 'Analitika', icon: BarChart3 },
     { to: '/about', label: 'Haqqımızda', icon: BookOpen },
@@ -67,6 +69,7 @@ export function buildPlatformSidebarNav(tenantId: string | null): ShellNavItem[]
             to: `/admin/stores/${tenantId}/products`,
             label: 'Mağaza Admini',
             icon: Package,
+            matchFn: (pathname: string) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$))/.test(pathname),
           },
         ]
       : []),

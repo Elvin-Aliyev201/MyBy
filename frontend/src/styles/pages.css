@@ -295,26 +295,14 @@
   flex: 1;
   min-width: 0;
   height: 48px;
-  padding: 0 16px 0 8px;
+  padding: 0 14px 0 8px;
   border: 1px solid var(--border);
   border-radius: 99px;
   background: var(--surface-2);
   color: var(--text-2);
+  font-size: var(--fs-13);
   font-weight: 600;
   white-space: nowrap;
-}
-
-.stepper__item:not(:last-child)::after {
-  content: '';
-  flex: 1;
-  height: 2px;
-  margin-left: 6px;
-  border-radius: 2px;
-  background: var(--border);
-}
-
-.stepper__item.is-done:not(:last-child)::after {
-  background: linear-gradient(90deg, var(--green-600), var(--blue-500));
 }
 
 .stepper__marker {
@@ -362,8 +350,9 @@
 
 .wizard-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
-  max-width: 560px;
+  width: 100%;
 }
 
 .wizard__question {
@@ -614,6 +603,7 @@
 
   .stepper__item.is-current {
     flex: 1;
+    padding-right: 14px;
   }
 }
 
@@ -687,8 +677,14 @@
   }
 
   .modal__foot {
+    flex-wrap: wrap;
     padding: 14px 18px;
     border-radius: 0;
+  }
+
+  .stepper {
+    gap: 8px;
+    margin-bottom: 20px;
   }
 
   .modal__title {

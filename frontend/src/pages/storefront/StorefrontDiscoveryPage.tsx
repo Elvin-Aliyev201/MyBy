@@ -673,50 +673,6 @@ export function StorefrontDiscoveryPage() {
             </div>
           ))}
 
-          <nav
-            aria-label={t.storefront.catalog}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              flexWrap: 'wrap',
-            }}
-          >
-            {headerNavs.length > 0 && slug ? (
-              <StorefrontNavItems
-                slug={slug}
-                items={headerNavs}
-                className="sf-cats__item"
-              />
-            ) : (
-              <>
-                <Link
-                  to={`/s/${slug}`}
-                  className="sf-cats__item"
-                  style={{ display: 'inline-flex', alignItems: 'center' }}
-                >
-                  {t.storefront.catalog}
-                </Link>
-                <Link
-                  to={`/s/${slug}/track`}
-                  className="sf-cats__item"
-                  style={{ display: 'inline-flex', alignItems: 'center' }}
-                >
-                  {t.storefront.trackOrder}
-                </Link>
-                <Link
-                  to="/about"
-                  data-help-key="aboutLink"
-                  className="sf-cats__item"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <BookOpen size={14} aria-hidden="true" />
-                  <span>{t.help.aboutLinkLabel}</span>
-                </Link>
-              </>
-            )}
-          </nav>
-
           <div className="sf-header__actions" style={{ marginLeft: 'auto' }}>
             <HelpTriggerButton />
             <div data-help-key="languageSwitcher" data-help-label="AZ / EN">
@@ -762,6 +718,33 @@ export function StorefrontDiscoveryPage() {
             ) : null}
           </div>
         </div>
+
+        <nav className="sf-header__nav" aria-label={t.storefront.catalog}>
+          {headerNavs.length > 0 && slug ? (
+            <StorefrontNavItems
+              slug={slug}
+              items={headerNavs}
+              className="sf-cats__item"
+            />
+          ) : (
+            <>
+              <Link to={`/s/${slug}`} className="sf-cats__item">
+                {t.storefront.catalog}
+              </Link>
+              <Link to={`/s/${slug}/track`} className="sf-cats__item">
+                {t.storefront.trackOrder}
+              </Link>
+              <Link
+                to="/about"
+                data-help-key="aboutLink"
+                className="sf-cats__item"
+              >
+                <BookOpen size={14} aria-hidden="true" />
+                <span>{t.help.aboutLinkLabel}</span>
+              </Link>
+            </>
+          )}
+        </nav>
 
         {(categoriesEnabled && categories.length > 0) || hasTopBarExtras ? (
           <nav className="sf-cats" aria-label={t.categories.title}>

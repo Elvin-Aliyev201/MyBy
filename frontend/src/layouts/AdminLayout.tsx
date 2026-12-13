@@ -202,7 +202,7 @@ export function AdminLayout() {
         rightExtras: (
           <>
             {activeConfigQuery.data ? (
-              <span className="hidden xl:inline-flex">
+              <span className="topbar__status-badge">
                 <StatusBadge
                   kind="config"
                   value={activeConfigQuery.data.status}
