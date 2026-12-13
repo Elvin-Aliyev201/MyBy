@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  BarChart3,
   BookOpen,
   ChevronDown,
   ExternalLink,
@@ -29,7 +30,7 @@ import { ConfigVersionStatus } from '@/types/api';
 export function AdminLayout() {
   const { tenantId: routeTenantId } = useParams<{ tenantId: string }>();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { user, activeTenantId, refreshToken, setActiveTenantId, clearSession } =
     useAuthStore();
 
@@ -242,6 +243,11 @@ export function AdminLayout() {
                 </NavLink>
               </>
             ) : null}
+
+            <NavLink to="/admin/metrics" className={navItemClass}>
+              <BarChart3 className="w-4 h-4" />
+              <span>{locale === 'en' ? 'Pilot Metrics' : 'Pilot Metrikləri'}</span>
+            </NavLink>
 
             <span className="font-mono text-[11px] text-on-surface-variant uppercase px-2.5 mt-4 mb-1.5">
               {t.admin.identityGroup}
