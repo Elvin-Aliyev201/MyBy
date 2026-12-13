@@ -1,10 +1,18 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, MessageSquare, Star, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, Search, Star, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { reviewsApi } from '@/api/reviewsApi';
-import { EmptyState, LoadingCardSkeleton, Modal, StatusPill } from '@/components/ui/Primitives';
+import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { TextInput } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { Panel, PanelSection } from '@/components/ui/Panel';
+import { Segmented, type SegmentOption } from '@/components/ui/Segmented';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Table, type TableColumn } from '@/components/ui/Table';
 import { useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, formatDateTime } from '@/lib/format';
 import type { ProductReviewResponse } from '@/types/api';
@@ -18,6 +26,7 @@ export function ReviewsManagementPage() {
   const isAz = locale === 'az';
 
   const [filter, setFilter] = useState<ApprovalFilter>('all');
+  const [searchTerm, setSearchTerm] = useState('');
   const [selectedReview, setSelectedReview] = useState<ProductReviewResponse | null>(null);
 
   const copy = {
@@ -25,6 +34,9 @@ export function ReviewsManagementPage() {
     subtitle: isAz
       ? 'Məhsul rəylərini nəzərdən keçirin, təsdiqləyin və ya silin'
       : 'Moderate customer product reviews, approve visibility, or remove entries',
+    searchPlaceholder: isAz
+      ? 'Məhsul, müəllif və ya rəy mətni üzrə axtar...'
+      : 'Search by product, author, or comment...',
     tabAll: isAz ? 'Hamısı' : 'All',
     tabPending: isAz ? 'Gözləyən' : 'Pending',
     tabApproved: isAz ? 'Təsdiqlənmiş' : 'Approved',
@@ -82,13 +94,26 @@ export function ReviewsManagementPage() {
   });
 
   const allReviews = reviewsQuery.data ?? [];
-  const filteredReviews = allReviews.filter((review) => {
-    if (filter === 'pending') return !review.isApproved;
-    if (filter === 'approved') return review.isApproved;
-    return true;
-  });
 
-  const filterTabs: { label: string; value: ApprovalFilter }[] = [
+  const filteredReviews = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return allReviews.filter((review) => {
+      if (filter === 'pending' && review.isApproved) return false;
+      if (filter === 'approved' && !review.isApproved) return false;
+      if (
+        q &&
+        !review.productTitle.toLowerCase().includes(q) &&
+        !review.authorName.toLowerCase().includes(q) &&
+        !review.title.toLowerCase().includes(q) &&
+        !review.comment.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [allReviews, filter, searchTerm]);
+
+  const filterTabs: SegmentOption<ApprovalFilter>[] = [
     { label: `${copy.tabAll} (${allReviews.length})`, value: 'all' },
     {
       label: `${copy.tabPending} (${allReviews.filter((r) => !r.isApproved).length})`,
@@ -100,209 +125,250 @@ export function ReviewsManagementPage() {
     },
   ];
 
-  return (
-    <div className="p-6 max-w-6xl mx-auto flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            {copy.title}
-          </h1>
-          <p className="font-body text-[14px] text-on-surface-variant">{copy.subtitle}</p>
+  const columns: TableColumn<ProductReviewResponse>[] = [
+    {
+      key: 'product',
+      header: copy.colProduct,
+      render: (review) => (
+        <span
+          style={{
+            display: 'block',
+            maxWidth: 180,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            fontWeight: 650,
+            color: 'var(--text)',
+          }}
+        >
+          {review.productTitle}
+        </span>
+      ),
+    },
+    {
+      key: 'author',
+      header: copy.colAuthor,
+      render: (review) => <span style={{ color: 'var(--text)' }}>{review.authorName}</span>,
+    },
+    {
+      key: 'rating',
+      header: copy.colRating,
+      render: (review) => (
+        <span
+          className="tabular"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontWeight: 600,
+            color: 'var(--text)',
+          }}
+        >
+          <Star
+            size={16}
+            style={{ color: 'var(--amber-700)', fill: 'var(--amber-700)' }}
+          />
+          {review.rating}/5
+        </span>
+      ),
+    },
+    {
+      key: 'review',
+      header: copy.colReview,
+      render: (review) => (
+        <div style={{ maxWidth: 260, minWidth: 0 }}>
+          <p
+            style={{
+              fontWeight: 600,
+              color: 'var(--text)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {review.title}
+          </p>
+          <p
+            style={{
+              fontSize: 'var(--fs-13)',
+              color: 'var(--text-2)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {review.comment}
+          </p>
         </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: copy.colStatus,
+      render: (review) => (
+        <StatusBadge
+          kind="boolean"
+          value={review.isApproved}
+          label={review.isApproved ? copy.approvedStatus : copy.pendingStatus}
+        />
+      ),
+    },
+    {
+      key: 'created',
+      header: copy.colCreated,
+      render: (review) => (
+        <span
+          className="tabular"
+          style={{
+            fontSize: 'var(--fs-12)',
+            color: 'var(--text-2)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {formatDateTime(review.createdAtUtc)}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: copy.colActions,
+      align: 'right',
+      render: (review) => (
+        <div
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button
+            size="sm"
+            variant={review.isApproved ? 'secondary' : 'soft'}
+            disabled={approvalMutation.isPending}
+            onClick={() =>
+              approvalMutation.mutate({
+                reviewId: review.id,
+                isApproved: !review.isApproved,
+              })
+            }
+            title={review.isApproved ? copy.unapprove : copy.approve}
+            leadingIcon={
+              review.isApproved ? <XCircle size={16} /> : <CheckCircle2 size={16} />
+            }
+          >
+            {review.isApproved ? copy.unapprove : copy.approve}
+          </Button>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={deleteMutation.isPending}
+            onClick={() => deleteMutation.mutate(review.id)}
+            aria-label={copy.deleteLabel}
+            leadingIcon={<Trash2 size={16} />}
+          />
+        </div>
+      ),
+    },
+  ];
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => setFilter(tab.value)}
-              className={`px-3 py-1.5 rounded-full font-label text-[12px] font-medium border transition-colors ${
-                filter === tab.value
-                  ? 'bg-primary text-on-primary border-primary'
-                  : 'bg-surface text-on-surface border-outline hover:border-primary'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title">{copy.title}</h1>
+          <p className="page-head__desc">{copy.subtitle}</p>
         </div>
       </div>
 
+      <div className="filter-bar">
+        <div className="filter-bar__search">
+          <TextInput
+            type="search"
+            leading={<Search size={16} />}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder={copy.searchPlaceholder}
+            aria-label={copy.searchPlaceholder}
+          />
+        </div>
+        <Segmented
+          value={filter}
+          onChange={setFilter}
+          label={copy.colStatus}
+          options={filterTabs}
+        />
+      </div>
+
       {reviewsQuery.isLoading ? (
-        <LoadingCardSkeleton count={3} />
-      ) : filteredReviews.length === 0 ? (
-        <EmptyState
-          icon={<MessageSquare className="w-5 h-5" />}
-          title={copy.emptyTitle}
-          description={copy.emptyDesc}
+        <Panel flush>
+          <div className="skeleton-stack" aria-busy="true">
+            {[0, 1, 2, 3, 4].map((index) => (
+              <Skeleton key={index} height={42} />
+            ))}
+          </div>
+        </Panel>
+      ) : reviewsQuery.isError ? (
+        <ErrorState
+          title={isAz ? undefined : 'Failed to load reviews'}
+          description={isAz ? undefined : 'Could not fetch product reviews. Please try again.'}
+          retryLabel={isAz ? undefined : 'Retry'}
+          onRetry={() => void reviewsQuery.refetch()}
         />
       ) : (
-        <div className="glass-surface border border-outline rounded-xl overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px]">
-            <thead className="bg-surface-container-low border-b border-outline">
-              <tr>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colProduct}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colAuthor}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colRating}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colReview}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colStatus}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colCreated}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant text-right">
-                  {copy.colActions}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline">
-              {filteredReviews.map((review) => (
-                <tr
-                  key={review.id}
-                  onClick={() => setSelectedReview(review)}
-                  className="hover:bg-surface-container-low cursor-pointer transition-colors"
+        <Panel flush>
+          <Table
+            columns={columns}
+            data={filteredReviews}
+            rowKey={(review) => review.id}
+            onRowClick={(review) => setSelectedReview(review)}
+            emptyTitle={copy.emptyTitle}
+            emptyDescription={copy.emptyDesc}
+            emptyActions={
+              filter !== 'all' || searchTerm.trim() ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setFilter('all');
+                    setSearchTerm('');
+                  }}
                 >
-                  <td className="px-4 py-3 font-label text-[13px] font-medium text-on-surface max-w-[180px] truncate">
-                    {review.productTitle}
-                  </td>
-                  <td className="px-4 py-3 font-body text-[13px] text-on-surface">
-                    {review.authorName}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-on-surface tabular-nums">
-                      <Star className="w-3.5 h-3.5 fill-status-draft text-status-draft" />
-                      {review.rating}/5
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 max-w-[260px]">
-                    <p className="font-label text-[13px] font-medium text-on-surface truncate">
-                      {review.title}
-                    </p>
-                    <p className="font-body text-[12px] text-on-surface-variant truncate">
-                      {review.comment}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusPill
-                      tone={review.isApproved ? 'active' : 'draft'}
-                      label={review.isApproved ? copy.approvedStatus : copy.pendingStatus}
-                    />
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-on-surface-variant tabular-nums whitespace-nowrap">
-                    {formatDateTime(review.createdAtUtc)}
-                  </td>
-                  <td
-                    className="px-4 py-3 text-right"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={approvalMutation.isPending}
-                        onClick={() =>
-                          approvalMutation.mutate({
-                            reviewId: review.id,
-                            isApproved: !review.isApproved,
-                          })
-                        }
-                        title={review.isApproved ? copy.unapprove : copy.approve}
-                        className="px-2.5 py-1 rounded border border-outline bg-surface hover:bg-surface-container font-label text-[11px] font-medium text-on-surface transition-colors inline-flex items-center gap-1"
-                      >
-                        {review.isApproved ? (
-                          <>
-                            <XCircle className="w-3.5 h-3.5 text-status-draft" />
-                            {copy.unapprove}
-                          </>
-                        ) : (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5 text-status-active" />
-                            {copy.approve}
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => deleteMutation.mutate(review.id)}
-                        aria-label={copy.deleteLabel}
-                        className="p-1.5 rounded border border-outline bg-surface text-on-surface-variant hover:text-status-error hover:border-status-error/40 transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  {isAz ? 'Filtrləri sıfırla' : 'Reset filters'}
+                </Button>
+              ) : undefined
+            }
+          />
+        </Panel>
       )}
 
       <Modal
         open={Boolean(selectedReview)}
         onClose={() => setSelectedReview(null)}
         title={selectedReview?.title ?? ''}
-        subtitle={
+        description={
           selectedReview
             ? `${selectedReview.productTitle} · ${selectedReview.authorName}`
             : copy.modalSubtitle
         }
-        maxWidthClass="max-w-lg"
-      >
-        {selectedReview ? (
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <Star
-                    key={value}
-                    className={`w-4 h-4 ${
-                      value <= selectedReview.rating
-                        ? 'fill-status-draft text-status-draft'
-                        : 'text-outline-strong'
-                    }`}
-                  />
-                ))}
-                <span className="ml-1.5 font-mono text-[12px] text-on-surface-variant tabular-nums">
-                  {selectedReview.rating}/5
-                </span>
-              </div>
-              <StatusPill
-                tone={selectedReview.isApproved ? 'active' : 'draft'}
-                label={selectedReview.isApproved ? copy.approvedStatus : copy.pendingStatus}
-              />
-            </div>
-
-            <div className="p-4 rounded-lg bg-surface-container-low border border-outline">
-              <p className="font-body text-[13px] text-on-surface leading-relaxed whitespace-pre-line">
-                {selectedReview.comment}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-outline">
-              <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+        size="md"
+        footer={
+          selectedReview ? (
+            <>
+              <span
+                className="tabular"
+                style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}
+              >
                 {formatDateTime(selectedReview.createdAtUtc)}
               </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Button
+                  variant="danger"
+                  size="sm"
                   disabled={deleteMutation.isPending}
                   onClick={() => deleteMutation.mutate(selectedReview.id)}
-                  className="px-3 py-1.5 rounded-lg border border-outline bg-surface text-status-error hover:bg-rose-surface font-label text-[12px] font-medium transition-colors"
                 >
                   {copy.deleteLabel}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
                   disabled={approvalMutation.isPending}
                   onClick={() =>
                     approvalMutation.mutate({
@@ -310,12 +376,68 @@ export function ReviewsManagementPage() {
                       isApproved: !selectedReview.isApproved,
                     })
                   }
-                  className="px-4 py-1.5 rounded-lg bg-primary text-on-primary font-label text-[12px] font-medium hover:opacity-90 transition-opacity"
                 >
                   {selectedReview.isApproved ? copy.unapprove : copy.approve}
-                </button>
+                </Button>
               </div>
+            </>
+          ) : undefined
+        }
+      >
+        {selectedReview ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <Star
+                    key={value}
+                    size={16}
+                    style={
+                      value <= selectedReview.rating
+                        ? { color: 'var(--amber-700)', fill: 'var(--amber-700)' }
+                        : { color: 'var(--border-strong)' }
+                    }
+                  />
+                ))}
+                <span
+                  className="tabular"
+                  style={{
+                    marginLeft: 6,
+                    fontSize: 'var(--fs-13)',
+                    color: 'var(--text-2)',
+                  }}
+                >
+                  {selectedReview.rating}/5
+                </span>
+              </div>
+              <StatusBadge
+                kind="boolean"
+                value={selectedReview.isApproved}
+                label={selectedReview.isApproved ? copy.approvedStatus : copy.pendingStatus}
+              />
             </div>
+
+            <Panel>
+              <PanelSection>
+                <p
+                  style={{
+                    fontSize: 'var(--fs-14)',
+                    color: 'var(--text)',
+                    lineHeight: 1.6,
+                    whiteSpace: 'pre-line',
+                  }}
+                >
+                  {selectedReview.comment}
+                </p>
+              </PanelSection>
+            </Panel>
           </div>
         ) : null}
       </Modal>
