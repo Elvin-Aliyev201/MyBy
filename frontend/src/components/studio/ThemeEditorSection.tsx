@@ -7,7 +7,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
-  Sparkles,
   Type,
   Wand2,
 } from 'lucide-react';
@@ -21,10 +20,16 @@ import {
   CURATED_FONT_PAIRINGS,
   THEME_PRESETS,
   calculateContrastRatio,
-  isValidHexColor,
   mergeThemeWithDefaults,
   pickReadableTextColor,
 } from '@/lib/themeTokens';
+import { cn } from '@/lib/cn';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { ColorField, Switch } from '@/components/ui/Controls';
+import { Field, Select } from '@/components/ui/Field';
+import { Panel, PanelSection } from '@/components/ui/Panel';
+import { Segmented } from '@/components/ui/Segmented';
 import type {
   ThemeBadgeStyle,
   ThemeButtonVariant,
@@ -371,327 +376,325 @@ export function ThemeEditorSection({
   }, [resolved.components.badgeStyle, resolved.colors, resolved.typography]);
 
   return (
-    <div className="flex-1 p-6 max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div className="lg:col-span-7 flex flex-col gap-6">
-        <div className="glass-surface rounded-xl p-5 flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="font-headline text-[16px] font-semibold text-on-surface flex items-center gap-2">
-                <Palette className="w-4 h-4 text-primary" />
-                {isEn ? 'Curated Theme Presets' : 'Hazır Tema Şablonları'}
-              </h2>
-              <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
-                {isEn
-                  ? 'Apply a complete WCAG-verified palette, font stack, and component style in one click.'
-                  : '1 kliklə WCAG kontrast yoxlamasından keçmiş rəng palitrası, şrift və komponent üslubunu tətbiq edin.'}
-              </p>
-            </div>
-            <span className="px-2 py-0.5 rounded bg-surface-container border border-outline font-mono text-[10px] text-on-surface-variant shrink-0">
-              {resolved.presetId ?? 'custom'}
+    <div className="studio-grid studio-grid--theme">
+      <div className="studio-col">
+        <Panel
+          title={
+            <span className="inline-flex items-center gap-2">
+              <Palette size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+              <span>{isEn ? 'Curated Theme Presets' : 'Hazır Tema Şablonları'}</span>
             </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {THEME_PRESETS.map((preset) => {
-              const active = resolved.presetId === preset.id;
-              const paletteDots = [
-                preset.theme.colors.background,
-                preset.theme.colors.surface,
-                preset.theme.colors.primary,
-                preset.theme.colors.accent,
-                preset.theme.colors.textPrimary,
-              ];
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleApplyPreset(preset.theme)}
-                  className={`text-left rounded-xl p-3.5 border transition-all flex flex-col gap-2.5 ${
-                    active
-                      ? 'bg-white/95 border-primary ring-1 ring-primary/20 shadow-sm'
-                      : 'bg-surface/75 border-outline hover:border-outline-strong'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-headline text-[13px] font-semibold text-on-surface">
-                      {isEn ? preset.nameEn : preset.nameAz}
-                    </span>
-                    {active ? (
-                      <span className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
-                        <Check className="w-3 h-3" />
+          }
+          description={
+            isEn
+              ? 'Apply a complete WCAG-verified palette, font stack, and component style in one click.'
+              : '1 kliklə WCAG kontrast yoxlamasından keçmiş rəng palitrası, şrift və komponent üslubunu tətbiq edin.'
+          }
+          actions={<Badge tone="neutral">{resolved.presetId ?? 'custom'}</Badge>}
+        >
+          <PanelSection>
+            <div className="preset-grid">
+              {THEME_PRESETS.map((preset) => {
+                const active = resolved.presetId === preset.id;
+                const paletteDots = [
+                  preset.theme.colors.background,
+                  preset.theme.colors.surface,
+                  preset.theme.colors.primary,
+                  preset.theme.colors.accent,
+                  preset.theme.colors.textPrimary,
+                ];
+                return (
+                  <div
+                    key={preset.id}
+                    className={cn('preset', active && 'is-selected')}
+                  >
+                    <div
+                      className="preset__sample"
+                      style={{
+                        background: preset.theme.colors.background,
+                        color: preset.theme.colors.textPrimary,
+                      }}
+                      aria-hidden
+                    >
+                      <span
+                        className="preset__sample-title"
+                        style={{ fontFamily: `"${preset.theme.typography.headingFont}", sans-serif` }}
+                      >
+                        Aa Əə
                       </span>
-                    ) : null}
-                  </div>
-                  <p className="font-body text-[11px] text-on-surface-variant leading-relaxed">
-                    {isEn ? preset.descriptionEn : preset.descriptionAz}
-                  </p>
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <div className="flex items-center gap-1.5">
-                      {paletteDots.map((hex, idx) => (
-                        <span
-                          key={`${preset.id}-${idx}`}
-                          title={hex}
-                          className="w-4 h-4 rounded-full border border-black/15 shadow-xs"
-                          style={{ backgroundColor: hex }}
-                        />
-                      ))}
+                      <span
+                        className="preset__sample-btn"
+                        style={{
+                          background: preset.theme.colors.primary,
+                          color: preset.theme.colors.onPrimary,
+                          fontFamily: `"${preset.theme.typography.bodyFont}", sans-serif`,
+                        }}
+                      >
+                        {isEn ? 'Add' : 'Səbətə at'}
+                      </span>
                     </div>
-                    <span className="font-mono text-[10px] text-on-surface-variant truncate">
-                      {preset.theme.typography.headingFont}
-                    </span>
+                    <div className="preset__body">
+                      <h3 className="preset__name">
+                        {isEn ? preset.nameEn : preset.nameAz}
+                      </h3>
+                      <p className="preset__desc">
+                        {isEn ? preset.descriptionEn : preset.descriptionAz}
+                      </p>
+                      <p className="preset__font">
+                        {preset.theme.typography.headingFont}
+                        {preset.theme.typography.bodyFont !== preset.theme.typography.headingFont
+                          ? ` + ${preset.theme.typography.bodyFont}`
+                          : ''}
+                      </p>
+                      <div className="preset__swatches" aria-label={isEn ? 'Palette' : 'Palitra'}>
+                        {paletteDots.map((hex, idx) => (
+                          <span
+                            key={`${preset.id}-${idx}`}
+                            title={hex}
+                            className="preset__swatch"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                      <Button
+                        variant={active ? 'soft' : 'secondary'}
+                        size="sm"
+                        block
+                        leadingIcon={active ? <Check size={15} /> : undefined}
+                        aria-pressed={active}
+                        className="preset__action"
+                        onClick={() => handleApplyPreset(preset.theme)}
+                      >
+                        {active ? (isEn ? 'Selected' : 'Seçilib') : isEn ? 'Use Preset' : 'İstifadə et'}
+                      </Button>
+                    </div>
                   </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="glass-surface rounded-xl p-5 flex flex-col gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-headline text-[16px] font-semibold text-on-surface flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-primary" />
-                {isEn ? 'Color Palette & WCAG Contrast' : 'Rəng Palitrası & WCAG Kontrast'}
-              </h2>
-              <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
-                {isEn
-                  ? 'Every foreground/background pair must meet WCAG AA (≥ 4.5:1) to pass publication.'
-                  : 'Dərc etməzdən əvvəl bütün əsas mətn/fon cütlükləri WCAG AA (≥ 4.5:1) tələbinə cavab verməlidir.'}
-              </p>
+                );
+              })}
             </div>
-            <button
-              type="button"
-              onClick={handleAutoFixContrast}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-label text-[12px] font-medium border transition-colors ${
-                hasContrastIssue
-                  ? 'bg-primary text-on-primary border-primary hover:opacity-90'
-                  : 'bg-surface-container-low text-on-surface border-outline hover:border-outline-strong'
-              }`}
-            >
-              <Wand2 className="w-3.5 h-3.5" />
-              {isEn ? 'Auto-fix Contrast' : 'Avtomatik Kontrast Düzəlt'}
-            </button>
-          </div>
+            {resolved.presetId === 'custom' && (
+              <p className="custom-note">
+                {isEn
+                  ? 'You have custom overrides layered on top of the preset.'
+                  : 'Hazır temaya əsaslanan fərdi dəyişiklikləriniz var.'}
+              </p>
+            )}
+          </PanelSection>
+        </Panel>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {contrastChecks.map((check) => (
-              <div
-                key={check.id}
-                className={`rounded-lg px-3 py-2.5 border flex flex-col gap-1.5 ${
-                  check.pass
-                    ? 'bg-status-active/5 border-status-active/25'
-                    : 'bg-status-error/5 border-status-error/35'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] text-on-surface-variant truncate">
-                    {check.tokens}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold ${
-                      check.pass
-                        ? 'bg-status-active/15 text-status-active'
-                        : 'bg-status-error/15 text-status-error'
-                    }`}
-                  >
-                    {check.pass ? (
-                      <CheckCircle2 className="w-3 h-3" />
-                    ) : (
-                      <AlertTriangle className="w-3 h-3" />
-                    )}
-                    {check.pass ? 'PASS' : 'FAIL'} {check.ratio.toFixed(2)}:1
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-[11px] text-on-surface truncate">
-                    {check.label}
-                  </span>
-                  <span
-                    className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-black/10 shrink-0"
-                    style={{ backgroundColor: check.bg, color: check.fg }}
-                  >
-                    Aa
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {COLOR_FIELDS.map((field) => {
-              const value = resolved.colors[field.key];
-              const valid = isValidHexColor(value);
-              return (
-                <div
-                  key={field.key}
-                  className={`rounded-lg p-3 border bg-surface/80 flex items-center justify-between gap-3 ${
-                    valid ? 'border-outline' : 'border-status-error'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="font-label text-[12px] font-medium text-on-surface truncate">
-                      {isEn ? field.labelEn : field.labelAz}
-                    </div>
-                    <div className="font-body text-[11px] text-on-surface-variant truncate">
-                      {isEn ? field.hintEn : field.hintAz}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <input
-                      type="color"
-                      aria-label={isEn ? field.labelEn : field.labelAz}
-                      value={valid ? value : '#000000'}
-                      onChange={(e) =>
-                        updateColors({ [field.key]: e.target.value.toUpperCase() })
-                      }
-                      className="w-8 h-8 rounded cursor-pointer border border-outline bg-transparent p-0.5"
-                    />
-                    <input
-                      type="text"
-                      value={value}
-                      onChange={(e) =>
-                        updateColors({ [field.key]: e.target.value.toUpperCase() })
-                      }
-                      maxLength={7}
-                      spellCheck={false}
-                      className="w-22 px-2 py-1.5 rounded border border-outline bg-surface-container-low font-mono text-[12px] text-on-surface focus:border-primary focus:outline-none"
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="glass-surface rounded-xl p-5 flex flex-col gap-4">
-          <div>
-            <h2 className="font-headline text-[16px] font-semibold text-on-surface flex items-center gap-2">
-              <Type className="w-4 h-4 text-primary" />
-              {isEn ? 'Typography & Font Pairings' : 'Tipoqrafiya & Şrift Cütlükləri'}
-            </h2>
-            <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
-              {isEn
-                ? 'Choose a curated Latin + Azerbaijani (Ə, Ğ, İ, Ö, Ş, Ü, Ç) safe font pairing.'
-                : 'Azərbaycan əlifbasını (Ə, Ğ, İ, Ö, Ş, Ü, Ç) tam dəstəkləyən şrift cütlüyü seçin.'}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2.5">
-            {CURATED_FONT_PAIRINGS.map((pairing) => {
-              const active =
-                resolved.typography.headingFont === pairing.headingFont &&
-                resolved.typography.bodyFont === pairing.bodyFont;
-              return (
-                <button
-                  key={pairing.id}
-                  type="button"
-                  onClick={() =>
-                    handleApplyFontPairing(
-                      pairing.headingFont,
-                      pairing.bodyFont,
-                      pairing.monoFont,
-                    )
-                  }
-                  className={`text-left rounded-xl p-3.5 border transition-all flex flex-col gap-1.5 ${
-                    active
-                      ? 'bg-white/95 border-primary ring-1 ring-primary/20 shadow-sm'
-                      : 'bg-surface/75 border-outline hover:border-outline-strong'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-label text-[12px] font-semibold text-on-surface">
-                      {isEn ? pairing.labelEn : pairing.labelAz}
-                    </span>
-                    <span className="font-mono text-[10px] text-on-surface-variant">
-                      {pairing.headingFont} + {pairing.bodyFont}
-                    </span>
-                  </div>
-                  <div
-                    className="text-[16px] font-semibold text-on-surface leading-snug"
-                    style={{ fontFamily: `"${pairing.headingFont}", sans-serif` }}
-                  >
-                    {AZ_SAMPLE_LINE}
-                  </div>
-                  <div
-                    className="text-[12px] text-on-surface-variant"
-                    style={{ fontFamily: `"${pairing.bodyFont}", sans-serif` }}
-                  >
-                    {AZ_SAMPLE_LINE}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-            {(
-              [
-                {
-                  key: 'headingFont',
-                  label: isEn ? 'Heading Font' : 'Başlıq Şrifti',
-                },
-                {
-                  key: 'bodyFont',
-                  label: isEn ? 'Body Font' : 'Əsas Mətn Şrifti',
-                },
-                {
-                  key: 'monoFont',
-                  label: isEn ? 'Mono / Price Font' : 'Mono / Qiymət Şrifti',
-                },
-              ] as const
-            ).map((fontField) => (
-              <label key={fontField.key} className="flex flex-col gap-1">
-                <span className="font-label text-[11px] font-medium text-on-surface-variant">
-                  {fontField.label}
-                </span>
-                <select
-                  value={resolved.typography[fontField.key]}
-                  onChange={(e) =>
-                    onChange({
-                      ...resolved,
-                      typography: {
-                        ...resolved.typography,
-                        [fontField.key]: e.target.value,
-                      },
-                    })
-                  }
-                  className="px-2.5 py-2 rounded-lg border border-outline bg-surface/90 font-body text-[12px] text-on-surface focus:border-primary focus:outline-none"
-                >
-                  {ALLOWED_THEME_FONTS.map((font) => (
-                    <option key={font} value={font}>
-                      {font}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="glass-surface rounded-xl p-5 flex flex-col gap-5">
-          <div>
-            <h2 className="font-headline text-[16px] font-semibold text-on-surface flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-primary" />
-              {isEn ? 'Global Component Controls' : 'Qlobal Komponent İdarəetməsi'}
-            </h2>
-            <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
-              {isEn
-                ? 'Control card surfaces, corner radii, aspect ratios, buttons, badges, and glass effects.'
-                : 'Kart səthini, küncləri, şəkil nisbətini, düymə formasını, nişanları və şüşə effektini tənzimləyin.'}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <span className="font-label text-[12px] font-medium text-on-surface">
-              {isEn ? 'Card Surface Style' : 'Kart Üslubu'}
+        <Panel
+          title={
+            <span className="inline-flex items-center gap-2">
+              <ShieldCheck size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+              <span>{isEn ? 'Color Palette & WCAG Contrast' : 'Rəng Palitrası & WCAG Kontrast'}</span>
             </span>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          }
+          description={
+            isEn
+              ? 'Every foreground/background pair must meet WCAG AA (≥ 4.5:1) to pass publication.'
+              : 'Dərc etməzdən əvvəl bütün əsas mətn/fon cütlükləri WCAG AA (≥ 4.5:1) tələbinə cavab verməlidir.'
+          }
+          actions={
+            <Button
+              variant={hasContrastIssue ? 'primary' : 'secondary'}
+              size="sm"
+              leadingIcon={<Wand2 size={15} />}
+              onClick={handleAutoFixContrast}
+            >
+              {isEn ? 'Auto-fix Contrast' : 'Avtomatik Kontrast Düzəlt'}
+            </Button>
+          }
+        >
+          <PanelSection title={isEn ? 'WCAG AA Contrast Readout' : 'WCAG AA Kontrast Yoxlaması'}>
+            <div className="contrast-grid" style={{ padding: 0 }}>
+              {contrastChecks.map((check) => (
+                <div
+                  key={check.id}
+                  className={cn('contrast-item', !check.pass && 'is-failing')}
+                >
+                  <div className="contrast-item__row">
+                    <Badge
+                      tone={check.pass ? 'success' : 'danger'}
+                      icon={
+                        check.pass ? (
+                          <CheckCircle2 size={13} />
+                        ) : (
+                          <AlertTriangle size={13} />
+                        )
+                      }
+                    >
+                      <span className="tabular">
+                        {check.pass ? 'PASS' : 'FAIL'} {check.ratio.toFixed(2)}:1
+                      </span>
+                    </Badge>
+                    <span
+                      className="contrast-item__sample"
+                      style={{ backgroundColor: check.bg, color: check.fg }}
+                    >
+                      Aa
+                    </span>
+                  </div>
+                  <div className="contrast-item__label">{check.label}</div>
+                  <div className="font-mono text-[11px]" style={{ color: 'var(--text-3)' }}>
+                    {check.tokens}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </PanelSection>
+
+          <PanelSection title={isEn ? 'Theme Colors' : 'Tema Rəngləri'}>
+            <div className="color-grid">
+              {COLOR_FIELDS.map((field) => (
+                <ColorField
+                  key={field.key}
+                  label={isEn ? field.labelEn : field.labelAz}
+                  value={resolved.colors[field.key]}
+                  onChange={(hex) => updateColors({ [field.key]: hex })}
+                />
+              ))}
+            </div>
+          </PanelSection>
+        </Panel>
+
+        <Panel
+          title={
+            <span className="inline-flex items-center gap-2">
+              <Type size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+              <span>{isEn ? 'Typography & Font Pairings' : 'Tipoqrafiya & Şrift Cütlükləri'}</span>
+            </span>
+          }
+          description={
+            isEn
+              ? 'Choose a curated Latin + Azerbaijani (Ə, Ğ, İ, Ö, Ş, Ü, Ç) safe font pairing.'
+              : 'Azərbaycan əlifbasını (Ə, Ğ, İ, Ö, Ş, Ü, Ç) tam dəstəkləyən şrift cütlüyü seçin.'
+          }
+        >
+          <PanelSection title={isEn ? 'Curated Pairings' : 'Şrift Cütlükləri'}>
+            <div
+              className="font-list"
+              role="radiogroup"
+              aria-label={isEn ? 'Typography & Font Pairings' : 'Şrift cütlüyü'}
+            >
+              {CURATED_FONT_PAIRINGS.map((pairing) => {
+                const active =
+                  resolved.typography.headingFont === pairing.headingFont &&
+                  resolved.typography.bodyFont === pairing.bodyFont;
+                return (
+                  <button
+                    key={pairing.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={cn('font-option', active && 'is-selected')}
+                    onClick={() =>
+                      handleApplyFontPairing(
+                        pairing.headingFont,
+                        pairing.bodyFont,
+                        pairing.monoFont,
+                      )
+                    }
+                  >
+                    <span
+                      className="font-option__sample"
+                      style={{ fontFamily: `"${pairing.headingFont}", sans-serif` }}
+                    >
+                      Əa
+                    </span>
+                    <span className="font-option__text">
+                      <span className="font-option__name">
+                        {isEn ? pairing.labelEn : pairing.labelAz}
+                      </span>
+                      <span
+                        className="font-option__glyphs"
+                        style={{ fontFamily: `"${pairing.bodyFont}", sans-serif` }}
+                      >
+                        {AZ_SAMPLE_LINE}
+                      </span>
+                      <span className="font-option__note">
+                        {pairing.headingFont} + {pairing.bodyFont}
+                      </span>
+                    </span>
+                    {active && <Check size={18} className="font-option__check" aria-hidden />}
+                  </button>
+                );
+              })}
+            </div>
+          </PanelSection>
+
+          <PanelSection title={isEn ? 'Custom Font Overrides' : 'Fərdi Şrift Seçimi'}>
+            <div className="form-section__grid form-section__grid--3">
+              {(
+                [
+                  {
+                    key: 'headingFont',
+                    label: isEn ? 'Heading Font' : 'Başlıq Şrifti',
+                  },
+                  {
+                    key: 'bodyFont',
+                    label: isEn ? 'Body Font' : 'Əsas Mətn Şrifti',
+                  },
+                  {
+                    key: 'monoFont',
+                    label: isEn ? 'Mono / Price Font' : 'Mono / Qiymət Şrifti',
+                  },
+                ] as const
+              ).map((fontField) => (
+                <Field key={fontField.key} label={fontField.label}>
+                  {(id) => (
+                    <Select
+                      id={id}
+                      value={resolved.typography[fontField.key]}
+                      onChange={(e) =>
+                        onChange({
+                          ...resolved,
+                          typography: {
+                            ...resolved.typography,
+                            [fontField.key]: e.target.value,
+                          },
+                        })
+                      }
+                      options={ALLOWED_THEME_FONTS.map((font) => ({
+                        value: font,
+                        label: font,
+                      }))}
+                    />
+                  )}
+                </Field>
+              ))}
+            </div>
+          </PanelSection>
+        </Panel>
+
+        <Panel
+          title={
+            <span className="inline-flex items-center gap-2">
+              <SlidersHorizontal size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+              <span>{isEn ? 'Global Component Controls' : 'Qlobal Komponent İdarəetməsi'}</span>
+            </span>
+          }
+          description={
+            isEn
+              ? 'Control card surfaces, corner radii, aspect ratios, buttons, badges, and glass effects.'
+              : 'Kart səthini, küncləri, şəkil nisbətini, düymə formasını, nişanları və şüşə effektini tənzimləyin.'
+          }
+        >
+          <PanelSection title={isEn ? 'Card Surface Style' : 'Kart Üslubu'}>
+            <div
+              className="style-options"
+              style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
+              role="radiogroup"
+              aria-label={isEn ? 'Card Surface Style' : 'Kart Üslubu'}
+            >
               {ALLOWED_CARD_STYLES.map((style) => {
                 const active = resolved.components.cardStyle === style;
                 return (
                   <button
                     key={style}
                     type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={cn('style-option', active && 'is-selected')}
                     onClick={() =>
                       onChange({
                         ...resolved,
@@ -699,327 +702,291 @@ export function ThemeEditorSection({
                         components: { ...resolved.components, cardStyle: style },
                       })
                     }
-                    className={`px-3 py-2 rounded-lg border font-label text-[12px] font-medium transition-colors ${
-                      active
-                        ? 'bg-primary text-on-primary border-primary'
-                        : 'bg-surface/80 text-on-surface border-outline hover:border-outline-strong'
-                    }`}
                   >
-                    {isEn ? CARD_STYLE_LABELS[style].en : CARD_STYLE_LABELS[style].az}
+                    <span className={cn('style-option__card', `mini-card--${style}`)} aria-hidden>
+                      <span className="mini-card__img" />
+                      <span className="mini-card__line" />
+                      <span className="mini-card__line mini-card__line--short" />
+                    </span>
+                    <span className="style-option__label">
+                      {isEn ? CARD_STYLE_LABELS[style].en : CARD_STYLE_LABELS[style].az}
+                    </span>
                   </button>
                 );
               })}
             </div>
-          </div>
+          </PanelSection>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-              <span className="font-label text-[12px] font-medium text-on-surface">
-                {isEn ? 'Card Corner Radius' : 'Kart Künc Radiusu'}
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                {ALLOWED_CARD_RADII.map((radius) => {
-                  const active = resolved.components.cardRadius === radius;
-                  return (
-                    <button
-                      key={radius}
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...resolved,
-                          presetId: 'custom',
-                          components: { ...resolved.components, cardRadius: radius },
-                        })
-                      }
-                      className={`px-2.5 py-2 rounded-lg border font-label text-[12px] font-medium transition-colors ${
-                        active
-                          ? 'bg-primary text-on-primary border-primary'
-                          : 'bg-surface/80 text-on-surface border-outline hover:border-outline-strong'
-                      }`}
-                    >
-                      {isEn ? CARD_RADIUS_LABELS[radius].en : CARD_RADIUS_LABELS[radius].az}
-                    </button>
-                  );
-                })}
+          <PanelSection>
+            <div className="flex flex-col gap-4">
+              <div className="field">
+                <span className="field__label">
+                  {isEn ? 'Card Corner Radius' : 'Kart Künc Radiusu'}
+                </span>
+                <Segmented<ThemeCardRadius>
+                  size="sm"
+                  label={isEn ? 'Card Corner Radius' : 'Kart Künc Radiusu'}
+                  value={resolved.components.cardRadius}
+                  onChange={(radius) =>
+                    onChange({
+                      ...resolved,
+                      presetId: 'custom',
+                      components: { ...resolved.components, cardRadius: radius },
+                    })
+                  }
+                  options={ALLOWED_CARD_RADII.map((radius) => ({
+                    value: radius,
+                    label: isEn ? CARD_RADIUS_LABELS[radius].en : CARD_RADIUS_LABELS[radius].az,
+                  }))}
+                />
+              </div>
+
+              <div className="field">
+                <span className="field__label">
+                  {isEn ? 'Product Image Ratio' : 'Məhsul Şəkli Nisbəti'}
+                </span>
+                <Segmented<ThemeImageRatio>
+                  size="sm"
+                  label={isEn ? 'Product Image Ratio' : 'Məhsul Şəkli Nisbəti'}
+                  value={resolved.components.cardImageRatio}
+                  onChange={(ratio) =>
+                    onChange({
+                      ...resolved,
+                      presetId: 'custom',
+                      components: { ...resolved.components, cardImageRatio: ratio },
+                    })
+                  }
+                  options={ALLOWED_IMAGE_RATIOS.map((ratio) => ({
+                    value: ratio,
+                    label: isEn ? IMAGE_RATIO_LABELS[ratio].en : IMAGE_RATIO_LABELS[ratio].az,
+                  }))}
+                />
               </div>
             </div>
+          </PanelSection>
 
-            <div className="flex flex-col gap-2">
-              <span className="font-label text-[12px] font-medium text-on-surface">
-                {isEn ? 'Product Image Ratio' : 'Məhsul Şəkli Nisbəti'}
-              </span>
-              <div className="grid grid-cols-3 gap-2">
-                {ALLOWED_IMAGE_RATIOS.map((ratio) => {
-                  const active = resolved.components.cardImageRatio === ratio;
-                  return (
-                    <button
-                      key={ratio}
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...resolved,
-                          presetId: 'custom',
-                          components: { ...resolved.components, cardImageRatio: ratio },
-                        })
-                      }
-                      className={`px-2 py-2 rounded-lg border font-label text-[11px] font-medium transition-colors ${
-                        active
-                          ? 'bg-primary text-on-primary border-primary'
-                          : 'bg-surface/80 text-on-surface border-outline hover:border-outline-strong'
-                      }`}
-                    >
-                      {isEn ? IMAGE_RATIO_LABELS[ratio].en : IMAGE_RATIO_LABELS[ratio].az}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-              <span className="font-label text-[12px] font-medium text-on-surface">
-                {isEn ? 'Primary Button Variant' : 'Düymə Forması'}
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                {ALLOWED_BUTTON_VARIANTS.map((variant) => {
-                  const active = resolved.components.buttonVariant === variant;
-                  return (
-                    <button
-                      key={variant}
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...resolved,
-                          presetId: 'custom',
-                          components: { ...resolved.components, buttonVariant: variant },
-                        })
-                      }
-                      className={`px-2.5 py-2 rounded-lg border font-label text-[12px] font-medium transition-colors ${
-                        active
-                          ? 'bg-primary text-on-primary border-primary'
-                          : 'bg-surface/80 text-on-surface border-outline hover:border-outline-strong'
-                      }`}
-                    >
+          <PanelSection title={isEn ? 'Primary Button Variant' : 'Düymə Forması'}>
+            <div
+              className="button-options"
+              style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
+              role="radiogroup"
+              aria-label={isEn ? 'Primary Button Variant' : 'Düymə Forması'}
+            >
+              {ALLOWED_BUTTON_VARIANTS.map((variant) => {
+                const active = resolved.components.buttonVariant === variant;
+                return (
+                  <button
+                    key={variant}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={cn('button-option', active && 'is-selected')}
+                    onClick={() =>
+                      onChange({
+                        ...resolved,
+                        presetId: 'custom',
+                        components: { ...resolved.components, buttonVariant: variant },
+                      })
+                    }
+                  >
+                    <span className={cn('mini-btn', `mini-btn--${variant}`)} aria-hidden />
+                    <span className="style-option__label">
                       {isEn
                         ? BUTTON_VARIANT_LABELS[variant].en
                         : BUTTON_VARIANT_LABELS[variant].az}
-                    </button>
-                  );
-                })}
-              </div>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          </PanelSection>
 
-            <div className="flex flex-col gap-2">
-              <span className="font-label text-[12px] font-medium text-on-surface">
-                {isEn ? 'Badge Style' : 'Nişan (Badge) Üslubu'}
-              </span>
-              <div className="grid grid-cols-1 gap-2">
-                {ALLOWED_BADGE_STYLES.map((badge) => {
-                  const active = resolved.components.badgeStyle === badge;
-                  return (
-                    <button
-                      key={badge}
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...resolved,
-                          presetId: 'custom',
-                          components: { ...resolved.components, badgeStyle: badge },
-                        })
-                      }
-                      className={`px-3 py-1.5 rounded-lg border font-label text-[12px] font-medium transition-colors text-left ${
-                        active
-                          ? 'bg-primary text-on-primary border-primary'
-                          : 'bg-surface/80 text-on-surface border-outline hover:border-outline-strong'
-                      }`}
-                    >
-                      {isEn ? BADGE_STYLE_LABELS[badge].en : BADGE_STYLE_LABELS[badge].az}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          <PanelSection title={isEn ? 'Badge Style' : 'Nişan (Badge) Üslubu'}>
+            <Segmented<ThemeBadgeStyle>
+              size="sm"
+              label={isEn ? 'Badge Style' : 'Nişan (Badge) Üslubu'}
+              value={resolved.components.badgeStyle}
+              onChange={(badge) =>
+                onChange({
+                  ...resolved,
+                  presetId: 'custom',
+                  components: { ...resolved.components, badgeStyle: badge },
+                })
+              }
+              options={ALLOWED_BADGE_STYLES.map((badge) => ({
+                value: badge,
+                label: isEn ? BADGE_STYLE_LABELS[badge].en : BADGE_STYLE_LABELS[badge].az,
+              }))}
+            />
+          </PanelSection>
 
-          <label className="flex items-center justify-between gap-4 rounded-xl px-4 py-3 border border-outline bg-surface/80 cursor-pointer">
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-primary shrink-0" />
-              <div>
-                <div className="font-label text-[13px] font-medium text-on-surface">
-                  {isEn ? 'Enable Glassmorphism' : 'Şüşə Effektini (Glassmorphism) Aktiv Et'}
-                </div>
-                <div className="font-body text-[11px] text-on-surface-variant">
-                  {isEn
-                    ? 'Applies backdrop blur on frosted storefront headers, drawers, and cards.'
-                    : 'Vitrin başlıqlarına, panellərə və buzlu kartlara arxa plan bulanıqlığı əlavə edir.'}
-                </div>
-              </div>
-            </div>
-            <input
-              type="checkbox"
+          <PanelSection>
+            <Switch
               checked={glassOn}
-              onChange={(e) =>
+              onChange={(checked) =>
                 onChange({
                   ...resolved,
                   presetId: 'custom',
                   effects: {
-                    enableGlassmorphism: e.target.checked,
+                    enableGlassmorphism: checked,
                   },
                 })
               }
-              className="w-4 h-4 accent-primary cursor-pointer"
+              label={
+                isEn
+                  ? 'Enable Glassmorphism'
+                  : 'Şüşə Effektini (Glassmorphism) Aktiv Et'
+              }
+              description={
+                isEn
+                  ? 'Applies backdrop blur on frosted storefront headers, drawers, and cards.'
+                  : 'Vitrin başlıqlarına, panellərə və buzlu kartlara arxa plan bulanıqlığı əlavə edir.'
+              }
             />
-          </label>
-        </div>
+          </PanelSection>
+        </Panel>
       </div>
 
-      <aside className="lg:col-span-5 lg:sticky lg:top-6 flex flex-col gap-4">
-        <div className="glass-surface rounded-xl p-4 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-headline text-[14px] font-semibold text-on-surface">
-              {isEn ? 'Live Mini Storefront Preview' : 'Canlı Mini Vitrin Önizləməsi'}
-            </span>
-            <span className="font-mono text-[10px] text-on-surface-variant">
+      <aside className="studio-preview studio-preview--sticky">
+        <Panel
+          title={isEn ? 'Live Mini Storefront Preview' : 'Canlı Mini Vitrin Önizləməsi'}
+          actions={
+            <Badge tone="neutral">
               {resolved.components.cardStyle} · {resolved.components.cardRadius}
-            </span>
-          </div>
-
-          <div
-            className="rounded-xl p-4 border transition-all flex flex-col gap-4"
-            style={{
-              backgroundColor: resolved.colors.background,
-              borderColor: resolved.colors.border,
-              color: resolved.colors.textPrimary,
-              fontFamily: `"${resolved.typography.bodyFont}", sans-serif`,
-            }}
-          >
+            </Badge>
+          }
+        >
+          <PanelSection>
             <div
-              className="flex items-center justify-between px-3 py-2 rounded-lg border"
+              className="rounded-xl p-4 border transition-all flex flex-col gap-4"
               style={{
-                backgroundColor: glassOn
-                  ? `${resolved.colors.surface}CC`
-                  : resolved.colors.surface,
+                backgroundColor: resolved.colors.background,
                 borderColor: resolved.colors.border,
-                backdropFilter: glassOn ? 'blur(10px)' : undefined,
+                color: resolved.colors.textPrimary,
+                fontFamily: `"${resolved.typography.bodyFont}", sans-serif`,
               }}
             >
-              <span
-                className="text-[13px] font-bold tracking-tight"
-                style={{
-                  fontFamily: `"${resolved.typography.headingFont}", sans-serif`,
-                  color: resolved.colors.textPrimary,
-                }}
-              >
-                {isEn ? 'ATELIER STORE' : 'ATELYE VİTRİN'}
-              </span>
-              <span
-                className="text-[10px] font-medium px-2 py-0.5"
-                style={previewBadgeStyle}
-              >
-                {isEn ? 'NEW DROP' : 'YENİ SEÇİM'}
-              </span>
-            </div>
-
-            <div className="p-3.5 transition-all flex flex-col gap-3" style={previewCardStyle}>
               <div
-                className="w-full rounded-lg overflow-hidden relative flex items-center justify-center border"
+                className="flex items-center justify-between px-3 py-2 rounded-lg border"
                 style={{
-                  aspectRatio: cardAspectRatio,
-                  borderRadius: `calc(${cardRadiusPx} * 0.65)`,
+                  backgroundColor: glassOn
+                    ? `${resolved.colors.surface}CC`
+                    : resolved.colors.surface,
                   borderColor: resolved.colors.border,
-                  background: `linear-gradient(135deg, ${resolved.colors.primary}22 0%, ${resolved.colors.accent}28 100%)`,
+                  backdropFilter: glassOn ? 'blur(10px)' : undefined,
                 }}
               >
-                <div
-                  className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-sm"
+                <span
+                  className="text-[13px] font-bold tracking-tight"
                   style={{
-                    backgroundColor: resolved.colors.surface,
-                    color: resolved.colors.primary,
-                    border: `1px solid ${resolved.colors.border}`,
+                    fontFamily: `"${resolved.typography.headingFont}", sans-serif`,
+                    color: resolved.colors.textPrimary,
                   }}
                 >
-                  <ShoppingBag className="w-7 h-7" />
-                </div>
+                  {isEn ? 'ATELIER STORE' : 'ATELYE VİTRİN'}
+                </span>
                 <span
-                  className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-semibold"
+                  className="text-[10px] font-medium px-2 py-0.5"
                   style={previewBadgeStyle}
                 >
-                  {isEn ? 'BESTSELLER' : 'ƏN ÇOX SATILAN'}
+                  {isEn ? 'NEW DROP' : 'YENİ SEÇİM'}
                 </span>
               </div>
 
-              <div className="flex flex-col gap-1">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h3
-                    className="text-[15px] font-semibold leading-snug"
-                    style={{
-                      fontFamily: `"${resolved.typography.headingFont}", sans-serif`,
-                      color: resolved.colors.textPrimary,
-                    }}
-                  >
-                    {isEn ? 'Signature Grooming Set' : 'Premium Baxım Dəsti'}
-                  </h3>
-                  <span
-                    className="text-[14px] font-semibold shrink-0"
-                    style={{
-                      fontFamily: `"${resolved.typography.monoFont}", monospace`,
-                      color: resolved.colors.textPrimary,
-                    }}
-                  >
-                    89.00 ₼
-                  </span>
-                </div>
-                <p
-                  className="text-[12px] leading-relaxed"
-                  style={{ color: resolved.colors.textSecondary }}
-                >
-                  {AZ_SAMPLE_LINE}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  className="flex-1 px-3.5 py-2 text-[12px] font-semibold transition-opacity hover:opacity-90"
-                  style={previewButtonStyle}
-                >
-                  {isEn ? 'Add to Cart' : 'Səbətə Əlavə Et'}
-                </button>
-                <span
-                  className="px-2.5 py-2 text-[11px] font-medium border"
+              <div className="p-3.5 transition-all flex flex-col gap-3" style={previewCardStyle}>
+                <div
+                  className="w-full rounded-lg overflow-hidden relative flex items-center justify-center border"
                   style={{
-                    borderRadius: previewButtonStyle.borderRadius,
+                    aspectRatio: cardAspectRatio,
+                    borderRadius: `calc(${cardRadiusPx} * 0.65)`,
                     borderColor: resolved.colors.border,
-                    color: resolved.colors.textSecondary,
-                    fontFamily: `"${resolved.typography.monoFont}", monospace`,
+                    background: `linear-gradient(135deg, ${resolved.colors.primary}22 0%, ${resolved.colors.accent}28 100%)`,
                   }}
                 >
-                  SKU-01
+                  <div
+                    className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-sm"
+                    style={{
+                      backgroundColor: resolved.colors.surface,
+                      color: resolved.colors.primary,
+                      border: `1px solid ${resolved.colors.border}`,
+                    }}
+                  >
+                    <ShoppingBag className="w-7 h-7" />
+                  </div>
+                  <span
+                    className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-semibold"
+                    style={previewBadgeStyle}
+                  >
+                    {isEn ? 'BESTSELLER' : 'ƏN ÇOX SATILAN'}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3
+                      className="text-[15px] font-semibold leading-snug"
+                      style={{
+                        fontFamily: `"${resolved.typography.headingFont}", sans-serif`,
+                        color: resolved.colors.textPrimary,
+                      }}
+                    >
+                      {isEn ? 'Signature Grooming Set' : 'Premium Baxım Dəsti'}
+                    </h3>
+                    <span
+                      className="text-[14px] font-semibold shrink-0 tabular"
+                      style={{
+                        fontFamily: `"${resolved.typography.monoFont}", monospace`,
+                        color: resolved.colors.textPrimary,
+                      }}
+                    >
+                      89.00 ₼
+                    </span>
+                  </div>
+                  <p
+                    className="text-[12px] leading-relaxed"
+                    style={{ color: resolved.colors.textSecondary }}
+                  >
+                    {AZ_SAMPLE_LINE}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    className="flex-1 px-3.5 py-2 text-[12px] font-semibold transition-opacity hover:opacity-90"
+                    style={previewButtonStyle}
+                  >
+                    {isEn ? 'Add to Cart' : 'Səbətə Əlavə Et'}
+                  </button>
+                  <span
+                    className="px-2.5 py-2 text-[11px] font-medium border"
+                    style={{
+                      borderRadius: previewButtonStyle.borderRadius,
+                      borderColor: resolved.colors.border,
+                      color: resolved.colors.textSecondary,
+                      fontFamily: `"${resolved.typography.monoFont}", monospace`,
+                    }}
+                  >
+                    SKU-01
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-[11px] pt-1">
+                <span style={{ color: resolved.colors.textSecondary }}>
+                  {resolved.typography.headingFont} / {resolved.typography.bodyFont}
                 </span>
+                <Badge tone={hasContrastIssue ? 'danger' : 'success'} dot>
+                  {hasContrastIssue
+                    ? isEn
+                      ? 'WCAG CHECK NEEDED'
+                      : 'KONTRAST DÜZƏLDİN'
+                    : 'WCAG AA PASS'}
+                </Badge>
               </div>
             </div>
-
-            <div className="flex items-center justify-between text-[11px] pt-1">
-              <span style={{ color: resolved.colors.textSecondary }}>
-                {resolved.typography.headingFont} / {resolved.typography.bodyFont}
-              </span>
-              <span
-                className="font-semibold"
-                style={{
-                  color: hasContrastIssue ? '#DC2626' : '#15803D',
-                  fontFamily: `"${resolved.typography.monoFont}", monospace`,
-                }}
-              >
-                {hasContrastIssue
-                  ? isEn
-                    ? 'WCAG CHECK NEEDED'
-                    : 'KONTRAST DÜZƏLDİN'
-                  : 'WCAG AA PASS'}
-              </span>
-            </div>
-          </div>
-        </div>
+          </PanelSection>
+        </Panel>
       </aside>
     </div>
   );
