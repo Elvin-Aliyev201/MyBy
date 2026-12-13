@@ -58,6 +58,14 @@ public static class CatalogErrors
         "Catalog.ProductSlugAlreadyExists",
         "A product with this slug already exists in the store.");
 
+    public static readonly Error ReviewNotFound = Error.NotFound(
+        "Catalog.ReviewNotFound",
+        "The requested product review was not found.");
+
+    public static readonly Error ReviewsModuleDisabled = Error.Forbidden(
+        "Catalog.ReviewsModuleDisabled",
+        "The reviews module is disabled for this store.");
+
     public static Error UnknownAttributeKey(string key) =>
         Error.Validation(
             "Catalog.UnknownAttributeKey",

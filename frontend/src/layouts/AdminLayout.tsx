@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FolderTree,
   LogOut,
+  MessageSquareText,
   Package,
   ReceiptText,
   Settings,
@@ -233,6 +234,13 @@ export function AdminLayout() {
                 >
                   <ReceiptText className="w-4 h-4" />
                   <span>{t.admin.navOrders}</span>
+                </NavLink>
+                <NavLink
+                  to={`/admin/stores/${activeTenant.id}/reviews`}
+                  className={navItemClass}
+                >
+                  <MessageSquareText className="w-4 h-4" />
+                  <span>{locale === 'en' ? 'Reviews' : 'Rəylər'}</span>
                 </NavLink>
                 <NavLink
                   to={`/admin/stores/${activeTenant.id}/settings`}

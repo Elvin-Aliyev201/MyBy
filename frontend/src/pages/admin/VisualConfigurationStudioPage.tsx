@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   Lightbulb,
   Link2,
+  Megaphone,
   Pencil,
   Plus,
   Rocket,
@@ -37,6 +38,7 @@ import {
 import {
   ConfigVersionStatus,
   type AttributeDefinitionConfig,
+  type BannerWidgetConfig,
   type ConfigAttributeDataType,
   type ConfigFilterType,
   type ConfigMatchStrategy,
@@ -64,6 +66,10 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
       search: true,
       cart: true,
       orders: true,
+      banners: false,
+      wishlist: false,
+      compare: false,
+      reviews: false,
     },
     attributes: [],
     filters: [],
@@ -101,6 +107,7 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
         enabled: true,
       },
     ],
+    banners: [],
     layout: {
       activeSlots: ['header', 'left_sidebar', 'above_product_grid'],
       slotTitles: {
@@ -119,6 +126,10 @@ const MODULE_ITEMS: { key: keyof ModulesConfig; label: string }[] = [
   { key: 'cart', label: 'Cart' },
   { key: 'orders', label: 'Orders' },
   { key: 'brands', label: 'Brands' },
+  { key: 'banners', label: 'Banners' },
+  { key: 'wishlist', label: 'Wishlist' },
+  { key: 'compare', label: 'Compare' },
+  { key: 'reviews', label: 'Reviews' },
 ];
 
 const DATA_TYPE_OPTIONS: { value: ConfigAttributeDataType; label: string }[] = [
@@ -210,7 +221,8 @@ export function VisualConfigurationStudioPage() {
 
   const [widgetModalSlot, setWidgetModalSlot] = useState<ConfigPlacementSlot | null>(null);
   const [editingNavId, setEditingNavId] = useState<string | null>(null);
-  const [widgetKind, setWidgetKind] = useState<'filter' | 'search' | 'nav'>('filter');
+  const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+  const [widgetKind, setWidgetKind] = useState<'filter' | 'search' | 'nav' | 'banner'>('filter');
   const [widgetId, setWidgetId] = useState('');
   const [widgetDisplayName, setWidgetDisplayName] = useState('');
   const [widgetAttrKey, setWidgetAttrKey] = useState('');
@@ -222,6 +234,12 @@ export function VisualConfigurationStudioPage() {
   const [navTargetValue, setNavTargetValue] = useState('haqqimizda');
   const [navPageTitle, setNavPageTitle] = useState('');
   const [navPageContent, setNavPageContent] = useState('');
+  const [bannerTitle, setBannerTitle] = useState('');
+  const [bannerSubtitle, setBannerSubtitle] = useState('');
+  const [bannerBadgeText, setBannerBadgeText] = useState('');
+  const [bannerImageUrl, setBannerImageUrl] = useState('');
+  const [bannerCtaLabel, setBannerCtaLabel] = useState('');
+  const [bannerCtaUrl, setBannerCtaUrl] = useState('');
 
   const slotsQuery = useQuery({
     queryKey: ['layout-slots'],
@@ -397,7 +415,7 @@ export function VisualConfigurationStudioPage() {
   function handleToggleModule(key: keyof ModulesConfig) {
     syncDoc({
       ...doc,
-      modules: { ...doc.modules, [key]: !doc.modules[key] },
+      modules: { ...doc.modules, [key]: !Boolean(doc.modules?.[key]) },
     });
   }
 
@@ -473,14 +491,88 @@ export function VisualConfigurationStudioPage() {
   function closeWidgetModal() {
     setWidgetModalSlot(null);
     setEditingNavId(null);
+    setEditingBannerId(null);
     setWidgetId('');
     setWidgetDisplayName('');
     setNavPageTitle('');
     setNavPageContent('');
+    setBannerTitle('');
+    setBannerSubtitle('');
+    setBannerBadgeText('');
+    setBannerImageUrl('');
+    setBannerCtaLabel('');
+    setBannerCtaUrl('');
   }
 
   function handleAddWidget() {
-    if (!widgetModalSlot || !widgetDisplayName.trim()) {
+    if (!widgetModalSlot) return;
+
+    const activeSlots = doc.layout.activeSlots.includes(widgetModalSlot)
+      ? doc.layout.activeSlots
+      : [...doc.layout.activeSlots, widgetModalSlot];
+
+    if (widgetKind === 'banner') {
+      if (!bannerTitle.trim()) {
+        toast.error(locale === 'en' ? 'Banner title is required' : 'Banner başlığı tələb olunur');
+        return;
+      }
+      const existingBanners = doc.banners ?? [];
+      if (editingBannerId) {
+        syncDoc({
+          ...doc,
+          banners: existingBanners.map((b) =>
+            b.id === editingBannerId
+              ? {
+                  ...b,
+                  title: bannerTitle.trim(),
+                  subtitle: bannerSubtitle.trim() || null,
+                  badgeText: bannerBadgeText.trim() || null,
+                  imageUrl: bannerImageUrl.trim() || null,
+                  ctaLabel: bannerCtaLabel.trim() || null,
+                  ctaUrl: bannerCtaUrl.trim() || null,
+                  placementSlot: widgetModalSlot,
+                  enabled: true,
+                }
+              : b,
+          ),
+          layout: { ...doc.layout, activeSlots },
+        });
+        closeWidgetModal();
+        toast.success(locale === 'en' ? 'Banner updated.' : 'Banner yeniləndi.');
+        return;
+      }
+      const cleanBannerId =
+        widgetId.trim() ||
+        `banner-${
+          bannerTitle
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, '-')
+            .replace(/^-+|-+$/g, '') || Date.now()
+        }`;
+      const nextBanner: BannerWidgetConfig = {
+        id: cleanBannerId,
+        title: bannerTitle.trim(),
+        subtitle: bannerSubtitle.trim() || null,
+        badgeText: bannerBadgeText.trim() || null,
+        imageUrl: bannerImageUrl.trim() || null,
+        ctaLabel: bannerCtaLabel.trim() || null,
+        ctaUrl: bannerCtaUrl.trim() || null,
+        placementSlot: widgetModalSlot,
+        sortOrder: existingBanners.filter((b) => b.placementSlot === widgetModalSlot).length + 1,
+        enabled: true,
+      };
+      syncDoc({
+        ...doc,
+        banners: [...existingBanners.filter((b) => b.id !== nextBanner.id), nextBanner],
+        layout: { ...doc.layout, activeSlots },
+      });
+      closeWidgetModal();
+      toast.success(locale === 'en' ? 'Banner added to slot.' : 'Banner slota əlavə edildi.');
+      return;
+    }
+
+    if (!widgetDisplayName.trim()) {
       toast.error(t.studio.toastWidgetNameReq);
       return;
     }
@@ -490,10 +582,6 @@ export function VisualConfigurationStudioPage() {
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, '-');
-
-    const activeSlots = doc.layout.activeSlots.includes(widgetModalSlot)
-      ? doc.layout.activeSlots
-      : [...doc.layout.activeSlots, widgetModalSlot];
 
     if (widgetKind === 'filter') {
       if (!widgetAttrKey) {
@@ -620,6 +708,13 @@ export function VisualConfigurationStudioPage() {
     });
   }
 
+  function handleRemoveBanner(bannerId: string) {
+    syncDoc({
+      ...doc,
+      banners: (doc.banners ?? []).filter((b) => b.id !== bannerId),
+    });
+  }
+
   const slotDefs = slotsQuery.data ?? [];
 
   return (
@@ -719,7 +814,7 @@ export function VisualConfigurationStudioPage() {
             </h2>
             <div className="flex flex-col gap-1.5">
               {MODULE_ITEMS.map((item) => {
-                const enabled = doc.modules[item.key];
+                const enabled = Boolean(doc.modules?.[item.key]);
                 return (
                   <div
                     key={item.key}
@@ -826,6 +921,7 @@ export function VisualConfigurationStudioPage() {
                 const slotFilters = doc.filters.filter((f) => f.placementSlot === slotKey);
                 const slotSearches = doc.search.filter((s) => s.placementSlot === slotKey);
                 const slotNavs = (doc.navigation ?? []).filter((n) => n.placementSlot === slotKey);
+                const slotBanners = (doc.banners ?? []).filter((b) => b.placementSlot === slotKey);
                 const isHovered = hoveredSlot === slotKey;
 
                 return (
@@ -922,12 +1018,64 @@ export function VisualConfigurationStudioPage() {
 
                     {slotSearches.length === 0 &&
                     slotFilters.length === 0 &&
-                    slotNavs.length === 0 ? (
+                    slotNavs.length === 0 &&
+                    slotBanners.length === 0 ? (
                       <div className="border border-dashed border-outline-strong rounded p-3 text-center font-mono text-[11px] text-on-surface-variant">
                         {t.studio.noWidgetsInSlot} {slotKey}
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {slotBanners.map((banner) => (
+                          <div
+                            key={banner.id}
+                            className="p-2.5 bg-surface border border-outline rounded flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Megaphone className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
+                              <div className="min-w-0">
+                                <p className="font-label text-[12px] font-medium text-on-surface truncate">
+                                  {banner.title}
+                                </p>
+                                <p className="font-mono text-[10px] text-on-surface-variant truncate">
+                                  banner{banner.badgeText ? ` · ${banner.badgeText}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingBannerId(banner.id);
+                                  setWidgetKind('banner');
+                                  setBannerTitle(banner.title);
+                                  setBannerSubtitle(banner.subtitle ?? '');
+                                  setBannerBadgeText(banner.badgeText ?? '');
+                                  setBannerImageUrl(banner.imageUrl ?? '');
+                                  setBannerCtaLabel(banner.ctaLabel ?? '');
+                                  setBannerCtaUrl(banner.ctaUrl ?? '');
+                                  setWidgetModalSlot(slotKey);
+                                }}
+                                aria-label={
+                                  locale === 'en' ? 'Edit banner' : 'Banneri redaktə et'
+                                }
+                                className="text-on-surface-variant hover:text-primary p-1"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveBanner(banner.id)}
+                                aria-label={
+                                  locale === 'en' ? 'Delete banner' : 'Banneri sil'
+                                }
+                                className="text-on-surface-variant hover:text-status-error p-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
                         {slotNavs.map((nav) => (
                           <div
                             key={nav.id}
@@ -1415,7 +1563,11 @@ export function VisualConfigurationStudioPage() {
             ? locale === 'en'
               ? 'Edit Navigation Item'
               : 'Naviqasiya Elementini Redaktə Et'
-            : `${t.studio.addWidgetModalTitlePrefix} ${widgetModalSlot ?? ''}`
+            : editingBannerId
+              ? locale === 'en'
+                ? 'Edit Banner'
+                : 'Banneri Redaktə Et'
+              : `${t.studio.addWidgetModalTitlePrefix} ${widgetModalSlot ?? ''}`
         }
         subtitle={t.studio.addWidgetModalSubtitle}
       >
@@ -1441,13 +1593,13 @@ export function VisualConfigurationStudioPage() {
           <div
             className={`grid gap-2 p-1 bg-surface-container rounded border border-outline ${
               widgetModalSlot === 'header' || widgetModalSlot === 'top_bar'
-                ? 'grid-cols-3'
-                : 'grid-cols-2'
+                ? 'grid-cols-2 sm:grid-cols-4'
+                : 'grid-cols-3'
             }`}
           >
             <button
               type="button"
-              disabled={editingNavId !== null}
+              disabled={editingNavId !== null || editingBannerId !== null}
               onClick={() => {
                 setWidgetKind('filter');
                 const nextAttr = widgetAttrKey || doc.attributes[0]?.key || 'built_in:category';
@@ -1467,7 +1619,7 @@ export function VisualConfigurationStudioPage() {
             </button>
             <button
               type="button"
-              disabled={editingNavId !== null}
+              disabled={editingNavId !== null || editingBannerId !== null}
               onClick={() => {
                 setWidgetKind('search');
                 if (widgetAttrKey.startsWith('built_in:')) {
@@ -1484,9 +1636,9 @@ export function VisualConfigurationStudioPage() {
             {widgetModalSlot === 'header' || widgetModalSlot === 'top_bar' ? (
               <button
                 type="button"
-                disabled={editingNavId !== null}
+                disabled={editingBannerId !== null}
                 onClick={() => setWidgetKind('nav')}
-                className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:cursor-not-allowed ${
+                className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed ${
                   widgetKind === 'nav' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
                 }`}
               >
@@ -1494,9 +1646,101 @@ export function VisualConfigurationStudioPage() {
                 <span>{t.studio.navWidget}</span>
               </button>
             ) : null}
+            <button
+              type="button"
+              disabled={editingNavId !== null}
+              onClick={() => setWidgetKind('banner')}
+              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed ${
+                widgetKind === 'banner' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
+              }`}
+            >
+              <Megaphone className="w-3.5 h-3.5" />
+              <span>Banner</span>
+            </button>
           </div>
 
-          {widgetKind === 'nav' ? (
+          {widgetKind === 'banner' ? (
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {locale === 'en' ? 'Banner Title' : 'Banner Başlığı'}
+                  </span>
+                  <input
+                    type="text"
+                    placeholder={locale === 'en' ? 'Season Collection' : 'Yeni Mövsüm Kolleksiyası'}
+                    value={bannerTitle}
+                    onChange={(e) => setBannerTitle(e.target.value)}
+                    className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">Badge</span>
+                  <input
+                    type="text"
+                    placeholder={locale === 'en' ? 'NEW ARRIVALS' : 'YENİ MƏHSULLAR'}
+                    value={bannerBadgeText}
+                    onChange={(e) => setBannerBadgeText(e.target.value)}
+                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[12px]"
+                  />
+                </label>
+              </div>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium">
+                  {locale === 'en' ? 'Subtitle' : 'Alt mətn'}
+                </span>
+                <input
+                  type="text"
+                  placeholder={
+                    locale === 'en'
+                      ? 'Short announcement or promo summary...'
+                      : 'Qısa elan və ya kampaniya mətni...'
+                  }
+                  value={bannerSubtitle}
+                  onChange={(e) => setBannerSubtitle(e.target.value)}
+                  className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[12px] font-medium">
+                  {locale === 'en' ? 'Image URL' : 'Şəkil URL'}
+                </span>
+                <input
+                  type="text"
+                  placeholder="https://..."
+                  value={bannerImageUrl}
+                  onChange={(e) => setBannerImageUrl(e.target.value)}
+                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[12px]"
+                />
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {locale === 'en' ? 'Button Label' : 'Düymə mətni'}
+                  </span>
+                  <input
+                    type="text"
+                    placeholder={locale === 'en' ? 'Shop Now' : 'İndi Bax'}
+                    value={bannerCtaLabel}
+                    onChange={(e) => setBannerCtaLabel(e.target.value)}
+                    className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[12px] font-medium">
+                    {locale === 'en' ? 'Button URL' : 'Düymə linki'}
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="https://... /s/store"
+                    value={bannerCtaUrl}
+                    onChange={(e) => setBannerCtaUrl(e.target.value)}
+                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[12px]"
+                  />
+                </label>
+              </div>
+            </div>
+          ) : widgetKind === 'nav' ? (
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
                 <span className="font-label text-[11px] text-on-surface-variant">
@@ -1776,7 +2020,7 @@ export function VisualConfigurationStudioPage() {
               onClick={handleAddWidget}
               className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
             >
-              {editingNavId
+              {editingNavId || editingBannerId
                 ? locale === 'en'
                   ? 'Save'
                   : 'Yadda Saxla'

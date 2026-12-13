@@ -7,8 +7,20 @@ internal static class StorefrontModuleGuardHelper
 {
     private const string ModulesProperty = "modules";
     private const string ProductsProperty = "products";
+    private const string ReviewsProperty = "reviews";
+
+    public readonly record struct StorefrontModuleState(bool ProductsEnabled, bool ReviewsEnabled);
 
     public static async Task<bool> IsProductsModuleEnabledAsync(
+        IStoreConfigReader storeConfigReader,
+        string normalizedStoreSlug,
+        CancellationToken cancellationToken)
+    {
+        var state = await GetModuleStateAsync(storeConfigReader, normalizedStoreSlug, cancellationToken);
+        return state.ProductsEnabled;
+    }
+
+    public static async Task<StorefrontModuleState> GetModuleStateAsync(
         IStoreConfigReader storeConfigReader,
         string normalizedStoreSlug,
         CancellationToken cancellationToken)
@@ -16,7 +28,7 @@ internal static class StorefrontModuleGuardHelper
         var snapshot = await storeConfigReader.GetPublishedBySlugAsync(normalizedStoreSlug, cancellationToken);
         if (snapshot is null || string.IsNullOrWhiteSpace(snapshot.ConfigJson))
         {
-            return true;
+            return new StorefrontModuleState(ProductsEnabled: true, ReviewsEnabled: false);
         }
 
         try
@@ -25,19 +37,20 @@ internal static class StorefrontModuleGuardHelper
             if (!TryGetPropertyIgnoreCase(document.RootElement, ModulesProperty, out var modulesElement) ||
                 modulesElement.ValueKind != JsonValueKind.Object)
             {
-                return true;
+                return new StorefrontModuleState(ProductsEnabled: true, ReviewsEnabled: false);
             }
 
-            if (!TryGetPropertyIgnoreCase(modulesElement, ProductsProperty, out var productsElement))
-            {
-                return true;
-            }
+            var productsEnabled = !TryGetPropertyIgnoreCase(modulesElement, ProductsProperty, out var productsElement)
+                || productsElement.ValueKind != JsonValueKind.False;
 
-            return productsElement.ValueKind != JsonValueKind.False;
+            var reviewsEnabled = TryGetPropertyIgnoreCase(modulesElement, ReviewsProperty, out var reviewsElement)
+                && reviewsElement.ValueKind == JsonValueKind.True;
+
+            return new StorefrontModuleState(productsEnabled, reviewsEnabled);
         }
         catch (JsonException)
         {
-            return true;
+            return new StorefrontModuleState(ProductsEnabled: true, ReviewsEnabled: false);
         }
     }
 

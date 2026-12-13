@@ -121,6 +121,10 @@ export interface ModulesConfig {
   search: boolean;
   cart: boolean;
   orders: boolean;
+  banners?: boolean;
+  wishlist?: boolean;
+  compare?: boolean;
+  reviews?: boolean;
 }
 
 export interface AttributeOptionConfig {
@@ -190,6 +194,19 @@ export interface LayoutConfig {
   slotTitles?: Record<string, string> | null;
 }
 
+export interface BannerWidgetConfig {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  badgeText?: string | null;
+  imageUrl?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  placementSlot: ConfigPlacementSlot;
+  sortOrder: number;
+  enabled: boolean;
+}
+
 export interface StoreConfigDocument {
   schemaVersion: string;
   storeId: string;
@@ -198,6 +215,7 @@ export interface StoreConfigDocument {
   filters: FilterWidgetConfig[];
   search: SearchWidgetConfig[];
   navigation?: NavigationItemConfig[] | null;
+  banners?: BannerWidgetConfig[] | null;
   layout: LayoutConfig;
 }
 
@@ -502,4 +520,22 @@ export interface OrdersPagedResponse<T> {
   pageSize: number;
   totalCount: number;
   totalPages: number;
+}
+
+export interface ProductReviewResponse {
+  id: string;
+  productId: string;
+  productTitle: string;
+  authorName: string;
+  rating: number;
+  title: string;
+  comment: string;
+  isApproved: boolean;
+  createdAtUtc: string;
+}
+
+export interface ProductReviewsSummaryResponse {
+  averageRating: number;
+  totalCount: number;
+  reviews: ProductReviewResponse[];
 }

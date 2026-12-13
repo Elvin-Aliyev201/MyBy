@@ -184,6 +184,10 @@ export interface Dictionary {
       cart: string;
       orders: string;
       brands: string;
+      banners: string;
+      wishlist: string;
+      compare: string;
+      reviews: string;
     };
     customAttributes: string;
     noAttributesHint: string;

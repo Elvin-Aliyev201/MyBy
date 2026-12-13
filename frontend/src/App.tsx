@@ -32,6 +32,9 @@ const ProductsAttributesManagerPage = lazy(() =>
 const OrdersManagementPage = lazy(() =>
   import('@/pages/admin/OrdersManagementPage').then((m) => ({ default: m.OrdersManagementPage })),
 );
+const ReviewsManagementPage = lazy(() =>
+  import('@/pages/admin/ReviewsManagementPage').then((m) => ({ default: m.ReviewsManagementPage })),
+);
 const StorefrontDiscoveryPage = lazy(() =>
   import('@/pages/storefront/StorefrontDiscoveryPage').then((m) => ({ default: m.StorefrontDiscoveryPage })),
 );
@@ -119,6 +122,7 @@ export function App() {
               <Route path="stores/:tenantId/categories" element={<CategoriesManagerPage />} />
               <Route path="stores/:tenantId/products" element={<ProductsAttributesManagerPage />} />
               <Route path="stores/:tenantId/orders" element={<OrdersManagementPage />} />
+              <Route path="stores/:tenantId/reviews" element={<ReviewsManagementPage />} />
               <Route path="stores/:tenantId/settings" element={<StoreSettingsPage />} />
             </Route>
 
