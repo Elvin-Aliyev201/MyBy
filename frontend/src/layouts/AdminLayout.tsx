@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Award,
   BarChart3,
   BookOpen,
   ChevronDown,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Store,
+  TicketPercent,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
@@ -222,6 +224,13 @@ export function AdminLayout() {
                   <span>{t.admin.navCategories}</span>
                 </NavLink>
                 <NavLink
+                  to={`/admin/stores/${activeTenant.id}/brands`}
+                  className={navItemClass}
+                >
+                  <Award className="w-4 h-4" />
+                  <span>{locale === 'en' ? 'Brands' : 'Brendlər'}</span>
+                </NavLink>
+                <NavLink
                   to={`/admin/stores/${activeTenant.id}/products`}
                   className={navItemClass}
                 >
@@ -234,6 +243,13 @@ export function AdminLayout() {
                 >
                   <ReceiptText className="w-4 h-4" />
                   <span>{t.admin.navOrders}</span>
+                </NavLink>
+                <NavLink
+                  to={`/admin/stores/${activeTenant.id}/coupons`}
+                  className={navItemClass}
+                >
+                  <TicketPercent className="w-4 h-4" />
+                  <span>{locale === 'en' ? 'Coupons' : 'Kuponlar'}</span>
                 </NavLink>
                 <NavLink
                   to={`/admin/stores/${activeTenant.id}/reviews`}

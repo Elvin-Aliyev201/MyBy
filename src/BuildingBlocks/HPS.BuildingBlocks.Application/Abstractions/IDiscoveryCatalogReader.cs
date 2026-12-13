@@ -54,7 +54,8 @@ public sealed record DiscoveryProductSnapshot(
     int StockQuantity,
     IReadOnlyList<string> ImageUrls,
     IReadOnlyList<DiscoveryProductAttributeSnapshot> Attributes,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    decimal? CompareAtPrice = null);
 
 public sealed record DiscoveryFacetOptionSnapshot(string Value, int Count);
 

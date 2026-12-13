@@ -858,6 +858,126 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       fix: 'Follow valid transitions: Pending -> Confirmed -> Completed or Cancelled.',
     },
   },
+  'Catalog.BrandNotFound': {
+    az: {
+      title: 'Brend tapılmadı',
+      summary: 'Seçilmiş brend kataloqda mövcud deyil və ya silinib.',
+      fix: 'Brendlər siyahısını yeniləyin və mövcud brend seçin.',
+    },
+    en: {
+      title: 'Brand not found',
+      summary: 'The requested brand does not exist or has been deleted.',
+      fix: 'Refresh the brands list and select a valid brand.',
+    },
+  },
+  'Catalog.BrandSlugAlreadyExists': {
+    az: {
+      title: 'Bu brend slug-ı artıq mövcuddur',
+      summary: 'Eyni mağazada bu URL slug ilə başqa bir brend artıq qeydiyyatdadır.',
+      fix: 'Brend üçün fərqli və unikal slug (məs: "apple-pro") daxil edin.',
+    },
+    en: {
+      title: 'Brand slug already exists',
+      summary: 'Another brand in this store already uses this URL slug.',
+      fix: 'Enter a unique slug for the brand (e.g., "apple-pro").',
+    },
+  },
+  'Orders.CouponsModuleDisabled': {
+    az: {
+      title: 'Kuponlar modulu söndürülüb',
+      summary: 'Bu mağazada promo kod və endirim kuponları funksiyası aktiv deyil.',
+      fix: 'Admin Studiyada "Kuponlar & Endirimlər" modulunu aktivləşdirib konfiqurasiyanı canlı yayımlayın.',
+    },
+    en: {
+      title: 'Coupons module is disabled',
+      summary: 'Promo codes and discount coupons are turned off for this store.',
+      fix: 'Enable the Coupons & Discounts module in Configuration Studio and publish live.',
+    },
+  },
+  'Orders.CouponNotFound': {
+    az: {
+      title: 'Promo kod tapılmadı',
+      summary: 'Daxil edilən kupon kodu mövcud deyil.',
+      fix: 'Kodu düzgün yazdığınızdan əmin olun (böyük hərflərlə) və ya başqa promo kod sınayın.',
+    },
+    en: {
+      title: 'Coupon not found',
+      summary: 'No coupon matches the entered promo code.',
+      fix: 'Verify the code spelling and try again.',
+    },
+  },
+  'Orders.CouponCodeAlreadyExists': {
+    az: {
+      title: 'Bu kupon kodu artıq var',
+      summary: 'Mağazanızda eyni kodla başqa bir endirim kuponu mövcuddur.',
+      fix: 'Fərqli və unikal promo kod (məs: "YAY25") yazın.',
+    },
+    en: {
+      title: 'Coupon code already exists',
+      summary: 'Another coupon in this store already uses this promo code.',
+      fix: 'Enter a unique promo code (e.g., "SUMMER25").',
+    },
+  },
+  'Orders.CouponInactive': {
+    az: {
+      title: 'Kupon hazırda aktiv deyil',
+      summary: 'Bu promo kod mağaza tərəfindən deaktiv edilib.',
+      fix: 'Başqa aktiv kupon istifadə edin və ya Admin paneldə kuponu aktivləşdirin.',
+    },
+    en: {
+      title: 'Coupon is inactive',
+      summary: 'This promo code has been deactivated by the store.',
+      fix: 'Use another active promo code or re-enable this coupon in Admin -> Coupons.',
+    },
+  },
+  'Orders.CouponExpired': {
+    az: {
+      title: 'Kuponun istifadə müddəti bitib',
+      summary: 'Bu promo kodun son istifadə tarixi artıq keçib.',
+      fix: 'Aktiv müddətli başqa promo kod daxil edin.',
+    },
+    en: {
+      title: 'Coupon has expired',
+      summary: 'The expiration date for this promo code has already passed.',
+      fix: 'Use a valid promo code that has not expired.',
+    },
+  },
+  'Orders.CouponUsageLimitReached': {
+    az: {
+      title: 'Kuponun istifadə limiti dolub',
+      summary: 'Bu promo kod maksimum icazə verilən sayda istifadə olunub.',
+      fix: 'Başqa promo kod sınayın və ya Admin paneldən yeni kupon yaradın.',
+    },
+    en: {
+      title: 'Coupon usage limit reached',
+      summary: 'This promo code has reached its maximum redemption count.',
+      fix: 'Try a different promo code or create a new coupon in Admin.',
+    },
+  },
+  'Orders.CouponMinOrderNotMet': {
+    az: {
+      title: 'Minimum sifariş məbləğinə çatılmayıb',
+      summary: 'Bu kuponu tətbiq etmək üçün səbətin ara cəmi tələb olunan minimum məbləğdən azdır.',
+      fix: 'Səbətinizə əlavə məhsul artırın və promo kodu yenidən tətbiq edin.',
+    },
+    en: {
+      title: 'Minimum order amount not met',
+      summary: 'Your cart subtotal is below the minimum spend required for this coupon.',
+      fix: 'Add more items to your cart to meet the minimum threshold and reapply.',
+    },
+  },
+  'Orders.InvalidShippingMethod': {
+    az: {
+      title: 'Çatdırılma tarifi etibarsızdır',
+      summary: 'Seçilən çatdırılma üsulu mağazanın yayımlanmış konfiqurasiyasında tapılmadı və ya söndürülüb.',
+      fix: 'Səhifəni yeniləyib aktiv çatdırılma tariflərindən birini seçin.',
+    },
+    en: {
+      title: 'Invalid shipping method',
+      summary: 'The selected shipping method is disabled or missing from the published store config.',
+      fix: 'Refresh the checkout page and select an active shipping method.',
+    },
+  },
   HTTP_400: {
     az: {
       title: 'Göndərilən məlumatlar natamamdır',

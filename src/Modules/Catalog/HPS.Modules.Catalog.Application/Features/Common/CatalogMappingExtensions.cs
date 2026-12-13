@@ -19,6 +19,20 @@ internal static class CatalogMappingExtensions
             category.UpdatedAtUtc);
     }
 
+    public static BrandResponse ToBrandResponse(this Brand brand)
+    {
+        return new BrandResponse(
+            brand.Id,
+            brand.TenantId,
+            brand.Name,
+            brand.Slug,
+            brand.LogoUrl,
+            brand.IsActive,
+            brand.SortOrder,
+            brand.CreatedAtUtc,
+            brand.UpdatedAtUtc);
+    }
+
     public static AttributeDefinitionResponse ToAttributeDefinitionResponse(this ProductAttributeDefinition definition)
     {
         var options = CatalogJsonHelper.Deserialize<IReadOnlyList<AttributeOptionDto>>(definition.OptionsJson);
@@ -81,6 +95,7 @@ internal static class CatalogMappingExtensions
             product.Slug,
             product.Description,
             product.Price,
+            product.CompareAtPrice,
             product.Currency,
             product.StockQuantity,
             product.Status,

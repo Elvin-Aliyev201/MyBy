@@ -58,6 +58,24 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .IsRequired()
             .HasMaxLength(8);
 
+        builder.Property(o => o.SubtotalAmount)
+            .HasColumnType("decimal(18,2)")
+            .IsRequired();
+
+        builder.Property(o => o.DiscountAmount)
+            .HasColumnType("decimal(18,2)")
+            .IsRequired();
+
+        builder.Property(o => o.CouponCode)
+            .HasMaxLength(64);
+
+        builder.Property(o => o.ShippingMethodName)
+            .HasMaxLength(120);
+
+        builder.Property(o => o.ShippingFee)
+            .HasColumnType("decimal(18,2)")
+            .IsRequired();
+
         builder.Property(o => o.TotalAmount)
             .HasColumnType("decimal(18,2)")
             .IsRequired();

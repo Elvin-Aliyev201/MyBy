@@ -63,6 +63,11 @@ public static class ConfigurationErrors
             ValMod001Code,
             "Wishlist, Compare, and Reviews modules cannot be enabled unless Products module is enabled.");
 
+    public static Error ModuleDependencyCheckoutFeaturesRequireCartAndOrders() =>
+        Error.Validation(
+            ValMod001Code,
+            "Coupons and Shipping modules cannot be enabled unless Cart and Orders modules are enabled.");
+
     public static Error ModuleDependencyAttributesRequired() =>
         Error.Validation(
             ValMod002Code,

@@ -55,6 +55,9 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasColumnType("decimal(18,2)")
             .IsRequired();
 
+        builder.Property(p => p.CompareAtPrice)
+            .HasColumnType("decimal(18,2)");
+
         builder.Property(p => p.Currency)
             .IsRequired()
             .HasMaxLength(8);

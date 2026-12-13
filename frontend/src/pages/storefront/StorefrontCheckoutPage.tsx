@@ -1,22 +1,34 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, TicketPercent, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { couponsApi } from '@/api/couponsApi';
 import { ordersApi } from '@/api/ordersApi';
+import { storefrontApi } from '@/api/storefrontApi';
 import { useTranslation } from '@/i18n/useTranslation';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
-import { PaymentMethod, type PaymentMethodValue } from '@/types/api';
+import {
+  PaymentMethod,
+  type CouponValidationResponse,
+  type PaymentMethodValue,
+} from '@/types/api';
 
 export function StorefrontCheckoutPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const isAz = locale === 'az';
+
+  const [selectedShippingId, setSelectedShippingId] = useState<string | null>(null);
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResponse | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
 
   const checkoutSchema = useMemo(
     () =>
@@ -39,6 +51,31 @@ export function StorefrontCheckoutPage() {
     enabled: Boolean(slug),
   });
 
+  const configQuery = useQuery({
+    queryKey: ['storefront', 'config', slug],
+    queryFn: () => storefrontApi.getConfig(slug!),
+    enabled: Boolean(slug),
+    retry: false,
+  });
+
+  const modules = configQuery.data?.config.modules;
+  const shippingEnabled = Boolean(modules?.shipping);
+  const couponsEnabled = Boolean(modules?.coupons);
+  const enabledShippingMethods = useMemo(
+    () => (configQuery.data?.config.shippingMethods ?? []).filter((m) => m.enabled),
+    [configQuery.data],
+  );
+
+  useEffect(() => {
+    if (
+      shippingEnabled &&
+      enabledShippingMethods.length > 0 &&
+      (!selectedShippingId || !enabledShippingMethods.some((m) => m.id === selectedShippingId))
+    ) {
+      setSelectedShippingId(enabledShippingMethods[0].id);
+    }
+  }, [shippingEnabled, enabledShippingMethods, selectedShippingId]);
+
   const {
     register,
     watch,
@@ -57,6 +94,44 @@ export function StorefrontCheckoutPage() {
     },
   });
 
+  const cart = cartQuery.data;
+  const items = cart?.items ?? [];
+  const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
+  const subtotal = cart?.totalAmount ?? 0;
+
+  const selectedShipping =
+    shippingEnabled && enabledShippingMethods.length > 0
+      ? (enabledShippingMethods.find((m) => m.id === selectedShippingId) ??
+        enabledShippingMethods[0])
+      : null;
+
+  const shippingFee = selectedShipping
+    ? selectedShipping.freeOverAmount != null && subtotal >= selectedShipping.freeOverAmount
+      ? 0
+      : selectedShipping.price
+    : 0;
+
+  const discountAmount = appliedCoupon?.discountAmount ?? 0;
+  const finalTotal = Math.max(0, subtotal - discountAmount + shippingFee);
+
+  const validateCouponMutation = useMutation({
+    mutationFn: (code: string) =>
+      couponsApi.validateStorefrontCoupon(slug!, { code, subtotal }),
+    onSuccess: (res) => {
+      setAppliedCoupon(res);
+      setPromoError(null);
+      toast.success(
+        isAz
+          ? `${res.code} promo kodu tətbiq edildi`
+          : `Promo code ${res.code} applied`,
+      );
+    },
+    onError: (err) => {
+      setAppliedCoupon(null);
+      setPromoError(extractProblemMessage(err));
+    },
+  });
+
   const checkoutMutation = useMutation({
     mutationFn: (values: CheckoutValues) =>
       ordersApi.checkout(slug!, {
@@ -66,6 +141,8 @@ export function StorefrontCheckoutPage() {
         shippingAddress: values.shippingAddress,
         notes: values.notes || null,
         paymentMethod: values.paymentMethod as PaymentMethodValue,
+        couponCode: appliedCoupon?.code ?? null,
+        shippingMethodId: selectedShipping?.id ?? null,
       }),
     onSuccess: (order) => {
       toast.success(`${order.orderNumber} ${t.checkout.orderPlacedToast}`);
@@ -79,9 +156,6 @@ export function StorefrontCheckoutPage() {
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
-  const cart = cartQuery.data;
-  const items = cart?.items ?? [];
-  const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
   const selectedPayment = watch('paymentMethod');
 
   return (
@@ -195,6 +269,62 @@ export function StorefrontCheckoutPage() {
             </label>
           </section>
 
+          {shippingEnabled && enabledShippingMethods.length > 0 ? (
+            <section className="flex flex-col gap-3 pt-4 border-t border-outline">
+              <div className="flex items-center gap-2">
+                <Truck className="w-4 h-4 text-on-surface-variant" />
+                <h2 className="font-headline text-[15px] font-semibold">
+                  {isAz ? 'Çatdırılma Üsulu' : 'Shipping Method'}
+                </h2>
+              </div>
+              <div className="flex flex-col gap-2">
+                {enabledShippingMethods.map((method) => {
+                  const isSelected = selectedShipping?.id === method.id;
+                  const isFree =
+                    method.price === 0 ||
+                    (method.freeOverAmount != null && subtotal >= method.freeOverAmount);
+                  return (
+                    <button
+                      key={method.id}
+                      type="button"
+                      onClick={() => setSelectedShippingId(method.id)}
+                      className={`p-3.5 rounded-lg border flex items-center justify-between gap-3 text-left transition-colors ${
+                        isSelected
+                          ? 'border-primary bg-surface-container-low'
+                          : 'border-outline bg-surface hover:border-outline-strong'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-label text-[13px] font-medium text-on-surface">
+                            {method.name}
+                          </span>
+                          {method.estimatedDays ? (
+                            <span className="px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface-variant">
+                              {method.estimatedDays}
+                            </span>
+                          ) : null}
+                        </div>
+                        {method.description ? (
+                          <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
+                            {method.description}
+                          </p>
+                        ) : null}
+                      </div>
+                      <span className="font-mono text-[13px] font-semibold text-on-surface tabular-nums shrink-0">
+                        {isFree
+                          ? isAz
+                            ? 'Pulsuz'
+                            : 'Free'
+                          : formatCurrency(method.price, currency)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
           <section className="flex flex-col gap-3 pt-4 border-t border-outline">
             <h2 className="font-headline text-[15px] font-semibold">
               {t.checkout.paymentMethod}
@@ -243,7 +373,7 @@ export function StorefrontCheckoutPage() {
             {checkoutMutation.isPending
               ? t.checkout.placingOrder
               : `${t.checkout.completeOrderPrefix} ${formatCurrency(
-                  cart?.totalAmount ?? 0,
+                  finalTotal,
                   currency,
                 )}`}
           </button>
@@ -273,11 +403,107 @@ export function StorefrontCheckoutPage() {
             </div>
           )}
 
-          <div className="pt-3 border-t border-outline flex items-center justify-between">
-            <span className="font-title text-[15px] font-semibold">{t.cart.total}</span>
-            <span className="font-mono text-[18px] font-semibold tabular-nums">
-              {formatCurrency(cart?.totalAmount ?? 0, currency)}
-            </span>
+          {couponsEnabled && items.length > 0 ? (
+            <div className="pt-3 border-t border-outline flex flex-col gap-2">
+              <label className="font-label text-[12px] font-medium flex items-center gap-1.5 text-on-surface">
+                <TicketPercent className="w-3.5 h-3.5 text-on-surface-variant" />
+                <span>{isAz ? 'Promo Kod' : 'Promo Code'}</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={promoCodeInput}
+                  onChange={(e) => {
+                    setPromoCodeInput(e.target.value.toUpperCase());
+                    if (promoError) setPromoError(null);
+                  }}
+                  placeholder={isAz ? 'Məs: WELCOME15' : 'e.g. WELCOME15'}
+                  className="flex-1 min-w-0 px-3 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px] uppercase tracking-wider focus:border-primary focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={!promoCodeInput.trim() || validateCouponMutation.isPending}
+                  onClick={() => validateCouponMutation.mutate(promoCodeInput.trim().toUpperCase())}
+                  className="px-3.5 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 disabled:opacity-40 shrink-0"
+                >
+                  {validateCouponMutation.isPending
+                    ? '...'
+                    : isAz
+                      ? 'Tətbiq Et'
+                      : 'Apply'}
+                </button>
+              </div>
+              {appliedCoupon ? (
+                <div className="px-3 py-2 rounded-lg bg-emerald-surface border border-outline flex items-center justify-between gap-2 text-on-emerald-surface">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-mono text-[11px] font-semibold truncate">
+                      {appliedCoupon.code} (-{formatCurrency(appliedCoupon.discountAmount, currency)})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedCoupon(null);
+                      setPromoCodeInput('');
+                      setPromoError(null);
+                    }}
+                    aria-label={isAz ? 'Kuponu sil' : 'Remove coupon'}
+                    className="p-0.5 hover:opacity-75"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : null}
+              {promoError ? (
+                <p className="font-body text-[11px] text-status-error whitespace-pre-line">
+                  {promoError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="pt-3 border-t border-outline flex flex-col gap-2">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="font-body text-on-surface-variant">
+                {isAz ? 'Ara cəm' : 'Subtotal'}
+              </span>
+              <span className="font-mono text-on-surface tabular-nums">
+                {formatCurrency(subtotal, currency)}
+              </span>
+            </div>
+            {appliedCoupon ? (
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="font-body text-on-surface-variant">
+                  {isAz ? `Kupon endirimi (${appliedCoupon.code})` : `Promo discount (${appliedCoupon.code})`}
+                </span>
+                <span className="font-mono text-status-active tabular-nums">
+                  -{formatCurrency(discountAmount, currency)}
+                </span>
+              </div>
+            ) : null}
+            {shippingEnabled && selectedShipping ? (
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="font-body text-on-surface-variant truncate pr-2">
+                  {isAz ? 'Çatdırılma' : 'Shipping'} ({selectedShipping.name})
+                </span>
+                <span className="font-mono text-on-surface tabular-nums shrink-0">
+                  {shippingFee === 0
+                    ? isAz
+                      ? 'Pulsuz'
+                      : 'Free'
+                    : formatCurrency(shippingFee, currency)}
+                </span>
+              </div>
+            ) : null}
+            <div className="pt-2 border-t border-outline flex items-center justify-between">
+              <span className="font-title text-[15px] font-semibold">
+                {isAz ? 'Yekun Məbləğ' : t.cart.total}
+              </span>
+              <span className="font-mono text-[18px] font-semibold tabular-nums">
+                {formatCurrency(finalTotal, currency)}
+              </span>
+            </div>
           </div>
         </aside>
       </main>

@@ -108,6 +108,7 @@ export const catalogApi = {
       slug: string;
       description: string | null;
       price: number;
+      compareAtPrice?: number | null;
       currency: string;
       stockQuantity: number;
       imageUrls: string[];
@@ -132,6 +133,7 @@ export const catalogApi = {
       slug: string;
       description: string | null;
       price: number;
+      compareAtPrice?: number | null;
       currency: string;
       stockQuantity: number;
       imageUrls: string[];

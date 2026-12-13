@@ -9,6 +9,9 @@ internal static class CatalogApplicationConstants
     public const string CurrencyPattern = "^[A-Z]{3}$";
 
     public const int SlugMaxLength = 128;
+    public const int BrandNameMaxLength = 120;
+    public const int BrandSlugMaxLength = 120;
+    public const int BrandLogoUrlMaxLength = 500;
     public const int DisplayNameMaxLength = 100;
     public const int UnitMaxLength = 24;
     public const int SkuMaxLength = 64;

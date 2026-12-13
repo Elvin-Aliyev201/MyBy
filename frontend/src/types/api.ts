@@ -125,6 +125,8 @@ export interface ModulesConfig {
   wishlist?: boolean;
   compare?: boolean;
   reviews?: boolean;
+  coupons?: boolean;
+  shipping?: boolean;
 }
 
 export interface AttributeOptionConfig {
@@ -207,6 +209,16 @@ export interface BannerWidgetConfig {
   enabled: boolean;
 }
 
+export interface ShippingMethodConfig {
+  id: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  freeOverAmount?: number | null;
+  estimatedDays?: string | null;
+  enabled: boolean;
+}
+
 export interface StoreConfigDocument {
   schemaVersion: string;
   storeId: string;
@@ -216,6 +228,7 @@ export interface StoreConfigDocument {
   search: SearchWidgetConfig[];
   navigation?: NavigationItemConfig[] | null;
   banners?: BannerWidgetConfig[] | null;
+  shippingMethods?: ShippingMethodConfig[] | null;
   layout: LayoutConfig;
 }
 
@@ -318,6 +331,7 @@ export interface ProductResponse {
   slug: string;
   description: string | null;
   price: number;
+  compareAtPrice?: number | null;
   currency: string;
   stockQuantity: number;
   status: ProductStatusValue;
@@ -441,6 +455,7 @@ export interface DiscoveryProductResponse {
   slug: string;
   description: string | null;
   price: number;
+  compareAtPrice?: number | null;
   currency: string;
   stockQuantity: number;
   imageUrls: string[];
@@ -508,10 +523,58 @@ export interface OrderResponse {
   status: OrderStatusValue;
   paymentMethod: PaymentMethodValue;
   currency: string;
+  subtotalAmount?: number;
+  discountAmount?: number;
+  couponCode?: string | null;
+  shippingMethodName?: string | null;
+  shippingFee?: number;
   totalAmount: number;
   createdAtUtc: string;
   updatedAtUtc: string | null;
   items: OrderItemResponse[];
+}
+
+export interface BrandResponse {
+  id: string;
+  tenantId: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export const CouponDiscountType = {
+  Percentage: 1,
+  FixedAmount: 2,
+} as const;
+
+export type CouponDiscountTypeValue =
+  (typeof CouponDiscountType)[keyof typeof CouponDiscountType];
+
+export interface CouponResponse {
+  id: string;
+  tenantId: string;
+  code: string;
+  discountType: CouponDiscountTypeValue;
+  discountValue: number;
+  minOrderAmount: number | null;
+  maxUsageCount: number | null;
+  currentUsageCount: number;
+  expiresAtUtc: string | null;
+  isActive: boolean;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface CouponValidationResponse {
+  code: string;
+  discountType: CouponDiscountTypeValue;
+  discountValue: number;
+  discountAmount: number;
+  finalSubtotal: number;
 }
 
 export interface OrdersPagedResponse<T> {

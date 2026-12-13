@@ -15,4 +15,6 @@ public sealed record CheckoutCartRequest(
     string? CustomerEmail,
     string ShippingAddress,
     string? Notes,
-    PaymentMethod PaymentMethod);
+    PaymentMethod PaymentMethod,
+    string? CouponCode = null,
+    string? ShippingMethodId = null);

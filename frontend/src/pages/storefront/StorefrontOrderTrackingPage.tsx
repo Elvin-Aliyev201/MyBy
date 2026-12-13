@@ -259,13 +259,62 @@ export function StorefrontOrderTrackingPage() {
               })}
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-outline">
-              <span className="font-title text-[15px] font-semibold">
-                {t.tracking.totalLabel}
-              </span>
-              <span className="font-mono text-[20px] font-semibold tabular-nums">
-                {formatCurrency(order.totalAmount, order.currency)}
-              </span>
+            <div className="flex flex-col gap-2 pt-4 border-t border-outline">
+              {((order.discountAmount ?? 0) > 0 ||
+                order.shippingMethodName ||
+                (order.shippingFee ?? 0) > 0) ? (
+                <>
+                  {order.subtotalAmount !== undefined ? (
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="font-body text-on-surface-variant">
+                        {locale === 'en' ? 'Subtotal' : 'Ara cəm'}
+                      </span>
+                      <span className="font-mono text-on-surface tabular-nums">
+                        {formatCurrency(order.subtotalAmount, order.currency)}
+                      </span>
+                    </div>
+                  ) : null}
+                  {(order.discountAmount ?? 0) > 0 ? (
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="font-body text-on-surface-variant">
+                        {locale === 'en' ? 'Discount' : 'Kupon endirimi'}
+                        {order.couponCode ? (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-surface-container border border-outline font-mono text-[11px] text-on-surface">
+                            {order.couponCode}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="font-mono text-status-active tabular-nums">
+                        -{formatCurrency(order.discountAmount ?? 0, order.currency)}
+                      </span>
+                    </div>
+                  ) : null}
+                  {order.shippingMethodName || (order.shippingFee ?? 0) > 0 ? (
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="font-body text-on-surface-variant">
+                        {locale === 'en' ? 'Shipping' : 'Çatdırılma'}
+                        {order.shippingMethodName ? ` (${order.shippingMethodName})` : ''}
+                      </span>
+                      <span className="font-mono text-on-surface tabular-nums">
+                        {(order.shippingFee ?? 0) === 0
+                          ? locale === 'en'
+                            ? 'Free'
+                            : 'Pulsuz'
+                          : formatCurrency(order.shippingFee ?? 0, order.currency)}
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="font-title text-[15px] font-semibold">
+                  {t.tracking.totalLabel}
+                </span>
+                <span className="font-mono text-[20px] font-semibold tabular-nums">
+                  {formatCurrency(order.totalAmount, order.currency)}
+                </span>
+              </div>
             </div>
           </section>
         ) : null}

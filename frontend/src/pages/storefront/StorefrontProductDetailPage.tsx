@@ -154,9 +154,38 @@ export function StorefrontProductDetailPage() {
                 <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
                   {product.title}
                 </h1>
-                <p className="font-mono text-[22px] font-semibold text-on-surface tabular-nums">
-                  {formatCurrency(product.price, product.currency)}
-                </p>
+                {(() => {
+                  const hasDiscount = Boolean(
+                    product.compareAtPrice && product.compareAtPrice > product.price,
+                  );
+                  const discountPct =
+                    hasDiscount && product.compareAtPrice
+                      ? Math.round(
+                          ((product.compareAtPrice - product.price) /
+                            product.compareAtPrice) *
+                            100,
+                        )
+                      : 0;
+                  return (
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <p className="font-mono text-[22px] font-semibold text-on-surface tabular-nums">
+                        {formatCurrency(product.price, product.currency)}
+                      </p>
+                      {hasDiscount && product.compareAtPrice ? (
+                        <>
+                          <span className="font-mono text-[15px] text-on-surface-variant line-through tabular-nums">
+                            {formatCurrency(product.compareAtPrice, product.currency)}
+                          </span>
+                          {discountPct > 0 ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-mono text-[11px] font-semibold">
+                              -{discountPct}%
+                            </span>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </div>
+                  );
+                })()}
                 {product.description ? (
                   <p className="font-body text-[14px] text-on-surface-variant mt-2">
                     {product.description}

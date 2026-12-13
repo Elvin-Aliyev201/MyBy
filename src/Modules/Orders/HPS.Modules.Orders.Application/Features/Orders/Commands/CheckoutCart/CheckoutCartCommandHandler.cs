@@ -17,6 +17,7 @@ public sealed class CheckoutCartCommandHandler(
     ICatalogCheckoutService catalogCheckoutService,
     ICartRepository cartRepository,
     IOrderRepository orderRepository,
+    ICouponRepository couponRepository,
     IOrdersUnitOfWork ordersUnitOfWork,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<CheckoutCartCommand, OrderResponse>
@@ -25,7 +26,7 @@ public sealed class CheckoutCartCommandHandler(
         CheckoutCartCommand command,
         CancellationToken cancellationToken)
     {
-        var guardResult = await StoreModuleGuardHelper.EnsureCheckoutEnabledAsync(
+        var guardResult = await StoreModuleGuardHelper.EnsureCheckoutContextAsync(
             tenantLookupService,
             storeConfigReader,
             command.StoreSlug,
@@ -37,7 +38,8 @@ public sealed class CheckoutCartCommandHandler(
         }
 
         var utcNow = dateTimeProvider.UtcNow;
-        var tenantId = guardResult.Value;
+        var storeContext = guardResult.Value;
+        var tenantId = storeContext.TenantId;
         var cart = await cartRepository.GetActiveBySessionAsync(
             tenantId,
             command.SessionToken.Trim(),
@@ -71,6 +73,60 @@ public sealed class CheckoutCartCommandHandler(
         }
 
         var (orderCurrency, quantitiesByProductId, orderItems) = validationResult.Value;
+        var subtotal = orderItems.Sum(i => i.UnitPrice * i.Quantity);
+
+        Coupon? appliedCoupon = null;
+        var discountAmount = 0m;
+        string? appliedCouponCode = null;
+
+        if (!string.IsNullOrWhiteSpace(command.CouponCode))
+        {
+            if (!storeContext.CouponsEnabled)
+            {
+                return OrdersErrors.CouponsModuleDisabled;
+            }
+
+            var normalizedCode = Coupon.NormalizeCode(command.CouponCode);
+            appliedCoupon = await couponRepository.GetByCodeAsync(
+                tenantId,
+                normalizedCode,
+                cancellationToken);
+
+            if (appliedCoupon is null)
+            {
+                return OrdersErrors.CouponNotFound;
+            }
+
+            var discountResult = appliedCoupon.CalculateDiscount(subtotal, utcNow);
+            if (discountResult.IsFailure)
+            {
+                return discountResult.Error;
+            }
+
+            discountAmount = discountResult.Value;
+            appliedCouponCode = appliedCoupon.Code;
+        }
+
+        string? shippingMethodName = null;
+        var shippingFee = 0m;
+
+        if (!string.IsNullOrWhiteSpace(command.ShippingMethodId) && storeContext.ShippingEnabled)
+        {
+            var requestedMethodId = command.ShippingMethodId.Trim();
+            var shippingMethod = storeContext.ShippingMethods.FirstOrDefault(
+                m => m.Enabled &&
+                     string.Equals(m.Id?.Trim(), requestedMethodId, StringComparison.OrdinalIgnoreCase));
+
+            if (shippingMethod is null)
+            {
+                return OrdersErrors.InvalidShippingMethod;
+            }
+
+            shippingMethodName = shippingMethod.Name;
+            shippingFee = shippingMethod.FreeOverAmount.HasValue && subtotal >= shippingMethod.FreeOverAmount.Value
+                ? 0m
+                : Math.Max(0m, shippingMethod.Price);
+        }
 
         var reserveResult = await catalogCheckoutService.ReserveStockAsync(
             tenantId,
@@ -94,8 +150,13 @@ public sealed class CheckoutCartCommandHandler(
             command.Notes,
             command.PaymentMethod,
             orderCurrency,
-            orderItems);
+            orderItems,
+            discountAmount,
+            appliedCouponCode,
+            shippingMethodName,
+            shippingFee);
 
+        appliedCoupon?.IncrementUsage();
         orderRepository.Add(order);
         cart.MarkConverted();
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Heart, Package, Scale, Search, ShoppingBag, X } from 'lucide-react';
+import { Award, BookOpen, Heart, Package, Scale, Search, ShoppingBag, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { brandsApi } from '@/api/brandsApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
@@ -171,6 +172,14 @@ export function StorefrontDiscoveryPage() {
   const bannersEnabled = Boolean(modules?.banners);
   const wishlistEnabled = Boolean(modules?.wishlist);
   const compareEnabled = Boolean(modules?.compare);
+  const brandsEnabled = Boolean(modules?.brands);
+  const brandsQuery = useQuery({
+    queryKey: ['storefront', 'brands', slug],
+    queryFn: () => brandsApi.getStorefrontBrands(slug!),
+    enabled: Boolean(slug && brandsEnabled),
+    retry: false,
+  });
+  const activeBrands = (brandsQuery.data ?? []).filter((b) => b.isActive);
   const wishlistItems = slug ? (wishlistBySlug[slug] ?? []) : [];
   const compareItems = slug ? (compareBySlug[slug] ?? []) : [];
   const configuredNavs = configQuery.data?.config.navigation ?? [];
@@ -446,6 +455,56 @@ export function StorefrontDiscoveryPage() {
             <StorefrontBannerSlot banners={banners} slotKey="above_product_grid" />
           ) : null}
 
+          {brandsEnabled && activeBrands.length > 0 ? (
+            <section className="glass-surface border border-outline rounded-xl px-4 py-3 flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center gap-1.5 pr-2 border-r border-outline shrink-0">
+                <Award className="w-3.5 h-3.5 text-on-surface-variant" />
+                <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-on-surface-variant">
+                  {locale === 'en' ? 'Brands' : 'Brendlər'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {activeBrands.map((brand) => {
+                  const isSelected =
+                    debouncedSearch.toLowerCase() === brand.name.toLowerCase();
+                  return (
+                    <button
+                      key={brand.id}
+                      type="button"
+                      onClick={() => {
+                        if (isSelected) {
+                          setSearchInput('');
+                          setDebouncedSearch('');
+                        } else {
+                          if (headerSearchWidget) {
+                            setActiveSearchId(headerSearchWidget.id);
+                          }
+                          setSearchInput(brand.name);
+                          setDebouncedSearch(brand.name);
+                        }
+                        setPage(1);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-label text-[12px] font-medium transition-colors ${
+                        isSelected
+                          ? 'bg-primary text-on-primary border-primary'
+                          : 'bg-surface/85 text-on-surface border-outline hover:border-primary'
+                      }`}
+                    >
+                      {brand.logoUrl ? (
+                        <img
+                          src={resolveMediaUrl(brand.logoUrl)}
+                          alt={brand.name}
+                          className="w-4 h-4 rounded-full object-contain bg-white"
+                        />
+                      ) : null}
+                      <span>{brand.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-label text-[13px] font-medium text-on-surface tabular-nums">
@@ -535,6 +594,17 @@ export function StorefrontDiscoveryPage() {
                 const highlights = product.attributes.slice(0, 2);
                 const isWishlisted = wishlistItems.some((item) => item.id === product.id);
                 const isCompared = compareItems.some((item) => item.id === product.id);
+                const hasDiscount = Boolean(
+                  product.compareAtPrice && product.compareAtPrice > product.price,
+                );
+                const discountPct =
+                  hasDiscount && product.compareAtPrice
+                    ? Math.round(
+                        ((product.compareAtPrice - product.price) /
+                          product.compareAtPrice) *
+                          100,
+                      )
+                    : 0;
                 return (
                   <article
                     key={product.id}
@@ -542,6 +612,11 @@ export function StorefrontDiscoveryPage() {
                   >
                     <Link to={`/s/${slug}/p/${product.slug}`} className="block flex-1">
                       <div className="relative aspect-square bg-white/45 p-4 flex items-center justify-center overflow-hidden">
+                        {hasDiscount && discountPct > 0 ? (
+                          <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-full bg-primary text-on-primary font-mono text-[11px] font-semibold tracking-tight">
+                            -{discountPct}%
+                          </span>
+                        ) : null}
                         {(wishlistEnabled || compareEnabled) && slug ? (
                           <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
                             {wishlistEnabled ? (
@@ -620,9 +695,16 @@ export function StorefrontDiscoveryPage() {
                         <h3 className="font-title text-[14px] font-semibold text-on-surface truncate">
                           {product.title}
                         </h3>
-                        <p className="font-mono text-[13px] font-medium text-on-surface tabular-nums">
-                          {formatCurrency(product.price, product.currency)}
-                        </p>
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <p className="font-mono text-[13px] font-medium text-on-surface tabular-nums">
+                            {formatCurrency(product.price, product.currency)}
+                          </p>
+                          {hasDiscount && product.compareAtPrice ? (
+                            <span className="font-mono text-[11px] text-on-surface-variant line-through tabular-nums">
+                              {formatCurrency(product.compareAtPrice, product.currency)}
+                            </span>
+                          ) : null}
+                        </div>
                         {highlights.length > 0 ? (
                           <p className="font-mono text-[11px] text-on-surface-variant truncate">
                             {highlights

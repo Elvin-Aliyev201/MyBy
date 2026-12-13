@@ -186,6 +186,8 @@ export const az: Dictionary = {
       wishlist: 'Sevimlilər (Wishlist)',
       compare: 'Məhsul Müqayisəsi',
       reviews: 'Rəylər & Reytinq',
+      coupons: 'Kuponlar & Endirimlər',
+      shipping: 'Çatdırılma Tarifləri',
     },
     customAttributes: 'Fərdi Atributlar',
     noAttributesHint: 'Hələ atribut yoxdur. Məsələn: ram_gb, olcu, reng və ya material əlavə edin.',

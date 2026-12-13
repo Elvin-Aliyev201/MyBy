@@ -33,7 +33,7 @@ function orderStatusTone(status: OrderStatusValue): StatusTone {
 export function OrdersManagementPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   const [statusFilter, setStatusFilter] = useState<OrderStatusValue | 'all'>('all');
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null);
@@ -208,6 +208,61 @@ export function OrdersManagementPage() {
                 </span>
               </div>
             </div>
+
+            {((selectedOrder.discountAmount ?? 0) > 0 ||
+              selectedOrder.shippingMethodName ||
+              (selectedOrder.shippingFee ?? 0) > 0) ? (
+              <div className="p-3.5 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-1.5">
+                {selectedOrder.subtotalAmount !== undefined ? (
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="font-label text-on-surface-variant">
+                      {locale === 'en' ? 'Subtotal' : 'Ara cəm'}
+                    </span>
+                    <span className="font-mono text-on-surface tabular-nums">
+                      {formatCurrency(selectedOrder.subtotalAmount, selectedOrder.currency)}
+                    </span>
+                  </div>
+                ) : null}
+                {(selectedOrder.discountAmount ?? 0) > 0 ? (
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="font-label text-on-surface-variant">
+                      {locale === 'en' ? 'Discount' : 'Endirim'}
+                      {selectedOrder.couponCode ? (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-surface border border-outline font-mono text-[10px] text-on-surface">
+                          {selectedOrder.couponCode}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="font-mono text-status-active tabular-nums">
+                      -{formatCurrency(selectedOrder.discountAmount ?? 0, selectedOrder.currency)}
+                    </span>
+                  </div>
+                ) : null}
+                {selectedOrder.shippingMethodName || (selectedOrder.shippingFee ?? 0) > 0 ? (
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="font-label text-on-surface-variant">
+                      {locale === 'en' ? 'Shipping' : 'Çatdırılma'}
+                      {selectedOrder.shippingMethodName ? ` (${selectedOrder.shippingMethodName})` : ''}
+                    </span>
+                    <span className="font-mono text-on-surface tabular-nums">
+                      {(selectedOrder.shippingFee ?? 0) === 0
+                        ? locale === 'en'
+                          ? 'Free'
+                          : 'Pulsuz'
+                        : formatCurrency(selectedOrder.shippingFee ?? 0, selectedOrder.currency)}
+                    </span>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between pt-1.5 border-t border-outline text-[13px]">
+                  <span className="font-label font-semibold text-on-surface">
+                    {t.orders.colTotal}
+                  </span>
+                  <span className="font-mono font-semibold text-on-surface tabular-nums">
+                    {formatCurrency(selectedOrder.totalAmount, selectedOrder.currency)}
+                  </span>
+                </div>
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-2">
               <span className="font-mono text-[11px] text-on-surface-variant uppercase">

@@ -56,6 +56,11 @@ public sealed class Order : AggregateRoot, IAuditableEntity
     public OrderStatus Status { get; private set; }
     public PaymentMethod PaymentMethod { get; private set; }
     public string Currency { get; private set; } = string.Empty;
+    public decimal SubtotalAmount { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public string? CouponCode { get; private set; }
+    public string? ShippingMethodName { get; private set; }
+    public decimal ShippingFee { get; private set; }
     public decimal TotalAmount { get; private set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
@@ -72,7 +77,11 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         string? notes,
         PaymentMethod paymentMethod,
         string currency,
-        IEnumerable<OrderItemInput> items)
+        IEnumerable<OrderItemInput> items,
+        decimal discountAmount = 0m,
+        string? couponCode = null,
+        string? shippingMethodName = null,
+        decimal shippingFee = 0m)
     {
         if (tenantId == Guid.Empty)
         {
@@ -85,6 +94,8 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         ArgumentException.ThrowIfNullOrWhiteSpace(shippingAddress);
         ArgumentException.ThrowIfNullOrWhiteSpace(currency);
         ArgumentNullException.ThrowIfNull(items);
+        ArgumentOutOfRangeException.ThrowIfNegative(discountAmount);
+        ArgumentOutOfRangeException.ThrowIfNegative(shippingFee);
 
         var order = new Order(
             Guid.NewGuid(),
@@ -115,7 +126,12 @@ public sealed class Order : AggregateRoot, IAuditableEntity
             throw new InvalidOperationException("Order must contain at least one item.");
         }
 
-        order.TotalAmount = order._items.Sum(i => i.LineTotal);
+        order.SubtotalAmount = order._items.Sum(i => i.LineTotal);
+        order.DiscountAmount = discountAmount;
+        order.CouponCode = string.IsNullOrWhiteSpace(couponCode) ? null : couponCode.Trim();
+        order.ShippingMethodName = string.IsNullOrWhiteSpace(shippingMethodName) ? null : shippingMethodName.Trim();
+        order.ShippingFee = shippingFee;
+        order.TotalAmount = Math.Max(0m, order.SubtotalAmount - order.DiscountAmount + order.ShippingFee);
         return order;
     }
 

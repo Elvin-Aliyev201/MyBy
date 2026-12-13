@@ -687,7 +687,8 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
             product.StockQuantity,
             DeserializeStringList(product.ImageUrlsJson),
             attributes,
-            product.CreatedAtUtc);
+            product.CreatedAtUtc,
+            product.CompareAtPrice);
     }
 
     private static string MapDataType(CatalogAttributeDataType dataType) =>

@@ -75,7 +75,8 @@ public sealed class CreateProductCommandHandler(
             command.Currency,
             command.StockQuantity,
             imageUrlsJson,
-            command.Status);
+            command.Status,
+            command.CompareAtPrice);
 
         var definitions = await attributeDefinitionRepository.GetByTenantAsync(
             command.TenantId,

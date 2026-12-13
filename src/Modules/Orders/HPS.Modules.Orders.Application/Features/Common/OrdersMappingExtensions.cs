@@ -68,10 +68,32 @@ internal static class OrdersMappingExtensions
             order.Status,
             order.PaymentMethod,
             order.Currency,
+            order.SubtotalAmount,
+            order.DiscountAmount,
+            order.CouponCode,
+            order.ShippingMethodName,
+            order.ShippingFee,
             order.TotalAmount,
             order.CreatedAtUtc,
             order.UpdatedAtUtc,
             items);
+    }
+
+    public static CouponResponse ToCouponResponse(this Coupon coupon)
+    {
+        return new CouponResponse(
+            coupon.Id,
+            coupon.TenantId,
+            coupon.Code,
+            coupon.DiscountType,
+            coupon.DiscountValue,
+            coupon.MinOrderAmount,
+            coupon.MaxUsageCount,
+            coupon.CurrentUsageCount,
+            coupon.ExpiresAtUtc,
+            coupon.IsActive,
+            coupon.CreatedAtUtc,
+            coupon.UpdatedAtUtc);
     }
 
     public static OrdersPagedResponse<OrderResponse> ToPagedOrderResponse(
