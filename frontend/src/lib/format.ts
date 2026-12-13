@@ -181,7 +181,14 @@ export function extractProblemMessage(error: unknown, fallback?: string): string
   const headline = details.code ? `[${details.code}] ${details.title}` : details.title;
   if (details.fix) {
     const body = details.summary && details.summary !== details.title ? `\n${details.summary}` : '';
-    return `${headline}${body}\n${fixLabel}: ${details.fix}`;
+    const detailLine =
+      !details.code &&
+      details.rawDetail &&
+      details.rawDetail !== details.summary &&
+      details.rawDetail !== details.title
+        ? `\n${details.rawDetail}`
+        : '';
+    return `${headline}${body}${detailLine}\n${fixLabel}: ${details.fix}`;
   }
   return details.rawDetail ?? details.summary;
 }

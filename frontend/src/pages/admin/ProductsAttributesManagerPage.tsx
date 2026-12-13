@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CloudUpload, FileSpreadsheet, Layers, Package, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
+import { configApi } from '@/api/configApi';
 import { variantsApi } from '@/api/variantsApi';
 import { CsvProductImportModal } from '@/components/admin/CsvProductImportModal';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -14,6 +15,7 @@ import {
   formatCurrency,
   productStatusLabel,
   resolveMediaUrl,
+  safeParseJson,
   slugify,
 } from '@/lib/format';
 import {
@@ -24,6 +26,7 @@ import {
   type ProductResponse,
   type ProductStatusValue,
   type ProductVariantResponse,
+  type StoreConfigDocument,
 } from '@/types/api';
 
 type AttributeFormValue = string | number | boolean | string[] | null;
@@ -119,6 +122,22 @@ export function ProductsAttributesManagerPage() {
     enabled: Boolean(tenantId && draft?.id),
   });
 
+  const activeConfigQuery = useQuery({
+    queryKey: ['config', 'active', tenantId],
+    queryFn: () => configApi.getActiveConfig(tenantId!),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+
+  const activeConfigDoc = activeConfigQuery.data?.configJson
+    ? safeParseJson<StoreConfigDocument | null>(activeConfigQuery.data.configJson, null)
+    : null;
+  const variantsModuleDisabled = activeConfigDoc?.modules?.variants === false;
+
+  function hasAtMostTwoDecimals(value: number): boolean {
+    return Number.isFinite(value) && Math.round(value * 100) / 100 === value;
+  }
+
   function resetVariantForm() {
     setVariantFormOpen(false);
     setEditingVariantId(null);
@@ -152,14 +171,17 @@ export function ProductsAttributesManagerPage() {
 
   const saveVariantMutation = useMutation({
     mutationFn: () => {
+      const existingVariant = editingVariantId
+        ? variantsQuery.data?.find((v) => v.id === editingVariantId)
+        : undefined;
       const payload = {
         name: variantName.trim(),
         sku: variantSku.trim(),
         price: Number(variantPrice),
         compareAtPrice: variantCompareAt.trim() ? Number(variantCompareAt) : null,
         stockQuantity: Number(variantStock),
-        isActive: true,
-        sortOrder: (variantsQuery.data?.length ?? 0) + 1,
+        isActive: existingVariant ? existingVariant.isActive : true,
+        sortOrder: existingVariant ? existingVariant.sortOrder : (variantsQuery.data?.length ?? 0) + 1,
       };
       if (editingVariantId) {
         return variantsApi.updateVariant(tenantId!, draft!.id!, editingVariantId, payload);
@@ -235,6 +257,55 @@ export function ProductsAttributesManagerPage() {
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
+
+  function handleSaveProduct() {
+    if (!draft) return;
+    const price = Number(draft.price);
+    if (!hasAtMostTwoDecimals(price) || price < 0) {
+      toast.error(
+        locale === 'en'
+          ? 'Product price must be non-negative with at most 2 decimal places'
+          : 'Məhsul qiyməti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+      );
+      return;
+    }
+    if (draft.compareAtPrice.trim()) {
+      const compareAt = Number(draft.compareAtPrice);
+      if (!hasAtMostTwoDecimals(compareAt) || compareAt < 0) {
+        toast.error(
+          locale === 'en'
+            ? 'Compare-at price must be non-negative with at most 2 decimal places'
+            : 'Köhnə qiymət 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+        );
+        return;
+      }
+    }
+    saveMutation.mutate(draft);
+  }
+
+  function handleSaveVariant() {
+    const parsedPrice = Number(variantPrice);
+    if (!hasAtMostTwoDecimals(parsedPrice) || parsedPrice < 0) {
+      toast.error(
+        locale === 'en'
+          ? 'Variant price must be non-negative with at most 2 decimal places'
+          : 'Variant qiyməti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+      );
+      return;
+    }
+    if (variantCompareAt.trim()) {
+      const parsedCompareAt = Number(variantCompareAt);
+      if (!hasAtMostTwoDecimals(parsedCompareAt) || parsedCompareAt < 0) {
+        toast.error(
+          locale === 'en'
+            ? 'Variant compare-at price must be non-negative with at most 2 decimal places'
+            : 'Variantın köhnə qiyməti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+        );
+        return;
+      }
+    }
+    saveVariantMutation.mutate();
+  }
 
   const statusMutation = useMutation({
     mutationFn: ({ productId, status }: { productId: string; status: ProductStatusValue }) =>
@@ -830,7 +901,7 @@ export function ProductsAttributesManagerPage() {
             <button
               type="button"
               disabled={saveMutation.isPending}
-              onClick={() => saveMutation.mutate(draft)}
+              onClick={handleSaveProduct}
               className="w-full py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
             >
               {saveMutation.isPending
@@ -862,6 +933,14 @@ export function ProductsAttributesManagerPage() {
                     <span>{variantFormOpen ? t.common.close : t.common.add}</span>
                   </button>
                 </div>
+
+                {variantsModuleDisabled ? (
+                  <div className="p-2.5 rounded-lg border border-outline bg-surface-container-low font-body text-[11px] text-on-surface-variant">
+                    {locale === 'en'
+                      ? 'Product Variants module is currently disabled in the active store configuration. Enable it in Configuration Studio and publish live so shoppers can select variants.'
+                      : 'Məhsul Variantları modulu hazırda aktiv mağaza konfiqurasiyasında söndürülüb. Alıcıların vitrində variant seçə bilməsi üçün Konfiqurasiya Studiyasında onu aktivləşdirib yayımlayın.'}
+                  </div>
+                ) : null}
 
                 {variantFormOpen ? (
                   <div className="p-3 rounded-lg border border-outline bg-surface-container-low flex flex-col gap-2.5">
@@ -945,7 +1024,7 @@ export function ProductsAttributesManagerPage() {
                           !variantName.trim() ||
                           !variantSku.trim()
                         }
-                        onClick={() => saveVariantMutation.mutate()}
+                        onClick={handleSaveVariant}
                         className="px-3 py-1.5 bg-primary text-on-primary rounded font-label text-[11px] font-medium disabled:opacity-50"
                       >
                         {saveVariantMutation.isPending ? t.common.saving : t.common.save}

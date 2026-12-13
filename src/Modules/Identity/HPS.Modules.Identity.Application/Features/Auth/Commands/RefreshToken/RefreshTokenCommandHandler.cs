@@ -56,6 +56,23 @@ public sealed class RefreshTokenCommandHandler(
         }
 
         var tokenPair = jwtTokenGenerator.GenerateTokenPair(user);
+        var markedRevoked = await refreshTokenRepository.TryMarkRevokedAsync(
+            existingToken.Id,
+            utcNow,
+            tokenPair.RefreshTokenHash,
+            cancellationToken);
+
+        if (!markedRevoked)
+        {
+            await refreshTokenRepository.RevokeAllActiveByUserIdAsync(
+                existingToken.UserId,
+                utcNow,
+                command.IpAddress,
+                cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return IdentityErrors.RefreshTokenRevoked;
+        }
+
         var newRefreshToken = user.RotateRefreshToken(
             existingToken,
             tokenPair.RefreshTokenHash,

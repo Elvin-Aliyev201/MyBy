@@ -50,7 +50,8 @@ public sealed class CouponsController(ISender sender) : ApiControllerBase(sender
             request.DiscountValue,
             request.MinOrderAmount,
             request.MaxUsageCount,
-            request.ExpiresAtUtc);
+            request.ExpiresAtUtc,
+            request.IsActive);
 
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(

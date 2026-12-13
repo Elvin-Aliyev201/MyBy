@@ -20,12 +20,16 @@ export function StorefrontCustomPage() {
     queryKey: ['storefront', 'config', slug],
     queryFn: () => storefrontApi.getConfig(slug!),
     enabled: Boolean(slug),
+    retry: false,
   });
+
+  const cartEnabled = Boolean(configQuery.data?.config.modules?.cart);
 
   const cartQuery = useQuery({
     queryKey: ['cart', slug],
     queryFn: () => ordersApi.getCart(slug!),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug && cartEnabled),
+    retry: false,
   });
 
   const navItems = configQuery.data?.config.navigation ?? [];
@@ -78,16 +82,18 @@ export function StorefrontCustomPage() {
         <div className="flex items-center gap-2 shrink-0">
           <HelpTriggerButton />
           <LanguageSwitcher />
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors"
-          >
-            <ShoppingBag className="w-4 h-4 text-on-surface" />
-            <span className="font-mono text-[12px] text-on-surface tabular-nums">
-              ({cartCount})
-            </span>
-          </button>
+          {cartEnabled ? (
+            <button
+              type="button"
+              onClick={openDrawer}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors"
+            >
+              <ShoppingBag className="w-4 h-4 text-on-surface" />
+              <span className="font-mono text-[12px] text-on-surface tabular-nums">
+                ({cartCount})
+              </span>
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -117,7 +123,7 @@ export function StorefrontCustomPage() {
         )}
       </main>
 
-      {slug ? <CartDrawer slug={slug} storeName={configQuery.data?.storeName} /> : null}
+      {slug && cartEnabled ? <CartDrawer slug={slug} storeName={configQuery.data?.storeName} /> : null}
     </div>
   );
 }

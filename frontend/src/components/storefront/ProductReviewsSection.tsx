@@ -220,7 +220,7 @@ export function ProductReviewsSection({ slug, productSlug }: ProductReviewsSecti
           <button
             type="submit"
             disabled={submitMutation.isPending}
-            className="w-full py-2.5 px-4 rounded-lg glass-cta text-on-primary font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
+            className="w-full py-2.5 px-4 sf-btn-primary font-label text-[13px] font-medium disabled:opacity-50 transition-opacity"
           >
             {submitMutation.isPending ? copy.submitting : copy.submit}
           </button>

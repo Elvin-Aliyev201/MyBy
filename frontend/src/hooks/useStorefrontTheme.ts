@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import type { ThemeCardRadius, ThemeConfig } from '@/types/api';
-import { mergeThemeWithDefaults } from '@/lib/themeTokens';
+import { mergeThemeWithDefaults, pickReadableTextColor } from '@/lib/themeTokens';
 
 const FONT_LINK_ID = 'hps-storefront-fonts';
 
@@ -46,6 +46,7 @@ export function useStorefrontTheme(theme?: ThemeConfig | null) {
     const sans = 'ui-sans-serif, system-ui, sans-serif';
     const heading = fontStack(typography.headingFont, sans);
     const body = fontStack(typography.bodyFont, sans);
+    const isDark = pickReadableTextColor(colors.background) === '#FFFFFF';
     return {
       '--color-primary': colors.primary,
       '--color-on-primary': colors.onPrimary,
@@ -53,8 +54,13 @@ export function useStorefrontTheme(theme?: ThemeConfig | null) {
       '--color-on-surface': colors.textPrimary,
       '--color-on-surface-variant': colors.textSecondary,
       '--color-outline': colors.border,
+      '--color-surface-container-low': `color-mix(in srgb, ${colors.surface} 94%, ${colors.textPrimary})`,
+      '--color-surface-container': `color-mix(in srgb, ${colors.surface} 89%, ${colors.textPrimary})`,
+      '--color-surface-container-high': `color-mix(in srgb, ${colors.surface} 83%, ${colors.textPrimary})`,
+      '--color-outline-strong': `color-mix(in srgb, ${colors.border} 72%, ${colors.textPrimary})`,
       '--store-bg': colors.background,
       '--store-accent': colors.accent,
+      '--store-on-accent': pickReadableTextColor(colors.accent),
       '--store-card-radius': CARD_RADIUS_PX[components.cardRadius],
       '--font-display': heading,
       '--font-headline': heading,
@@ -62,6 +68,7 @@ export function useStorefrontTheme(theme?: ThemeConfig | null) {
       '--font-body': body,
       '--font-label': body,
       '--font-mono': fontStack(typography.monoFont, 'ui-monospace, SFMono-Regular, monospace'),
+      colorScheme: isDark ? 'dark' : 'light',
     } as CSSProperties;
   }, [resolvedTheme]);
 
@@ -71,6 +78,7 @@ export function useStorefrontTheme(theme?: ThemeConfig | null) {
       'data-card-style': resolvedTheme.components.cardStyle,
       'data-card-radius': resolvedTheme.components.cardRadius,
       'data-button-variant': resolvedTheme.components.buttonVariant,
+      'data-badge-style': resolvedTheme.components.badgeStyle,
       'data-image-ratio': resolvedTheme.components.cardImageRatio,
       'data-glass': resolvedTheme.effects?.enableGlassmorphism === false ? 'off' : 'on',
     }),

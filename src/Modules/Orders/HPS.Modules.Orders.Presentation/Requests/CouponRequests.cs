@@ -8,7 +8,8 @@ public sealed record CreateCouponRequest(
     decimal DiscountValue,
     decimal? MinOrderAmount,
     int? MaxUsageCount,
-    DateTime? ExpiresAtUtc);
+    DateTime? ExpiresAtUtc,
+    bool IsActive = true);
 
 public sealed record SetCouponActiveRequest(bool IsActive);
 

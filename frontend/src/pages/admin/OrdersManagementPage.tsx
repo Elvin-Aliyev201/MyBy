@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { AxiosError } from 'axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReceiptText } from 'lucide-react';
 import { toast } from 'sonner';
@@ -58,7 +59,18 @@ export function OrdersManagementPage() {
       queryClient.invalidateQueries({ queryKey: ['orders', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
     },
-    onError: (err) => toast.error(extractProblemMessage(err)),
+    onError: (err) => {
+      toast.error(extractProblemMessage(err));
+      queryClient.invalidateQueries({ queryKey: ['orders', tenantId] });
+      if (err instanceof AxiosError && err.response?.status === 409 && tenantId && selectedOrder) {
+        void ordersApi
+          .getTenantOrderById(tenantId, selectedOrder.id)
+          .then((fresh) => {
+            setSelectedOrder((curr) => (curr?.id === fresh.id ? fresh : curr));
+          })
+          .catch(() => {});
+      }
+    },
   });
 
   const orders = ordersQuery.data?.items ?? [];
@@ -281,7 +293,14 @@ export function OrdersManagementPage() {
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="font-label text-[13px] font-medium text-on-surface">
-                          {item.productTitleSnapshot} × {item.quantity}
+                          {item.productTitleSnapshot}
+                          {item.variantNameSnapshot ? (
+                            <span className="text-on-surface-variant font-normal">
+                              {' '}
+                              ({item.variantNameSnapshot})
+                            </span>
+                          ) : null}{' '}
+                          × {item.quantity}
                         </p>
                         <p className="font-mono text-[11px] text-on-surface-variant">
                           {item.skuSnapshot} ·{' '}

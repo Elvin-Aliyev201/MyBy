@@ -14,36 +14,54 @@ export function StorefrontCartPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
-
-  const cartQuery = useQuery({
-    queryKey: ['cart', slug],
-    queryFn: () => ordersApi.getCart(slug!),
-    enabled: Boolean(slug),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ productId, quantity }: { productId: string; quantity: number }) =>
-      ordersApi.updateCartItem(slug!, productId, quantity),
-    onSuccess: (updated) => queryClient.setQueryData(['cart', slug], updated),
-    onError: (err) => toast.error(extractProblemMessage(err)),
-  });
-
-  const removeMutation = useMutation({
-    mutationFn: (productId: string) => ordersApi.removeCartItem(slug!, productId),
-    onSuccess: (updated) => queryClient.setQueryData(['cart', slug], updated),
-    onError: (err) => toast.error(extractProblemMessage(err)),
-  });
-
-  const cart = cartQuery.data;
-  const items = cart?.items ?? [];
-  const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
+  const { t, locale } = useTranslation();
 
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
     queryFn: () => storefrontApi.getConfig(slug!),
     enabled: Boolean(slug),
+    retry: false,
   });
+  const cartEnabled = Boolean(configQuery.data?.config.modules?.cart);
+
+  const cartQuery = useQuery({
+    queryKey: ['cart', slug],
+    queryFn: () => ordersApi.getCart(slug!),
+    enabled: Boolean(slug && cartEnabled),
+    retry: false,
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({
+      productId,
+      quantity,
+      variantId,
+    }: {
+      productId: string;
+      quantity: number;
+      variantId?: string | null;
+    }) => ordersApi.updateCartItem(slug!, productId, quantity, variantId),
+    onSuccess: (updated) => queryClient.setQueryData(['cart', slug], updated),
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: ({
+      productId,
+      variantId,
+    }: {
+      productId: string;
+      variantId?: string | null;
+    }) => ordersApi.removeCartItem(slug!, productId, variantId),
+    onSuccess: (updated) => queryClient.setQueryData(['cart', slug], updated),
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  const isMutating = updateMutation.isPending || removeMutation.isPending;
+
+  const cart = cartQuery.data;
+  const items = cart?.items ?? [];
+  const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
   const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
 
   return (
@@ -73,7 +91,27 @@ export function StorefrontCartPage() {
           {t.cart.pageTitle}
         </h1>
 
-        {items.length === 0 ? (
+        {configQuery.isLoading || (cartEnabled && cartQuery.isLoading) ? (
+          <div className="h-64 glass-surface border border-outline rounded-xl animate-pulse" />
+        ) : configQuery.data && !cartEnabled ? (
+          <EmptyState
+            icon={<ShoppingBag className="w-5 h-5" />}
+            title={locale === 'en' ? 'Cart Disabled' : 'Səbət Modulu Söndürülüb'}
+            description={
+              locale === 'en'
+                ? 'This storefront currently has the shopping cart module turned off.'
+                : 'Bu mağaza hazırda səbət modulunu söndürüb.'
+            }
+            action={
+              <Link
+                to={`/s/${slug}`}
+                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
+              >
+                {t.cart.browseStorefront}
+              </Link>
+            }
+          />
+        ) : items.length === 0 ? (
           <EmptyState
             icon={<ShoppingBag className="w-5 h-5" />}
             title={t.cart.emptyTitle}
@@ -81,7 +119,7 @@ export function StorefrontCartPage() {
             action={
               <Link
                 to={`/s/${slug}`}
-                className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
+                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
               >
                 {t.cart.browseStorefront}
               </Link>
@@ -112,15 +150,20 @@ export function StorefrontCartPage() {
                   <div className="inline-flex items-center border border-outline rounded bg-surface">
                     <button
                       type="button"
+                      disabled={isMutating}
                       onClick={() =>
                         item.quantity <= 1
-                          ? removeMutation.mutate(item.productId)
+                          ? removeMutation.mutate({
+                              productId: item.productId,
+                              variantId: item.variantId,
+                            })
                           : updateMutation.mutate({
                               productId: item.productId,
                               quantity: item.quantity - 1,
+                              variantId: item.variantId,
                             })
                       }
-                      className="w-8 h-8 flex items-center justify-center hover:bg-surface-container"
+                      className="w-8 h-8 flex items-center justify-center hover:bg-surface-container disabled:opacity-40"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
@@ -129,13 +172,15 @@ export function StorefrontCartPage() {
                     </span>
                     <button
                       type="button"
+                      disabled={isMutating}
                       onClick={() =>
                         updateMutation.mutate({
                           productId: item.productId,
                           quantity: item.quantity + 1,
+                          variantId: item.variantId,
                         })
                       }
-                      className="w-8 h-8 flex items-center justify-center hover:bg-surface-container"
+                      className="w-8 h-8 flex items-center justify-center hover:bg-surface-container disabled:opacity-40"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -147,8 +192,14 @@ export function StorefrontCartPage() {
 
                   <button
                     type="button"
-                    onClick={() => removeMutation.mutate(item.productId)}
-                    className="p-1.5 text-on-surface-variant hover:text-status-error"
+                    disabled={isMutating}
+                    onClick={() =>
+                      removeMutation.mutate({
+                        productId: item.productId,
+                        variantId: item.variantId,
+                      })
+                    }
+                    className="p-1.5 text-on-surface-variant hover:text-status-error disabled:opacity-40"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -168,7 +219,7 @@ export function StorefrontCartPage() {
               <button
                 type="button"
                 onClick={() => navigate(`/s/${slug}/checkout`)}
-                className="px-6 py-3 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+                className="sf-btn-primary px-6 py-3 font-label text-[13px] font-medium hover:opacity-90"
               >
                 {t.cart.proceedToCheckout}
               </button>

@@ -24,7 +24,7 @@ function BannerCtaLink({
   const isInternal = safeHref.startsWith('/');
   const className = compact
     ? 'inline-flex items-center gap-1 font-label text-[12px] font-medium text-on-surface underline underline-offset-4 hover:opacity-75 transition-opacity shrink-0'
-    : 'inline-flex items-center gap-2 px-4 py-2 rounded-lg glass-cta text-on-primary font-label text-[13px] font-medium hover:opacity-90 transition-opacity w-fit';
+    : 'inline-flex items-center gap-2 px-4 py-2 sf-btn-primary font-label text-[13px] font-medium transition-opacity w-fit';
 
   if (isInternal) {
     return (
@@ -59,7 +59,7 @@ export function StorefrontBannerSlot({ banners, slotKey }: StorefrontBannerSlotP
             className="glass-surface border border-outline rounded-full px-4 py-2 flex flex-wrap items-center justify-center gap-2.5 text-center"
           >
             {banner.badgeText ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-mono text-[10px] font-medium uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sf-badge font-mono text-[10px] font-medium uppercase tracking-wider">
                 <Sparkles className="w-2.5 h-2.5" />
                 {banner.badgeText}
               </span>

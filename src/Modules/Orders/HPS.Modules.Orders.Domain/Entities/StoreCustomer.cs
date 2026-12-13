@@ -112,6 +112,6 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
     public void RevokeSession()
     {
         SessionToken = string.Empty;
-        SessionTokenExpiresAtUtc = DateTime.MinValue;
+        SessionTokenExpiresAtUtc = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
     }
 }

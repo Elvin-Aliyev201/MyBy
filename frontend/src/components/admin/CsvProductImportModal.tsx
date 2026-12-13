@@ -40,6 +40,7 @@ interface ProductCreatePayload {
   slug: string;
   description: string | null;
   price: number;
+  compareAtPrice?: number | null;
   currency: string;
   stockQuantity: number;
   imageUrls: string[];
@@ -394,6 +395,8 @@ export function CsvProductImportModal({
 
       const priceRaw = (cells.price ?? '').trim();
       const price = parseNumericInput(priceRaw);
+      const compareAtRaw = (cells.compareatprice ?? '').trim();
+      const compareAtPrice = compareAtRaw ? parseNumericInput(compareAtRaw) : null;
       const currency = (cells.currency ?? '').trim().toUpperCase() || 'AZN';
 
       const stockRaw = (cells.stockquantity ?? '').trim();
@@ -414,6 +417,27 @@ export function CsvProductImportModal({
       }
       if (Number.isNaN(price) || !Number.isFinite(price) || price < 0) {
         errors.push(isEn ? 'Invalid price' : 'Yanlış qiymət');
+      } else if (Math.round(price * 100) / 100 !== price) {
+        errors.push(
+          isEn
+            ? 'Price must have at most 2 decimals'
+            : 'Qiymət ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+        );
+      }
+      if (compareAtPrice !== null) {
+        if (
+          Number.isNaN(compareAtPrice) ||
+          !Number.isFinite(compareAtPrice) ||
+          compareAtPrice < 0
+        ) {
+          errors.push(isEn ? 'Invalid compare-at price' : 'Yanlış köhnə qiymət');
+        } else if (Math.round(compareAtPrice * 100) / 100 !== compareAtPrice) {
+          errors.push(
+            isEn
+              ? 'Compare-at price must have at most 2 decimals'
+              : 'Köhnə qiymət ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+          );
+        }
       }
       if (
         Number.isNaN(stockQuantity) ||
@@ -481,6 +505,7 @@ export function CsvProductImportModal({
                 slug,
                 description,
                 price,
+                compareAtPrice,
                 currency,
                 stockQuantity,
                 imageUrls: imageUrl ? [imageUrl] : [],

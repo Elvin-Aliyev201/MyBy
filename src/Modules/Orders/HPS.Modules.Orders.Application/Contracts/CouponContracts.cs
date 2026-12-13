@@ -33,7 +33,8 @@ public sealed record CreateCouponCommand(
     decimal DiscountValue,
     decimal? MinOrderAmount,
     int? MaxUsageCount,
-    DateTime? ExpiresAtUtc) : ICommand<CouponResponse>;
+    DateTime? ExpiresAtUtc,
+    bool IsActive = true) : ICommand<CouponResponse>;
 
 public sealed record SetCouponActiveCommand(
     Guid TenantId,

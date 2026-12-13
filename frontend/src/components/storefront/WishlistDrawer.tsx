@@ -38,7 +38,7 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="fixed inset-0 bg-primary/30 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
         onClick={closeDrawer}
       />
 
@@ -116,7 +116,7 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
                         <button
                           type="button"
                           onClick={() => onAddToCart(item.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-[12px] font-medium hover:opacity-90 transition-opacity"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 sf-btn-primary font-label text-[12px] font-medium transition-opacity"
                         >
                           <ShoppingCart className="w-3.5 h-3.5" />
                           {copy.addToCart}
