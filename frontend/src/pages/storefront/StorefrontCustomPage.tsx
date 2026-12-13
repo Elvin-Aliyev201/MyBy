@@ -4,12 +4,18 @@ import { ArrowLeft, ShoppingBag } from 'lucide-react';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
-import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
+import {
+  themeConfigToTokens,
+  themeDataAttributes,
+  themeToCssVars,
+} from '@/lib/themeVars';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 export function StorefrontCustomPage() {
   const { slug, pageSlug } = useParams<{ slug: string; pageSlug: string }>();
@@ -42,86 +48,154 @@ export function StorefrontCustomPage() {
 
   const cartCount = (cartQuery.data?.items ?? []).reduce((s, i) => s + i.quantity, 0);
 
-  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+  const themeTokens = themeConfigToTokens(configQuery.data?.config.theme);
+  const sfStyle = themeToCssVars(themeTokens);
+  const sfAttrs = themeDataAttributes(themeTokens);
+  const storeTitle = configQuery.data?.storeName ?? slug ?? 'M';
+  const storeInitial = storeTitle.trim().charAt(0).toUpperCase() || 'M';
 
   return (
     <div
-      className="min-h-screen flex flex-col text-on-surface"
-      style={themeEngine.containerStyle}
-      {...themeEngine.dataAttributes}
+      className="sf sf--live"
+      style={{ ...sfStyle, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
+      {...sfAttrs}
     >
-      <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
-        <Link
-          to={`/s/${slug}`}
-          className="font-headline text-[16px] font-bold text-on-surface tracking-tight uppercase shrink-0"
-        >
-          {configQuery.data?.storeName ?? slug}
-        </Link>
+      <header className="sf-header" style={{ width: '100%' }}>
+        <div className="sf-header__bar">
+          <Link to={`/s/${slug}`} className="sf-brand">
+            <span className="sf-mark" aria-hidden="true">
+              {storeInitial}
+            </span>
+            <span className="sf-brand__name">{storeTitle}</span>
+          </Link>
 
-        <nav className="hidden md:flex items-center gap-6">
-          {headerNavs.length > 0 && slug ? (
-            <StorefrontNavItems slug={slug} items={headerNavs} />
-          ) : (
-            <>
-              <Link
-                to={`/s/${slug}`}
-                className="font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-              >
-                {t.storefront.catalog}
-              </Link>
-              <Link
-                to={`/s/${slug}/track`}
-                className="font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-              >
-                {t.storefront.trackOrder}
-              </Link>
-            </>
-          )}
-        </nav>
+          <nav
+            aria-label={t.storefront.catalog}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              flexWrap: 'wrap',
+            }}
+          >
+            {headerNavs.length > 0 && slug ? (
+              <StorefrontNavItems slug={slug} items={headerNavs} className="sf-cats__item" />
+            ) : (
+              <>
+                <Link
+                  to={`/s/${slug}`}
+                  className="sf-cats__item"
+                  style={{ display: 'inline-flex', alignItems: 'center' }}
+                >
+                  {t.storefront.catalog}
+                </Link>
+                <Link
+                  to={`/s/${slug}/track`}
+                  className="sf-cats__item"
+                  style={{ display: 'inline-flex', alignItems: 'center' }}
+                >
+                  {t.storefront.trackOrder}
+                </Link>
+              </>
+            )}
+          </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <HelpTriggerButton />
-          <LanguageSwitcher />
-          {cartEnabled ? (
-            <button
-              type="button"
-              onClick={openDrawer}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors"
-            >
-              <ShoppingBag className="w-4 h-4 text-on-surface" />
-              <span className="font-mono text-[12px] text-on-surface tabular-nums">
-                ({cartCount})
-              </span>
-            </button>
-          ) : null}
+          <div className="sf-header__actions" style={{ marginLeft: 'auto' }}>
+            <HelpTriggerButton />
+            <LanguageSwitcher />
+            {cartEnabled ? (
+              <button
+                type="button"
+                onClick={openDrawer}
+                className="sf-btn sf-btn--primary sf-cart-btn"
+              >
+                <ShoppingBag aria-hidden="true" />
+                <span className="sf-cart-btn__label">{t.cart.title}</span>
+                <span className="sf-cart-btn__count tabular">{cartCount}</span>
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
+      <main
+        className="sf-page"
+        style={{ width: '100%', maxWidth: '920px', flex: 1 }}
+      >
         <Link
           to={`/s/${slug}`}
-          className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface self-start"
+          className="sf-btn sf-btn--outline"
+          style={{ alignSelf: 'flex-start' }}
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft aria-hidden="true" />
           <span>{t.storefront.backToCatalog}</span>
         </Link>
 
         {configQuery.isLoading ? (
-          <div className="h-64 glass-surface border border-outline rounded-xl animate-pulse" />
+          <div
+            className="sf-card"
+            style={{ border: 'var(--sf-border-width) solid var(--sf-border)' }}
+          >
+            <div className="sf-card__body" style={{ padding: '28px 32px', gap: '16px' }}>
+              <Skeleton width={160} height={14} />
+              <Skeleton width="55%" height={32} />
+              <Skeleton width="100%" height={18} />
+              <Skeleton width="92%" height={18} />
+              <Skeleton width="78%" height={18} />
+            </div>
+          </div>
+        ) : configQuery.isError ? (
+          <ErrorState onRetry={() => configQuery.refetch()} />
         ) : (
-          <article className="glass-surface border border-outline rounded-xl p-8 flex flex-col gap-5">
-            <span className="font-mono text-[11px] text-on-surface-variant uppercase">
-              /s/{slug}/page/{pageSlug}
-            </span>
-            <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-              {activePage?.pageTitle || activePage?.label || pageSlug}
-            </h1>
-            <div className="pt-4 border-t border-outline font-body text-[15px] leading-[24px] text-on-surface-variant whitespace-pre-line">
-              {activePage?.pageContent || t.about.heroSubtitle}
+          <article
+            className="sf-card"
+            style={{ border: 'var(--sf-border-width) solid var(--sf-border)' }}
+          >
+            <div className="sf-card__body" style={{ padding: '28px 32px', gap: '16px' }}>
+              <span
+                style={{
+                  color: 'var(--sf-text-muted)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                /s/{slug}/page/{pageSlug}
+              </span>
+              <h1
+                style={{
+                  fontSize: '28px',
+                  fontWeight: 750,
+                  letterSpacing: '-0.025em',
+                  lineHeight: 1.2,
+                }}
+              >
+                {activePage?.pageTitle || activePage?.label || pageSlug}
+              </h1>
+              <div
+                style={{
+                  paddingTop: '16px',
+                  borderTop: '1px solid var(--sf-border)',
+                  color: 'var(--sf-text-muted)',
+                  fontSize: '15px',
+                  lineHeight: 1.65,
+                  whiteSpace: 'pre-line',
+                }}
+              >
+                {activePage?.pageContent || t.about.heroSubtitle}
+              </div>
             </div>
           </article>
         )}
       </main>
+
+      <footer className="sf-footer" style={{ width: '100%' }}>
+        <span>
+          © {new Date().getFullYear()} {storeTitle}
+        </span>
+        <span>HPS</span>
+      </footer>
 
       {slug && cartEnabled ? <CartDrawer slug={slug} storeName={configQuery.data?.storeName} /> : null}
     </div>
