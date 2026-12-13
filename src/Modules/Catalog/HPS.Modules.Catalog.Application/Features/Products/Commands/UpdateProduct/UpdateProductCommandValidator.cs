@@ -32,10 +32,12 @@ public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProd
             .WithMessage("Slug must contain only lowercase alphanumeric characters and single hyphens.");
 
         RuleFor(x => x.Price)
-            .GreaterThanOrEqualTo(0);
+            .GreaterThanOrEqualTo(0)
+            .PrecisionScale(18, 2, false);
 
         RuleFor(x => x.CompareAtPrice)
             .GreaterThanOrEqualTo(0)
+            .PrecisionScale(18, 2, false)
             .When(x => x.CompareAtPrice.HasValue);
 
         RuleFor(x => x.StockQuantity)

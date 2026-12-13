@@ -19,6 +19,13 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Property(o => o.StoreCustomerId);
 
+        builder.Property(o => o.CartId);
+
+        builder.HasIndex(o => o.CartId)
+            .IsUnique()
+            .HasFilter("[CartId] IS NOT NULL")
+            .HasDatabaseName("IX_Orders_CartId");
+
         builder.Property(o => o.OrderNumber)
             .IsRequired()
             .HasMaxLength(32);
@@ -83,6 +90,9 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.TotalAmount)
             .HasColumnType("decimal(18,2)")
             .IsRequired();
+
+        builder.Property(o => o.RowVersion)
+            .IsRowVersion();
 
         builder.Property(o => o.CreatedAtUtc)
             .IsRequired();

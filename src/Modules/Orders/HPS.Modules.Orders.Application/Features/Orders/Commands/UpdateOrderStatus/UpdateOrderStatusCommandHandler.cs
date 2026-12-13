@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Data;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Orders.Application.Abstractions;
@@ -14,7 +15,8 @@ public sealed class UpdateOrderStatusCommandHandler(
     ICurrentUserContext currentUserContext,
     ICatalogCheckoutService catalogCheckoutService,
     IOrderRepository orderRepository,
-    IOrdersUnitOfWork ordersUnitOfWork)
+    IOrdersUnitOfWork ordersUnitOfWork,
+    ISharedTransactionCoordinator sharedTransactionCoordinator)
     : ICommandHandler<UpdateOrderStatusCommand, OrderResponse>
 {
     public async Task<Result<OrderResponse>> HandleAsync(
@@ -32,6 +34,8 @@ public sealed class UpdateOrderStatusCommandHandler(
             return authResult.Error;
         }
 
+        await using var transaction = await sharedTransactionCoordinator.BeginTransactionAsync(cancellationToken);
+
         var order = await orderRepository.GetByIdWithItemsAsync(
             command.TenantId,
             command.OrderId,
@@ -48,7 +52,12 @@ public sealed class UpdateOrderStatusCommandHandler(
             return transitionResult.Error;
         }
 
-        await ordersUnitOfWork.SaveChangesAsync(cancellationToken);
+        var saveOutcome = await ordersUnitOfWork.SaveChangesSafeAsync(cancellationToken);
+        if (!saveOutcome.IsSucceeded)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            return OrdersErrors.OrderConcurrencyConflict;
+        }
 
         if (command.Status == OrderStatus.Cancelled)
         {
@@ -79,6 +88,7 @@ public sealed class UpdateOrderStatusCommandHandler(
             }
         }
 
+        await transaction.CommitAsync(cancellationToken);
         return order.ToOrderResponse();
     }
 }

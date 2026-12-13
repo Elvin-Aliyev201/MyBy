@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Data;
 using HPS.BuildingBlocks.Infrastructure.Persistence;
 using HPS.BuildingBlocks.Infrastructure.Time;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +13,9 @@ public static class BuildingBlocksInfrastructureExtensions
     {
         services.TryAddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.TryAddSingleton<AuditableEntityInterceptor>();
+        services.TryAddScoped<SharedDbConnectionScope>();
+        services.TryAddScoped<ISharedTransactionCoordinator>(sp =>
+            sp.GetRequiredService<SharedDbConnectionScope>());
         return services;
     }
 }

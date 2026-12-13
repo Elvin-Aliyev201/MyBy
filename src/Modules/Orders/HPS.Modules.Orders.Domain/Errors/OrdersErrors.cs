@@ -107,4 +107,12 @@ public static class OrdersErrors
     public static readonly Error CustomerSessionInvalid = Error.Unauthorized(
         "Orders.CustomerSessionInvalid",
         "The customer session token is missing or invalid.");
+
+    public static readonly Error CheckoutConcurrencyConflict = Error.Conflict(
+        "Orders.CheckoutConcurrencyConflict",
+        "This cart is already being checked out or has already been converted.");
+
+    public static readonly Error OrderConcurrencyConflict = Error.Conflict(
+        "Orders.OrderConcurrencyConflict",
+        "This order was modified concurrently. Reload and try again.");
 }

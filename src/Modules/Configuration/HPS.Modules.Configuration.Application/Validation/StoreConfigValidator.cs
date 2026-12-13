@@ -749,16 +749,17 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"Shipping method '{displayId}' must define a non-empty name."));
             }
 
-            if (method.Price < 0)
+            if (method.Price < 0 || decimal.Round(method.Price, 2) != method.Price)
             {
                 errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
-                    $"Shipping method '{displayId}' price must be non-negative."));
+                    $"Shipping method '{displayId}' price must be non-negative with at most 2 decimal places."));
             }
 
-            if (method.FreeOverAmount is < 0)
+            if (method.FreeOverAmount is < 0 ||
+                (method.FreeOverAmount.HasValue && decimal.Round(method.FreeOverAmount.Value, 2) != method.FreeOverAmount.Value))
             {
                 errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
-                    $"Shipping method '{displayId}' freeOverAmount must be non-negative."));
+                    $"Shipping method '{displayId}' freeOverAmount must be non-negative with at most 2 decimal places."));
             }
         }
     }

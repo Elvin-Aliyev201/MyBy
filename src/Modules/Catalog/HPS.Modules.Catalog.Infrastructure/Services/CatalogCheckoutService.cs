@@ -136,7 +136,9 @@ public sealed class CatalogCheckoutService(
             }
         }
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var localTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var utcNow = dateTimeProvider.UtcNow;
 
         foreach (var (productId, quantity) in productQuantities.OrderBy(kvp => kvp.Key))
@@ -151,7 +153,10 @@ public sealed class CatalogCheckoutService(
 
             if (affected == 0)
             {
-                await transaction.RollbackAsync(cancellationToken);
+                if (localTransaction is not null)
+                {
+                    await localTransaction.RollbackAsync(cancellationToken);
+                }
 
                 var product = await dbContext.Products
                     .AsNoTracking()
@@ -172,7 +177,10 @@ public sealed class CatalogCheckoutService(
             }
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        if (localTransaction is not null)
+        {
+            await localTransaction.CommitAsync(cancellationToken);
+        }
         return Result.Success();
     }
 
@@ -193,7 +201,9 @@ public sealed class CatalogCheckoutService(
             return;
         }
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var localTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var utcNow = dateTimeProvider.UtcNow;
 
         foreach (var (productId, quantity) in entriesToRelease)
@@ -207,7 +217,10 @@ public sealed class CatalogCheckoutService(
                 cancellationToken);
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        if (localTransaction is not null)
+        {
+            await localTransaction.CommitAsync(cancellationToken);
+        }
     }
 
     public async Task<Result> ReserveVariantStockAsync(
@@ -232,7 +245,9 @@ public sealed class CatalogCheckoutService(
             }
         }
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var localTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var utcNow = dateTimeProvider.UtcNow;
 
         foreach (var (variantId, quantity) in variantQuantities.OrderBy(kvp => kvp.Key))
@@ -256,7 +271,10 @@ public sealed class CatalogCheckoutService(
 
             if (affected == 0)
             {
-                await transaction.RollbackAsync(cancellationToken);
+                if (localTransaction is not null)
+                {
+                    await localTransaction.RollbackAsync(cancellationToken);
+                }
 
                 var variant = await dbContext.ProductVariants
                     .AsNoTracking()
@@ -277,7 +295,10 @@ public sealed class CatalogCheckoutService(
             }
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        if (localTransaction is not null)
+        {
+            await localTransaction.CommitAsync(cancellationToken);
+        }
         return Result.Success();
     }
 
@@ -298,7 +319,9 @@ public sealed class CatalogCheckoutService(
             return;
         }
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var localTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var utcNow = dateTimeProvider.UtcNow;
 
         foreach (var (variantId, quantity) in entriesToRelease)
@@ -312,7 +335,10 @@ public sealed class CatalogCheckoutService(
                 cancellationToken);
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        if (localTransaction is not null)
+        {
+            await localTransaction.CommitAsync(cancellationToken);
+        }
     }
 
     private async Task<IReadOnlyDictionary<Guid, AttributeDefinitionSnapshot>> LoadAttributeDefinitionsAsync(

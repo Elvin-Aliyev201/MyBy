@@ -149,10 +149,12 @@ public sealed class Coupon : AggregateRoot, IAuditableEntity
             CouponDiscountType.Percentage => Math.Min(
                 subtotal,
                 Math.Round(subtotal * (DiscountValue / 100m), 2, MidpointRounding.AwayFromZero)),
-            CouponDiscountType.FixedAmount => Math.Min(DiscountValue, subtotal),
+            CouponDiscountType.FixedAmount => Math.Min(
+                Math.Round(DiscountValue, 2, MidpointRounding.AwayFromZero),
+                subtotal),
             _ => 0m
         };
 
-        return Math.Max(0m, discount);
+        return Math.Round(Math.Max(0m, discount), 2, MidpointRounding.AwayFromZero);
     }
 }

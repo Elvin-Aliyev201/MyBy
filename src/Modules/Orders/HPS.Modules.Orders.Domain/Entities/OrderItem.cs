@@ -29,8 +29,8 @@ public sealed class OrderItem : Entity
         SkuSnapshot = skuSnapshot;
         AttributesSnapshotJson = attributesSnapshotJson;
         Quantity = quantity;
-        UnitPrice = unitPrice;
-        LineTotal = unitPrice * quantity;
+        UnitPrice = Math.Round(unitPrice, 2, MidpointRounding.AwayFromZero);
+        LineTotal = Math.Round(UnitPrice * quantity, 2, MidpointRounding.AwayFromZero);
     }
 
     public Guid OrderId { get; private set; }
