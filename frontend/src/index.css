@@ -31,23 +31,6 @@
   --ease-state-change: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@layer base {
-  html,
-  body {
-    font-family: var(--font-body);
-    color: var(--color-on-surface);
-    background-color: #f2f3f6;
-    background-image:
-      radial-gradient(at 14% 12%, rgba(255, 255, 255, 0.95) 0px, transparent 48%),
-      radial-gradient(at 86% 18%, rgba(203, 213, 225, 0.42) 0px, transparent 46%),
-      radial-gradient(at 78% 82%, rgba(226, 232, 240, 0.55) 0px, transparent 52%),
-      radial-gradient(at 18% 84%, rgba(212, 212, 220, 0.38) 0px, transparent 48%),
-      radial-gradient(rgba(10, 10, 11, 0.085) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 24px 24px;
-    background-attachment: fixed;
-  }
-}
-
 .glass-bar {
   background: rgba(255, 255, 255, 0.56);
   backdrop-filter: blur(28px) saturate(200%);

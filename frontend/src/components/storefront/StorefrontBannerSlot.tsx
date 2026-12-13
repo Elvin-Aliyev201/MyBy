@@ -23,12 +23,13 @@ function BannerCtaLink({
 
   const isInternal = safeHref.startsWith('/');
   const className = compact
-    ? 'inline-flex items-center gap-1 font-label text-[12px] font-medium text-on-surface underline underline-offset-4 hover:opacity-75 transition-opacity shrink-0'
-    : 'inline-flex items-center gap-2 px-4 py-2 sf-btn-primary font-label text-[13px] font-medium transition-opacity w-fit';
+    ? 'inline-flex items-center gap-1 text-[12px] font-semibold underline underline-offset-4 hover:opacity-75 transition-opacity shrink-0'
+    : 'sf-btn sf-btn--primary w-fit';
+  const style = compact ? { color: 'var(--sf-primary, var(--blue-600))' } : undefined;
 
   if (isInternal) {
     return (
-      <Link to={safeHref} className={className}>
+      <Link to={safeHref} className={className} style={style}>
         <span>{ctaLabel}</span>
         <ArrowRight className="w-3.5 h-3.5" />
       </Link>
@@ -36,7 +37,7 @@ function BannerCtaLink({
   }
 
   return (
-    <a href={safeHref} target="_blank" rel="noopener noreferrer" className={className}>
+    <a href={safeHref} target="_blank" rel="noopener noreferrer" className={className} style={style}>
       <span>{ctaLabel}</span>
       <ArrowRight className="w-3.5 h-3.5" />
     </a>
@@ -56,19 +57,36 @@ export function StorefrontBannerSlot({ banners, slotKey }: StorefrontBannerSlotP
         {visible.map((banner) => (
           <div
             key={banner.id}
-            className="glass-surface border border-outline rounded-full px-4 py-2 flex flex-wrap items-center justify-center gap-2.5 text-center"
+            className="sf-card border px-4 py-2 flex flex-wrap items-center justify-center gap-2.5 text-center"
+            style={{
+              borderRadius: '999px',
+              borderColor: 'var(--sf-border, var(--border))',
+            }}
           >
             {banner.badgeText ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sf-badge font-mono text-[10px] font-medium uppercase tracking-wider">
+              <span
+                className="sf-chip inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider"
+                style={{
+                  background: 'var(--sf-primary-soft, var(--blue-50))',
+                  color: 'var(--sf-primary, var(--blue-600))',
+                  borderColor: 'transparent',
+                }}
+              >
                 <Sparkles className="w-2.5 h-2.5" />
                 {banner.badgeText}
               </span>
             ) : null}
-            <span className="font-label text-[12px] font-medium text-on-surface">
+            <span
+              className="text-[12px] font-semibold"
+              style={{ color: 'var(--sf-text, var(--text))' }}
+            >
               {banner.title}
             </span>
             {banner.subtitle ? (
-              <span className="font-body text-[12px] text-on-surface-variant hidden sm:inline">
+              <span
+                className="text-[12px] hidden sm:inline"
+                style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+              >
                 {banner.subtitle}
               </span>
             ) : null}
@@ -92,23 +110,43 @@ export function StorefrontBannerSlot({ banners, slotKey }: StorefrontBannerSlotP
         return (
           <section
             key={banner.id}
-            className="glass-surface border border-outline rounded-xl overflow-hidden"
+            className="sf-card border overflow-hidden"
+            style={{ borderColor: 'var(--sf-border, var(--border))' }}
           >
             <div className="flex flex-col md:flex-row items-stretch justify-between gap-6 p-6 md:p-8">
               <div className="flex-1 flex flex-col justify-center gap-3 min-w-0">
                 {banner.badgeText ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline font-mono text-[11px] font-medium text-on-surface w-fit">
-                    <Sparkles className="w-3 h-3 text-on-surface-variant" />
+                  <span
+                    className="sf-chip inline-flex items-center gap-1.5 font-mono text-[11px] font-medium w-fit"
+                    style={{
+                      background: 'var(--sf-surface-muted, var(--surface-2))',
+                      borderColor: 'var(--sf-border, var(--border))',
+                      color: 'var(--sf-text, var(--text))',
+                    }}
+                  >
+                    <Sparkles
+                      className="w-3 h-3"
+                      style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                    />
                     {banner.badgeText}
                   </span>
                 ) : null}
 
-                <h2 className="font-headline text-[24px] md:text-[28px] font-bold tracking-[-0.025em] text-on-surface leading-tight">
+                <h2
+                  className="text-[24px] md:text-[28px] font-bold tracking-[-0.025em] leading-tight"
+                  style={{
+                    fontFamily: 'var(--sf-font-heading, var(--font-ui))',
+                    color: 'var(--sf-text, var(--text))',
+                  }}
+                >
                   {banner.title}
                 </h2>
 
                 {banner.subtitle ? (
-                  <p className="font-body text-[14px] text-on-surface-variant max-w-xl leading-relaxed">
+                  <p
+                    className="text-[14px] max-w-xl leading-relaxed"
+                    style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                  >
                     {banner.subtitle}
                   </p>
                 ) : null}
@@ -121,7 +159,14 @@ export function StorefrontBannerSlot({ banners, slotKey }: StorefrontBannerSlotP
               </div>
 
               {imageSrc ? (
-                <div className="w-full md:w-64 lg:w-72 shrink-0 aspect-[16/10] md:aspect-[4/3] rounded-lg overflow-hidden border border-outline bg-surface-container-low">
+                <div
+                  className="w-full md:w-64 lg:w-72 shrink-0 aspect-[16/10] md:aspect-[4/3] overflow-hidden border"
+                  style={{
+                    borderRadius: 'var(--sf-radius-media, var(--r-small))',
+                    borderColor: 'var(--sf-border, var(--border))',
+                    background: 'var(--sf-surface-muted, var(--surface-2))',
+                  }}
+                >
                   <img
                     src={imageSrc}
                     alt={banner.title}

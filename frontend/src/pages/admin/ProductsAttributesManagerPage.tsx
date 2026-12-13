@@ -1,14 +1,36 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CloudUpload, FileSpreadsheet, Layers, Package, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  CloudUpload,
+  Eye,
+  FileSpreadsheet,
+  Layers,
+  Package,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
 import { configApi } from '@/api/configApi';
 import { variantsApi } from '@/api/variantsApi';
 import { CsvProductImportModal } from '@/components/admin/CsvProductImportModal';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Switch } from '@/components/ui/Controls';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Field, Select, TextInput } from '@/components/ui/Field';
+import { FormSection } from '@/components/ui/FormSection';
+import { Modal } from '@/components/ui/Modal';
+import { Pagination } from '@/components/ui/Pagination';
+import { Panel } from '@/components/ui/Panel';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Table, type TableColumn } from '@/components/ui/Table';
+import { Tabs } from '@/components/ui/Tabs';
 import { useTranslation } from '@/i18n/useTranslation';
-import { EmptyState, StatusPill } from '@/components/ui/Primitives';
 import {
   catalogDataTypeLabel,
   extractProblemMessage,
@@ -30,6 +52,9 @@ import {
 } from '@/types/api';
 
 type AttributeFormValue = string | number | boolean | string[] | null;
+type ManagerTab = 'products' | 'attributes';
+
+const PAGE_SIZE = 12;
 
 interface ProductDraftState {
   id: string | null;
@@ -86,7 +111,16 @@ export function ProductsAttributesManagerPage() {
   const { t, locale } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [activeTab, setActiveTab] = useState<ManagerTab>('products');
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+
   const [draft, setDraft] = useState<ProductDraftState | null>(null);
+  const [selectedAttribute, setSelectedAttribute] = useState<AttributeDefinitionResponse | null>(
+    null,
+  );
   const [uploading, setUploading] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
 
@@ -340,6 +374,11 @@ export function ProductsAttributesManagerPage() {
     });
   }
 
+  function closeProductModal() {
+    resetVariantForm();
+    setDraft(null);
+  }
+
   async function handleFileUpload(files: FileList | null) {
     if (!files || files.length === 0 || !draft) return;
     setUploading(true);
@@ -377,45 +416,40 @@ export function ProductsAttributesManagerPage() {
 
     if (attr.dataType === CatalogAttributeDataType.Select) {
       return (
-        <select
+        <Select
           value={typeof current === 'string' ? current : ''}
           onChange={(e) => updateAttr(attr.key, e.target.value || null)}
-          className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
-        >
-          <option value="">{t.products.selectOption}</option>
-          {(attr.options ?? []).map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: '', label: t.products.selectOption },
+            ...(attr.options ?? []).map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+            })),
+          ]}
+        />
       );
     }
 
     if (attr.dataType === CatalogAttributeDataType.MultiSelect) {
       const selected = Array.isArray(current) ? current : [];
       return (
-        <div className="flex flex-wrap gap-1.5">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {(attr.options ?? []).map((opt) => {
             const active = selected.includes(opt.value);
             return (
-              <button
+              <Button
                 key={opt.value}
-                type="button"
+                size="sm"
+                variant={active ? 'primary' : 'secondary'}
                 onClick={() => {
                   const next = active
                     ? selected.filter((v) => v !== opt.value)
                     : [...selected, opt.value];
                   updateAttr(attr.key, next);
                 }}
-                className={`px-2.5 py-1 rounded-full font-label text-[12px] border transition-colors ${
-                  active
-                    ? 'bg-primary text-on-primary border-primary'
-                    : 'bg-surface text-on-surface border-outline hover:border-primary'
-                }`}
               >
                 {opt.label}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -427,29 +461,20 @@ export function ProductsAttributesManagerPage() {
       const max = attr.rangeBounds?.max ?? 1000;
       const step = attr.rangeBounds?.step ?? 1;
       const numVal = typeof current === 'number' ? current : min;
+      const pct = max > min ? ((numVal - min) / (max - min)) * 100 : 0;
       return (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min={min}
-              max={max}
-              step={step}
-              value={typeof current === 'number' ? current : ''}
-              onChange={(e) =>
-                updateAttr(
-                  attr.key,
-                  e.target.value === '' ? null : Number(e.target.value),
-                )
-              }
-              className="flex-1 px-3 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[13px]"
-            />
-            {attr.unit ? (
-              <span className="font-mono text-[12px] text-on-surface-variant">
-                {attr.unit}
-              </span>
-            ) : null}
-          </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <TextInput
+            type="number"
+            min={min}
+            max={max}
+            step={step}
+            value={typeof current === 'number' ? current : ''}
+            trailing={attr.unit ?? undefined}
+            onChange={(e) =>
+              updateAttr(attr.key, e.target.value === '' ? null : Number(e.target.value))
+            }
+          />
           <input
             type="range"
             min={min}
@@ -457,7 +482,8 @@ export function ProductsAttributesManagerPage() {
             step={step}
             value={numVal}
             onChange={(e) => updateAttr(attr.key, Number(e.target.value))}
-            className="w-full accent-primary"
+            className="slider__input"
+            style={{ '--fill': `${pct}%` } as React.CSSProperties}
           />
         </div>
       );
@@ -466,26 +492,19 @@ export function ProductsAttributesManagerPage() {
     if (attr.dataType === CatalogAttributeDataType.Boolean) {
       const checked = current === true;
       return (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          onClick={() => updateAttr(attr.key, !checked)}
-          className={`w-10 h-5 rounded-full p-0.5 flex items-center transition-colors ${
-            checked ? 'bg-primary justify-end' : 'bg-outline-strong justify-start'
-          }`}
-        >
-          <span className="w-4 h-4 rounded-full bg-on-primary" />
-        </button>
+        <Switch
+          checked={checked}
+          onChange={(next) => updateAttr(attr.key, next)}
+          label={checked ? t.common.yes : t.common.no}
+        />
       );
     }
 
     return (
-      <input
+      <TextInput
         type="text"
         value={typeof current === 'string' ? current : ''}
         onChange={(e) => updateAttr(attr.key, e.target.value || null)}
-        className="w-full px-3 py-1.5 bg-surface border border-outline rounded-sm font-body text-[13px]"
       />
     );
   }
@@ -494,448 +513,764 @@ export function ProductsAttributesManagerPage() {
   const categories = categoriesQuery.data ?? [];
   const attributes = attributesQuery.data ?? [];
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-3.5rem)]">
-      <div className="lg:col-span-7 p-6 flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-              {t.products.title}
-            </h1>
-            <p className="font-body text-[13px] text-on-surface-variant">
-              {t.products.subtitle}
-            </p>
+  const categoryNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of categories) {
+      map.set(c.id, c.displayName);
+    }
+    return map;
+  }, [categories]);
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (categoryFilter !== 'all' && p.categoryId !== categoryFilter) return false;
+      if (statusFilter !== 'all' && String(p.status) !== statusFilter) return false;
+      if (q && !`${p.title} ${p.sku} ${p.slug}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [products, search, categoryFilter, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedProducts = useMemo(
+    () => filteredProducts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredProducts, safePage],
+  );
+
+  const hasActiveFilters =
+    search.trim().length > 0 || categoryFilter !== 'all' || statusFilter !== 'all';
+
+  const productColumns: TableColumn<ProductResponse>[] = [
+    {
+      key: 'product',
+      header: t.products.colProduct,
+      render: (product) => {
+        const thumb = product.imageUrls[0];
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 'var(--r-small)',
+                background: 'var(--surface-2)',
+                border: '1px solid var(--border)',
+                flexShrink: 0,
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 2,
+              }}
+            >
+              {thumb ? (
+                <img
+                  src={resolveMediaUrl(thumb)}
+                  alt={product.title}
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                />
+              ) : (
+                <Package size={16} style={{ color: 'var(--text-3)' }} />
+              )}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontWeight: 600,
+                  color: 'var(--text)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {product.title}
+              </div>
+              <div
+                style={{
+                  fontFamily: 'monospace',
+                  fontSize: 'var(--fs-12)',
+                  color: 'var(--text-3)',
+                }}
+              >
+                {product.sku}
+              </div>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCsvOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-surface border border-outline-strong text-on-surface rounded font-label text-[13px] font-medium hover:bg-surface-container transition-colors"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>{locale === 'en' ? 'Import CSV' : 'CSV Yüklə'}</span>
-            </button>
-            <button
-              type="button"
-              data-help-key="addProduct"
-              onClick={startNewProduct}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t.products.addProduct}</span>
-            </button>
+        );
+      },
+    },
+    {
+      key: 'category',
+      header: t.products.category,
+      render: (product) => (
+        <span style={{ color: 'var(--text-2)', fontSize: 'var(--fs-13)' }}>
+          {categoryNameById.get(product.categoryId) ?? '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'price',
+      header: t.products.colPrice,
+      render: (product) => (
+        <span className="tabular" style={{ fontWeight: 600 }}>
+          {formatCurrency(product.price, product.currency)}
+        </span>
+      ),
+    },
+    {
+      key: 'stock',
+      header: t.products.colStock,
+      render: (product) => <span className="tabular">{product.stockQuantity}</span>,
+    },
+    {
+      key: 'status',
+      header: t.common.status,
+      render: (product) => (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            const next =
+              product.status === ProductStatus.Active
+                ? ProductStatus.Draft
+                : ProductStatus.Active;
+            statusMutation.mutate({ productId: product.id, status: next });
+          }}
+          style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer' }}
+          title={locale === 'en' ? 'Toggle Active / Draft' : 'Aktiv / Qaralama dəyiş'}
+        >
+          <StatusBadge
+            kind="product"
+            value={product.status}
+            label={productStatusLabel(product.status)}
+          />
+        </button>
+      ),
+    },
+    {
+      key: 'actions',
+      header: t.common.actions,
+      align: 'right',
+      render: (product) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={(e) => {
+            e.stopPropagation();
+            resetVariantForm();
+            setDraft(toDraftFromProduct(product));
+          }}
+          aria-label={`${t.common.edit} ${product.title}`}
+          title={t.common.edit}
+          leadingIcon={<Pencil size={16} />}
+        />
+      ),
+    },
+  ];
+
+  const attributeColumns: TableColumn<AttributeDefinitionResponse>[] = [
+    {
+      key: 'name',
+      header: locale === 'en' ? 'Attribute' : 'Atribut',
+      render: (attr) => (
+        <div>
+          <div style={{ fontWeight: 600, color: 'var(--text)' }}>{attr.displayName}</div>
+          <div
+            style={{
+              fontFamily: 'monospace',
+              fontSize: 'var(--fs-12)',
+              color: 'var(--text-3)',
+            }}
+          >
+            {attr.key}
           </div>
         </div>
+      ),
+    },
+    {
+      key: 'dataType',
+      header: locale === 'en' ? 'Data Type' : 'Tip',
+      render: (attr) => <Badge tone="info">{catalogDataTypeLabel(attr.dataType)}</Badge>,
+    },
+    {
+      key: 'unit',
+      header: locale === 'en' ? 'Unit' : 'Ölçü vahidi',
+      render: (attr) => (
+        <span style={{ color: 'var(--text-2)', fontFamily: 'monospace' }}>
+          {attr.unit || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'flags',
+      header: locale === 'en' ? 'Capabilities' : 'Xüsusiyyətlər',
+      render: (attr) => (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {attr.isFilterable ? (
+            <Badge tone="neutral">{locale === 'en' ? 'Filterable' : 'Filtrlənən'}</Badge>
+          ) : null}
+          {attr.isSearchable ? (
+            <Badge tone="neutral">{locale === 'en' ? 'Searchable' : 'Axtarılan'}</Badge>
+          ) : null}
+          {attr.isRequired ? (
+            <Badge tone="warning">{t.common.required}</Badge>
+          ) : null}
+          {!attr.isFilterable && !attr.isSearchable && !attr.isRequired ? (
+            <span style={{ color: 'var(--text-3)' }}>—</span>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: t.common.actions,
+      align: 'right',
+      render: (attr) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedAttribute(attr);
+          }}
+          aria-label={`${t.common.preview} ${attr.displayName}`}
+          title={t.common.preview}
+          leadingIcon={<Eye size={16} />}
+        />
+      ),
+    },
+  ];
 
-        {products.length === 0 ? (
-          <EmptyState
-            icon={<Package className="w-5 h-5" />}
-            title={t.products.emptyTitle}
-            description={t.products.emptyDesc}
-            action={
-              <button
-                type="button"
-                onClick={startNewProduct}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{t.products.addProduct}</span>
-              </button>
-            }
-          />
-        ) : (
-          <div className="glass-surface border border-outline rounded-xl overflow-hidden">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-surface-container-low border-b border-outline">
-                <tr>
-                  <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                    {t.products.colProduct}
-                  </th>
-                  <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                    {t.products.colPrice}
-                  </th>
-                  <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                    {t.products.colStock}
-                  </th>
-                  <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                    {t.common.status}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline">
-                {products.map((product) => {
-                  const selected = draft?.id === product.id;
-                  const thumb = product.imageUrls[0];
-                  return (
-                    <tr
-                      key={product.id}
-                      onClick={() => {
-                        resetVariantForm();
-                        setDraft(toDraftFromProduct(product));
-                      }}
-                      className={`cursor-pointer transition-colors ${
-                        selected
-                          ? 'bg-surface-container'
-                          : 'hover:bg-surface-container-low'
-                      }`}
-                    >
-                      <td className="px-4 py-3 flex items-center gap-3">
-                        <div className="w-10 h-10 rounded bg-surface-container border border-outline shrink-0 overflow-hidden flex items-center justify-center">
-                          {thumb ? (
-                            <img
-                              src={resolveMediaUrl(thumb)}
-                              alt={product.title}
-                              className="w-full h-full object-contain"
-                            />
-                          ) : (
-                            <Package className="w-4 h-4 text-on-surface-variant" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-label text-[13px] font-medium text-on-surface truncate">
-                            {product.title}
-                          </p>
-                          <p className="font-mono text-[11px] text-on-surface-variant">
-                            {product.sku}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[12px] text-on-surface tabular-nums">
-                        {formatCurrency(product.price, product.currency)}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[12px] text-on-surface tabular-nums">
-                        {product.stockQuantity}
-                      </td>
-                      <td
-                        className="px-4 py-3"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const next =
-                            product.status === ProductStatus.Active
-                              ? ProductStatus.Draft
-                              : ProductStatus.Active;
-                          statusMutation.mutate({ productId: product.id, status: next });
-                        }}
-                      >
-                        <StatusPill
-                          tone={
-                            product.status === ProductStatus.Active
-                              ? 'active'
-                              : product.status === ProductStatus.Draft
-                                ? 'draft'
-                                : 'neutral'
-                          }
-                          label={productStatusLabel(product.status)}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {draft ? (
-          <section
-            data-help-key="mediaUpload"
-            data-help-label={t.products.dropzoneTitle}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              handleFileUpload(e.dataTransfer.files);
-            }}
-            onClick={() => fileInputRef.current?.click()}
-            className="glass-surface border border-dashed border-outline-strong rounded-xl p-6 flex flex-col items-center justify-center gap-2 text-center hover:border-primary transition-colors cursor-pointer"
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title">{t.products.title}</h1>
+          <p className="page-head__desc">{t.products.subtitle}</p>
+        </div>
+        <div className="page-head__actions">
+          <Button
+            variant="secondary"
+            leadingIcon={<FileSpreadsheet size={18} />}
+            onClick={() => setCsvOpen(true)}
           >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={(e) => handleFileUpload(e.target.files)}
-            />
-            <CloudUpload className="w-6 h-6 text-on-surface-variant" />
-            <p className="font-title text-[14px] font-semibold text-on-surface">
-              {uploading ? t.products.uploadingAssets : t.products.dropzoneTitle}
-            </p>
-            <p className="font-body text-[12px] text-on-surface-variant">
-              {t.products.dropzoneHint} {draft.sku || t.products.untitledProduct}
-            </p>
-            {draft.imageUrls.length > 0 ? (
-              <div
-                className="flex flex-wrap gap-2 mt-2"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {draft.imageUrls.map((url, idx) => (
-                  <div
-                    key={idx}
-                    className="relative w-14 h-14 rounded border border-outline bg-surface-container p-1"
-                  >
-                    <img
-                      src={resolveMediaUrl(url)}
-                      alt=""
-                      className="w-full h-full object-contain"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDraft({
-                          ...draft,
-                          imageUrls: draft.imageUrls.filter((_, i) => i !== idx),
-                        })
-                      }
-                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-primary text-on-primary text-[10px] flex items-center justify-center"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </section>
-        ) : null}
+            {locale === 'en' ? 'Import CSV' : 'CSV Yüklə'}
+          </Button>
+          <Button
+            variant="primary"
+            data-help-key="addProduct"
+            leadingIcon={<Plus size={18} />}
+            onClick={startNewProduct}
+          >
+            {t.products.addProduct}
+          </Button>
+        </div>
       </div>
 
-      <aside className="lg:col-span-5 glass-sidebar border-t lg:border-t-0 lg:border-l border-outline p-6 flex flex-col gap-5">
-        {!draft ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-12">
-            <span className="font-mono text-[11px] text-on-surface-variant uppercase">
-              {t.products.inspectorIdle}
-            </span>
-            <p className="font-body text-[13px] text-on-surface-variant max-w-xs">
-              {t.products.inspectorIdleDesc}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-outline">
-              <div>
-                <span className="font-mono text-[11px] text-on-surface-variant uppercase">
-                  {draft.id ? t.products.editProduct : t.products.newProduct}
-                </span>
-                <h2 className="font-headline text-[18px] font-semibold text-on-surface">
-                  {draft.title || t.products.untitledProduct}
-                </h2>
-              </div>
+      <Tabs
+        label={t.products.title}
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          {
+            value: 'products',
+            label: locale === 'en' ? 'Products' : 'Məhsullar',
+            badge: products.length,
+          },
+          {
+            value: 'attributes',
+            label: locale === 'en' ? 'Attributes' : 'Atributlar',
+            badge: attributes.length,
+          },
+        ]}
+      />
 
-              <select
-                value={draft.status}
+      {activeTab === 'products' ? (
+        <>
+          <div className="filter-bar">
+            <div className="filter-bar__search">
+              <TextInput
+                leading={<Search size={16} />}
+                value={search}
                 onChange={(e) => {
-                  const nextStatus = Number(e.target.value) as ProductStatusValue;
-                  if (draft.id) {
-                    statusMutation.mutate({ productId: draft.id, status: nextStatus });
-                  } else {
-                    setDraft({ ...draft, status: nextStatus });
-                  }
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder={
+                  locale === 'en'
+                    ? 'Search by title, SKU, or slug...'
+                    : 'Ad, SKU və ya slug üzrə axtar...'
+                }
+                aria-label={locale === 'en' ? 'Search products' : 'Məhsul axtarışı'}
+              />
+            </div>
+            <div style={{ minWidth: 200 }}>
+              <Select
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value);
+                  setPage(1);
+                }}
+                aria-label={t.products.category}
+                options={[
+                  { value: 'all', label: t.storefront.allCategories },
+                  ...categories.map((c) => ({ value: c.id, label: c.displayName })),
+                ]}
+              />
+            </div>
+            <div style={{ minWidth: 160 }}>
+              <Select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
                 }}
                 aria-label={t.common.status}
-                className="px-2.5 py-1.5 border border-outline rounded font-mono text-[12px] bg-surface"
-              >
-                <option value={ProductStatus.Draft}>{t.statuses.draft}</option>
-                <option value={ProductStatus.Active}>{t.statuses.active}</option>
-                <option value={ProductStatus.Archived}>{t.statuses.archived}</option>
-              </select>
+                options={[
+                  { value: 'all', label: t.common.all },
+                  { value: String(ProductStatus.Active), label: t.statuses.active },
+                  { value: String(ProductStatus.Draft), label: t.statuses.draft },
+                  { value: String(ProductStatus.Archived), label: t.statuses.archived },
+                ]}
+              />
             </div>
+          </div>
 
-            <div className="flex flex-col gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">
-                  {t.products.productTitle}
-                </span>
-                <input
-                  type="text"
-                  value={draft.title}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      title: e.target.value,
-                      slug: draft.id ? draft.slug : slugify(e.target.value),
-                    })
+          {productsQuery.isError ? (
+            <ErrorState onRetry={() => void productsQuery.refetch()} />
+          ) : (
+            <Panel flush>
+              <Table
+                columns={productColumns}
+                data={pagedProducts}
+                rowKey={(p) => p.id}
+                loading={productsQuery.isLoading}
+                onRowClick={(product) => {
+                  resetVariantForm();
+                  setDraft(toDraftFromProduct(product));
+                }}
+                emptyTitle={
+                  hasActiveFilters ? t.storefront.emptyTitle : t.products.emptyTitle
+                }
+                emptyDescription={
+                  hasActiveFilters ? t.storefront.emptyDesc : t.products.emptyDesc
+                }
+                emptyActions={
+                  hasActiveFilters ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setSearch('');
+                        setCategoryFilter('all');
+                        setStatusFilter('all');
+                        setPage(1);
+                      }}
+                    >
+                      {t.storefront.clearFilters}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      leadingIcon={<Plus size={18} />}
+                      onClick={startNewProduct}
+                    >
+                      {t.products.addProduct}
+                    </Button>
+                  )
+                }
+              />
+              {!productsQuery.isLoading && filteredProducts.length > 0 ? (
+                <Pagination
+                  page={safePage}
+                  totalPages={totalPages}
+                  totalCount={filteredProducts.length}
+                  onPageChange={setPage}
+                  label={
+                    locale === 'en'
+                      ? `Page ${safePage} / ${totalPages} · Total ${filteredProducts.length}`
+                      : undefined
                   }
-                  className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
                 />
-              </label>
+              ) : null}
+            </Panel>
+          )}
+        </>
+      ) : attributesQuery.isError ? (
+        <ErrorState onRetry={() => void attributesQuery.refetch()} />
+      ) : (
+        <Panel flush>
+          <Table
+            columns={attributeColumns}
+            data={attributes}
+            rowKey={(attr) => attr.id}
+            loading={attributesQuery.isLoading}
+            onRowClick={(attr) => setSelectedAttribute(attr)}
+            emptyTitle={
+              locale === 'en' ? 'No dynamic attributes yet' : 'Hələ dinamik atribut yoxdur'
+            }
+            emptyDescription={t.products.noDynamicAttrsHint}
+          />
+        </Panel>
+      )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.products.sku}
-                  </span>
-                  <input
+      <Modal
+        open={Boolean(draft)}
+        onClose={closeProductModal}
+        size="lg"
+        title={draft?.title || t.products.untitledProduct}
+        description={draft?.id ? t.products.editProduct : t.products.newProduct}
+        footer={
+          draft ? (
+            <>
+              <div style={{ minWidth: 160 }}>
+                <Select
+                  value={String(draft.status)}
+                  onChange={(e) => {
+                    const nextStatus = Number(e.target.value) as ProductStatusValue;
+                    if (draft.id) {
+                      statusMutation.mutate({ productId: draft.id, status: nextStatus });
+                    } else {
+                      setDraft({ ...draft, status: nextStatus });
+                    }
+                  }}
+                  aria-label={t.common.status}
+                  options={[
+                    { value: String(ProductStatus.Draft), label: t.statuses.draft },
+                    { value: String(ProductStatus.Active), label: t.statuses.active },
+                    { value: String(ProductStatus.Archived), label: t.statuses.archived },
+                  ]}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Button variant="secondary" onClick={closeProductModal}>
+                  {t.common.cancel}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={saveMutation.isPending}
+                  onClick={handleSaveProduct}
+                >
+                  {saveMutation.isPending
+                    ? t.products.savingProduct
+                    : draft.id
+                      ? t.products.saveChanges
+                      : t.products.createProduct}
+                </Button>
+              </div>
+            </>
+          ) : undefined
+        }
+      >
+        {draft ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <FormSection
+              title={locale === 'en' ? 'Core Product Details' : 'Əsas Məhsul Məlumatları'}
+              columns={2}
+            >
+              <div style={{ gridColumn: '1 / -1' }}>
+                <Field label={t.products.productTitle}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      data-autofocus
+                      type="text"
+                      value={draft.title}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          title: e.target.value,
+                          slug: draft.id ? draft.slug : slugify(e.target.value),
+                        })
+                      }
+                    />
+                  )}
+                </Field>
+              </div>
+
+              <Field label={t.products.sku}>
+                {(id) => (
+                  <TextInput
+                    id={id}
                     type="text"
                     value={draft.sku}
                     onChange={(e) => setDraft({ ...draft, sku: e.target.value })}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
                   />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.products.slug}
-                  </span>
-                  <input
+                )}
+              </Field>
+
+              <Field label={t.products.slug}>
+                {(id) => (
+                  <TextInput
+                    id={id}
                     type="text"
                     value={draft.slug}
                     onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
                   />
-                </label>
+                )}
+              </Field>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <Field label={t.products.category}>
+                  {(id) => (
+                    <Select
+                      id={id}
+                      value={draft.categoryId}
+                      onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}
+                      options={[
+                        { value: '', label: t.products.selectCategory },
+                        ...categories.map((c) => ({ value: c.id, label: c.displayName })),
+                      ]}
+                    />
+                  )}
+                </Field>
               </div>
 
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">
-                  {t.products.category}
-                </span>
-                <select
-                  value={draft.categoryId}
-                  onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}
-                  className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] bg-surface"
-                >
-                  <option value="">{t.products.selectCategory}</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.displayName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.products.price}
-                  </span>
-                  <input
+              <Field label={t.products.price}>
+                {(id) => (
+                  <TextInput
+                    id={id}
                     type="number"
                     step="0.01"
                     value={draft.price}
                     onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
                   />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {locale === 'en' ? 'Compare-At Price' : 'Köhnə Qiymət (Endirim)'}
-                  </span>
-                  <input
+                )}
+              </Field>
+
+              <Field label={locale === 'en' ? 'Compare-At Price' : 'Köhnə Qiymət (Endirim)'}>
+                {(id) => (
+                  <TextInput
+                    id={id}
                     type="number"
                     step="0.01"
                     min="0"
                     placeholder={locale === 'en' ? 'Optional' : 'İstəyə bağlı'}
                     value={draft.compareAtPrice}
                     onChange={(e) => setDraft({ ...draft, compareAtPrice: e.target.value })}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
                   />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.products.currency}
-                  </span>
-                  <input
+                )}
+              </Field>
+
+              <Field label={t.products.currency}>
+                {(id) => (
+                  <TextInput
+                    id={id}
                     type="text"
                     value={draft.currency}
                     onChange={(e) => setDraft({ ...draft, currency: e.target.value })}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
                   />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.products.stock}
-                  </span>
-                  <input
+                )}
+              </Field>
+
+              <Field label={t.products.stock}>
+                {(id) => (
+                  <TextInput
+                    id={id}
                     type="number"
                     value={draft.stockQuantity}
                     onChange={(e) =>
                       setDraft({ ...draft, stockQuantity: Number(e.target.value) })
                     }
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
                   />
-                </label>
-              </div>
+                )}
+              </Field>
 
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">
-                  {t.products.description}
-                </span>
-                <textarea
-                  rows={2}
-                  value={draft.description}
-                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                  className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+              <div style={{ gridColumn: '1 / -1' }}>
+                <Field label={t.products.description}>
+                  {(id) => (
+                    <textarea
+                      id={id}
+                      rows={2}
+                      value={draft.description}
+                      onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        border: '1px solid var(--border-strong)',
+                        borderRadius: 'var(--r-control)',
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
+                        fontSize: 'var(--fs-14)',
+                        resize: 'vertical',
+                      }}
+                    />
+                  )}
+                </Field>
+              </div>
+            </FormSection>
+
+            <FormSection title={t.products.dropzoneTitle} columns={1}>
+              <div
+                data-help-key="mediaUpload"
+                data-help-label={t.products.dropzoneTitle}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleFileUpload(e.dataTransfer.files);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                style={{
+                  border: '1.5px dashed var(--border-strong)',
+                  borderRadius: 'var(--r-card)',
+                  background: 'var(--surface-2)',
+                  padding: 20,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  textAlign: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={(e) => handleFileUpload(e.target.files)}
                 />
-              </label>
-            </div>
-
-            <div className="pt-4 border-t border-outline flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] text-on-surface-variant uppercase">
-                  {t.products.dynamicAttributes} ({attributes.length})
-                </span>
-              </div>
-
-              {attributes.length === 0 ? (
-                <p className="font-body text-[12px] text-on-surface-variant">
-                  {t.products.noDynamicAttrsHint}
+                <CloudUpload size={20} style={{ color: 'var(--text-3)' }} />
+                <p style={{ fontWeight: 600, fontSize: 'var(--fs-14)', color: 'var(--text)' }}>
+                  {uploading ? t.products.uploadingAssets : t.products.dropzoneTitle}
                 </p>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {attributes.map((attr) => (
-                    <div key={attr.id} className="flex flex-col gap-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[11px] text-on-surface">
-                          {attr.displayName} ({attr.key})
-                        </span>
-                        <span className="font-mono text-[10px] text-on-surface-variant">
-                          {catalogDataTypeLabel(attr.dataType)}
-                          {attr.isRequired ? ` · ${t.common.required}` : ''}
-                        </span>
+                <p style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
+                  {t.products.dropzoneHint} {draft.sku || t.products.untitledProduct}
+                </p>
+                {draft.imageUrls.length > 0 ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 10,
+                      marginTop: 8,
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {draft.imageUrls.map((url, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          position: 'relative',
+                          width: 56,
+                          height: 56,
+                          borderRadius: 'var(--r-small)',
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface)',
+                          padding: 4,
+                        }}
+                      >
+                        <img
+                          src={resolveMediaUrl(url)}
+                          alt=""
+                          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              imageUrls: draft.imageUrls.filter((_, i) => i !== idx),
+                            })
+                          }
+                          aria-label={locale === 'en' ? 'Remove image' : 'Şəkli sil'}
+                          style={{
+                            position: 'absolute',
+                            top: -6,
+                            right: -6,
+                            width: 20,
+                            height: 20,
+                            borderRadius: 'var(--r-pill)',
+                            border: '1px solid var(--border)',
+                            background: 'var(--surface)',
+                            color: 'var(--text)',
+                            display: 'grid',
+                            placeItems: 'center',
+                            padding: 0,
+                          }}
+                        >
+                          <X size={16} />
+                        </button>
                       </div>
-                      {renderAttributeInput(attr)}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </FormSection>
 
-            <button
-              type="button"
-              disabled={saveMutation.isPending}
-              onClick={handleSaveProduct}
-              className="w-full py-2.5 px-4 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
+            <FormSection
+              title={`${t.products.dynamicAttributes} (${attributes.length})`}
+              columns={2}
             >
-              {saveMutation.isPending
-                ? t.products.savingProduct
-                : draft.id
-                  ? t.products.saveChanges
-                  : t.products.createProduct}
-            </button>
+              {attributes.length === 0 ? (
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <p style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)' }}>
+                    {t.products.noDynamicAttrsHint}
+                  </p>
+                </div>
+              ) : (
+                attributes.map((attr) => (
+                  <Field
+                    key={attr.id}
+                    label={`${attr.displayName} (${attr.key})`}
+                    aside={
+                      <span
+                        style={{
+                          fontFamily: 'monospace',
+                          fontSize: 'var(--fs-11)',
+                          color: 'var(--text-3)',
+                        }}
+                      >
+                        {catalogDataTypeLabel(attr.dataType)}
+                        {attr.isRequired ? ` · ${t.common.required}` : ''}
+                      </span>
+                    }
+                  >
+                    {() => renderAttributeInput(attr)}
+                  </Field>
+                ))
+              )}
+            </FormSection>
 
             {draft.id ? (
-              <section className="pt-4 border-t border-outline flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-on-surface-variant" />
-                    <span className="font-mono text-[11px] text-on-surface-variant uppercase">
+              <FormSection
+                title={
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Layers size={16} style={{ color: 'var(--text-2)' }} />
+                    <span>
                       {locale === 'en'
                         ? `Product Variants (${(variantsQuery.data ?? []).length})`
                         : `Məhsul Variantları (${(variantsQuery.data ?? []).length})`}
                     </span>
-                  </div>
-                  <button
-                    type="button"
+                  </span>
+                }
+                columns={1}
+                aside={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leadingIcon={<Plus size={16} />}
                     onClick={() =>
                       variantFormOpen ? resetVariantForm() : openNewVariantForm()
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:bg-surface-container"
                   >
-                    <Plus className="w-3 h-3" />
-                    <span>{variantFormOpen ? t.common.close : t.common.add}</span>
-                  </button>
-                </div>
-
+                    {variantFormOpen ? t.common.close : t.common.add}
+                  </Button>
+                }
+              >
                 {variantsModuleDisabled ? (
-                  <div className="p-2.5 rounded-lg border border-outline bg-surface-container-low font-body text-[11px] text-on-surface-variant">
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 'var(--r-control)',
+                      border: '1px solid var(--amber-line)',
+                      background: 'var(--amber-50)',
+                      color: 'var(--amber-700)',
+                      fontSize: 'var(--fs-12)',
+                    }}
+                  >
                     {locale === 'en'
                       ? 'Product Variants module is currently disabled in the active store configuration. Enable it in Configuration Studio and publish live so shoppers can select variants.'
                       : 'Məhsul Variantları modulu hazırda aktiv mağaza konfiqurasiyasında söndürülüb. Alıcıların vitrində variant seçə bilməsi üçün Konfiqurasiya Studiyasında onu aktivləşdirib yayımlayın.'}
@@ -943,124 +1278,166 @@ export function ProductsAttributesManagerPage() {
                 ) : null}
 
                 {variantFormOpen ? (
-                  <div className="p-3 rounded-lg border border-outline bg-surface-container-low flex flex-col gap-2.5">
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="flex flex-col gap-1">
-                        <span className="font-label text-[11px] font-medium">
-                          {locale === 'en' ? 'Variant Name' : 'Variant Adı'}
-                        </span>
-                        <input
-                          type="text"
-                          value={variantName}
-                          onChange={(e) => setVariantName(e.target.value)}
-                          placeholder="256 GB · Black"
-                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-body text-[12px]"
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1">
-                        <span className="font-label text-[11px] font-medium">SKU</span>
-                        <input
-                          type="text"
-                          value={variantSku}
-                          onChange={(e) => setVariantSku(e.target.value)}
-                          placeholder="SKU-256-BLK"
-                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px]"
-                        />
-                      </label>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <label className="flex flex-col gap-1">
-                        <span className="font-label text-[11px] font-medium">
-                          {t.products.price}
-                        </span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={variantPrice}
-                          onChange={(e) => setVariantPrice(e.target.value)}
-                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px]"
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1">
-                        <span className="font-label text-[11px] font-medium">
-                          {locale === 'en' ? 'Compare At' : 'Köhnə Qiymət'}
-                        </span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="—"
-                          value={variantCompareAt}
-                          onChange={(e) => setVariantCompareAt(e.target.value)}
-                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px]"
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1">
-                        <span className="font-label text-[11px] font-medium">
-                          {t.products.stock}
-                        </span>
-                        <input
-                          type="number"
-                          min="0"
-                          value={variantStock}
-                          onChange={(e) => setVariantStock(e.target.value)}
-                          className="px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px]"
-                        />
-                      </label>
-                    </div>
-                    <div className="flex justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={resetVariantForm}
-                        className="px-3 py-1.5 border border-outline rounded font-label text-[11px]"
-                      >
-                        {t.common.cancel}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={
-                          saveVariantMutation.isPending ||
-                          !variantName.trim() ||
-                          !variantSku.trim()
-                        }
-                        onClick={handleSaveVariant}
-                        className="px-3 py-1.5 bg-primary text-on-primary rounded font-label text-[11px] font-medium disabled:opacity-50"
-                      >
-                        {saveVariantMutation.isPending ? t.common.saving : t.common.save}
-                      </button>
-                    </div>
-                  </div>
+                  <Panel>
+                    <FormSection
+                      title={
+                        editingVariantId
+                          ? locale === 'en'
+                            ? 'Edit Variant'
+                            : 'Variantı Redaktə Et'
+                          : locale === 'en'
+                            ? 'New Variant'
+                            : 'Yeni Variant'
+                      }
+                      columns={3}
+                      footer={
+                        <>
+                          <Button size="sm" variant="secondary" onClick={resetVariantForm}>
+                            {t.common.cancel}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={
+                              saveVariantMutation.isPending ||
+                              !variantName.trim() ||
+                              !variantSku.trim()
+                            }
+                            onClick={handleSaveVariant}
+                          >
+                            {saveVariantMutation.isPending ? t.common.saving : t.common.save}
+                          </Button>
+                        </>
+                      }
+                    >
+                      <Field label={locale === 'en' ? 'Variant Name' : 'Variant Adı'}>
+                        {(id) => (
+                          <TextInput
+                            id={id}
+                            type="text"
+                            value={variantName}
+                            onChange={(e) => setVariantName(e.target.value)}
+                            placeholder="256 GB · Black"
+                          />
+                        )}
+                      </Field>
+                      <Field label="SKU">
+                        {(id) => (
+                          <TextInput
+                            id={id}
+                            type="text"
+                            value={variantSku}
+                            onChange={(e) => setVariantSku(e.target.value)}
+                            placeholder="SKU-256-BLK"
+                          />
+                        )}
+                      </Field>
+                      <Field label={t.products.stock}>
+                        {(id) => (
+                          <TextInput
+                            id={id}
+                            type="number"
+                            min="0"
+                            value={variantStock}
+                            onChange={(e) => setVariantStock(e.target.value)}
+                          />
+                        )}
+                      </Field>
+                      <Field label={t.products.price}>
+                        {(id) => (
+                          <TextInput
+                            id={id}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={variantPrice}
+                            onChange={(e) => setVariantPrice(e.target.value)}
+                          />
+                        )}
+                      </Field>
+                      <Field label={locale === 'en' ? 'Compare At' : 'Köhnə Qiymət'}>
+                        {(id) => (
+                          <TextInput
+                            id={id}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="—"
+                            value={variantCompareAt}
+                            onChange={(e) => setVariantCompareAt(e.target.value)}
+                          />
+                        )}
+                      </Field>
+                    </FormSection>
+                  </Panel>
                 ) : null}
 
                 {(variantsQuery.data ?? []).length === 0 ? (
-                  <p className="font-body text-[12px] text-on-surface-variant">
+                  <p style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)' }}>
                     {locale === 'en'
                       ? 'No variants yet. Add size, storage, or color variants with separate price & stock.'
                       : 'Hələ variant yoxdur. Ayrı qiymət və stok ilə ölçü, yaddaş və ya rəng variantı əlavə edin.'}
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-2">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {(variantsQuery.data ?? []).map((v) => (
                       <div
                         key={v.id}
-                        className="p-2.5 rounded-lg border border-outline bg-surface flex items-center justify-between gap-2"
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 'var(--r-control)',
+                          border: '1px solid var(--border)',
+                          background: 'var(--surface)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                        }}
                       >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-label text-[12px] font-medium text-on-surface truncate">
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <span style={{ fontWeight: 600, color: 'var(--text)' }}>
                               {v.name}
                             </span>
-                            <span className="font-mono text-[10px] text-on-surface-variant">
+                            <span
+                              style={{
+                                fontFamily: 'monospace',
+                                fontSize: 'var(--fs-12)',
+                                color: 'var(--text-3)',
+                              }}
+                            >
                               {v.sku}
                             </span>
+                            <StatusBadge
+                              kind="boolean"
+                              value={v.isActive}
+                              label={v.isActive ? t.statuses.active : t.statuses.hidden}
+                            />
                           </div>
-                          <div className="flex items-center gap-2 font-mono text-[11px] text-on-surface-variant tabular-nums mt-0.5">
-                            <span className="text-on-surface font-medium">
+                          <div
+                            className="tabular"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              fontFamily: 'monospace',
+                              fontSize: 'var(--fs-12)',
+                              color: 'var(--text-2)',
+                              marginTop: 4,
+                            }}
+                          >
+                            <span style={{ color: 'var(--text)', fontWeight: 600 }}>
                               {formatCurrency(v.price, draft.currency)}
                             </span>
                             {v.compareAtPrice != null && v.compareAtPrice > v.price ? (
-                              <span className="line-through">
+                              <span style={{ textDecoration: 'line-through' }}>
                                 {formatCurrency(v.compareAtPrice, draft.currency)}
                               </span>
                             ) : null}
@@ -1070,34 +1447,116 @@ export function ProductsAttributesManagerPage() {
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
                             onClick={() => openEditVariantForm(v)}
                             aria-label={t.common.edit}
-                            className="p-1 text-on-surface-variant hover:text-primary"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
+                            leadingIcon={<Pencil size={16} />}
+                          />
+                          <Button
+                            size="sm"
+                            variant="ghost"
                             disabled={deleteVariantMutation.isPending}
                             onClick={() => deleteVariantMutation.mutate(v.id)}
                             aria-label="Delete variant"
-                            className="p-1 text-on-surface-variant hover:text-status-error"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            leadingIcon={<Trash2 size={16} />}
+                          />
                         </div>
                       </div>
                     ))}
                   </div>
                 )}
-              </section>
+              </FormSection>
             ) : null}
-          </>
-        )}
-      </aside>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(selectedAttribute)}
+        onClose={() => setSelectedAttribute(null)}
+        size="md"
+        title={selectedAttribute?.displayName ?? ''}
+        description={selectedAttribute ? `${selectedAttribute.key}` : undefined}
+        footer={
+          <div style={{ marginLeft: 'auto' }}>
+            <Button variant="secondary" onClick={() => setSelectedAttribute(null)}>
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {selectedAttribute ? (
+          <FormSection
+            title={locale === 'en' ? 'Attribute Definition' : 'Atribut Tərifi'}
+            columns={2}
+          >
+            <Field label={locale === 'en' ? 'Data Type' : 'Tip'}>
+              {() => (
+                <div>
+                  <Badge tone="info">{catalogDataTypeLabel(selectedAttribute.dataType)}</Badge>
+                </div>
+              )}
+            </Field>
+            <Field label={locale === 'en' ? 'Unit' : 'Ölçü vahidi'}>
+              {() => (
+                <span style={{ fontFamily: 'monospace', color: 'var(--text-2)' }}>
+                  {selectedAttribute.unit || '—'}
+                </span>
+              )}
+            </Field>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <Field label={locale === 'en' ? 'Capabilities' : 'Xüsusiyyətlər'}>
+                {() => (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <Badge tone={selectedAttribute.isFilterable ? 'success' : 'neutral'}>
+                      {locale === 'en' ? 'Filterable' : 'Filtrlənən'}:{' '}
+                      {selectedAttribute.isFilterable ? t.common.yes : t.common.no}
+                    </Badge>
+                    <Badge tone={selectedAttribute.isSearchable ? 'success' : 'neutral'}>
+                      {locale === 'en' ? 'Searchable' : 'Axtarılan'}:{' '}
+                      {selectedAttribute.isSearchable ? t.common.yes : t.common.no}
+                    </Badge>
+                    <Badge tone={selectedAttribute.isRequired ? 'warning' : 'neutral'}>
+                      {t.common.required}:{' '}
+                      {selectedAttribute.isRequired ? t.common.yes : t.common.no}
+                    </Badge>
+                  </div>
+                )}
+              </Field>
+            </div>
+            {selectedAttribute.options && selectedAttribute.options.length > 0 ? (
+              <div style={{ gridColumn: '1 / -1' }}>
+                <Field label={locale === 'en' ? 'Options' : 'Seçimlər'}>
+                  {() => (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {selectedAttribute.options!.map((opt) => (
+                        <Badge key={opt.value} tone="neutral">
+                          {opt.label} ({opt.value})
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </Field>
+              </div>
+            ) : null}
+            {selectedAttribute.rangeBounds ? (
+              <div style={{ gridColumn: '1 / -1' }}>
+                <Field label={locale === 'en' ? 'Range Bounds' : 'Aralıq'}>
+                  {() => (
+                    <span className="tabular" style={{ fontFamily: 'monospace' }}>
+                      {selectedAttribute.rangeBounds!.min} – {selectedAttribute.rangeBounds!.max}{' '}
+                      (step {selectedAttribute.rangeBounds!.step})
+                    </span>
+                  )}
+                </Field>
+              </div>
+            ) : null}
+          </FormSection>
+        ) : null}
+      </Modal>
 
       <CsvProductImportModal
         open={csvOpen}

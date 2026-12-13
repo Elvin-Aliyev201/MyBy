@@ -21,9 +21,15 @@ import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
 import { configApi } from '@/api/configApi';
 import { tenantsApi } from '@/api/tenantsApi';
-import { Modal } from '@/components/ui/Primitives';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Switch } from '@/components/ui/Controls';
+import { Field, TextInput } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { Panel, PanelSection } from '@/components/ui/Panel';
 import { VERTICAL_PRESETS, type VerticalPresetId } from '@/data/verticalPresets';
 import { useTranslation } from '@/i18n/useTranslation';
+import { cn } from '@/lib/cn';
 import { extractProblemMessage, slugify } from '@/lib/format';
 import { useAuthStore } from '@/stores/authStore';
 import {
@@ -72,6 +78,7 @@ const WIZARD_COPY = {
     slugHint: 'Yalnız kiçik latın hərfləri, rəqəmlər və defis (-).',
     errNameMin: 'Mağaza adı ən azı 2 simvol olmalıdır.',
     errSlugInvalid: 'Slug ən azı 2 simvol olmalı və yalnız a-z, 0-9, - simvollarından ibarət olmalıdır.',
+    templateTitle: 'Sektor şablonu seçin',
     templatePrompt: 'Mağazanızın başlanğıc sxemini seçin. İstənilən vaxt Studio-da dəyişə bilərsiniz.',
     attributesLabel: 'atribut',
     filtersLabel: 'filtr',
@@ -80,8 +87,10 @@ const WIZARD_COPY = {
     blankStrategy: 'Sərbəst Quruluş',
     blankDescription:
       'Hazır şablon olmadan sıfırdan başlayın. Atributları, filtrləri və slotları Studio-da özünüz qurun.',
+    summaryTitle: 'Yekun baxış',
     summaryStore: 'Mağaza',
     summaryTemplate: 'Şablon',
+    optionsTitle: 'Başlanğıc tənzimləmələri',
     optAutoPublish: 'Konfiqurasiyanı avtomatik yoxla və canlı yayımla',
     optAutoPublishBlankHint: 'Boş mağaza seçildikdə əvvəlcə Studio-da konfiqurasiya yaradılmalıdır.',
     optStarterCategory: 'İlkin kateqoriya yarat (Ümumi Kataloq)',
@@ -116,6 +125,7 @@ const WIZARD_COPY = {
     slugHint: 'Lowercase letters, numbers, and hyphens (-) only.',
     errNameMin: 'Store name must be at least 2 characters.',
     errSlugInvalid: 'Slug must be at least 2 characters and match a-z, 0-9, and - only.',
+    templateTitle: 'Choose a vertical template',
     templatePrompt: 'Choose a starting schema for your storefront. You can customize everything later in Studio.',
     attributesLabel: 'attributes',
     filtersLabel: 'filters',
@@ -124,8 +134,10 @@ const WIZARD_COPY = {
     blankStrategy: 'Custom Setup',
     blankDescription:
       'Start from scratch without a preset schema. Configure attributes, filters, and layout slots manually in Studio.',
+    summaryTitle: 'Summary',
     summaryStore: 'Store',
     summaryTemplate: 'Template',
+    optionsTitle: 'Launch options',
     optAutoPublish: 'Auto-validate & publish configuration live',
     optAutoPublishBlankHint: 'Unavailable for Blank Store until a draft configuration is created in Studio.',
     optStarterCategory: 'Create starter category (General Catalog)',
@@ -178,15 +190,10 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
     () =>
       VERTICAL_PRESETS.map((preset) => {
         const doc = preset.build('preview');
-        const colors = doc.theme?.colors;
-        const themeDots = colors
-          ? [colors.background, colors.primary, colors.accent, colors.textPrimary]
-          : [];
         return {
           preset,
           attributeCount: doc.attributes.length,
           filterCount: doc.filters.length,
-          themeDots,
         };
       }),
     [],
@@ -389,58 +396,120 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
     <Modal
       open={open}
       onClose={handleClose}
+      size="lg"
       title={copy.modalTitle}
-      subtitle={copy.modalSubtitle}
-      maxWidthClass="max-w-2xl"
+      description={copy.modalSubtitle}
+      footer={
+        <>
+          <div>
+            {step > 1 && !partialTenant ? (
+              <Button
+                variant="secondary"
+                leadingIcon={<ArrowLeft />}
+                disabled={isLaunching}
+                onClick={() => setStep((prev) => (prev === 3 ? 2 : 1))}
+              >
+                {copy.back}
+              </Button>
+            ) : (
+              <Button variant="ghost" disabled={isLaunching} onClick={handleClose}>
+                {t.common.cancel}
+              </Button>
+            )}
+          </div>
+          <div className="page-head__actions">
+            {step > 1 && !partialTenant && (
+              <Button variant="ghost" disabled={isLaunching} onClick={handleClose}>
+                {t.common.cancel}
+              </Button>
+            )}
+            {step < 3 ? (
+              <Button
+                variant="primary"
+                size="lg"
+                trailingIcon={<ArrowRight />}
+                onClick={handleNext}
+              >
+                {copy.next}
+              </Button>
+            ) : !partialTenant ? (
+              <Button
+                variant="primary"
+                size="lg"
+                leadingIcon={
+                  isLaunching ? <Loader2 className="animate-spin" /> : <Rocket />
+                }
+                disabled={isLaunching}
+                onClick={() => void handleLaunch()}
+              >
+                {isLaunching ? copy.launching : copy.launch}
+              </Button>
+            ) : null}
+          </div>
+        </>
+      }
     >
-      <div className="flex flex-col gap-5">
-        <nav aria-label="Onboarding steps" className="grid grid-cols-3 gap-2">
-          {copy.steps.map((item) => {
-            const isActive = step === item.num;
-            const isCompleted = step > item.num;
-            return (
+      <ol className="stepper" aria-label="Onboarding steps">
+        {copy.steps.map((item) => {
+          const isCurrent = step === item.num;
+          const isDone = step > item.num;
+          const canJumpBack = item.num < step && !isLaunching && !partialTenant;
+          return (
+            <li
+              key={item.num}
+              className={cn(
+                'stepper__item',
+                isDone && 'is-done',
+                isCurrent && 'is-current',
+              )}
+              aria-current={isCurrent ? 'step' : undefined}
+            >
               <button
-                key={item.num}
                 type="button"
                 disabled={isLaunching || Boolean(partialTenant) || item.num > step}
                 onClick={() => {
-                  if (item.num < step && !isLaunching && !partialTenant) {
+                  if (canJumpBack) {
                     setStep(item.num);
                   }
                 }}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-left transition-all ${
-                  isActive
-                    ? 'bg-primary text-on-primary border-primary shadow-sm'
-                    : isCompleted
-                      ? 'glass-surface border-outline-strong text-on-surface hover:border-primary/40 cursor-pointer'
-                      : 'bg-surface-container-low/70 border-outline text-on-surface-variant cursor-default'
-                }`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  flex: 1,
+                  minWidth: 0,
+                  padding: 0,
+                  border: 0,
+                  background: 'transparent',
+                  color: 'inherit',
+                  font: 'inherit',
+                  textAlign: 'left',
+                  cursor: canJumpBack ? 'pointer' : 'inherit',
+                }}
               >
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center font-mono text-[11px] font-semibold shrink-0 ${
-                    isActive
-                      ? 'bg-white/20 text-on-primary'
-                      : isCompleted
-                        ? 'bg-status-active/15 text-status-active'
-                        : 'bg-surface-container text-on-surface-variant'
-                  }`}
-                >
-                  {isCompleted ? <Check className="w-3 h-3" /> : item.num}
+                <span className="stepper__marker" aria-hidden>
+                  {isDone ? <Check size={14} strokeWidth={3} /> : item.num}
                 </span>
-                <span className="font-label text-[12px] font-medium truncate">{item.label}</span>
+                <span className="stepper__label">{item.label}</span>
               </button>
-            );
-          })}
-        </nav>
+            </li>
+          );
+        })}
+      </ol>
 
-        {step === 1 ? (
-          <div className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-[12px] font-medium text-on-surface">
-                {copy.nameLabel}
-              </span>
-              <input
-                type="text"
+      {step === 1 ? (
+        <div className="wizard-form">
+          <Field
+            label={copy.nameLabel}
+            error={step1Attempted ? nameError : undefined}
+          >
+            {(id, describedBy) => (
+              <TextInput
+                id={id}
+                data-autofocus
+                aria-describedby={describedBy}
+                aria-invalid={Boolean(step1Attempted && nameError)}
+                placeholder={t.stores.displayNamePlaceholder}
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
                 onKeyDown={(e) => {
@@ -449,379 +518,278 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
                     handleNext();
                   }
                 }}
-                placeholder={t.stores.displayNamePlaceholder}
-                autoFocus
-                className="w-full px-3.5 py-2.5 bg-surface/85 border border-outline rounded-lg font-body text-[14px] text-on-surface focus:border-primary focus:outline-none"
               />
-              {step1Attempted && nameError ? (
-                <span className="font-mono text-[11px] text-status-error">{nameError}</span>
-              ) : null}
-            </label>
+            )}
+          </Field>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-[12px] font-medium text-on-surface">
-                {copy.slugLabel}
+          <Field
+            label={copy.slugLabel}
+            hint={copy.slugHint}
+            error={step1Attempted ? slugError : undefined}
+          >
+            {(id, describedBy) => (
+              <TextInput
+                id={id}
+                leading="/s/"
+                aria-describedby={describedBy}
+                aria-invalid={Boolean(step1Attempted && slugError)}
+                placeholder="apex-electronics"
+                value={slug}
+                onChange={(e) => handleSlugChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleNext();
+                  }
+                }}
+              />
+            )}
+          </Field>
+        </div>
+      ) : null}
+
+      {step === 2 ? (
+        <div className="wizard-sectors">
+          <h3 className="wizard__question">{copy.templateTitle}</h3>
+          <p className="wizard__hint">{copy.templatePrompt}</p>
+          <div className="sector-grid" role="radiogroup" aria-label={copy.steps[1].label}>
+            {presetSummaries.map(({ preset, attributeCount, filterCount }) => {
+              const isSelected = selectedPreset === preset.id;
+              const meta = preset[lang];
+              const Icon = PRESET_ICONS[preset.id];
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  className={cn('sector-card', isSelected && 'is-selected')}
+                  onClick={() => handleSelectTemplate(preset.id)}
+                >
+                  <span className="sector-card__radio" aria-hidden>
+                    {isSelected && <Check size={13} strokeWidth={3} />}
+                  </span>
+                  <span className="sector-card__art" aria-hidden>
+                    <Icon size={28} />
+                  </span>
+                  <span className="sector-card__body">
+                    <span className="sector-card__title">
+                      {meta.name}
+                      <Badge tone="info">{preset.placementBadge}</Badge>
+                    </span>
+                    <span className="sector-card__desc">{meta.description}</span>
+                    <span className="sector-card__chips">
+                      <span className="chip chip--blue tabular">
+                        {attributeCount} {copy.attributesLabel}
+                      </span>
+                      <span className="chip chip--green tabular">
+                        {filterCount} {copy.filtersLabel}
+                      </span>
+                      <span className="chip">{meta.strategyLabel}</span>
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selectedPreset === 'blank'}
+              className={cn('sector-card', selectedPreset === 'blank' && 'is-selected')}
+              onClick={() => handleSelectTemplate('blank')}
+            >
+              <span className="sector-card__radio" aria-hidden>
+                {selectedPreset === 'blank' && <Check size={13} strokeWidth={3} />}
               </span>
-              <div className="flex items-center border border-outline rounded-lg bg-surface-container-low/80 overflow-hidden focus-within:border-primary">
-                <span className="px-3.5 py-2.5 font-mono text-[12px] text-on-surface-variant border-r border-outline select-none">
-                  /s/
+              <span className="sector-card__art" aria-hidden>
+                <Layers size={28} />
+              </span>
+              <span className="sector-card__body">
+                <span className="sector-card__title">
+                  {copy.blankName}
+                  <Badge tone="neutral">{copy.blankBadge}</Badge>
                 </span>
-                <input
-                  type="text"
-                  value={slug}
-                  onChange={(e) => handleSlugChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleNext();
-                    }
-                  }}
-                  placeholder="apex-electronics"
-                  className="flex-1 px-3.5 py-2.5 bg-surface/85 font-mono text-[13px] text-on-surface focus:outline-none"
-                />
-              </div>
-              <span className="font-body text-[11px] text-on-surface-variant">
-                {copy.slugHint}
+                <span className="sector-card__desc">{copy.blankDescription}</span>
+                <span className="sector-card__chips">
+                  <span className="chip chip--blue tabular">0 {copy.attributesLabel}</span>
+                  <span className="chip chip--green tabular">0 {copy.filtersLabel}</span>
+                  <span className="chip">{copy.blankStrategy}</span>
+                </span>
               </span>
-              {step1Attempted && slugError ? (
-                <span className="font-mono text-[11px] text-status-error">{slugError}</span>
-              ) : null}
-            </label>
+            </button>
           </div>
-        ) : null}
+        </div>
+      ) : null}
 
-        {step === 2 ? (
-          <div className="flex flex-col gap-3">
-            <p className="font-body text-[13px] text-on-surface-variant">{copy.templatePrompt}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {presetSummaries.map(({ preset, attributeCount, filterCount, themeDots }) => {
-                const isSelected = selectedPreset === preset.id;
-                const meta = preset[lang];
-                const Icon = PRESET_ICONS[preset.id];
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleSelectTemplate(preset.id)}
-                    className={`group text-left rounded-xl p-4 border transition-all flex flex-col justify-between gap-3 ${
-                      isSelected
-                        ? 'bg-white/90 border-primary ring-1 ring-primary/15 shadow-sm'
-                        : 'glass-surface border-outline hover:border-outline-strong'
-                    }`}
-                  >
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center border shrink-0 ${
-                              isSelected
-                                ? 'bg-primary text-on-primary border-primary'
-                                : 'bg-surface-container text-on-surface border-outline'
-                            }`}
-                          >
-                            <Icon className="w-4 h-4" />
-                          </span>
-                          <span className="font-headline text-[14px] font-semibold text-on-surface truncate">
-                            {meta.name}
-                          </span>
-                        </div>
-                        {isSelected ? (
-                          <span className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
-                            <Check className="w-3 h-3" />
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded bg-surface-container border border-outline font-mono text-[10px] text-on-surface">
-                          {preset.placementBadge}
-                        </span>
-                        <span className="font-label text-[11px] font-medium text-on-surface-variant">
-                          {meta.strategyLabel}
-                        </span>
-                      </div>
-
-                      <p className="font-body text-[12px] text-on-surface-variant leading-relaxed">
-                        {meta.description}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-outline/80 font-mono text-[11px] text-on-surface-variant">
-                      <div className="flex items-center gap-2.5">
-                        <span>
-                          {attributeCount} {copy.attributesLabel}
-                        </span>
-                        <span>·</span>
-                        <span>
-                          {filterCount} {copy.filtersLabel}
-                        </span>
-                      </div>
-                      {themeDots.length > 0 ? (
-                        <div className="flex items-center gap-1 shrink-0" aria-hidden="true">
-                          {themeDots.map((hex, idx) => (
-                            <span
-                              key={`${preset.id}-dot-${idx}`}
-                              className="w-3 h-3 rounded-full border border-black/15"
-                              style={{ backgroundColor: hex }}
-                            />
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() => handleSelectTemplate('blank')}
-                className={`group text-left rounded-xl p-4 border transition-all flex flex-col justify-between gap-3 ${
-                  selectedPreset === 'blank'
-                    ? 'bg-white/90 border-primary ring-1 ring-primary/15 shadow-sm'
-                    : 'glass-surface border-outline hover:border-outline-strong'
-                }`}
-              >
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center border shrink-0 ${
-                          selectedPreset === 'blank'
-                            ? 'bg-primary text-on-primary border-primary'
-                            : 'bg-surface-container text-on-surface border-outline'
-                        }`}
-                      >
-                        <Layers className="w-4 h-4" />
-                      </span>
-                      <span className="font-headline text-[14px] font-semibold text-on-surface truncate">
-                        {copy.blankName}
-                      </span>
-                    </div>
-                    {selectedPreset === 'blank' ? (
-                      <span className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
-                        <Check className="w-3 h-3" />
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded bg-surface-container border border-outline font-mono text-[10px] text-on-surface">
-                      {copy.blankBadge}
-                    </span>
-                    <span className="font-label text-[11px] font-medium text-on-surface-variant">
-                      {copy.blankStrategy}
-                    </span>
-                  </div>
-
-                  <p className="font-body text-[12px] text-on-surface-variant leading-relaxed">
-                    {copy.blankDescription}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3 pt-2 border-t border-outline/80 font-mono text-[11px] text-on-surface-variant">
-                  <span>0 {copy.attributesLabel}</span>
-                  <span>·</span>
-                  <span>0 {copy.filtersLabel}</span>
-                </div>
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {step === 3 ? (
-          <div className="flex flex-col gap-4">
-            <div className="glass-surface border border-outline rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-surface-container border border-outline flex items-center justify-center shrink-0">
-                  <Store className="w-4 h-4 text-on-surface" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-label text-[11px] text-on-surface-variant">
+      {step === 3 ? (
+        <div className="wizard-start">
+          <Panel title={copy.summaryTitle}>
+            <PanelSection>
+              <dl className="store-config">
+                <div>
+                  <dt style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Store size={14} aria-hidden />
                     {copy.summaryStore}
-                  </div>
-                  <div className="font-headline text-[14px] font-semibold text-on-surface truncate">
-                    {trimmedName}
-                  </div>
-                  <div className="font-mono text-[12px] text-on-surface-variant truncate">
-                    /s/{trimmedSlug}
-                  </div>
+                  </dt>
+                  <dd>
+                    {trimmedName} (<span className="tabular">/s/{trimmedSlug}</span>)
+                  </dd>
                 </div>
-              </div>
-
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-surface-container border border-outline flex items-center justify-center shrink-0">
-                  <Sparkles className="w-4 h-4 text-on-surface" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-label text-[11px] text-on-surface-variant">
+                <div>
+                  <dt style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Sparkles size={14} aria-hidden />
                     {copy.summaryTemplate}
-                  </div>
-                  <div className="font-headline text-[14px] font-semibold text-on-surface truncate">
-                    {selectedPresetSummary ? selectedPresetSummary.preset[lang].name : copy.blankName}
-                  </div>
-                  <div className="font-mono text-[11px] text-on-surface-variant truncate">
+                  </dt>
+                  <dd>
+                    {selectedPresetSummary
+                      ? selectedPresetSummary.preset[lang].name
+                      : copy.blankName}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{copy.attributesLabel} / {copy.filtersLabel}</dt>
+                  <dd className="tabular">
                     {selectedPresetSummary
                       ? `${selectedPresetSummary.attributeCount} ${copy.attributesLabel} · ${selectedPresetSummary.filterCount} ${copy.filtersLabel}`
                       : copy.blankStrategy}
-                  </div>
+                  </dd>
                 </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2.5">
-              <label
-                className={`flex items-start gap-3 p-3.5 rounded-xl border transition-colors ${
-                  selectedPreset === 'blank'
-                    ? 'bg-surface-container-low/60 border-outline opacity-60 cursor-not-allowed'
-                    : 'glass-surface border-outline hover:border-outline-strong cursor-pointer'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedPreset === 'blank' ? false : autoPublish}
-                  disabled={selectedPreset === 'blank' || isLaunching || Boolean(partialTenant)}
-                  onChange={(e) => setAutoPublish(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 accent-primary rounded border-outline"
-                />
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-label text-[13px] font-medium text-on-surface">
-                    {copy.optAutoPublish}
-                  </span>
-                  {selectedPreset === 'blank' ? (
-                    <span className="font-body text-[11px] text-on-surface-variant">
-                      {copy.optAutoPublishBlankHint}
-                    </span>
-                  ) : null}
-                </div>
-              </label>
-
-              <label className="flex items-start gap-3 p-3.5 rounded-xl border glass-surface border-outline hover:border-outline-strong cursor-pointer transition-colors">
-                <input
-                  type="checkbox"
-                  checked={createStarterCategory}
-                  disabled={isLaunching || Boolean(partialTenant)}
-                  onChange={(e) => setCreateStarterCategory(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 accent-primary rounded border-outline"
-                />
-                <span className="font-label text-[13px] font-medium text-on-surface">
-                  {copy.optStarterCategory}
-                </span>
-              </label>
-            </div>
+              </dl>
+            </PanelSection>
 
             {launchSteps.length > 0 ? (
-              <div className="p-3.5 rounded-xl bg-surface-container-low/90 border border-outline flex flex-col gap-2">
-                {stepStatus ? (
-                  <div className="flex items-center gap-2 font-mono text-[11px] text-on-surface font-medium">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    <span>{stepStatus}</span>
-                  </div>
-                ) : null}
-                <div className="flex flex-col gap-1.5">
+              <PanelSection title={stepStatus ?? undefined}>
+                <ul className="confirm-list" style={{ gap: 10 }}>
                   {launchSteps.map((item) => (
-                    <div key={item.key} className="flex items-center gap-2 text-[12px]">
+                    <li
+                      key={item.key}
+                      style={{ display: 'flex', alignItems: 'center', gap: 10 }}
+                    >
                       {item.status === 'running' ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
+                        <Loader2 size={16} className="animate-spin" style={{ color: 'var(--blue-600)', flexShrink: 0 }} />
                       ) : item.status === 'done' ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-status-active shrink-0" />
+                        <CheckCircle2 size={16} style={{ color: 'var(--green-600)', flexShrink: 0 }} />
                       ) : item.status === 'error' ? (
-                        <AlertCircle className="w-3.5 h-3.5 text-status-error shrink-0" />
+                        <AlertCircle size={16} style={{ color: 'var(--red-700)', flexShrink: 0 }} />
                       ) : (
-                        <span className="w-3.5 h-3.5 rounded-full border border-outline-strong shrink-0" />
+                        <span
+                          aria-hidden
+                          style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: '50%',
+                            border: '1.5px solid var(--border-strong)',
+                            flexShrink: 0,
+                          }}
+                        />
                       )}
                       <span
-                        className={`font-body ${
-                          item.status === 'error'
-                            ? 'text-status-error'
-                            : item.status === 'done'
-                              ? 'text-on-surface'
-                              : 'text-on-surface-variant'
-                        }`}
+                        style={{
+                          fontSize: 'var(--fs-13)',
+                          color:
+                            item.status === 'error'
+                              ? 'var(--red-700)'
+                              : item.status === 'done'
+                                ? 'var(--text)'
+                                : 'var(--text-2)',
+                        }}
                       >
                         {item.label}
                       </span>
-                    </div>
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              </PanelSection>
             ) : null}
 
             {launchError ? (
-              <div className="p-3.5 rounded-xl bg-rose-surface border border-status-error/30 flex flex-col gap-2">
-                <p className="font-body text-[12px] text-on-rose-surface whitespace-pre-line">
-                  {launchError}
-                </p>
-                {partialTenant ? (
-                  <div className="flex items-center justify-between gap-3 pt-1">
-                    <span className="font-body text-[11px] text-on-rose-surface/90">
-                      {copy.partialFailureHint}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleOpenPartialStudio}
-                      className="px-3 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium shrink-0 hover:opacity-90"
+              <PanelSection>
+                <div
+                  role="alert"
+                  style={{
+                    padding: 14,
+                    borderRadius: 'var(--r-card)',
+                    border: '1px solid var(--red-line)',
+                    background: 'var(--red-50)',
+                    color: 'var(--red-700)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <p style={{ fontSize: 'var(--fs-13)', whiteSpace: 'pre-line' }}>
+                    {launchError}
+                  </p>
+                  {partialTenant ? (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                      }}
                     >
-                      {copy.openCreatedStudio}
-                    </button>
-                  </div>
-                ) : null}
-              </div>
+                      <span style={{ fontSize: 'var(--fs-12)' }}>
+                        {copy.partialFailureHint}
+                      </span>
+                      <Button variant="primary" size="sm" onClick={handleOpenPartialStudio}>
+                        {copy.openCreatedStudio}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              </PanelSection>
             ) : null}
-          </div>
-        ) : null}
+          </Panel>
 
-        <div className="flex items-center justify-between gap-2 pt-3 border-t border-outline">
-          <div>
-            {step > 1 && !partialTenant ? (
-              <button
-                type="button"
-                disabled={isLaunching}
-                onClick={() => setStep((prev) => (prev === 3 ? 2 : 1))}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-surface border border-outline rounded-lg font-label text-[13px] text-on-surface hover:bg-surface-container disabled:opacity-50"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{copy.back}</span>
-              </button>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={isLaunching}
-              onClick={handleClose}
-              className="px-4 py-2 bg-surface border border-outline rounded-lg font-label text-[13px] text-on-surface hover:bg-surface-container disabled:opacity-50"
+          <div className="wizard-summary">
+            <h3 className="wizard__question">{copy.optionsTitle}</h3>
+            <div
+              aria-disabled={selectedPreset === 'blank' || isLaunching || Boolean(partialTenant)}
+              style={{
+                opacity: selectedPreset === 'blank' ? 0.6 : undefined,
+                pointerEvents:
+                  selectedPreset === 'blank' || isLaunching || Boolean(partialTenant)
+                    ? 'none'
+                    : undefined,
+              }}
             >
-              {t.common.cancel}
-            </button>
+              <Switch
+                checked={selectedPreset === 'blank' ? false : autoPublish}
+                onChange={(checked) => {
+                  if (selectedPreset !== 'blank' && !isLaunching && !partialTenant) {
+                    setAutoPublish(checked);
+                  }
+                }}
+                label={copy.optAutoPublish}
+                description={
+                  selectedPreset === 'blank' ? copy.optAutoPublishBlankHint : undefined
+                }
+              />
+            </div>
 
-            {step < 3 ? (
-              <button
-                type="button"
-                onClick={handleNext}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded-lg font-label text-[13px] font-medium hover:opacity-90"
-              >
-                <span>{copy.next}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            ) : !partialTenant ? (
-              <button
-                type="button"
-                disabled={isLaunching}
-                onClick={() => void handleLaunch()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded-lg font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-60"
-              >
-                {isLaunching ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Rocket className="w-3.5 h-3.5" />
-                )}
-                <span>{isLaunching ? copy.launching : copy.launch}</span>
-              </button>
-            ) : null}
+            <div
+              aria-disabled={isLaunching || Boolean(partialTenant)}
+              style={{
+                pointerEvents:
+                  isLaunching || Boolean(partialTenant) ? 'none' : undefined,
+              }}
+            >
+              <Switch
+                checked={createStarterCategory}
+                onChange={(checked) => {
+                  if (!isLaunching && !partialTenant) {
+                    setCreateStarterCategory(checked);
+                  }
+                }}
+                label={copy.optStarterCategory}
+              />
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
     </Modal>
   );
 }

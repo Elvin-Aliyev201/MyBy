@@ -10,10 +10,13 @@ import { couponsApi } from '@/api/couponsApi';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
-import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
 import { useTranslation } from '@/i18n/useTranslation';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { EmptyState } from '@/components/ui/Primitives';
+import {
+  themeConfigToTokens,
+  themeDataAttributes,
+  themeToCssVars,
+} from '@/lib/themeVars';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
 import {
   PaymentMethod,
@@ -200,405 +203,416 @@ export function StorefrontCheckoutPage() {
 
   const selectedPayment = watch('paymentMethod');
 
-  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+  const sfTokens = themeConfigToTokens(configQuery.data?.config.theme);
+  const sfStyle = themeToCssVars(sfTokens);
+  const sfAttrs = themeDataAttributes(sfTokens);
+  const storeName = configQuery.data?.storeName ?? slug ?? '';
+  const storeInitial = storeName.trim().charAt(0).toUpperCase() || 'M';
+
+  const inputClass =
+    'w-full px-3.5 py-2.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)] focus:border-[var(--sf-primary)] focus:outline-none';
 
   return (
     <div
-      className="min-h-screen flex flex-col text-on-surface"
-      style={themeEngine.containerStyle}
-      {...themeEngine.dataAttributes}
+      className="sf sf--live min-h-screen flex flex-col"
+      style={sfStyle}
+      {...sfAttrs}
     >
-      <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
-        <Link
-          to={`/s/${slug}`}
-          className="font-headline text-[16px] font-bold tracking-tight uppercase"
-        >
-          {slug}
-        </Link>
-        <div className="flex items-center gap-3">
-          <LanguageSwitcher />
-          <Link
-            to={`/s/${slug}/cart`}
-            className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>{t.checkout.returnToCart}</span>
+      <header className="sf-header">
+        <div className="sf-header__bar">
+          <Link to={`/s/${slug}`} className="sf-brand">
+            <span className="sf-mark" aria-hidden>
+              {storeInitial}
+            </span>
+            <span className="sf-brand__name">{storeName}</span>
           </Link>
+
+          <div className="sf-header__actions ml-auto">
+            <LanguageSwitcher />
+            <Link to={`/s/${slug}/cart`} className="sf-btn sf-btn--outline">
+              <ArrowLeft aria-hidden />
+              <span>{t.checkout.returnToCart}</span>
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto p-6">
-        {configQuery.isLoading ? (
-          <div className="h-96 glass-surface border border-outline rounded-xl animate-pulse" />
+      <main className="sf-page flex-1 w-full">
+        {configQuery.isLoading || (cartEnabled && ordersEnabled && cartQuery.isLoading) ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+            <div className="lg:col-span-7 sf-card h-96 bg-[var(--sf-surface-muted)] animate-pulse" />
+            <div className="lg:col-span-5 sf-card h-72 bg-[var(--sf-surface-muted)] animate-pulse" />
+          </div>
         ) : configQuery.data && (!cartEnabled || !ordersEnabled) ? (
-          <EmptyState
-            icon={<ShoppingBag className="w-5 h-5" />}
-            title={
-              isAz ? 'Sifariş və ya Səbət Söndürülüb' : 'Checkout Unavailable'
-            }
-            description={
-              isAz
+          <div className="sf-empty">
+            <ShoppingBag aria-hidden />
+            <h3>{isAz ? 'Sifariş və ya Səbət Söndürülüb' : 'Checkout Unavailable'}</h3>
+            <p>
+              {isAz
                 ? 'Bu mağaza hazırda səbət və ya sifariş modulunu söndürüb.'
-                : 'This storefront currently has cart or order checkout turned off.'
-            }
-            action={
-              <Link
-                to={`/s/${slug}`}
-                className="sf-btn-primary px-4 py-2 font-label text-[13px] font-medium"
-              >
-                {t.cart.browseStorefront}
-              </Link>
-            }
-          />
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <form
-          onSubmit={handleSubmit((values) => checkoutMutation.mutate(values))}
-          className="lg:col-span-7 glass-surface border border-outline rounded-xl p-6 flex flex-col gap-6"
-        >
-          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em]">
-            {t.checkout.title}
-          </h1>
-
-          <section className="flex flex-col gap-4">
-            <h2 className="font-headline text-[15px] font-semibold">
-              {t.checkout.shippingSection}
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">
-                  {t.checkout.fullName}
-                </span>
-                <input
-                  type="text"
-                  placeholder="Rəşad Məmmədov"
-                  {...register('customerName')}
-                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
-                />
-                {errors.customerName ? (
-                  <span className="font-mono text-[11px] text-status-error">
-                    {errors.customerName.message}
-                  </span>
-                ) : null}
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">
-                  {t.checkout.phoneNumber}
-                </span>
-                <input
-                  type="tel"
-                  placeholder="+994 50 412 88 10"
-                  {...register('customerPhone')}
-                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
-                />
-                {errors.customerPhone ? (
-                  <span className="font-mono text-[11px] text-status-error">
-                    {errors.customerPhone.message}
-                  </span>
-                ) : null}
-              </label>
-            </div>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.checkout.emailOptional}
-              </span>
-              <input
-                type="email"
-                placeholder="rashad@example.com"
-                {...register('customerEmail')}
-                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
-              />
-              {errors.customerEmail ? (
-                <span className="font-mono text-[11px] text-status-error">
-                  {errors.customerEmail.message}
-                </span>
-              ) : null}
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.checkout.deliveryAddress}
-              </span>
-              <input
-                type="text"
-                placeholder="28 May küç., mən. 14, Bakı"
-                {...register('shippingAddress')}
-                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
-              />
-              {errors.shippingAddress ? (
-                <span className="font-mono text-[11px] text-status-error">
-                  {errors.shippingAddress.message}
-                </span>
-              ) : null}
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.checkout.deliveryNotes}
-              </span>
-              <textarea
-                rows={2}
-                {...register('notes')}
-                className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
-              />
-            </label>
-          </section>
-
-          {shippingEnabled && enabledShippingMethods.length > 0 ? (
-            <section className="flex flex-col gap-3 pt-4 border-t border-outline">
-              <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-on-surface-variant" />
-                <h2 className="font-headline text-[15px] font-semibold">
-                  {isAz ? 'Çatdırılma Üsulu' : 'Shipping Method'}
-                </h2>
-              </div>
-              <div className="flex flex-col gap-2">
-                {enabledShippingMethods.map((method) => {
-                  const isSelected = selectedShipping?.id === method.id;
-                  const isFree =
-                    method.price === 0 ||
-                    (method.freeOverAmount != null && subtotal >= method.freeOverAmount);
-                  return (
-                    <button
-                      key={method.id}
-                      type="button"
-                      onClick={() => setSelectedShippingId(method.id)}
-                      className={`p-3.5 rounded-lg border flex items-center justify-between gap-3 text-left transition-colors ${
-                        isSelected
-                          ? 'border-primary bg-surface-container-low'
-                          : 'border-outline bg-surface hover:border-outline-strong'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-label text-[13px] font-medium text-on-surface">
-                            {method.name}
-                          </span>
-                          {method.estimatedDays ? (
-                            <span className="px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface-variant">
-                              {method.estimatedDays}
-                            </span>
-                          ) : null}
-                        </div>
-                        {method.description ? (
-                          <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
-                            {method.description}
-                          </p>
-                        ) : null}
-                      </div>
-                      <span className="font-mono text-[13px] font-semibold text-on-surface tabular-nums shrink-0">
-                        {isFree
-                          ? isAz
-                            ? 'Pulsuz'
-                            : 'Free'
-                          : formatCurrency(method.price, currency)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-
-          <section className="flex flex-col gap-3 pt-4 border-t border-outline">
-            <h2 className="font-headline text-[15px] font-semibold">
-              {t.checkout.paymentMethod}
-            </h2>
-
-            <button
-              type="button"
-              onClick={() => setValue('paymentMethod', PaymentMethod.CashOnDelivery)}
-              className={`p-3.5 rounded-lg border flex items-center justify-between text-left transition-colors ${
-                selectedPayment === PaymentMethod.CashOnDelivery
-                  ? 'border-primary bg-surface-container-low'
-                  : 'border-outline bg-surface'
-              }`}
-            >
-              <span className="font-label text-[13px] font-medium">
-                {t.statuses.cashOnDelivery}
-              </span>
-              <span className="font-mono text-[11px] text-on-surface-variant">
-                {t.checkout.cashDesc}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setValue('paymentMethod', PaymentMethod.ManualTransfer)}
-              className={`p-3.5 rounded-lg border flex items-center justify-between text-left transition-colors ${
-                selectedPayment === PaymentMethod.ManualTransfer
-                  ? 'border-primary bg-surface-container-low'
-                  : 'border-outline bg-surface'
-              }`}
-            >
-              <span className="font-label text-[13px] font-medium">
-                {t.statuses.manualTransfer}
-              </span>
-              <span className="font-mono text-[11px] text-on-surface-variant">
-                {t.checkout.transferDesc}
-              </span>
-            </button>
-          </section>
-
-          <button
-            type="submit"
-            disabled={items.length === 0 || checkoutMutation.isPending}
-            className="sf-btn-primary w-full py-3 px-6 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40"
-          >
-            {checkoutMutation.isPending
-              ? t.checkout.placingOrder
-              : `${t.checkout.completeOrderPrefix} ${formatCurrency(
-                  finalTotal,
-                  currency,
-                )}`}
-          </button>
-        </form>
-
-        <aside className="lg:col-span-5 glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4 sticky top-24">
-          <h2 className="font-headline text-[18px] font-semibold pb-3 border-b border-outline">
-            {t.checkout.orderSummary}
-          </h2>
-
-          {items.length === 0 ? (
-            <p className="font-body text-[13px] text-on-surface-variant">
-              {t.checkout.cartEmpty}
+                : 'This storefront currently has cart or order checkout turned off.'}
             </p>
-          ) : (
-            <div className="flex flex-col gap-2.5">
-              {items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                    <span className="font-body text-[13px] text-on-surface truncate">
-                      {item.productTitleSnapshot} × {item.quantity}
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              {t.cart.browseStorefront}
+            </Link>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="sf-empty">
+            <ShoppingBag aria-hidden />
+            <h3>{t.cart.emptyTitle}</h3>
+            <p>{t.checkout.cartEmpty}</p>
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              {t.cart.browseStorefront}
+            </Link>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleSubmit((values) => checkoutMutation.mutate(values))}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
+          >
+            <div className="lg:col-span-7 sf-card p-6 gap-6">
+              <h1 className="text-[28px] font-bold tracking-[-0.025em]">
+                {t.checkout.title}
+              </h1>
+
+              <section className="flex flex-col gap-4">
+                <h2 className="text-[16px] font-semibold">
+                  {t.checkout.shippingSection}
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                      {t.checkout.fullName}
                     </span>
-                    {item.variantNameSnapshot ? (
-                      <span className="px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface-variant shrink-0">
-                        {item.variantNameSnapshot}
+                    <input
+                      type="text"
+                      placeholder="Rəşad Məmmədov"
+                      {...register('customerName')}
+                      className={inputClass}
+                    />
+                    {errors.customerName ? (
+                      <span className="text-[12px] font-medium text-rose-600">
+                        {errors.customerName.message}
                       </span>
                     ) : null}
-                  </div>
-                  <span className="font-mono text-[13px] text-on-surface tabular-nums shrink-0">
-                    {formatCurrency(item.lineTotal, item.currency)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+                  </label>
 
-          {couponsEnabled && items.length > 0 ? (
-            <div className="pt-3 border-t border-outline flex flex-col gap-2">
-              <label className="font-label text-[12px] font-medium flex items-center gap-1.5 text-on-surface">
-                <TicketPercent className="w-3.5 h-3.5 text-on-surface-variant" />
-                <span>{isAz ? 'Promo Kod' : 'Promo Code'}</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={promoCodeInput}
-                  onChange={(e) => {
-                    setPromoCodeInput(e.target.value.toUpperCase());
-                    if (promoError) setPromoError(null);
-                  }}
-                  placeholder={isAz ? 'Məs: WELCOME15' : 'e.g. WELCOME15'}
-                  className="flex-1 min-w-0 px-3 py-1.5 bg-surface border border-outline rounded-sm font-mono text-[12px] text-on-surface placeholder:text-on-surface-variant uppercase tracking-wider focus:border-primary focus:outline-none"
-                />
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                      {t.checkout.phoneNumber}
+                    </span>
+                    <input
+                      type="tel"
+                      placeholder="+994 50 412 88 10"
+                      {...register('customerPhone')}
+                      className={`${inputClass} tabular-nums`}
+                    />
+                    {errors.customerPhone ? (
+                      <span className="text-[12px] font-medium text-rose-600">
+                        {errors.customerPhone.message}
+                      </span>
+                    ) : null}
+                  </label>
+                </div>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {t.checkout.emailOptional}
+                  </span>
+                  <input
+                    type="email"
+                    placeholder="rashad@example.com"
+                    {...register('customerEmail')}
+                    className={inputClass}
+                  />
+                  {errors.customerEmail ? (
+                    <span className="text-[12px] font-medium text-rose-600">
+                      {errors.customerEmail.message}
+                    </span>
+                  ) : null}
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {t.checkout.deliveryAddress}
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="28 May küç., mən. 14, Bakı"
+                    {...register('shippingAddress')}
+                    className={inputClass}
+                  />
+                  {errors.shippingAddress ? (
+                    <span className="text-[12px] font-medium text-rose-600">
+                      {errors.shippingAddress.message}
+                    </span>
+                  ) : null}
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--sf-text)]">
+                    {t.checkout.deliveryNotes}
+                  </span>
+                  <textarea
+                    rows={2}
+                    {...register('notes')}
+                    className={inputClass}
+                  />
+                </label>
+              </section>
+
+              {shippingEnabled && enabledShippingMethods.length > 0 ? (
+                <section className="flex flex-col gap-3 pt-4 border-t border-[var(--sf-border)]">
+                  <div className="flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-[var(--sf-text-muted)]" />
+                    <h2 className="text-[16px] font-semibold">
+                      {isAz ? 'Çatdırılma Üsulu' : 'Shipping Method'}
+                    </h2>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {enabledShippingMethods.map((method) => {
+                      const isSelected = selectedShipping?.id === method.id;
+                      const isFree =
+                        method.price === 0 ||
+                        (method.freeOverAmount != null && subtotal >= method.freeOverAmount);
+                      return (
+                        <button
+                          key={method.id}
+                          type="button"
+                          onClick={() => setSelectedShippingId(method.id)}
+                          className={`p-3.5 rounded-[var(--sf-radius-control)] border flex items-center justify-between gap-3 text-left transition-colors ${
+                            isSelected
+                              ? 'border-[var(--sf-primary)] bg-[var(--sf-primary-soft)]'
+                              : 'border-[var(--sf-border)] bg-[var(--sf-surface)] hover:border-[var(--sf-text-muted)]'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[14px] font-semibold text-[var(--sf-text)]">
+                                {method.name}
+                              </span>
+                              {method.estimatedDays ? (
+                                <span className="sf-chip">
+                                  {method.estimatedDays}
+                                </span>
+                              ) : null}
+                            </div>
+                            {method.description ? (
+                              <p className="text-[12px] text-[var(--sf-text-muted)] mt-0.5">
+                                {method.description}
+                              </p>
+                            ) : null}
+                          </div>
+                          <span className="text-[14px] font-semibold text-[var(--sf-text)] tabular-nums shrink-0">
+                            {isFree
+                              ? isAz
+                                ? 'Pulsuz'
+                                : 'Free'
+                              : formatCurrency(method.price, currency)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null}
+
+              <section className="flex flex-col gap-3 pt-4 border-t border-[var(--sf-border)]">
+                <h2 className="text-[16px] font-semibold">
+                  {t.checkout.paymentMethod}
+                </h2>
+
                 <button
                   type="button"
-                  disabled={!promoCodeInput.trim() || validateCouponMutation.isPending}
-                  onClick={() =>
-                    validateCouponMutation.mutate({
-                      code: promoCodeInput.trim().toUpperCase(),
-                      subtotal,
-                    })
-                  }
-                  className="sf-btn-primary px-3.5 py-1.5 font-label text-[12px] font-medium hover:opacity-90 disabled:opacity-40 shrink-0"
+                  onClick={() => setValue('paymentMethod', PaymentMethod.CashOnDelivery)}
+                  className={`p-3.5 rounded-[var(--sf-radius-control)] border flex items-center justify-between gap-3 text-left transition-colors ${
+                    selectedPayment === PaymentMethod.CashOnDelivery
+                      ? 'border-[var(--sf-primary)] bg-[var(--sf-primary-soft)]'
+                      : 'border-[var(--sf-border)] bg-[var(--sf-surface)] hover:border-[var(--sf-text-muted)]'
+                  }`}
                 >
-                  {validateCouponMutation.isPending
-                    ? '...'
-                    : isAz
-                      ? 'Tətbiq Et'
-                      : 'Apply'}
+                  <span className="text-[14px] font-semibold text-[var(--sf-text)]">
+                    {t.statuses.cashOnDelivery}
+                  </span>
+                  <span className="text-[12px] text-[var(--sf-text-muted)]">
+                    {t.checkout.cashDesc}
+                  </span>
                 </button>
-              </div>
-              {appliedCoupon ? (
-                <div className="px-3 py-2 rounded-lg bg-emerald-surface border border-outline flex items-center justify-between gap-2 text-on-emerald-surface">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="font-mono text-[11px] font-semibold truncate">
-                      {appliedCoupon.code} (-{formatCurrency(appliedCoupon.discountAmount, currency)})
+
+                <button
+                  type="button"
+                  onClick={() => setValue('paymentMethod', PaymentMethod.ManualTransfer)}
+                  className={`p-3.5 rounded-[var(--sf-radius-control)] border flex items-center justify-between gap-3 text-left transition-colors ${
+                    selectedPayment === PaymentMethod.ManualTransfer
+                      ? 'border-[var(--sf-primary)] bg-[var(--sf-primary-soft)]'
+                      : 'border-[var(--sf-border)] bg-[var(--sf-surface)] hover:border-[var(--sf-text-muted)]'
+                  }`}
+                >
+                  <span className="text-[14px] font-semibold text-[var(--sf-text)]">
+                    {t.statuses.manualTransfer}
+                  </span>
+                  <span className="text-[12px] text-[var(--sf-text-muted)]">
+                    {t.checkout.transferDesc}
+                  </span>
+                </button>
+              </section>
+            </div>
+
+            <aside className="lg:col-span-5 sf-card p-6 gap-4 lg:sticky lg:top-24">
+              <h2 className="text-[18px] font-bold pb-3 border-b border-[var(--sf-border)]">
+                {t.checkout.orderSummary}
+              </h2>
+
+              <div className="flex flex-col gap-2.5">
+                {items.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[14px] text-[var(--sf-text)] truncate">
+                        {item.productTitleSnapshot} × {item.quantity}
+                      </span>
+                      {item.variantNameSnapshot ? (
+                        <span className="sf-chip shrink-0">
+                          {item.variantNameSnapshot}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="text-[14px] font-medium text-[var(--sf-text)] tabular-nums shrink-0">
+                      {formatCurrency(item.lineTotal, item.currency)}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAppliedCoupon(null);
-                      setAppliedSubtotal(null);
-                      setPromoCodeInput('');
-                      setPromoError(null);
-                    }}
-                    aria-label={isAz ? 'Kuponu sil' : 'Remove coupon'}
-                    className="p-0.5 hover:opacity-75"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                ))}
+              </div>
+
+              {couponsEnabled && items.length > 0 ? (
+                <div className="pt-3 border-t border-[var(--sf-border)] flex flex-col gap-2">
+                  <label className="text-[12px] font-semibold flex items-center gap-1.5 text-[var(--sf-text)]">
+                    <TicketPercent className="w-3.5 h-3.5 text-[var(--sf-text-muted)]" />
+                    <span>{isAz ? 'Promo Kod' : 'Promo Code'}</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={promoCodeInput}
+                      onChange={(e) => {
+                        setPromoCodeInput(e.target.value.toUpperCase());
+                        if (promoError) setPromoError(null);
+                      }}
+                      placeholder={isAz ? 'Məs: WELCOME15' : 'e.g. WELCOME15'}
+                      className="flex-1 min-w-0 h-[42px] px-3 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[13px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)] uppercase tracking-wider focus:border-[var(--sf-primary)] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={!promoCodeInput.trim() || validateCouponMutation.isPending}
+                      onClick={() =>
+                        validateCouponMutation.mutate({
+                          code: promoCodeInput.trim().toUpperCase(),
+                          subtotal,
+                        })
+                      }
+                      className="sf-btn sf-btn--outline shrink-0"
+                    >
+                      {validateCouponMutation.isPending
+                        ? '...'
+                        : isAz
+                          ? 'Tətbiq Et'
+                          : 'Apply'}
+                    </button>
+                  </div>
+                  {appliedCoupon ? (
+                    <div className="px-3 py-2 rounded-[var(--sf-radius-control)] border border-[var(--sf-primary)] bg-[var(--sf-primary-soft)] flex items-center justify-between gap-2 text-[var(--sf-text)]">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <CheckCircle2 className="w-4 h-4 text-[var(--sf-primary)] shrink-0" />
+                        <span className="text-[12px] font-semibold truncate tabular-nums">
+                          {appliedCoupon.code} (-{formatCurrency(appliedCoupon.discountAmount, currency)})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppliedCoupon(null);
+                          setAppliedSubtotal(null);
+                          setPromoCodeInput('');
+                          setPromoError(null);
+                        }}
+                        aria-label={isAz ? 'Kuponu sil' : 'Remove coupon'}
+                        className="p-0.5 text-[var(--sf-text-muted)] hover:text-[var(--sf-text)]"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : null}
+                  {promoError ? (
+                    <p className="text-[12px] font-medium text-rose-600 whitespace-pre-line">
+                      {promoError}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
-              {promoError ? (
-                <p className="font-body text-[11px] text-status-error whitespace-pre-line">
-                  {promoError}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
 
-          <div className="pt-3 border-t border-outline flex flex-col gap-2">
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="font-body text-on-surface-variant">
-                {isAz ? 'Ara cəm' : 'Subtotal'}
-              </span>
-              <span className="font-mono text-on-surface tabular-nums">
-                {formatCurrency(subtotal, currency)}
-              </span>
-            </div>
-            {appliedCoupon ? (
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="font-body text-on-surface-variant">
-                  {isAz ? `Kupon endirimi (${appliedCoupon.code})` : `Promo discount (${appliedCoupon.code})`}
-                </span>
-                <span className="font-mono text-status-active tabular-nums">
-                  -{formatCurrency(discountAmount, currency)}
-                </span>
+              <div className="pt-3 border-t border-[var(--sf-border)] flex flex-col gap-2">
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="text-[var(--sf-text-muted)]">
+                    {isAz ? 'Ara cəm' : 'Subtotal'}
+                  </span>
+                  <span className="text-[var(--sf-text)] tabular-nums">
+                    {formatCurrency(subtotal, currency)}
+                  </span>
+                </div>
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between text-[13px]">
+                    <span className="text-[var(--sf-text-muted)]">
+                      {isAz ? `Kupon endirimi (${appliedCoupon.code})` : `Promo discount (${appliedCoupon.code})`}
+                    </span>
+                    <span className="text-[var(--sf-primary)] font-semibold tabular-nums">
+                      -{formatCurrency(discountAmount, currency)}
+                    </span>
+                  </div>
+                ) : null}
+                {shippingEnabled && selectedShipping ? (
+                  <div className="flex items-center justify-between text-[13px]">
+                    <span className="text-[var(--sf-text-muted)] truncate pr-2">
+                      {isAz ? 'Çatdırılma' : 'Shipping'} ({selectedShipping.name})
+                    </span>
+                    <span className="text-[var(--sf-text)] tabular-nums shrink-0">
+                      {shippingFee === 0
+                        ? isAz
+                          ? 'Pulsuz'
+                          : 'Free'
+                        : formatCurrency(shippingFee, currency)}
+                    </span>
+                  </div>
+                ) : null}
+                <div className="pt-2.5 border-t border-[var(--sf-border)] flex items-center justify-between">
+                  <span className="text-[15px] font-semibold">
+                    {isAz ? 'Yekun Məbləğ' : t.cart.total}
+                  </span>
+                  <span className="text-[20px] font-bold tabular-nums">
+                    {formatCurrency(finalTotal, currency)}
+                  </span>
+                </div>
               </div>
-            ) : null}
-            {shippingEnabled && selectedShipping ? (
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="font-body text-on-surface-variant truncate pr-2">
-                  {isAz ? 'Çatdırılma' : 'Shipping'} ({selectedShipping.name})
-                </span>
-                <span className="font-mono text-on-surface tabular-nums shrink-0">
-                  {shippingFee === 0
-                    ? isAz
-                      ? 'Pulsuz'
-                      : 'Free'
-                    : formatCurrency(shippingFee, currency)}
-                </span>
-              </div>
-            ) : null}
-            <div className="pt-2 border-t border-outline flex items-center justify-between">
-              <span className="font-title text-[15px] font-semibold">
-                {isAz ? 'Yekun Məbləğ' : t.cart.total}
-              </span>
-              <span className="font-mono text-[18px] font-semibold tabular-nums">
-                {formatCurrency(finalTotal, currency)}
-              </span>
-            </div>
-          </div>
-        </aside>
-          </div>
+
+              <button
+                type="submit"
+                disabled={items.length === 0 || checkoutMutation.isPending}
+                className="sf-btn sf-btn--primary sf-btn--block sf-btn--lg mt-1"
+              >
+                {checkoutMutation.isPending
+                  ? t.checkout.placingOrder
+                  : `${t.checkout.completeOrderPrefix} ${formatCurrency(
+                      finalTotal,
+                      currency,
+                    )}`}
+              </button>
+            </aside>
+          </form>
         )}
       </main>
+
+      <footer className="sf-footer w-full">
+        <span>{storeName}</span>
+        <span>{locale === 'az' ? 'HPS Ticarət Platforması' : 'Powered by HPS'}</span>
+      </footer>
     </div>
   );
 }

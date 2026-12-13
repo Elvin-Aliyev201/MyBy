@@ -1,7 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, BookOpen, Heart, Package, Scale, Search, ShoppingBag, User, X } from 'lucide-react';
+import {
+  Award,
+  BookOpen,
+  ChevronDown,
+  Heart,
+  LayoutGrid,
+  LayoutList,
+  List,
+  Package,
+  Scale,
+  Search,
+  SearchX,
+  ShoppingBag,
+  SlidersHorizontal,
+  User,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { brandsApi } from '@/api/brandsApi';
 import { storefrontApi } from '@/api/storefrontApi';
@@ -10,7 +26,12 @@ import { useCartUiStore } from '@/stores/cartUiStore';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
 import { useCompareStore } from '@/stores/compareStore';
-import { useStorefrontTheme } from '@/hooks/useStorefrontTheme';
+import { cn } from '@/lib/cn';
+import {
+  themeConfigToTokens,
+  themeDataAttributes,
+  themeToCssVars,
+} from '@/lib/themeVars';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { WishlistDrawer } from '@/components/storefront/WishlistDrawer';
@@ -19,9 +40,10 @@ import { StorefrontBannerSlot } from '@/components/storefront/StorefrontBannerSl
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { EmptyState } from '@/components/ui/Primitives';
+import { Skeleton } from '@/components/ui/Skeleton';
 import {
   extractProblemMessage,
   formatAttributeValue,
@@ -53,6 +75,8 @@ export function StorefrontDiscoveryPage() {
   const [activeSearchId, setActiveSearchId] = useState<string | null>(null);
   const [filterInputs, setFilterInputs] = useState<Record<string, DiscoveryFilterInput>>({});
   const [sortBy, setSortBy] = useState<string>('newest');
+  const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -205,146 +229,542 @@ export function StorefrontDiscoveryPage() {
   const headerNavs = configuredNavs.filter((n) => n.placementSlot === 'header');
   const topBarNavs = configuredNavs.filter((n) => n.placementSlot === 'top_bar');
 
-  const themeEngine = useStorefrontTheme(configQuery.data?.config.theme);
+  const themeTokens = themeConfigToTokens(configQuery.data?.config.theme);
+  const sfStyle = themeToCssVars(themeTokens);
+  const sfAttrs = themeDataAttributes(themeTokens);
 
-  return (
-    <div
-      className="min-h-screen flex flex-col text-on-surface"
-      style={themeEngine.containerStyle}
-      {...themeEngine.dataAttributes}
-    >
-      <header className="sticky top-0 z-30 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between gap-4">
-        <Link
-          to={`/s/${slug}`}
-          className="font-headline text-[16px] font-bold text-on-surface tracking-tight uppercase shrink-0"
-        >
-          {layout?.storeName ?? slug}
-        </Link>
+  const storeTitle = layout?.storeName ?? configQuery.data?.storeName ?? slug ?? 'M';
+  const storeInitial = storeTitle.trim().charAt(0).toUpperCase() || 'M';
+  const activeCategoryName =
+    categories.find((c) => c.slug === categorySlug)?.displayName ?? t.storefront.catalog;
+  const hasLeftSidebar = Boolean(
+    leftSidebarSlot &&
+      (leftSidebarSlot.filterWidgets.length > 0 || leftSidebarSlot.searchWidgets.length > 0),
+  );
+  const hasRightSidebar = Boolean(
+    rightSidebarSlot &&
+      (rightSidebarSlot.filterWidgets.length > 0 || rightSidebarSlot.searchWidgets.length > 0),
+  );
+  const hasTopBarExtras = Boolean(
+    topBarSlot &&
+      (topBarSlot.searchWidgets.length > 0 ||
+        topBarSlot.filterWidgets.length > 0 ||
+        topBarNavs.length > 0),
+  );
 
-        {headerSearchWidget ? (
-          <div
-            data-help-key="storefrontSearch"
-            data-help-label={headerSearchWidget.displayName}
-            className="flex-1 max-w-md relative flex items-center"
-          >
-            <Search className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(e) => {
-                setActiveSearchId(headerSearchWidget.id);
-                setSearchInput(e.target.value);
-              }}
-              placeholder={
-                headerSearchWidget.placeholder || t.storefront.searchPlaceholder
-              }
-              className="w-full pl-9 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[13px] text-on-surface placeholder:text-on-surface-variant focus:bg-surface focus:border-primary focus:outline-none"
-            />
-          </div>
-        ) : null}
+  const renderResultsSection = () => (
+    <section className="sf-results" aria-labelledby="sf-results-title">
+      <div className="sf-toolbar">
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+          <h2 id="sf-results-title" className="sf-toolbar__title">
+            {activeCategoryName}{' '}
+            <span className="sf-toolbar__count tabular">
+              ({searchData?.totalCount ?? 0} {t.storefront.productsCountSuffix})
+            </span>
+          </h2>
 
-        {(headerSlot?.filterWidgets ?? []).map((fw) => (
-          <div key={fw.id} className="hidden lg:block shrink-0">
+          {(searchData?.appliedFilters ?? []).map((af) => (
+            <button
+              key={af.filterId}
+              type="button"
+              onClick={() => updateFilter(af.filterId, null)}
+              className="sf-pill"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <span>{af.displayName}</span>
+              <X size={13} aria-hidden="true" />
+            </button>
+          ))}
+
+          {aboveGridSlot?.filterWidgets.map((fw) => (
             <DynamicFilterWidget
+              key={fw.id}
               widget={resolveWidget(fw.id, fw)}
               value={filterInputs[fw.id]}
               onChange={(next) => updateFilter(fw.id, next)}
               compact
             />
+          ))}
+        </div>
+
+        <div className="sf-toolbar__controls">
+          {hasLeftSidebar || hasRightSidebar ? (
+            <button
+              type="button"
+              className="sf-btn sf-btn--outline sf-filter-toggle"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              <SlidersHorizontal aria-hidden="true" />
+              {locale === 'en' ? 'Filters' : 'Filtrlər'}
+              {filtersArray.length > 0 ? ` (${filtersArray.length})` : ''}
+            </button>
+          ) : null}
+
+          <label className="sf-sort">
+            <span className="sf-sort__label">{t.storefront.sortBy}:</span>
+            <select
+              value={sortBy}
+              data-help-key="storefrontSort"
+              data-help-label={t.storefront.sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="newest">{t.storefront.sortNewest}</option>
+              <option value="price_asc">{t.storefront.sortPriceAsc}</option>
+              <option value="price_desc">{t.storefront.sortPriceDesc}</option>
+              <option value="title_asc">{t.storefront.sortTitleAsc}</option>
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </label>
+
+          <div
+            className="sf-view"
+            role="group"
+            aria-label={locale === 'en' ? 'View' : 'Görünüş'}
+          >
+            <button
+              type="button"
+              aria-pressed={layoutMode === 'grid'}
+              aria-label={locale === 'en' ? 'Grid view' : 'Şəbəkə görünüşü'}
+              className={cn(layoutMode === 'grid' && 'is-active')}
+              onClick={() => setLayoutMode('grid')}
+            >
+              <LayoutGrid aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={layoutMode === 'list'}
+              aria-label={locale === 'en' ? 'List view' : 'Siyahı görünüşü'}
+              className={cn(layoutMode === 'list' && 'is-active')}
+              onClick={() => setLayoutMode('list')}
+            >
+              <List aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {configQuery.isLoading || (productsEnabled && searchQuery.isLoading) ? (
+        <div className={cn('sf-grid', layoutMode === 'list' && 'sf-grid--list')}>
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className="sf-card">
+              <div className="sf-card__media">
+                <Skeleton width="100%" height="100%" />
+              </div>
+              <div className="sf-card__body">
+                <Skeleton width="78%" height={18} />
+                <Skeleton width="52%" height={14} />
+                <Skeleton width="100%" height={42} />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : configQuery.isError ? (
+        <ErrorState onRetry={() => configQuery.refetch()} />
+      ) : configQuery.data && modules?.products === false ? (
+        <div className="sf-empty">
+          <Package aria-hidden="true" />
+          <h3>
+            {locale === 'en' ? 'Products Module Disabled' : 'Məhsullar Modulu Söndürülüb'}
+          </h3>
+          <p>
+            {locale === 'en'
+              ? 'This storefront currently has the products catalog turned off.'
+              : 'Bu mağaza hazırda məhsullar kataloqunu söndürüb.'}
+          </p>
+        </div>
+      ) : searchQuery.isError ? (
+        <ErrorState onRetry={() => searchQuery.refetch()} />
+      ) : (searchData?.products ?? []).length === 0 ? (
+        <div className="sf-empty">
+          <SearchX aria-hidden="true" />
+          <h3>{t.storefront.emptyTitle}</h3>
+          <p>{t.storefront.emptyDesc}</p>
+          {filtersArray.length > 0 || debouncedSearch || categorySlug ? (
+            <button
+              type="button"
+              className="sf-btn sf-btn--outline"
+              onClick={() => {
+                setFilterInputs({});
+                setSearchInput('');
+                setDebouncedSearch('');
+                setCategorySlug(null);
+              }}
+            >
+              {t.storefront.clearFilters}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <div className={cn('sf-grid', layoutMode === 'list' && 'sf-grid--list')}>
+          {(searchData?.products ?? []).map((product) => {
+            const thumb = product.imageUrls[0];
+            const highlights = product.attributes.slice(0, 2);
+            const isWishlisted = wishlistItems.some((item) => item.id === product.id);
+            const isCompared = compareItems.some((item) => item.id === product.id);
+            const hasDiscount = Boolean(
+              product.compareAtPrice && product.compareAtPrice > product.price,
+            );
+            const discountPct =
+              hasDiscount && product.compareAtPrice
+                ? Math.round(
+                    ((product.compareAtPrice - product.price) / product.compareAtPrice) * 100,
+                  )
+                : 0;
+            return (
+              <article
+                key={product.id}
+                className={cn('sf-card', layoutMode === 'list' && 'sf-card--list')}
+              >
+                <div className="sf-card__media">
+                  <Link
+                    to={`/s/${slug}/p/${product.slug}`}
+                    style={{ display: 'block', width: '100%', height: '100%' }}
+                  >
+                    {thumb ? (
+                      <img
+                        src={resolveMediaUrl(thumb)}
+                        alt={product.title}
+                        className="sf-visual sf-visual--image"
+                      />
+                    ) : (
+                      <div className="sf-visual">
+                        <Package className="sf-visual__icon" aria-hidden="true" />
+                      </div>
+                    )}
+                  </Link>
+                  {hasDiscount && discountPct > 0 ? (
+                    <div className="sf-card__flags">
+                      <span className="sf-flag sf-flag--sale">-{discountPct}%</span>
+                    </div>
+                  ) : null}
+                  {wishlistEnabled && slug ? (
+                    <button
+                      type="button"
+                      className={cn('sf-wish', isWishlisted && 'is-active')}
+                      aria-pressed={isWishlisted}
+                      aria-label={t.studio.modules.wishlist}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        toggleWishlist(slug, {
+                          id: product.id,
+                          slug: product.slug,
+                          title: product.title,
+                          price: product.price,
+                          currency: product.currency,
+                          imageUrl: product.imageUrls[0] ?? null,
+                        });
+                      }}
+                    >
+                      <Heart aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  {compareEnabled && slug ? (
+                    <button
+                      type="button"
+                      className="sf-wish"
+                      aria-pressed={isCompared}
+                      aria-label={t.studio.modules.compare}
+                      style={{
+                        right: wishlistEnabled ? '50px' : '10px',
+                        background: isCompared ? 'var(--sf-primary)' : undefined,
+                        color: isCompared ? 'var(--sf-on-primary)' : undefined,
+                      }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const result = toggleCompare(slug, product);
+                        if (result === 'limit') {
+                          toast.info(
+                            locale === 'en'
+                              ? 'You can compare up to 4 products'
+                              : 'Ən çox 4 məhsulu müqayisə edə bilərsiniz',
+                          );
+                        }
+                      }}
+                    >
+                      <Scale aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="sf-card__body">
+                  <h3 className="sf-card__title">
+                    <Link to={`/s/${slug}/p/${product.slug}`}>{product.title}</Link>
+                  </h3>
+                  {highlights.length > 0 ? (
+                    <ul className="sf-chips" aria-label={t.storefront.specifications}>
+                      {highlights.map((a) => (
+                        <li key={a.attributeDefinitionId} className="sf-chip">
+                          {formatAttributeValue(a)} {a.displayName}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <div className="sf-card__meta">
+                    <p className="sf-price tabular">
+                      <span className="sf-price__now">
+                        {formatCurrency(product.price, product.currency)}
+                      </span>
+                      {hasDiscount && product.compareAtPrice ? (
+                        <s className="sf-price__was">
+                          {formatCurrency(product.compareAtPrice, product.currency)}
+                        </s>
+                      ) : null}
+                    </p>
+                    {product.stockQuantity > 0 && product.stockQuantity <= 4 ? (
+                      <span className="sf-stock">
+                        {locale === 'en'
+                          ? `Only ${product.stockQuantity} left`
+                          : `Son ${product.stockQuantity} ədəd qalıb`}
+                      </span>
+                    ) : null}
+                  </div>
+                  {cartEnabled ? (
+                    <button
+                      type="button"
+                      onClick={() => addToCartMutation.mutate(product.id)}
+                      className="sf-btn sf-btn--primary sf-btn--block sf-card__cta"
+                    >
+                      {t.storefront.addToCart}
+                    </button>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {searchData && searchData.totalPages > 1 ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '12px',
+            paddingTop: '16px',
+            borderTop: '1px solid var(--sf-border)',
+          }}
+        >
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="sf-btn sf-btn--outline"
+          >
+            {t.common.previous}
+          </button>
+          <span
+            className="tabular"
+            style={{ color: 'var(--sf-text-muted)', fontSize: '13px', fontWeight: 600 }}
+          >
+            {t.storefront.pageLabel} {searchData.page} / {searchData.totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={page >= searchData.totalPages}
+            onClick={() => setPage((p) => p + 1)}
+            className="sf-btn sf-btn--outline"
+          >
+            {t.common.next}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+
+  const renderRightSidebar = () =>
+    hasRightSidebar && rightSidebarSlot ? (
+      <aside
+        className="sf-filters"
+        style={{ flex: '1 1 260px', maxWidth: '100%' }}
+      >
+        <div className="sf-filters__head">
+          <h2 className="sf-filters__title">{rightSidebarSlot.displayName}</h2>
+        </div>
+
+        {rightSidebarSlot.searchWidgets.map((sw) => (
+          <div key={sw.id} className="sf-search" style={{ flex: 'none', marginTop: '12px' }}>
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              aria-label={sw.displayName || t.storefront.searchPlaceholder}
+              value={searchInput}
+              onChange={(e) => {
+                setActiveSearchId(sw.id);
+                setSearchInput(e.target.value);
+              }}
+              placeholder={sw.placeholder || t.storefront.searchPlaceholder}
+            />
           </div>
         ))}
 
-        <nav className="hidden md:flex items-center gap-6">
-          {headerNavs.length > 0 && slug ? (
-            <StorefrontNavItems slug={slug} items={headerNavs} />
-          ) : (
-            <>
-              <Link to={`/s/${slug}`} className="font-label text-[13px] font-medium text-on-surface">
-                {t.storefront.catalog}
-              </Link>
-              <Link
-                to={`/s/${slug}/track`}
-                className="font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-              >
-                {t.storefront.trackOrder}
-              </Link>
-              <Link
-                to="/about"
-                data-help-key="aboutLink"
-                className="inline-flex items-center gap-1 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>{t.help.aboutLinkLabel}</span>
-              </Link>
-            </>
-          )}
-        </nav>
+        {rightSidebarSlot.filterWidgets.map((fw) => (
+          <DynamicFilterWidget
+            key={fw.id}
+            widget={resolveWidget(fw.id, fw)}
+            value={filterInputs[fw.id]}
+            onChange={(next) => updateFilter(fw.id, next)}
+          />
+        ))}
+      </aside>
+    ) : null;
 
-        <div className="flex items-center gap-2 shrink-0">
-          <HelpTriggerButton />
-          <div data-help-key="languageSwitcher" data-help-label="AZ / EN">
-            <LanguageSwitcher />
-          </div>
-          {customersEnabled && slug ? (
-            <Link
-              to={`/s/${slug}/account`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
-            >
-              <User className="w-4 h-4 text-on-surface" />
-              <span className="font-label text-[12px] font-medium text-on-surface hidden sm:inline">
-                {customerSession
-                  ? customerFirstName
-                  : locale === 'en'
-                    ? 'Account'
-                    : 'Hesabım'}
-              </span>
-            </Link>
-          ) : null}
-          {wishlistEnabled ? (
-            <button
-              type="button"
-              onClick={openWishlistDrawer}
-              aria-label={t.studio.modules.wishlist}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
-            >
-              <Heart className="w-4 h-4 text-on-surface" />
-              <span className="font-mono text-[12px] text-on-surface tabular-nums">
-                ({wishlistItems.length})
-              </span>
-            </button>
-          ) : null}
-          {cartEnabled ? (
-            <button
-              type="button"
-              onClick={openDrawer}
-              data-help-key="storefrontCart"
-              data-help-label={t.cart.title}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline bg-surface hover:bg-surface-container transition-colors shrink-0"
-            >
-              <ShoppingBag className="w-4 h-4 text-on-surface" />
-              <span className="font-mono text-[12px] text-on-surface tabular-nums">
-                ({cartItemCount})
-              </span>
-            </button>
-          ) : null}
-        </div>
-      </header>
-
-      {bannersEnabled && banners.some((b) => b.enabled && b.placementSlot === 'top_bar') ? (
-        <div className="px-6 pt-3">
-          <StorefrontBannerSlot banners={banners} slotKey="top_bar" />
-        </div>
-      ) : null}
-
-      {topBarSlot || (categoriesEnabled && categories.length > 0) ? (
-        <div className="border-b border-outline glass-bar px-6 py-3 flex items-center gap-3 overflow-x-auto">
-          {topBarSlot ? (
-            <span className="font-label text-[12px] font-medium text-on-surface-variant shrink-0">
-              {topBarSlot.displayName}
+  return (
+    <div
+      className="sf sf--live"
+      style={{ ...sfStyle, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
+      {...sfAttrs}
+    >
+      <header className="sf-header" style={{ width: '100%' }}>
+        <div className="sf-header__bar">
+          <Link to={`/s/${slug}`} className="sf-brand">
+            <span className="sf-mark" aria-hidden="true">
+              {storeInitial}
             </span>
+            <span className="sf-brand__name">{storeTitle}</span>
+          </Link>
+
+          <button
+            type="button"
+            className="sf-catalog-btn"
+            onClick={() => {
+              setCategorySlug(null);
+              setPage(1);
+            }}
+          >
+            <LayoutList aria-hidden="true" />
+            <span>{t.storefront.catalog}</span>
+          </button>
+
+          {headerSearchWidget ? (
+            <div
+              data-help-key="storefrontSearch"
+              data-help-label={headerSearchWidget.displayName}
+              className="sf-search"
+            >
+              <Search aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={headerSearchWidget.displayName || t.storefront.searchPlaceholder}
+                value={searchInput}
+                onChange={(e) => {
+                  setActiveSearchId(headerSearchWidget.id);
+                  setSearchInput(e.target.value);
+                }}
+                placeholder={headerSearchWidget.placeholder || t.storefront.searchPlaceholder}
+              />
+            </div>
           ) : null}
 
-          <div className="flex items-center gap-2 shrink-0">
+          {(headerSlot?.filterWidgets ?? []).map((fw) => (
+            <div key={fw.id} style={{ flexShrink: 0 }}>
+              <DynamicFilterWidget
+                widget={resolveWidget(fw.id, fw)}
+                value={filterInputs[fw.id]}
+                onChange={(next) => updateFilter(fw.id, next)}
+                compact
+              />
+            </div>
+          ))}
+
+          <nav
+            aria-label={t.storefront.catalog}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              flexWrap: 'wrap',
+            }}
+          >
+            {headerNavs.length > 0 && slug ? (
+              <StorefrontNavItems
+                slug={slug}
+                items={headerNavs}
+                className="sf-cats__item"
+              />
+            ) : (
+              <>
+                <Link
+                  to={`/s/${slug}`}
+                  className="sf-cats__item"
+                  style={{ display: 'inline-flex', alignItems: 'center' }}
+                >
+                  {t.storefront.catalog}
+                </Link>
+                <Link
+                  to={`/s/${slug}/track`}
+                  className="sf-cats__item"
+                  style={{ display: 'inline-flex', alignItems: 'center' }}
+                >
+                  {t.storefront.trackOrder}
+                </Link>
+                <Link
+                  to="/about"
+                  data-help-key="aboutLink"
+                  className="sf-cats__item"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <BookOpen size={14} aria-hidden="true" />
+                  <span>{t.help.aboutLinkLabel}</span>
+                </Link>
+              </>
+            )}
+          </nav>
+
+          <div className="sf-header__actions" style={{ marginLeft: 'auto' }}>
+            <HelpTriggerButton />
+            <div data-help-key="languageSwitcher" data-help-label="AZ / EN">
+              <LanguageSwitcher />
+            </div>
+            {customersEnabled && slug ? (
+              <Link to={`/s/${slug}/account`} className="sf-account">
+                <User aria-hidden="true" />
+                <span>
+                  {customerSession
+                    ? customerFirstName
+                    : locale === 'en'
+                      ? 'Account'
+                      : 'Hesabım'}
+                </span>
+              </Link>
+            ) : null}
+            {wishlistEnabled ? (
+              <button
+                type="button"
+                onClick={openWishlistDrawer}
+                aria-label={t.studio.modules.wishlist}
+                className="sf-icon-action"
+              >
+                <Heart aria-hidden="true" />
+                {wishlistItems.length > 0 ? (
+                  <span className="sf-count tabular">{wishlistItems.length}</span>
+                ) : null}
+              </button>
+            ) : null}
+            {cartEnabled ? (
+              <button
+                type="button"
+                onClick={openDrawer}
+                data-help-key="storefrontCart"
+                data-help-label={t.cart.title}
+                className="sf-btn sf-btn--primary sf-cart-btn"
+              >
+                <ShoppingBag aria-hidden="true" />
+                <span className="sf-cart-btn__label">{t.cart.title}</span>
+                <span className="sf-cart-btn__count tabular">{cartItemCount}</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {(categoriesEnabled && categories.length > 0) || hasTopBarExtras ? (
+          <nav className="sf-cats" aria-label={t.categories.title}>
             {categoriesEnabled ? (
               <>
                 <button
@@ -353,11 +773,8 @@ export function StorefrontDiscoveryPage() {
                     setCategorySlug(null);
                     setPage(1);
                   }}
-                  className={`px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
-                    categorySlug === null
-                      ? 'bg-primary text-on-primary border-primary'
-                      : 'bg-surface text-on-surface border-outline hover:border-primary'
-                  }`}
+                  aria-current={categorySlug === null ? 'true' : undefined}
+                  className={cn('sf-cats__item', categorySlug === null && 'is-active')}
                 >
                   {t.storefront.allCategories}
                 </button>
@@ -369,11 +786,8 @@ export function StorefrontDiscoveryPage() {
                       setCategorySlug(cat.slug);
                       setPage(1);
                     }}
-                    className={`px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
-                      categorySlug === cat.slug
-                        ? 'bg-primary text-on-primary border-primary'
-                        : 'bg-surface text-on-surface border-outline hover:border-primary'
-                    }`}
+                    aria-current={categorySlug === cat.slug ? 'true' : undefined}
+                    className={cn('sf-cats__item', categorySlug === cat.slug && 'is-active')}
                   >
                     {cat.displayName}
                   </button>
@@ -382,209 +796,98 @@ export function StorefrontDiscoveryPage() {
             ) : null}
 
             {(topBarSlot?.searchWidgets ?? []).map((sw) => (
-              <div key={sw.id} className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none" />
+              <div
+                key={sw.id}
+                className="sf-search"
+                style={{ flex: '0 0 220px', height: '36px' }}
+              >
+                <Search aria-hidden="true" />
                 <input
                   type="search"
+                  aria-label={sw.displayName || t.storefront.searchPlaceholder}
                   value={searchInput}
                   onChange={(e) => {
                     setActiveSearchId(sw.id);
                     setSearchInput(e.target.value);
                   }}
                   placeholder={sw.placeholder || t.storefront.searchPlaceholder}
-                  className="w-48 pl-8 pr-2.5 py-1 bg-surface-container-low border border-outline rounded-full font-body text-[12px] text-on-surface placeholder:text-on-surface-variant"
                 />
               </div>
             ))}
 
             {(topBarSlot?.filterWidgets ?? []).map((fw) => (
-              <DynamicFilterWidget
-                key={fw.id}
-                widget={resolveWidget(fw.id, fw)}
-                value={filterInputs[fw.id]}
-                onChange={(next) => updateFilter(fw.id, next)}
-                compact
-              />
+              <div key={fw.id} style={{ flexShrink: 0 }}>
+                <DynamicFilterWidget
+                  widget={resolveWidget(fw.id, fw)}
+                  value={filterInputs[fw.id]}
+                  onChange={(next) => updateFilter(fw.id, next)}
+                  compact
+                />
+              </div>
             ))}
 
             {topBarNavs.length > 0 && slug ? (
-              <div className="flex items-center gap-2 pl-2 border-l border-outline">
-                <StorefrontNavItems
-                  slug={slug}
-                  items={topBarNavs}
-                  className="px-3 py-1 rounded-full bg-surface border border-outline font-label text-[12px] text-on-surface hover:border-primary"
-                />
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  paddingLeft: '8px',
+                  borderLeft: '1px solid var(--sf-border)',
+                  flexShrink: 0,
+                }}
+              >
+                <StorefrontNavItems slug={slug} items={topBarNavs} className="sf-cats__item" />
               </div>
             ) : null}
-          </div>
-        </div>
-      ) : null}
+          </nav>
+        ) : null}
+      </header>
 
-      <div className="flex-1 flex flex-col lg:flex-row">
-        {leftSidebarSlot &&
-        (leftSidebarSlot.filterWidgets.length > 0 ||
-          leftSidebarSlot.searchWidgets.length > 0) ? (
-          <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-outline p-6 flex flex-col gap-5 glass-sidebar">
-            <h2 className="font-headline text-[15px] font-semibold text-on-surface">
-              {leftSidebarSlot.displayName}
-            </h2>
-
-            {leftSidebarSlot.searchWidgets.map((sw) => (
-              <div key={sw.id} className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none" />
-                <input
-                  type="search"
-                  value={searchInput}
-                  onChange={(e) => {
-                    setActiveSearchId(sw.id);
-                    setSearchInput(e.target.value);
-                  }}
-                  placeholder={sw.placeholder || t.storefront.searchPlaceholder}
-                  className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px] text-on-surface placeholder:text-on-surface-variant"
-                />
-              </div>
-            ))}
-
-            {leftSidebarSlot.filterWidgets.map((fw) => (
-              <DynamicFilterWidget
-                key={fw.id}
-                widget={resolveWidget(fw.id, fw)}
-                value={filterInputs[fw.id]}
-                onChange={(next) => updateFilter(fw.id, next)}
-              />
-            ))}
-          </aside>
+      <main className="sf-page" style={{ width: '100%', flex: 1 }}>
+        {bannersEnabled && banners.some((b) => b.enabled && b.placementSlot === 'top_bar') ? (
+          <StorefrontBannerSlot banners={banners} slotKey="top_bar" />
         ) : null}
 
-        <main className="flex-1 p-6 flex flex-col gap-6 bg-transparent min-w-0">
-          {bannersEnabled ? (
-            <StorefrontBannerSlot banners={banners} slotKey="category_header" />
-          ) : null}
+        {bannersEnabled ? (
+          <StorefrontBannerSlot banners={banners} slotKey="category_header" />
+        ) : null}
 
-          {categoryHeaderSlot &&
-          (categoryHeaderSlot.filterWidgets.length > 0 ||
-            categoryHeaderSlot.searchWidgets.length > 0) ? (
-            <section className="p-4 glass-surface border border-outline rounded-xl flex flex-wrap items-center justify-between gap-4">
-              <span className="font-headline text-[14px] font-semibold text-on-surface">
-                {categoryHeaderSlot.displayName}
-              </span>
-              <div className="flex flex-wrap items-center gap-3">
-                {categoryHeaderSlot.searchWidgets.map((sw) => (
-                  <div key={sw.id} className="relative flex items-center">
-                    <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none" />
-                    <input
-                      type="search"
-                      value={searchInput}
-                      onChange={(e) => {
-                        setActiveSearchId(sw.id);
-                        setSearchInput(e.target.value);
-                      }}
-                      placeholder={sw.placeholder || t.storefront.searchPlaceholder}
-                      className="w-52 pl-8 pr-3 py-1.5 bg-surface border border-outline rounded-sm font-body text-[12px] text-on-surface placeholder:text-on-surface-variant"
-                    />
-                  </div>
-                ))}
-                {categoryHeaderSlot.filterWidgets.map((fw) => (
-                  <DynamicFilterWidget
-                    key={fw.id}
-                    widget={resolveWidget(fw.id, fw)}
-                    value={filterInputs[fw.id]}
-                    onChange={(next) => updateFilter(fw.id, next)}
-                    compact
+        {categoryHeaderSlot &&
+        (categoryHeaderSlot.filterWidgets.length > 0 ||
+          categoryHeaderSlot.searchWidgets.length > 0) ? (
+          <section
+            className="sf-card"
+            style={{
+              padding: '16px 20px',
+              border: 'var(--sf-border-width) solid var(--sf-border)',
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+            }}
+          >
+            <span style={{ fontFamily: 'var(--sf-font-heading)', fontSize: '15px', fontWeight: 700 }}>
+              {categoryHeaderSlot.displayName}
+            </span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+              {categoryHeaderSlot.searchWidgets.map((sw) => (
+                <div key={sw.id} className="sf-search" style={{ flex: '0 0 220px', height: '38px' }}>
+                  <Search aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label={sw.displayName || t.storefront.searchPlaceholder}
+                    value={searchInput}
+                    onChange={(e) => {
+                      setActiveSearchId(sw.id);
+                      setSearchInput(e.target.value);
+                    }}
+                    placeholder={sw.placeholder || t.storefront.searchPlaceholder}
                   />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {bannersEnabled ? (
-            <StorefrontBannerSlot banners={banners} slotKey="above_product_grid" />
-          ) : null}
-
-          {brandsEnabled && activeBrands.length > 0 ? (
-            <section className="glass-surface border border-outline rounded-xl px-4 py-3 flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex items-center gap-1.5 pr-2 border-r border-outline shrink-0">
-                <Award className="w-3.5 h-3.5 text-on-surface-variant" />
-                <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-on-surface-variant">
-                  {locale === 'en' ? 'Brands' : 'Brendlər'}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {activeBrands.map((brand) => {
-                  if (!canSearchByBrand || !activeAnySearchWidget) {
-                    return (
-                      <span
-                        key={brand.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-outline bg-surface/85 text-on-surface font-label text-[12px] font-medium"
-                      >
-                        {brand.logoUrl ? (
-                          <img
-                            src={resolveMediaUrl(brand.logoUrl)}
-                            alt={brand.name}
-                            className="w-4 h-4 rounded-full object-contain bg-white"
-                          />
-                        ) : null}
-                        <span>{brand.name}</span>
-                      </span>
-                    );
-                  }
-                  const isSelected =
-                    debouncedSearch.toLowerCase() === brand.name.toLowerCase();
-                  return (
-                    <button
-                      key={brand.id}
-                      type="button"
-                      onClick={() => {
-                        if (isSelected) {
-                          setSearchInput('');
-                          setDebouncedSearch('');
-                        } else {
-                          setActiveSearchId(activeAnySearchWidget.id);
-                          setSearchInput(brand.name);
-                          setDebouncedSearch(brand.name);
-                        }
-                        setPage(1);
-                      }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-label text-[12px] font-medium transition-colors ${
-                        isSelected
-                          ? 'bg-primary text-on-primary border-primary'
-                          : 'bg-surface/85 text-on-surface border-outline hover:border-primary'
-                      }`}
-                    >
-                      {brand.logoUrl ? (
-                        <img
-                          src={resolveMediaUrl(brand.logoUrl)}
-                          alt={brand.name}
-                          className="w-4 h-4 rounded-full object-contain bg-white"
-                        />
-                      ) : null}
-                      <span>{brand.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-label text-[13px] font-medium text-on-surface tabular-nums">
-                {searchData?.totalCount ?? 0} {t.storefront.productsCountSuffix}
-              </span>
-
-              {(searchData?.appliedFilters ?? []).map((af) => (
-                <button
-                  key={af.filterId}
-                  type="button"
-                  onClick={() => updateFilter(af.filterId, null)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container border border-outline font-mono text-[11px] text-on-surface hover:border-primary"
-                >
-                  <span>{af.displayName}</span>
-                  <X className="w-3 h-3" />
-                </button>
+                </div>
               ))}
-
-              {aboveGridSlot?.filterWidgets.map((fw) => (
+              {categoryHeaderSlot.filterWidgets.map((fw) => (
                 <DynamicFilterWidget
                   key={fw.id}
                   widget={resolveWidget(fw.id, fw)}
@@ -594,263 +897,183 @@ export function StorefrontDiscoveryPage() {
                 />
               ))}
             </div>
+          </section>
+        ) : null}
 
-            <div className="flex items-center gap-2">
-              <span className="font-body text-[12px] text-on-surface-variant">
-                {t.storefront.sortBy}
-              </span>
-              <select
-                value={sortBy}
-                data-help-key="storefrontSort"
-                data-help-label={t.storefront.sortBy}
-                onChange={(e) => {
-                  setSortBy(e.target.value);
-                  setPage(1);
-                }}
-                className="px-3 py-1.5 bg-surface border border-outline rounded-sm font-label text-[12px] font-medium text-on-surface focus:border-primary focus:outline-none"
-              >
-                <option value="newest">{t.storefront.sortNewest}</option>
-                <option value="price_asc">{t.storefront.sortPriceAsc}</option>
-                <option value="price_desc">{t.storefront.sortPriceDesc}</option>
-                <option value="title_asc">{t.storefront.sortTitleAsc}</option>
-              </select>
-            </div>
-          </div>
+        {bannersEnabled ? (
+          <StorefrontBannerSlot banners={banners} slotKey="above_product_grid" />
+        ) : null}
 
-          {configQuery.isLoading || (productsEnabled && searchQuery.isLoading) ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {Array.from({ length: 4 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="aspect-[3/4] bg-surface-container rounded-lg animate-pulse"
-                />
-              ))}
+        {brandsEnabled && activeBrands.length > 0 ? (
+          <section
+            className="sf-card"
+            style={{
+              padding: '12px 18px',
+              border: 'var(--sf-border-width) solid var(--sf-border)',
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '10px',
+            }}
+          >
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                paddingRight: '10px',
+                borderRight: '1px solid var(--sf-border)',
+                color: 'var(--sf-text-muted)',
+                fontSize: '12px',
+                fontWeight: 600,
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em',
+              }}
+            >
+              <Award size={14} aria-hidden="true" />
+              <span>{locale === 'en' ? 'Brands' : 'Brendlər'}</span>
             </div>
-          ) : configQuery.data && modules?.products === false ? (
-            <EmptyState
-              icon={<Package className="w-5 h-5" />}
-              title={locale === 'en' ? 'Products Module Disabled' : 'Məhsullar Modulu Söndürülüb'}
-              description={
-                locale === 'en'
-                  ? 'This storefront currently has the products catalog turned off.'
-                  : 'Bu mağaza hazırda məhsullar kataloqunu söndürüb.'
-              }
-            />
-          ) : (searchData?.products ?? []).length === 0 ? (
-            <EmptyState
-              icon={<Package className="w-5 h-5" />}
-              title={t.storefront.emptyTitle}
-              description={t.storefront.emptyDesc}
-              action={
-                filtersArray.length > 0 || debouncedSearch || categorySlug ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+              {activeBrands.map((brand) => {
+                if (!canSearchByBrand || !activeAnySearchWidget) {
+                  return (
+                    <span
+                      key={brand.id}
+                      className="sf-chip"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      {brand.logoUrl ? (
+                        <img
+                          src={resolveMediaUrl(brand.logoUrl)}
+                          alt={brand.name}
+                          style={{ width: '16px', height: '16px', borderRadius: '50%', objectFit: 'contain' }}
+                        />
+                      ) : null}
+                      <span>{brand.name}</span>
+                    </span>
+                  );
+                }
+                const isSelected = debouncedSearch.toLowerCase() === brand.name.toLowerCase();
+                return (
                   <button
+                    key={brand.id}
                     type="button"
                     onClick={() => {
-                      setFilterInputs({});
-                      setSearchInput('');
-                      setDebouncedSearch('');
-                      setCategorySlug(null);
+                      if (isSelected) {
+                        setSearchInput('');
+                        setDebouncedSearch('');
+                      } else {
+                        setActiveSearchId(activeAnySearchWidget.id);
+                        setSearchInput(brand.name);
+                        setDebouncedSearch(brand.name);
+                      }
+                      setPage(1);
                     }}
-                    className="sf-btn-primary px-4 py-2 font-label text-[12px] font-medium"
+                    className={cn('sf-pill', isSelected && 'is-active')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                   >
-                    {t.storefront.clearFilters}
+                    {brand.logoUrl ? (
+                      <img
+                        src={resolveMediaUrl(brand.logoUrl)}
+                        alt={brand.name}
+                        style={{ width: '16px', height: '16px', borderRadius: '50%', objectFit: 'contain' }}
+                      />
+                    ) : null}
+                    <span>{brand.name}</span>
                   </button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-              {(searchData?.products ?? []).map((product) => {
-                const thumb = product.imageUrls[0];
-                const highlights = product.attributes.slice(0, 2);
-                const isWishlisted = wishlistItems.some((item) => item.id === product.id);
-                const isCompared = compareItems.some((item) => item.id === product.id);
-                const hasDiscount = Boolean(
-                  product.compareAtPrice && product.compareAtPrice > product.price,
-                );
-                const discountPct =
-                  hasDiscount && product.compareAtPrice
-                    ? Math.round(
-                        ((product.compareAtPrice - product.price) /
-                          product.compareAtPrice) *
-                          100,
-                      )
-                    : 0;
-                return (
-                  <article
-                    key={product.id}
-                    className="product-card sf-card border border-outline overflow-hidden flex flex-col justify-between"
-                  >
-                    <Link to={`/s/${slug}/p/${product.slug}`} className="block flex-1">
-                      <div className="sf-card-image relative bg-surface-container-low/60 p-4 flex items-center justify-center overflow-hidden">
-                        {hasDiscount && discountPct > 0 ? (
-                          <span className="sf-badge absolute top-2.5 left-2.5 z-10 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-tight">
-                            -{discountPct}%
-                          </span>
-                        ) : null}
-                        {(wishlistEnabled || compareEnabled) && slug ? (
-                          <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
-                            {wishlistEnabled ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  toggleWishlist(slug, {
-                                    id: product.id,
-                                    slug: product.slug,
-                                    title: product.title,
-                                    price: product.price,
-                                    currency: product.currency,
-                                    imageUrl: product.imageUrls[0] ?? null,
-                                  });
-                                }}
-                                aria-label={t.studio.modules.wishlist}
-                                className={`w-8 h-8 rounded-full border flex items-center justify-center backdrop-blur-md transition-colors ${
-                                  isWishlisted
-                                    ? 'bg-primary text-on-primary border-primary'
-                                    : 'bg-surface/85 text-on-surface-variant border-outline hover:text-on-surface hover:border-primary'
-                                }`}
-                              >
-                                <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-current' : ''}`} />
-                              </button>
-                            ) : null}
-                            {compareEnabled ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  const result = toggleCompare(slug, product);
-                                  if (result === 'limit') {
-                                    toast.info(
-                                      locale === 'en'
-                                        ? 'You can compare up to 4 products'
-                                        : 'Ən çox 4 məhsulu müqayisə edə bilərsiniz',
-                                    );
-                                  }
-                                }}
-                                aria-label={t.studio.modules.compare}
-                                className={`w-8 h-8 rounded-full border flex items-center justify-center backdrop-blur-md transition-colors ${
-                                  isCompared
-                                    ? 'bg-primary text-on-primary border-primary'
-                                    : 'bg-surface/85 text-on-surface-variant border-outline hover:text-on-surface hover:border-primary'
-                                }`}
-                              >
-                                <Scale className="w-3.5 h-3.5" />
-                              </button>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        {thumb ? (
-                          <img
-                            src={resolveMediaUrl(thumb)}
-                            alt={product.title}
-                            className="w-full h-full object-contain"
-                          />
-                        ) : (
-                          <Package className="w-10 h-10 text-on-surface-variant" />
-                        )}
-                        {cartEnabled ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              addToCartMutation.mutate(product.id);
-                            }}
-                            className="hover-cta sf-btn-primary absolute bottom-3 left-3 right-3 py-2 text-center font-label text-[12px] font-medium hover:opacity-95"
-                          >
-                            {t.storefront.addToCart}
-                          </button>
-                        ) : null}
-                      </div>
-                      <div className="p-3.5 flex flex-col gap-1">
-                        <h3 className="font-title text-[14px] font-semibold text-on-surface truncate">
-                          {product.title}
-                        </h3>
-                        <div className="flex items-baseline gap-2 flex-wrap">
-                          <p className="font-mono text-[13px] font-medium text-on-surface tabular-nums">
-                            {formatCurrency(product.price, product.currency)}
-                          </p>
-                          {hasDiscount && product.compareAtPrice ? (
-                            <span className="font-mono text-[11px] text-on-surface-variant line-through tabular-nums">
-                              {formatCurrency(product.compareAtPrice, product.currency)}
-                            </span>
-                          ) : null}
-                        </div>
-                        {highlights.length > 0 ? (
-                          <p className="font-mono text-[11px] text-on-surface-variant truncate">
-                            {highlights
-                              .map((a) => `${formatAttributeValue(a)} ${a.displayName}`)
-                              .join(' · ')}
-                          </p>
-                        ) : null}
-                      </div>
-                    </Link>
-                  </article>
                 );
               })}
             </div>
-          )}
-
-          {searchData && searchData.totalPages > 1 ? (
-            <div className="flex items-center justify-center gap-2 pt-4 border-t border-outline">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-3 py-1.5 border border-outline rounded font-label text-[12px] disabled:opacity-40"
-              >
-                {t.common.previous}
-              </button>
-              <span className="font-mono text-[12px] text-on-surface-variant tabular-nums">
-                {t.storefront.pageLabel} {searchData.page} / {searchData.totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page >= searchData.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                className="px-3 py-1.5 border border-outline rounded font-label text-[12px] disabled:opacity-40"
-              >
-                {t.common.next}
-              </button>
-            </div>
-          ) : null}
-        </main>
-
-        {rightSidebarSlot &&
-        (rightSidebarSlot.filterWidgets.length > 0 ||
-          rightSidebarSlot.searchWidgets.length > 0) ? (
-          <aside className="w-full lg:w-64 shrink-0 border-t lg:border-t-0 lg:border-l border-outline p-6 flex flex-col gap-5 glass-sidebar">
-            <h2 className="font-headline text-[15px] font-semibold text-on-surface">
-              {rightSidebarSlot.displayName}
-            </h2>
-            {rightSidebarSlot.searchWidgets.map((sw) => (
-              <div key={sw.id} className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none" />
-                <input
-                  type="search"
-                  value={searchInput}
-                  onChange={(e) => {
-                    setActiveSearchId(sw.id);
-                    setSearchInput(e.target.value);
-                  }}
-                  placeholder={sw.placeholder || t.storefront.searchPlaceholder}
-                  className="w-full pl-8 pr-3 py-1.5 bg-surface-container-low border border-outline rounded-sm font-body text-[12px] text-on-surface placeholder:text-on-surface-variant"
-                />
-              </div>
-            ))}
-            {rightSidebarSlot.filterWidgets.map((fw) => (
-              <DynamicFilterWidget
-                key={fw.id}
-                widget={resolveWidget(fw.id, fw)}
-                value={filterInputs[fw.id]}
-                onChange={(next) => updateFilter(fw.id, next)}
-              />
-            ))}
-          </aside>
+          </section>
         ) : null}
-      </div>
+
+        {hasLeftSidebar && leftSidebarSlot ? (
+          <div className={cn('sf-catalog', filtersOpen && 'sf-catalog--filters-open')}>
+            <aside className="sf-filters">
+              <div className="sf-filters__head">
+                <h2 className="sf-filters__title">{leftSidebarSlot.displayName}</h2>
+                {filtersArray.length > 0 ? (
+                  <span className="sf-filters__badge tabular">{filtersArray.length}</span>
+                ) : null}
+              </div>
+
+              {leftSidebarSlot.searchWidgets.map((sw) => (
+                <div key={sw.id} className="sf-search" style={{ flex: 'none', marginTop: '12px' }}>
+                  <Search aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label={sw.displayName || t.storefront.searchPlaceholder}
+                    value={searchInput}
+                    onChange={(e) => {
+                      setActiveSearchId(sw.id);
+                      setSearchInput(e.target.value);
+                    }}
+                    placeholder={sw.placeholder || t.storefront.searchPlaceholder}
+                  />
+                </div>
+              ))}
+
+              {leftSidebarSlot.filterWidgets.map((fw) => (
+                <DynamicFilterWidget
+                  key={fw.id}
+                  widget={resolveWidget(fw.id, fw)}
+                  value={filterInputs[fw.id]}
+                  onChange={(next) => updateFilter(fw.id, next)}
+                />
+              ))}
+
+              {filtersArray.length > 0 ? (
+                <button
+                  type="button"
+                  className="sf-btn sf-btn--outline sf-btn--block"
+                  onClick={() => setFilterInputs({})}
+                >
+                  {t.storefront.clearFilters}
+                </button>
+              ) : null}
+            </aside>
+
+            {hasRightSidebar ? (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'flex-start',
+                  gap: '24px',
+                  minWidth: 0,
+                }}
+              >
+                <div style={{ flex: '999 1 560px', minWidth: 0 }}>{renderResultsSection()}</div>
+                {renderRightSidebar()}
+              </div>
+            ) : (
+              renderResultsSection()
+            )}
+          </div>
+        ) : hasRightSidebar ? (
+          <div
+            className={cn(filtersOpen && 'sf-catalog--filters-open')}
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'flex-start',
+              gap: '24px',
+            }}
+          >
+            <div style={{ flex: '999 1 560px', minWidth: 0 }}>{renderResultsSection()}</div>
+            {renderRightSidebar()}
+          </div>
+        ) : (
+          renderResultsSection()
+        )}
+      </main>
+
+      <footer className="sf-footer" style={{ width: '100%' }}>
+        <span>
+          © {new Date().getFullYear()} {storeTitle}
+        </span>
+        <span>HPS</span>
+      </footer>
 
       {slug && cartEnabled ? <CartDrawer slug={slug} storeName={layout?.storeName} /> : null}
       {slug && wishlistEnabled ? (

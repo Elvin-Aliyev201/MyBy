@@ -1,6 +1,6 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { GitCompareArrows, Package, X } from 'lucide-react';
-import { Modal } from '@/components/ui/Primitives';
 import { useCompareStore } from '@/stores/compareStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { formatAttributeValue, formatCurrency, resolveMediaUrl } from '@/lib/format';
@@ -57,6 +57,17 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
   const removeItem = useCompareStore((s) => s.removeItem);
   const clearStore = useCompareStore((s) => s.clearStore);
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        closeModal();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isModalOpen, closeModal]);
+
   const items = bySlug[slug] ?? [];
   if (items.length === 0) return null;
 
@@ -86,9 +97,20 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
 
   return (
     <>
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl glass-obsidian rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div
+        className="sf-card fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        style={{
+          background: 'var(--sf-surface, var(--surface))',
+          borderColor: 'var(--sf-border, var(--border))',
+          color: 'var(--sf-text, var(--text))',
+          boxShadow: 'var(--shadow-modal)',
+        }}
+      >
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-white/75 shrink-0 pr-1">
+          <span
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] shrink-0 pr-1"
+            style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+          >
             <GitCompareArrows className="w-4 h-4" />
             {items.length}/4
           </span>
@@ -96,16 +118,20 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
           {items.map((item) => (
             <div
               key={item.id}
-              className="glass-obsidian-subtle rounded-lg pl-2.5 pr-1.5 py-1 flex items-center gap-2 max-w-[180px]"
+              className="sf-chip inline-flex items-center gap-2 max-w-[180px]"
+              style={{
+                background: 'var(--sf-surface-muted, var(--surface-2))',
+                borderColor: 'var(--sf-border, var(--border))',
+                color: 'var(--sf-text, var(--text))',
+              }}
             >
-              <span className="font-label text-[12px] text-white truncate">
-                {item.title}
-              </span>
+              <span className="text-[12px] font-medium truncate">{item.title}</span>
               <button
                 type="button"
                 onClick={() => removeItem(slug, item.id)}
                 aria-label={`${copy.remove} ${item.title}`}
-                className="w-5 h-5 rounded flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+                className="w-5 h-5 rounded-full flex items-center justify-center hover:opacity-75 transition-opacity shrink-0"
+                style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
               >
                 <X className="w-3 h-3" />
               </button>
@@ -117,163 +143,287 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
           <button
             type="button"
             onClick={() => clearStore(slug)}
-            className="px-3 py-1.5 rounded-lg border border-white/15 text-white/80 hover:text-white hover:bg-white/10 font-label text-[12px] transition-colors"
+            className="sf-btn sf-btn--outline h-9 px-3 text-[12px]"
           >
             {copy.clear}
           </button>
           <button
             type="button"
             onClick={openModal}
-            className="px-4 py-1.5 rounded-lg bg-white text-[#0A0A0B] font-label text-[12px] font-semibold hover:bg-white/90 transition-colors"
+            className="sf-btn sf-btn--primary h-9 px-4 text-[12px]"
           >
             {copy.compareAction}
           </button>
         </div>
       </div>
 
-      <Modal
-        open={isModalOpen}
-        onClose={closeModal}
-        title={copy.modalTitle}
-        subtitle={copy.modalSubtitle}
-        maxWidthClass="max-w-5xl"
-      >
-        <div className="overflow-x-auto max-h-[72vh] overflow-y-auto">
-          <table className="w-full text-left border-collapse min-w-[640px]">
-            <thead>
-              <tr className="border-b border-outline">
-                <th className="w-44 p-3 align-bottom font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+      {isModalOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/50 backdrop-blur-[3px]"
+          onClick={closeModal}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={copy.modalTitle}
+            className="sf-card w-full max-w-5xl max-h-[90vh] overflow-hidden border p-6 flex flex-col gap-5"
+            style={{
+              background: 'var(--sf-surface, var(--surface))',
+              borderColor: 'var(--sf-border, var(--border))',
+              color: 'var(--sf-text, var(--text))',
+              boxShadow: 'var(--shadow-modal)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="shrink-0 flex items-start justify-between gap-4 pb-3 border-b"
+              style={{ borderColor: 'var(--sf-border, var(--border))' }}
+            >
+              <div className="flex flex-col gap-0.5">
+                <h2
+                  className="text-[18px] font-semibold tracking-tight"
+                  style={{
+                    fontFamily: 'var(--sf-font-heading, var(--font-ui))',
+                    color: 'var(--sf-text, var(--text))',
+                  }}
+                >
                   {copy.modalTitle}
-                </th>
-                {items.map((item) => {
-                  const imageSrc = resolveMediaUrl(item.imageUrls[0]);
-                  return (
-                    <th key={item.id} className="p-3 align-top min-w-[180px]">
-                      <div className="flex flex-col gap-2.5">
-                        <div className="relative aspect-[4/3] rounded-lg overflow-hidden border border-outline bg-surface-container-low flex items-center justify-center">
-                          {imageSrc ? (
-                            <img
-                              src={imageSrc}
-                              alt={item.title}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Package className="w-6 h-6 text-on-surface-variant" />
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => removeItem(slug, item.id)}
-                            aria-label={copy.remove}
-                            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-surface/85 backdrop-blur border border-outline flex items-center justify-center text-on-surface-variant hover:text-status-error transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                </h2>
+                <p
+                  className="text-[13px]"
+                  style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                >
+                  {copy.modalSubtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeModal}
+                aria-label="Close modal"
+                className="sf-btn sf-btn--outline w-9 h-9 p-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-                        <Link
-                          to={`/s/${slug}/p/${item.slug}`}
-                          onClick={closeModal}
-                          className="font-title text-[14px] font-semibold text-on-surface hover:underline line-clamp-2"
-                        >
-                          {item.title}
-                        </Link>
-                      </div>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-outline">
-              <tr className={priceDiffers ? 'bg-status-draft/15' : ''}>
-                <td className="p-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.priceRow}
-                </td>
-                {items.map((item) => (
-                  <td
-                    key={item.id}
-                    className="p-3 font-mono text-[13px] font-semibold text-on-surface tabular-nums"
-                  >
-                    {formatCurrency(item.price, item.currency)}
-                  </td>
-                ))}
-              </tr>
-
-              <tr className={stockDiffers ? 'bg-status-draft/15' : ''}>
-                <td className="p-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.stockRow}
-                </td>
-                {items.map((item) => (
-                  <td key={item.id} className="p-3 font-label text-[12px]">
-                    {item.stockQuantity > 0 ? (
-                      <span className="text-on-emerald-surface bg-emerald-surface px-2 py-0.5 rounded-full font-medium">
-                        {copy.inStock} ({item.stockQuantity})
-                      </span>
-                    ) : (
-                      <span className="text-on-rose-surface bg-rose-surface px-2 py-0.5 rounded-full font-medium">
-                        {copy.outOfStock}
-                      </span>
-                    )}
-                  </td>
-                ))}
-              </tr>
-
-              <tr>
-                <td className="p-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.skuRow}
-                </td>
-                {items.map((item) => (
-                  <td
-                    key={item.id}
-                    className="p-3 font-mono text-[11px] text-on-surface-variant"
-                  >
-                    {item.sku}
-                  </td>
-                ))}
-              </tr>
-
-              {attributeRows.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={items.length + 1}
-                    className="p-6 text-center font-body text-[13px] text-on-surface-variant"
-                  >
-                    {copy.noAttributes}
-                  </td>
-                </tr>
-              ) : (
-                attributeRows.map((row) => (
+            <div className="overflow-x-auto max-h-[72vh] overflow-y-auto">
+              <table className="w-full text-left border-collapse min-w-[640px]">
+                <thead>
                   <tr
-                    key={row.key}
-                    className={row.hasDifference ? 'bg-status-draft/15' : ''}
+                    className="border-b"
+                    style={{ borderColor: 'var(--sf-border, var(--border))' }}
                   >
-                    <td className="p-3 font-label text-[12px] font-medium text-on-surface-variant">
-                      <div className="flex items-center gap-1.5">
-                        <span>{row.displayName}</span>
-                        {row.hasDifference ? (
-                          <span className="w-1.5 h-1.5 rounded-full bg-status-draft shrink-0" />
-                        ) : null}
-                      </div>
+                    <th
+                      className="w-44 p-3 align-bottom font-mono text-[11px] uppercase tracking-wider"
+                      style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                    >
+                      {copy.modalTitle}
+                    </th>
+                    {items.map((item) => {
+                      const imageSrc = resolveMediaUrl(item.imageUrls[0]);
+                      return (
+                        <th key={item.id} className="p-3 align-top min-w-[180px]">
+                          <div className="flex flex-col gap-2.5">
+                            <div
+                              className="relative aspect-[4/3] overflow-hidden border flex items-center justify-center"
+                              style={{
+                                borderRadius: 'var(--sf-radius-media, var(--r-small))',
+                                borderColor: 'var(--sf-border, var(--border))',
+                                background: 'var(--sf-surface-muted, var(--surface-2))',
+                              }}
+                            >
+                              {imageSrc ? (
+                                <img
+                                  src={imageSrc}
+                                  alt={item.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <Package
+                                  className="w-6 h-6"
+                                  style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                                />
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => removeItem(slug, item.id)}
+                                aria-label={copy.remove}
+                                className="absolute top-2 right-2 w-7 h-7 rounded-full border flex items-center justify-center transition-opacity hover:opacity-80"
+                                style={{
+                                  background: 'var(--sf-surface, var(--surface))',
+                                  borderColor: 'var(--sf-border, var(--border))',
+                                  color: 'var(--sf-text, var(--text))',
+                                }}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+
+                            <Link
+                              to={`/s/${slug}/p/${item.slug}`}
+                              onClick={closeModal}
+                              className="text-[14px] font-semibold hover:underline line-clamp-2"
+                              style={{ color: 'var(--sf-text, var(--text))' }}
+                            >
+                              {item.title}
+                            </Link>
+                          </div>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+
+                <tbody>
+                  <tr
+                    className="border-b"
+                    style={{
+                      borderColor: 'var(--sf-border, var(--border))',
+                      ...(priceDiffers
+                        ? { background: 'var(--sf-primary-soft, var(--blue-50))' }
+                        : {}),
+                    }}
+                  >
+                    <td
+                      className="p-3 text-[12px] font-medium"
+                      style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                    >
+                      {copy.priceRow}
                     </td>
-                    {row.values.map((val, idx) => (
+                    {items.map((item) => (
                       <td
-                        key={`${row.key}-${items[idx]?.id ?? idx}`}
-                        className={`p-3 font-body text-[13px] ${
-                          row.hasDifference
-                            ? 'font-medium text-on-surface'
-                            : 'text-on-surface-variant'
-                        }`}
+                        key={item.id}
+                        className="p-3 font-mono text-[13px] font-semibold tabular-nums"
+                        style={{ color: 'var(--sf-text, var(--text))' }}
                       >
-                        {val}
+                        {formatCurrency(item.price, item.currency)}
                       </td>
                     ))}
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+
+                  <tr
+                    className="border-b"
+                    style={{
+                      borderColor: 'var(--sf-border, var(--border))',
+                      ...(stockDiffers
+                        ? { background: 'var(--sf-primary-soft, var(--blue-50))' }
+                        : {}),
+                    }}
+                  >
+                    <td
+                      className="p-3 text-[12px] font-medium"
+                      style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                    >
+                      {copy.stockRow}
+                    </td>
+                    {items.map((item) => (
+                      <td key={item.id} className="p-3 text-[12px]">
+                        {item.stockQuantity > 0 ? (
+                          <span
+                            className="sf-chip font-medium"
+                            style={{
+                              background: 'var(--green-50)',
+                              color: 'var(--green-700)',
+                              borderColor: 'var(--green-line)',
+                            }}
+                          >
+                            {copy.inStock} ({item.stockQuantity})
+                          </span>
+                        ) : (
+                          <span
+                            className="sf-chip font-medium"
+                            style={{
+                              background: 'var(--red-50)',
+                              color: 'var(--red-700)',
+                              borderColor: 'var(--red-line)',
+                            }}
+                          >
+                            {copy.outOfStock}
+                          </span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+
+                  <tr
+                    className="border-b"
+                    style={{ borderColor: 'var(--sf-border, var(--border))' }}
+                  >
+                    <td
+                      className="p-3 text-[12px] font-medium"
+                      style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                    >
+                      {copy.skuRow}
+                    </td>
+                    {items.map((item) => (
+                      <td
+                        key={item.id}
+                        className="p-3 font-mono text-[11px]"
+                        style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                      >
+                        {item.sku}
+                      </td>
+                    ))}
+                  </tr>
+
+                  {attributeRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={items.length + 1}
+                        className="p-6 text-center text-[13px]"
+                        style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                      >
+                        {copy.noAttributes}
+                      </td>
+                    </tr>
+                  ) : (
+                    attributeRows.map((row) => (
+                      <tr
+                        key={row.key}
+                        className="border-b last:border-b-0"
+                        style={{
+                          borderColor: 'var(--sf-border, var(--border))',
+                          ...(row.hasDifference
+                            ? { background: 'var(--sf-primary-soft, var(--blue-50))' }
+                            : {}),
+                        }}
+                      >
+                        <td
+                          className="p-3 text-[12px] font-medium"
+                          style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span>{row.displayName}</span>
+                            {row.hasDifference ? (
+                              <span
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                style={{ background: 'var(--sf-primary, var(--blue-600))' }}
+                              />
+                            ) : null}
+                          </div>
+                        </td>
+                        {row.values.map((val, idx) => (
+                          <td
+                            key={`${row.key}-${items[idx]?.id ?? idx}`}
+                            className={`p-3 text-[13px] ${row.hasDifference ? 'font-medium' : ''}`}
+                            style={{
+                              color: row.hasDifference
+                                ? 'var(--sf-text, var(--text))'
+                                : 'var(--sf-text-muted, var(--text-2))',
+                            }}
+                          >
+                            {val}
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
-      </Modal>
+      ) : null}
     </>
   );
 }

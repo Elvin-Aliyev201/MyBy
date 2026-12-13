@@ -4,7 +4,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { brandsApi } from '@/api/brandsApi';
-import { EmptyState, LoadingCardSkeleton, Modal, StatusPill } from '@/components/ui/Primitives';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Switch } from '@/components/ui/Controls';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Field, TextInput } from '@/components/ui/Field';
+import { FormSection } from '@/components/ui/FormSection';
+import { Modal } from '@/components/ui/Modal';
+import { Panel } from '@/components/ui/Panel';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Table, type TableColumn } from '@/components/ui/Table';
 import { useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, resolveMediaUrl, slugify } from '@/lib/format';
 import type { BrandResponse } from '@/types/api';
@@ -31,6 +40,7 @@ export function BrandsManagerPage() {
     colSort: isAz ? 'Sıra' : 'Sort',
     editTitle: isAz ? 'Brendi Redaktə Et' : 'Edit Brand',
     createTitle: isAz ? 'Yeni Brend Yarat' : 'Create Brand',
+    sectionTitle: isAz ? 'Brend Məlumatları' : 'Brand Details',
     nameLabel: isAz ? 'Brendin Adı' : 'Brand Name',
     slugLabel: isAz ? 'Slug' : 'Slug',
     logoUrlLabel: isAz ? 'Loqo URL (İstəyə bağlı)' : 'Logo URL (Optional)',
@@ -42,10 +52,14 @@ export function BrandsManagerPage() {
     deletedToast: isAz ? 'Brend silindi' : 'Brand deleted',
     nameRequired: isAz ? 'Brend adı və slug tələb olunur' : 'Brand name and slug are required',
     deleteAria: isAz ? 'Brendi sil' : 'Delete brand',
+    deleteConfirmDesc: isAz
+      ? 'Bu brend mağazadan silinəcək. Davam etmək istəyirsiniz?'
+      : 'This brand will be removed from the store. Do you want to continue?',
   };
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<BrandResponse | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BrandResponse | null>(null);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
@@ -124,231 +138,278 @@ export function BrandsManagerPage() {
 
   const brands = brandsQuery.data ?? [];
 
-  return (
-    <div className="p-6 max-w-5xl mx-auto flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            {copy.title}
-          </h1>
-          <p className="font-body text-[14px] text-on-surface-variant">{copy.subtitle}</p>
+  const columns: TableColumn<BrandResponse>[] = [
+    {
+      key: 'brand',
+      header: copy.colBrand,
+      render: (brand) => (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 'var(--r-small)',
+              background: 'var(--surface-2)',
+              border: '1px solid var(--border)',
+              flexShrink: 0,
+              overflow: 'hidden',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 4,
+            }}
+          >
+            {brand.logoUrl ? (
+              <img
+                src={resolveMediaUrl(brand.logoUrl)}
+                alt={brand.name}
+                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+              />
+            ) : (
+              <Award size={16} style={{ color: 'var(--text-3)' }} />
+            )}
+          </div>
+          <span style={{ fontWeight: 600, color: 'var(--text)' }}>{brand.name}</span>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+      ),
+    },
+    {
+      key: 'slug',
+      header: copy.colSlug,
+      render: (brand) => (
+        <span
+          style={{
+            color: 'var(--text-2)',
+            fontSize: 'var(--fs-13)',
+            fontFamily: 'monospace',
+          }}
         >
-          <Plus className="w-4 h-4" />
-          <span>{copy.newBrand}</span>
-        </button>
+          /{brand.slug}
+        </span>
+      ),
+    },
+    {
+      key: 'sortOrder',
+      header: copy.colSort,
+      render: (brand) => (
+        <span className="tabular" style={{ fontFamily: 'monospace', fontSize: 'var(--fs-13)' }}>
+          {brand.sortOrder}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: t.common.status,
+      render: (brand) => (
+        <StatusBadge
+          kind="boolean"
+          value={brand.isActive}
+          label={brand.isActive ? t.statuses.active : t.statuses.hidden}
+        />
+      ),
+    },
+    {
+      key: 'actions',
+      header: t.common.actions,
+      align: 'right',
+      render: (brand) => (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => openEdit(brand)}
+            aria-label={`${t.common.edit} ${brand.name}`}
+            title={t.common.edit}
+            leadingIcon={<Pencil size={16} />}
+          />
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={deleteMutation.isPending}
+            onClick={() => setDeleteTarget(brand)}
+            aria-label={`${copy.deleteAria} ${brand.name}`}
+            title={copy.deleteAria}
+            leadingIcon={<Trash2 size={16} />}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title">{copy.title}</h1>
+          <p className="page-head__desc">{copy.subtitle}</p>
+        </div>
+        <div className="page-head__actions">
+          <Button
+            variant="primary"
+            leadingIcon={<Plus size={18} />}
+            onClick={openCreate}
+          >
+            {copy.newBrand}
+          </Button>
+        </div>
       </div>
 
-      {brandsQuery.isLoading ? (
-        <LoadingCardSkeleton count={3} />
-      ) : brands.length === 0 ? (
-        <EmptyState
-          icon={<Award className="w-5 h-5" />}
-          title={copy.emptyTitle}
-          description={copy.emptyDesc}
-          action={
-            <button
-              type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{copy.createBrand}</span>
-            </button>
-          }
-        />
+      {brandsQuery.isError ? (
+        <ErrorState onRetry={() => void brandsQuery.refetch()} />
       ) : (
-        <div className="glass-surface border border-outline rounded-xl overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-surface-container-low border-b border-outline">
-              <tr>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colBrand}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colSlug}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colSort}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {t.common.status}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant text-right">
-                  {t.common.actions}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline">
-              {brands.map((brand) => (
-                <tr
-                  key={brand.id}
-                  className="hover:bg-surface-container-low transition-colors"
-                >
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-surface-container border border-outline shrink-0 overflow-hidden flex items-center justify-center p-1">
-                        {brand.logoUrl ? (
-                          <img
-                            src={resolveMediaUrl(brand.logoUrl)}
-                            alt={brand.name}
-                            className="w-full h-full object-contain"
-                          />
-                        ) : (
-                          <Award className="w-4 h-4 text-on-surface-variant" />
-                        )}
-                      </div>
-                      <span className="font-label text-[13px] font-medium text-on-surface">
-                        {brand.name}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[12px] text-on-surface-variant">
-                    /{brand.slug}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[12px] text-on-surface tabular-nums">
-                    {brand.sortOrder}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusPill
-                      tone={brand.isActive ? 'active' : 'neutral'}
-                      label={brand.isActive ? t.statuses.active : t.statuses.hidden}
-                    />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(brand)}
-                        className="p-1.5 rounded border border-outline bg-surface hover:bg-surface-container text-on-surface"
-                        aria-label={`${t.common.edit} ${brand.name}`}
-                        title={t.common.edit}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => deleteMutation.mutate(brand.id)}
-                        className="p-1.5 rounded border border-outline bg-surface text-on-surface-variant hover:text-status-error hover:border-status-error/40 transition-colors"
-                        aria-label={`${copy.deleteAria} ${brand.name}`}
-                        title={copy.deleteAria}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Panel flush>
+          <Table
+            columns={columns}
+            data={brands}
+            rowKey={(brand) => brand.id}
+            loading={brandsQuery.isLoading}
+            emptyTitle={copy.emptyTitle}
+            emptyDescription={copy.emptyDesc}
+            emptyActions={
+              <Button
+                variant="primary"
+                leadingIcon={<Plus size={18} />}
+                onClick={openCreate}
+              >
+                {copy.createBrand}
+              </Button>
+            }
+          />
+        </Panel>
       )}
 
       <Modal
         open={modalOpen}
         onClose={closeModal}
         title={editing ? copy.editTitle : copy.createTitle}
+        footer={
+          <div style={{ marginLeft: 'auto', display: 'flex', gap: 10 }}>
+            <Button variant="secondary" onClick={closeModal}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={saveMutation.isPending}
+              onClick={handleSave}
+            >
+              {saveMutation.isPending ? t.common.saving : copy.saveBrand}
+            </Button>
+          </div>
+        }
       >
-        <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">{copy.nameLabel}</span>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (!editing) setSlug(slugify(e.target.value));
-              }}
-              placeholder="Apple"
-              className="px-3 py-2 border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
-            />
-          </label>
+        <FormSection title={copy.sectionTitle} columns={2}>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <Field label={copy.nameLabel}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  data-autofocus
+                  type="text"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (!editing) setSlug(slugify(e.target.value));
+                  }}
+                  placeholder="Apple"
+                />
+              )}
+            </Field>
+          </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">{copy.slugLabel}</span>
-              <input
+          <Field label={copy.slugLabel}>
+            {(id) => (
+              <TextInput
+                id={id}
                 type="text"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
                 placeholder="apple"
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
               />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">{copy.sortOrderLabel}</span>
-              <input
+            )}
+          </Field>
+
+          <Field label={copy.sortOrderLabel}>
+            {(id) => (
+              <TextInput
+                id={id}
                 type="number"
                 value={sortOrder}
                 onChange={(e) => setSortOrder(Number(e.target.value))}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
               />
-            </label>
-          </div>
+            )}
+          </Field>
 
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">{copy.logoUrlLabel}</span>
-            <div className="flex items-center gap-2.5">
-              <input
-                type="text"
-                value={logoUrl}
-                onChange={(e) => setLogoUrl(e.target.value)}
-                placeholder="https://..."
-                className="flex-1 px-3 py-2 border border-outline rounded-sm font-mono text-[12px] focus:border-primary focus:outline-none"
-              />
-              {logoUrl.trim() ? (
-                <div className="w-9 h-9 rounded border border-outline bg-surface-container p-1 shrink-0 flex items-center justify-center overflow-hidden">
-                  <img
-                    src={resolveMediaUrl(logoUrl.trim())}
-                    alt=""
-                    className="w-full h-full object-contain"
-                  />
+          <div style={{ gridColumn: '1 / -1' }}>
+            <Field label={copy.logoUrlLabel}>
+              {(id) => (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <TextInput
+                      id={id}
+                      type="text"
+                      value={logoUrl}
+                      onChange={(e) => setLogoUrl(e.target.value)}
+                      placeholder="https://..."
+                    />
+                  </div>
+                  {logoUrl.trim() ? (
+                    <div
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 'var(--r-small)',
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface-2)',
+                        padding: 4,
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <img
+                        src={resolveMediaUrl(logoUrl.trim())}
+                        alt=""
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      />
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
-          </label>
-
-          <div className="flex items-center justify-between px-3 py-2.5 rounded-lg border border-outline bg-surface-container-low">
-            <span className="font-label text-[13px] font-medium text-on-surface">
-              {copy.activeLabel}
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isActive}
-              onClick={() => setIsActive((prev) => !prev)}
-              className={`w-10 h-5 rounded-full p-0.5 flex items-center transition-colors ${
-                isActive ? 'bg-primary justify-end' : 'bg-outline-strong justify-start'
-              }`}
-            >
-              <span className="w-4 h-4 rounded-full bg-on-primary" />
-            </button>
+              )}
+            </Field>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
-            <button
-              type="button"
-              onClick={closeModal}
-              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
-            >
-              {t.common.cancel}
-            </button>
-            <button
-              type="button"
-              disabled={saveMutation.isPending}
-              onClick={handleSave}
-              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium disabled:opacity-50"
-            >
-              {saveMutation.isPending ? t.common.saving : copy.saveBrand}
-            </button>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <Switch
+              checked={isActive}
+              onChange={setIsActive}
+              label={copy.activeLabel}
+            />
           </div>
-        </div>
+        </FormSection>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={copy.deleteAria}
+        description={
+          deleteTarget
+            ? `${deleteTarget.name} (/${deleteTarget.slug}) — ${copy.deleteConfirmDesc}`
+            : undefined
+        }
+        confirmLabel={copy.deleteAria}
+        cancelLabel={t.common.cancel}
+        tone="danger"
+        loading={deleteMutation.isPending}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          deleteMutation.mutate(deleteTarget.id, {
+            onSettled: () => setDeleteTarget(null),
+          });
+        }}
+      />
     </div>
   );
 }

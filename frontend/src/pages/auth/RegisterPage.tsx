@@ -3,9 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { AuthLayout } from '@/layouts/AuthLayout';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Field, TextInput } from '@/components/ui/Field';
+import { Panel } from '@/components/ui/Panel';
 import { authApi } from '@/api/authApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -63,109 +67,144 @@ export function RegisterPage() {
 
   return (
     <AuthLayout>
-      <div className="w-full max-w-md glass-card border border-outline rounded-xl p-8 flex flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <span className="font-mono text-[11px] font-medium text-on-surface-variant uppercase tracking-wider">
+      <Panel
+        style={{
+          padding: '28px',
+          color: 'var(--text)',
+          boxShadow: 'var(--shadow-modal)',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' }}>
+          <Badge tone="info" dot>
             {t.auth.onboardingTag}
-          </span>
-          <h1 className="font-headline text-[28px] font-bold leading-[34px] tracking-[-0.025em] text-on-surface">
+          </Badge>
+          <h1
+            style={{
+              marginTop: '6px',
+              fontSize: 'var(--fs-24)',
+              fontWeight: 750,
+              color: 'var(--text)',
+              letterSpacing: '-0.02em',
+            }}
+          >
             {t.auth.registerTitle}
           </h1>
-          <p className="font-body text-[13px] text-on-surface-variant">
+          <p style={{ fontSize: 'var(--fs-14)', color: 'var(--text-2)' }}>
             {t.auth.registerSubtitle}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium text-on-surface">
-              {t.auth.fullName}
-            </span>
-            <input
-              type="text"
-              placeholder="Leyla Əliyeva"
-              {...register('fullName')}
-              className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none transition-colors"
-            />
-            {errors.fullName ? (
-              <span className="font-mono text-[11px] text-status-error">
-                {errors.fullName.message}
-              </span>
-            ) : null}
-          </label>
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          style={{
+            marginTop: '24px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+          }}
+        >
+          <Field label={t.auth.fullName} error={errors.fullName?.message}>
+            {(id, describedBy) => (
+              <TextInput
+                id={id}
+                aria-describedby={describedBy}
+                type="text"
+                placeholder="Leyla Əliyeva"
+                leading={<User size={18} aria-hidden />}
+                {...register('fullName')}
+              />
+            )}
+          </Field>
 
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium text-on-surface">
-              {t.auth.workEmail}
-            </span>
-            <input
-              type="email"
-              placeholder="leyla@apexelectronics.az"
-              {...register('email')}
-              className="w-full px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none transition-colors"
-            />
-            {errors.email ? (
-              <span className="font-mono text-[11px] text-status-error">
-                {errors.email.message}
-              </span>
-            ) : null}
-          </label>
+          <Field label={t.auth.workEmail} error={errors.email?.message}>
+            {(id, describedBy) => (
+              <TextInput
+                id={id}
+                aria-describedby={describedBy}
+                type="email"
+                placeholder="leyla@apexelectronics.az"
+                leading={<Mail size={18} aria-hidden />}
+                {...register('email')}
+              />
+            )}
+          </Field>
 
-          <div className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium text-on-surface">
-              {t.auth.password}
-            </span>
-            <div className="relative flex items-center">
-              <input
+          <Field
+            label={t.auth.password}
+            hint={t.auth.passwordHint}
+            error={errors.password?.message}
+          >
+            {(id, describedBy) => (
+              <TextInput
+                id={id}
+                aria-describedby={describedBy}
                 type={showPassword ? 'text' : 'password'}
                 placeholder={t.auth.passwordHint}
+                leading={<Lock size={18} aria-hidden />}
+                trailing={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label="Toggle password visibility"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '4px',
+                      border: 0,
+                      borderRadius: 'var(--r-small)',
+                      background: 'transparent',
+                      color: 'var(--text-3)',
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+                  </button>
+                }
                 {...register('password')}
-                className="w-full pl-3 pr-10 py-2 bg-surface border border-outline rounded-sm font-body text-[14px] text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none transition-colors"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label="Toggle password visibility"
-                className="absolute right-3 text-on-surface-variant hover:text-on-surface"
-              >
-                {showPassword ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
-                  <Eye className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-            {errors.password ? (
-              <span className="font-mono text-[11px] text-status-error">
-                {errors.password.message}
-              </span>
-            ) : null}
-          </div>
+            )}
+          </Field>
 
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="lg"
+            block
             disabled={isSubmitting}
-            className="w-full mt-1 inline-flex items-center justify-center gap-2 px-4 py-3 bg-primary text-on-primary rounded font-label text-[13px] font-medium transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-50"
+            trailingIcon={<ArrowRight size={18} aria-hidden />}
+            style={{ marginTop: '4px' }}
           >
-            <span>
-              {isSubmitting ? t.auth.creatingWorkspace : t.auth.registerButton}
-            </span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+            {isSubmitting ? t.auth.creatingWorkspace : t.auth.registerButton}
+          </Button>
         </form>
 
-        <div className="pt-4 border-t border-outline flex items-center justify-between">
-          <span className="font-body text-[13px] text-on-surface-variant">
+        <div
+          style={{
+            marginTop: '22px',
+            paddingTop: '16px',
+            borderTop: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)' }}>
             {t.auth.alreadyRegistered}
           </span>
           <Link
             to="/login"
-            className="font-label text-[13px] font-medium text-on-surface hover:underline"
+            style={{
+              fontSize: 'var(--fs-13)',
+              fontWeight: 600,
+              color: 'var(--blue-600)',
+            }}
           >
             {t.auth.signInLink}
           </Link>
         </div>
-      </div>
+      </Panel>
     </AuthLayout>
   );
 }

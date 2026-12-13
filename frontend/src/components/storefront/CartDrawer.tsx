@@ -71,13 +71,37 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
         onClick={closeDrawer}
       />
 
-      <aside className="relative z-10 w-full max-w-md glass-drawer border-l border-outline flex flex-col justify-between h-full">
-        <div className="p-6 border-b border-outline flex items-center justify-between">
+      <aside
+        className="relative z-10 w-full max-w-md border-l flex flex-col justify-between h-full"
+        style={{
+          background: 'var(--sf-surface, var(--surface))',
+          borderColor: 'var(--sf-border, var(--border))',
+          color: 'var(--sf-text, var(--text))',
+          fontFamily: 'var(--sf-font-body, var(--font-ui))',
+          boxShadow: 'var(--shadow-modal)',
+        }}
+      >
+        <div
+          className="p-6 border-b flex items-center justify-between"
+          style={{ borderColor: 'var(--sf-border, var(--border))' }}
+        >
           <div className="flex items-center gap-2.5">
-            <h2 className="font-headline text-[18px] font-semibold text-on-surface">
+            <h2
+              className="text-[18px] font-semibold"
+              style={{
+                fontFamily: 'var(--sf-font-heading, var(--font-ui))',
+                color: 'var(--sf-text, var(--text))',
+              }}
+            >
               {t.cart.title}
             </h2>
-            <span className="font-mono text-[11px] px-2.5 py-0.5 bg-surface-container border border-outline rounded-full tabular-nums">
+            <span
+              className="sf-chip font-mono text-[11px] tabular-nums"
+              style={{
+                borderColor: 'var(--sf-border, var(--border))',
+                color: 'var(--sf-text-muted, var(--text-2))',
+              }}
+            >
               {totalCount} {totalCount === 1 ? t.cart.itemSingular : t.cart.itemPlural}
             </span>
           </div>
@@ -85,7 +109,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
             type="button"
             onClick={closeDrawer}
             aria-label={t.common.close}
-            className="w-8 h-8 rounded border border-outline bg-surface flex items-center justify-center hover:bg-surface-container transition-colors"
+            className="sf-btn sf-btn--outline w-9 h-9 p-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -94,11 +118,20 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
         <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
           {items.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-16">
-              <ShoppingBag className="w-8 h-8 text-on-surface-variant" />
-              <p className="font-title text-[15px] font-semibold text-on-surface">
+              <ShoppingBag
+                className="w-8 h-8"
+                style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+              />
+              <p
+                className="text-[15px] font-semibold"
+                style={{ color: 'var(--sf-text, var(--text))' }}
+              >
                 {t.cart.emptyTitle}
               </p>
-              <p className="font-body text-[13px] text-on-surface-variant max-w-xs">
+              <p
+                className="text-[13px] max-w-xs"
+                style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+              >
                 {storeName ? `${storeName} — ` : ''}
                 {t.cart.emptyDrawerDesc}
               </p>
@@ -107,23 +140,43 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
             items.map((item) => (
               <div
                 key={item.id}
-                className="flex items-start justify-between gap-3 pb-4 border-b border-outline last:border-b-0"
+                className="flex items-start justify-between gap-3 pb-4 border-b last:border-b-0"
+                style={{ borderColor: 'var(--sf-border, var(--border))' }}
               >
                 <div className="flex-1 min-w-0">
-                  <p className="font-label text-[13px] font-medium text-on-surface truncate">
+                  <p
+                    className="text-[13px] font-semibold truncate"
+                    style={{ color: 'var(--sf-text, var(--text))' }}
+                  >
                     {item.productTitleSnapshot}
                   </p>
                   {item.variantNameSnapshot ? (
-                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface-variant">
+                    <span
+                      className="sf-chip inline-block mt-1 font-mono text-[10px]"
+                      style={{
+                        borderColor: 'var(--sf-border, var(--border))',
+                        color: 'var(--sf-text-muted, var(--text-2))',
+                      }}
+                    >
                       {item.variantNameSnapshot}
                     </span>
                   ) : null}
-                  <p className="font-mono text-[11px] text-on-surface-variant mt-0.5">
+                  <p
+                    className="font-mono text-[11px] mt-0.5"
+                    style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                  >
                     {item.skuSnapshot}
                   </p>
 
                   <div className="flex items-center justify-between mt-3">
-                    <div className="inline-flex items-center border border-outline rounded bg-surface">
+                    <div
+                      className="inline-flex items-center border"
+                      style={{
+                        borderColor: 'var(--sf-border, var(--border))',
+                        background: 'var(--sf-surface, var(--surface))',
+                        borderRadius: 'var(--sf-radius-control, var(--r-control))',
+                      }}
+                    >
                       <button
                         type="button"
                         disabled={isMutating}
@@ -139,7 +192,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                                 variantId: item.variantId,
                               })
                         }
-                        className="w-7 h-7 flex items-center justify-center hover:bg-surface-container disabled:opacity-40"
+                        className="w-7 h-7 flex items-center justify-center hover:opacity-75 disabled:opacity-40"
                         aria-label="Decrease quantity"
                       >
                         <Minus className="w-3 h-3" />
@@ -157,7 +210,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                             variantId: item.variantId,
                           })
                         }
-                        className="w-7 h-7 flex items-center justify-center hover:bg-surface-container disabled:opacity-40"
+                        className="w-7 h-7 flex items-center justify-center hover:opacity-75 disabled:opacity-40"
                         aria-label="Increase quantity"
                       >
                         <Plus className="w-3 h-3" />
@@ -165,7 +218,10 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[13px] text-on-surface tabular-nums">
+                      <span
+                        className="font-mono text-[13px] font-semibold tabular-nums"
+                        style={{ color: 'var(--sf-text, var(--text))' }}
+                      >
                         {formatCurrency(item.lineTotal, item.currency)}
                       </span>
                       <button
@@ -177,7 +233,8 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                             variantId: item.variantId,
                           })
                         }
-                        className="text-on-surface-variant hover:text-status-error p-1 disabled:opacity-40"
+                        className="p-1.5 rounded-[var(--sf-radius-control,var(--r-small))] hover:opacity-75 disabled:opacity-40 transition-opacity"
+                        style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
                         aria-label="Remove item"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -190,20 +247,41 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
           )}
         </div>
 
-        <div className="p-6 border-t border-outline bg-surface flex flex-col gap-3">
+        <div
+          className="p-6 border-t flex flex-col gap-3"
+          style={{
+            borderColor: 'var(--sf-border, var(--border))',
+            background: 'var(--sf-surface-muted, var(--surface-2))',
+          }}
+        >
           <div className="flex items-center justify-between">
-            <span className="font-body text-[13px] text-on-surface-variant">
+            <span
+              className="text-[13px]"
+              style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+            >
               {t.cart.subtotal}
             </span>
-            <span className="font-mono text-[13px] text-on-surface tabular-nums">
+            <span
+              className="font-mono text-[13px] tabular-nums"
+              style={{ color: 'var(--sf-text, var(--text))' }}
+            >
               {formatCurrency(cart?.totalAmount ?? 0, currency)}
             </span>
           </div>
-          <div className="flex items-center justify-between pt-2 border-t border-outline">
-            <span className="font-title text-[15px] font-semibold text-on-surface">
+          <div
+            className="flex items-center justify-between pt-2 border-t"
+            style={{ borderColor: 'var(--sf-border, var(--border))' }}
+          >
+            <span
+              className="text-[15px] font-semibold"
+              style={{ color: 'var(--sf-text, var(--text))' }}
+            >
               {t.cart.total}
             </span>
-            <span className="font-mono text-[18px] font-semibold text-on-surface tabular-nums">
+            <span
+              className="font-mono text-[18px] font-semibold tabular-nums"
+              style={{ color: 'var(--sf-text, var(--text))' }}
+            >
               {formatCurrency(cart?.totalAmount ?? 0, currency)}
             </span>
           </div>
@@ -214,14 +292,15 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
               closeDrawer();
               navigate(`/s/${slug}/checkout`);
             }}
-            className="sf-btn-primary w-full py-3 px-4 font-label text-[13px] font-medium hover:opacity-90 disabled:opacity-40 transition-opacity"
+            className="sf-btn sf-btn--primary sf-btn--block"
           >
             {t.cart.proceedToCheckout}
           </button>
           <Link
             to={`/s/${slug}/cart`}
             onClick={closeDrawer}
-            className="text-center font-label text-[12px] text-on-surface-variant hover:text-on-surface"
+            className="text-center text-[12px] font-medium hover:underline"
+            style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
           >
             {t.cart.openFullCart}
           </Link>

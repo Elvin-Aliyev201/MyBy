@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowRight,
   Blocks,
   CheckCircle2,
+  ChevronDown,
   Code2,
   Eye,
   FileCode2,
@@ -32,9 +33,19 @@ import { useTranslation } from '@/i18n/useTranslation';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
 import { VERTICAL_PRESETS } from '@/data/verticalPresets';
 import { DEFAULT_THEME } from '@/lib/themeTokens';
+import { cn } from '@/lib/cn';
 import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
 import { ThemeEditorSection } from '@/components/studio/ThemeEditorSection';
-import { Modal, StatusPill } from '@/components/ui/Primitives';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Switch } from '@/components/ui/Controls';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Field, Select, TextInput } from '@/components/ui/Field';
+import { Menu } from '@/components/ui/Menu';
+import { Modal } from '@/components/ui/Modal';
+import { Panel, PanelSection } from '@/components/ui/Panel';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
   configStatusLabel,
   extractProblemMessage,
@@ -42,6 +53,7 @@ import {
   formatCurrency,
   formatDateTime,
   safeParseJson,
+  tenantStatusLabel,
   type ProblemValidationError,
 } from '@/lib/format';
 import {
@@ -63,6 +75,7 @@ import {
   type StoreConfigVersionResponse,
   type SupportConfig,
   type SupportFaqItemConfig,
+  type TenantResponse,
 } from '@/types/api';
 
 function buildEmptyConfig(storeId: string): StoreConfigDocument {
@@ -267,10 +280,26 @@ function getCompatibleFilterTypes(
 
 export function VisualConfigurationStudioPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
   const helpLabels = getErrorHelpLabels(locale);
+  const studioHeadRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const node = studioHeadRef.current;
+    if (!node) return;
+    const root = document.documentElement;
+    const sync = () => root.style.setProperty('--studio-head-h', `${node.offsetHeight}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--studio-head-h');
+    };
+  }, []);
 
   const rawSectionParam = searchParams.get('section');
   const activeSection: StudioSection =
@@ -1010,488 +1039,724 @@ export function VisualConfigurationStudioPage() {
   ).length;
   const previewSlotKey: ConfigPlacementSlot = hoveredSlot ?? 'header';
   const previewSlotDef = slotDefs.find((s) => s.slotKey === previewSlotKey);
+  const tenants = queryClient.getQueryData<TenantResponse[]>(['tenants', 'mine']) ?? [];
+  const activeTenant = tenants.find((item) => item.id === tenantId) ?? null;
+
+  const validationContent = (
+    <div className={cn('flex flex-col gap-2.5', valPulse && 'val-pulse-once')}>
+      {activeValidationList.length > 0 ? (
+        activeValidationList.map((err, idx) => {
+          const code =
+            'code' in err
+              ? (err.code ?? 'VAL-ERR')
+              : ((err as ConfigValidationErrorItem).Code ?? 'VAL-ERR');
+          const rawDesc =
+            'description' in err
+              ? err.description
+              : (err as ConfigValidationErrorItem).Description ??
+                (err as ConfigValidationErrorItem).message ??
+                (err as ConfigValidationErrorItem).Message ??
+                '';
+          const guidance = getErrorGuidance(code, locale);
+
+          return (
+            <div
+              key={idx}
+              className="p-3 rounded-xl border flex flex-col gap-2"
+              style={{
+                background: 'var(--red-50)',
+                borderColor: 'var(--red-line)',
+                color: 'var(--red-700)',
+              }}
+            >
+              <div className="flex items-start gap-2">
+                <ShieldAlert size={16} className="shrink-0 mt-0.5" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone="danger">{code}</Badge>
+                    {guidance ? (
+                      <span className="text-[12px] font-semibold">
+                        {guidance.title}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-[12px] mt-1 leading-relaxed">
+                    {guidance ? guidance.summary : rawDesc}
+                  </p>
+                </div>
+              </div>
+
+              {guidance ? (
+                <div
+                  className="p-2.5 rounded-lg border flex items-start gap-2"
+                  style={{
+                    background: 'var(--surface)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text)',
+                  }}
+                >
+                  <Lightbulb
+                    size={16}
+                    className="shrink-0 mt-0.5"
+                    style={{ color: 'var(--blue-600)' }}
+                    aria-hidden
+                  />
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide block">
+                      {helpLabels.fixLabel}:
+                    </span>
+                    <p className="text-[12px] leading-relaxed">{guidance.fix}</p>
+                  </div>
+                </div>
+              ) : null}
+
+              {guidance && rawDesc ? (
+                <p
+                  className="font-mono text-[11px] break-words"
+                  style={{ color: 'var(--red-700)' }}
+                >
+                  {helpLabels.technicalDetailLabel}: {rawDesc}
+                </p>
+              ) : null}
+            </div>
+          );
+        })
+      ) : selectedVersion?.status === ConfigVersionStatus.Validated ||
+        selectedVersion?.status === ConfigVersionStatus.Published ? (
+        <div className="flex flex-col gap-2">
+          <Badge tone="success" dot>
+            {t.studio.valPassedSchema}
+          </Badge>
+          <Badge tone="success" dot>
+            {t.studio.valPassedLayout}
+          </Badge>
+        </div>
+      ) : (
+        <Badge tone="warning" dot>
+          {t.studio.valClickHint}
+        </Badge>
+      )}
+    </div>
+  );
+
+  const versionHistoryContent = (
+    <div className="flex flex-col gap-2 max-h-96 overflow-y-auto">
+      {(versionsQuery.data ?? []).map((version) => {
+        const isSelected = selectedVersion?.id === version.id;
+        return (
+          <button
+            key={version.id}
+            type="button"
+            onClick={() => {
+              setSelectedVersion(version);
+              const parsed = safeParseJson<StoreConfigDocument>(
+                version.configJson,
+                buildEmptyConfig(tenantId!),
+              );
+              syncDoc(parsed, false);
+            }}
+            className="w-full text-left p-3 rounded-xl border transition-colors flex flex-col gap-1.5"
+            style={{
+              borderColor: isSelected ? 'var(--blue-500)' : 'var(--border)',
+              background: isSelected ? 'var(--blue-50)' : 'var(--surface)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[13px] font-semibold tabular">
+                v{version.versionNumber}.0
+              </span>
+              <StatusBadge
+                kind="config"
+                value={version.status}
+                label={configStatusLabel(version.status)}
+              />
+            </div>
+            <p className="font-mono text-[11px] truncate" style={{ color: 'var(--text-3)' }}>
+              {formatDateTime(version.publishedAtUtc ?? version.createdAtUtc)}
+            </p>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-3.5rem)]">
-      {/* Studio Action Subbar */}
-      <div className="glass-bar border-b border-outline px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="font-headline text-[18px] font-semibold text-on-surface">
-            {t.studio.title}
-          </h1>
+    <div className="page page--studio">
+      <div className="studio-head" ref={studioHeadRef}>
+        <div className="studio-head__title-row">
+          <h1 className="studio-head__title">{t.studio.title}</h1>
+          <span className="studio-head__divider" aria-hidden />
+          {activeTenant ? (
+            <Menu
+              align="start"
+              heading={locale === 'en' ? 'Select store' : 'Mağaza seç'}
+              items={tenants.map((store) => ({
+                id: store.id,
+                label: store.name,
+                selected: store.id === activeTenant.id,
+                onSelect: () =>
+                  navigate(`/admin/stores/${store.id}/studio?section=${activeSection}`),
+              }))}
+              trigger={({ open, toggle, menuId }) => (
+                <button
+                  type="button"
+                  className="store-pill"
+                  aria-haspopup="menu"
+                  aria-expanded={open}
+                  aria-controls={open ? menuId : undefined}
+                  onClick={toggle}
+                >
+                  <span className="store-pill__dot" aria-hidden />
+                  <span className="store-pill__name">{activeTenant.name}</span>
+                  <StatusBadge
+                    kind="tenant"
+                    value={activeTenant.status}
+                    label={tenantStatusLabel(activeTenant.status)}
+                    dot={false}
+                  />
+                  <ChevronDown size={16} aria-hidden />
+                </button>
+              )}
+            />
+          ) : (
+            <span className="store-pill">
+              <span className="store-pill__dot" aria-hidden />
+              <span className="store-pill__name">{tenantId}</span>
+            </span>
+          )}
+
           {selectedVersion ? (
-            <StatusPill
-              tone={
-                selectedVersion.status === ConfigVersionStatus.Published
-                  ? 'active'
-                  : activeValidationList.length > 0
-                    ? 'error'
-                    : 'draft'
-              }
+            <StatusBadge
+              kind="config"
+              value={selectedVersion.status}
               label={`v${selectedVersion.versionNumber} · ${configStatusLabel(
                 selectedVersion.status,
               )}`}
-              mono
             />
           ) : (
-            <StatusPill tone="draft" label={t.studio.newDraft} mono />
+            <StatusBadge
+              kind="config"
+              value={ConfigVersionStatus.Draft}
+              label={t.studio.newDraft}
+            />
           )}
 
+          {isDirty ? (
+            <Badge tone="warning" dot>
+              {locale === 'en' ? 'Unsaved changes' : 'Yayımlanmamış dəyişikliklər'}
+            </Badge>
+          ) : null}
+
           {activeValidationList.length > 0 ? (
-            <button
-              type="button"
+            <Button
+              variant="danger"
+              size="sm"
+              leadingIcon={<ShieldAlert size={16} />}
               onClick={() => navigateSection('versions')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-surface border border-outline font-mono text-[11px] font-semibold text-on-rose-surface hover:opacity-90"
             >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>
-                {activeValidationList.length}{' '}
-                {locale === 'en' ? 'Validation Issue(s)' : 'Yoxlama Xətası'}
-              </span>
-            </button>
+              {activeValidationList.length}{' '}
+              {locale === 'en' ? 'Validation Issue(s)' : 'Yoxlama Xətası'}
+            </Button>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+        <div className="studio-head__actions">
+          <Button
+            variant="secondary"
+            leadingIcon={<Sparkles size={16} />}
             data-help-key="loadSample"
             onClick={() => setPresetModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{t.studio.loadSample}</span>
-          </button>
+            {t.studio.loadSample}
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            leadingIcon={
+              activeSection === 'versions' ? <LayoutGrid size={16} /> : <Code2 size={16} />
+            }
             data-help-key="rawJson"
             onClick={handleToggleJsonSection}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 border rounded font-label text-[12px] font-medium ${
-              activeSection === 'versions'
-                ? 'bg-primary text-on-primary border-primary'
-                : 'bg-surface text-on-surface border-outline hover:bg-surface-container'
-            }`}
           >
-            {activeSection === 'versions' ? (
-              <LayoutGrid className="w-3.5 h-3.5" />
-            ) : (
-              <Code2 className="w-3.5 h-3.5" />
-            )}
-            <span>
-              {activeSection === 'versions' ? t.studio.visualMap : t.studio.rawJson}
-            </span>
-          </button>
+            {activeSection === 'versions' ? t.studio.visualMap : t.studio.rawJson}
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            leadingIcon={<Save size={16} />}
             data-help-key="saveDraft"
             onClick={handleSaveDraft}
             disabled={upsertMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
           >
-            <Save className="w-3.5 h-3.5" />
-            <span>{t.studio.saveDraft}</span>
-          </button>
+            {t.studio.saveDraft}
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="soft"
+            leadingIcon={<CheckCircle2 size={16} />}
             data-help-key="validateConfig"
             onClick={handleValidateNow}
             disabled={isValidating}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container disabled:opacity-50"
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>{t.studio.validate}</span>
-          </button>
+            {t.studio.validate}
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            leadingIcon={<Rocket size={16} />}
             data-help-key="publishLive"
             onClick={handlePublishNow}
             disabled={isPublishing}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 active:scale-[0.98] disabled:opacity-50 transition-all"
           >
-            <Rocket className="w-3.5 h-3.5" />
-            <span>{t.studio.publishLive}</span>
-          </button>
+            {t.studio.publishLive}
+          </Button>
         </div>
       </div>
 
-      {/* Section Content Area */}
-      {activeSection === 'layout' ? (
-        <div className="flex-1 p-6 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-8 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-                {t.studio.mapTitle}
-              </h2>
-              <span className="font-mono text-[11px] text-on-surface-variant">
-                {doc.layout.activeSlots.length} {t.studio.slotsActiveSuffix}
-              </span>
+      {versionsQuery.isLoading && !versionsQuery.data ? (
+        <div className="studio-grid studio-grid--config">
+          <Panel className="studio-col">
+            <div className="skeleton-stack">
+              <Skeleton height={24} width="60%" />
+              <Skeleton height={220} />
             </div>
-
-            <div className="glass-surface border border-outline rounded-xl p-4 flex flex-col gap-3">
-              {PLACEMENT_SLOTS.map((slotKey, slotIdx) => {
-                const slotDef = slotDefs.find((s) => s.slotKey === slotKey);
-                const isSlotActive = doc.layout.activeSlots.includes(slotKey);
-                const slotFilters = doc.filters.filter((f) => f.placementSlot === slotKey);
-                const slotSearches = doc.search.filter((s) => s.placementSlot === slotKey);
-                const slotNavs = (doc.navigation ?? []).filter((n) => n.placementSlot === slotKey);
-                const slotBanners = (doc.banners ?? []).filter((b) => b.placementSlot === slotKey);
-                const isHovered = hoveredSlot === slotKey;
-
-                return (
-                  <div
-                    key={slotKey}
-                    onMouseEnter={() => setHoveredSlot(slotKey)}
-                    onMouseLeave={() =>
-                      setHoveredSlot((curr) => (curr === slotKey ? null : curr))
-                    }
-                    onFocus={() => setHoveredSlot(slotKey)}
-                    className={`border rounded-lg p-3.5 flex flex-col gap-2.5 transition-all ${
-                      isHovered
-                        ? 'border-primary bg-white/85 shadow-sm'
-                        : isSlotActive
-                          ? 'border-outline bg-white/60 backdrop-blur-sm'
-                          : 'border-dashed border-outline bg-white/35 opacity-70'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-medium text-on-surface-variant uppercase">
-                          SLOT: {slotKey}
-                        </span>
-                        {slotDef ? (
-                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface border border-outline text-on-surface-variant">
-                            max {slotDef.maxWidgets} · {slotDef.layoutOrientation}
-                          </span>
-                        ) : null}
-                        <span
-                          className={`inline-flex items-center gap-1 font-mono text-[10px] px-1.5 py-0.5 rounded border transition-colors ${
-                            isHovered
-                              ? 'bg-primary text-on-primary border-primary'
-                              : 'bg-surface text-on-surface-variant border-outline'
-                          }`}
-                        >
-                          <Eye className="w-2.5 h-2.5" />
-                          <span>{t.common.preview}</span>
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          data-help-key={slotIdx === 0 ? 'addWidget' : undefined}
-                          onClick={() => {
-                            const allowedFilters = (slotDef?.allowedWidgetTypes ?? []).filter(
-                              (w) => w !== 'search',
-                            );
-                            const canFilter = allowedFilters.length > 0;
-                            const canSearch = (slotDef?.allowedWidgetTypes ?? []).includes('search');
-                            const initialKind =
-                              slotKey === 'header' && canSearch
-                                ? 'search'
-                                : canFilter
-                                  ? 'filter'
-                                  : 'search';
-                            const initialAttr =
-                              initialKind === 'search'
-                                ? ''
-                                : doc.attributes[0]?.key ?? 'built_in:category';
-                            const compat = getCompatibleFilterTypes(
-                              initialAttr,
-                              slotDef?.allowedWidgetTypes,
-                              doc.attributes,
-                            );
-                            setWidgetKind(initialKind);
-                            if (compat.length > 0) {
-                              setWidgetFilterType(compat[0]);
-                            } else if (allowedFilters.length > 0) {
-                              setWidgetFilterType(allowedFilters[0] as ConfigFilterType);
-                            }
-                            setWidgetAttrKey(initialAttr);
-                            setWidgetModalSlot(slotKey);
-                          }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-outline bg-surface font-label text-[11px] font-medium hover:border-primary"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>{t.studio.addWidget}</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-help-key={slotIdx === 0 ? 'toggleSlot' : undefined}
-                          onClick={() => handleToggleSlot(slotKey)}
-                          className={`px-2 py-1 rounded font-mono text-[10px] border ${
-                            isSlotActive
-                              ? 'bg-primary text-on-primary border-primary'
-                              : 'bg-surface text-on-surface-variant border-outline'
-                          }`}
-                        >
-                          {isSlotActive ? t.studio.slotActive : t.studio.slotDisabled}
-                        </button>
-                      </div>
-                    </div>
-
-                    {slotSearches.length === 0 &&
-                    slotFilters.length === 0 &&
-                    slotNavs.length === 0 &&
-                    slotBanners.length === 0 ? (
-                      <div className="border border-dashed border-outline-strong rounded p-3 text-center font-mono text-[11px] text-on-surface-variant">
-                        {t.studio.noWidgetsInSlot} {slotKey}
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {slotBanners.map((banner) => (
-                          <div
-                            key={banner.id}
-                            className="p-2.5 bg-surface border border-outline rounded flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <Megaphone className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
-                              <div className="min-w-0">
-                                <p className="font-label text-[12px] font-medium text-on-surface truncate">
-                                  {banner.title}
-                                </p>
-                                <p className="font-mono text-[10px] text-on-surface-variant truncate">
-                                  banner{banner.badgeText ? ` · ${banner.badgeText}` : ''}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-0.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingBannerId(banner.id);
-                                  setWidgetKind('banner');
-                                  setBannerTitle(banner.title);
-                                  setBannerSubtitle(banner.subtitle ?? '');
-                                  setBannerBadgeText(banner.badgeText ?? '');
-                                  setBannerImageUrl(banner.imageUrl ?? '');
-                                  setBannerCtaLabel(banner.ctaLabel ?? '');
-                                  setBannerCtaUrl(banner.ctaUrl ?? '');
-                                  setWidgetModalSlot(slotKey);
-                                }}
-                                aria-label={
-                                  locale === 'en' ? 'Edit banner' : 'Banneri redaktə et'
-                                }
-                                className="text-on-surface-variant hover:text-primary p-1"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveBanner(banner.id)}
-                                aria-label={
-                                  locale === 'en' ? 'Delete banner' : 'Banneri sil'
-                                }
-                                className="text-on-surface-variant hover:text-status-error p-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-
-                        {slotNavs.map((nav) => (
-                          <div
-                            key={nav.id}
-                            className="p-2.5 bg-surface border border-outline rounded flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <Link2 className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
-                              <div className="min-w-0">
-                                <p className="font-label text-[12px] font-medium text-on-surface truncate">
-                                  {nav.label}
-                                </p>
-                                <p className="font-mono text-[10px] text-on-surface-variant truncate">
-                                  nav · {nav.targetType}
-                                  {nav.targetValue ? ` (${nav.targetValue})` : ''}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-0.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingNavId(nav.id);
-                                  setWidgetKind('nav');
-                                  setWidgetDisplayName(nav.label);
-                                  setNavTargetType(nav.targetType);
-                                  setNavTargetValue(nav.targetValue ?? '');
-                                  setNavPageTitle(nav.pageTitle ?? '');
-                                  setNavPageContent(nav.pageContent ?? '');
-                                  setWidgetModalSlot(slotKey);
-                                }}
-                                aria-label={
-                                  locale === 'en'
-                                    ? 'Edit navigation item'
-                                    : 'Naviqasiya elementini redaktə et'
-                                }
-                                className="text-on-surface-variant hover:text-primary p-1"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveNav(nav.id)}
-                                className="text-on-surface-variant hover:text-status-error p-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-
-                        {slotSearches.map((sw) => (
-                          <div
-                            key={sw.id}
-                            className="p-2.5 bg-surface border border-outline rounded flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <Search className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
-                              <div className="min-w-0">
-                                <p className="font-label text-[12px] font-medium text-on-surface truncate">
-                                  {sw.displayName}
-                                </p>
-                                <p className="font-mono text-[10px] text-on-surface-variant truncate">
-                                  search · {sw.matchStrategy}
-                                </p>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveSearch(sw.id)}
-                              className="text-on-surface-variant hover:text-status-error p-1"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-
-                        {slotFilters.map((fw) => (
-                          <div
-                            key={fw.id}
-                            className="p-2.5 bg-surface border border-outline rounded flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <GripVertical className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
-                              <div className="min-w-0">
-                                <p className="font-label text-[12px] font-medium text-on-surface truncate">
-                                  {fw.displayName}
-                                </p>
-                                <p className="font-mono text-[10px] text-on-surface-variant truncate">
-                                  {fw.filterType} → {fw.targetAttributes.join(', ')}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-1 shrink-0">
-                              <select
-                                value={fw.placementSlot}
-                                onChange={(e) =>
-                                  handleMoveFilterSlot(
-                                    fw.id,
-                                    e.target.value as ConfigPlacementSlot,
-                                  )
-                                }
-                                aria-label={`Move ${fw.displayName} slot`}
-                                className="px-1.5 py-0.5 bg-surface-container-low border border-outline rounded font-mono text-[10px]"
-                              >
-                                {PLACEMENT_SLOTS.map((s) => (
-                                  <option key={s} value={s}>
-                                    {s}
-                                  </option>
-                                ))}
-                              </select>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveFilter(fw.id)}
-                                className="text-on-surface-variant hover:text-status-error p-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+          </Panel>
+          <Panel className="studio-preview">
+            <div className="skeleton-stack">
+              <Skeleton height={24} width="40%" />
+              <Skeleton height={110} />
+              <Skeleton height={110} />
+              <Skeleton height={110} />
             </div>
-          </section>
-
-          <aside className="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-20">
-            <div className="glass-obsidian rounded-2xl p-4 flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-white/70">
-                  {hoveredSlot
-                    ? locale === 'en'
-                      ? 'Active Slot Preview'
-                      : 'Aktiv Slot Ön İzləməsi'
-                    : locale === 'en'
-                      ? 'Storefront Slot Map'
-                      : 'Vitrin Slot Xəritəsi'}
-                </span>
-                <span className="font-mono text-[10px] text-white/60">
+          </Panel>
+          <Panel className="inspector">
+            <div className="skeleton-stack">
+              <Skeleton height={24} width="70%" />
+              <Skeleton height={80} />
+              <Skeleton height={140} />
+            </div>
+          </Panel>
+        </div>
+      ) : versionsQuery.isError ? (
+        <div className="studio-grid">
+          <ErrorState onRetry={() => void versionsQuery.refetch()} />
+        </div>
+      ) : activeSection === 'layout' ? (
+        <div className="studio-grid studio-grid--config">
+          <div className="studio-col">
+            <Panel
+              title={
+                hoveredSlot
+                  ? locale === 'en'
+                    ? 'Active Slot Preview'
+                    : 'Aktiv Slot Ön İzləməsi'
+                  : locale === 'en'
+                    ? 'Storefront Slot Map'
+                    : 'Vitrin Slot Xəritəsi'
+              }
+              actions={
+                <Badge tone="neutral">
                   {hoveredSlot ?? (locale === 'en' ? 'Hover any slot' : 'Slota yaxınlaşdırın')}
+                </Badge>
+              }
+            >
+              <PanelSection>
+                <SlotPlacementPreview
+                  slotKey={previewSlotKey}
+                  slotDisplayName={previewSlotDef?.displayName}
+                  layoutOrientation={previewSlotDef?.layoutOrientation}
+                  maxWidgets={previewSlotDef?.maxWidgets}
+                />
+              </PanelSection>
+            </Panel>
+          </div>
+
+          <Panel
+            className="studio-preview"
+            title={t.studio.mapTitle}
+            actions={
+              <Badge tone="info">
+                <span className="tabular">
+                  {doc.layout.activeSlots.length} {t.studio.slotsActiveSuffix}
                 </span>
-              </div>
-              <SlotPlacementPreview
-                slotKey={previewSlotKey}
-                slotDisplayName={previewSlotDef?.displayName}
-                layoutOrientation={previewSlotDef?.layoutOrientation}
-                maxWidgets={previewSlotDef?.maxWidgets}
-                darkShell
-              />
-            </div>
+              </Badge>
+            }
+          >
+            <PanelSection>
+              <div className="flex flex-col gap-3">
+                {PLACEMENT_SLOTS.map((slotKey, slotIdx) => {
+                  const slotDef = slotDefs.find((s) => s.slotKey === slotKey);
+                  const isSlotActive = doc.layout.activeSlots.includes(slotKey);
+                  const slotFilters = doc.filters.filter((f) => f.placementSlot === slotKey);
+                  const slotSearches = doc.search.filter((s) => s.placementSlot === slotKey);
+                  const slotNavs = (doc.navigation ?? []).filter(
+                    (n) => n.placementSlot === slotKey,
+                  );
+                  const slotBanners = (doc.banners ?? []).filter(
+                    (b) => b.placementSlot === slotKey,
+                  );
+                  const isHovered = hoveredSlot === slotKey;
 
-            <div className="glass-surface border border-outline rounded-xl p-4 flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-headline text-[14px] font-semibold text-on-surface">
-                  {t.studio.validationEngine}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => navigateSection('versions')}
-                  className="inline-flex items-center gap-1 font-label text-[11px] font-medium text-primary hover:underline"
-                >
-                  <span>{locale === 'en' ? 'Details & JSON' : 'Təfərrüat & JSON'}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
+                  return (
+                    <div
+                      key={slotKey}
+                      onMouseEnter={() => setHoveredSlot(slotKey)}
+                      onMouseLeave={() =>
+                        setHoveredSlot((curr) => (curr === slotKey ? null : curr))
+                      }
+                      onFocus={() => setHoveredSlot(slotKey)}
+                      className="rounded-xl border p-4 flex flex-col gap-3 transition-all"
+                      style={{
+                        borderColor: isHovered ? 'var(--blue-500)' : 'var(--border)',
+                        borderStyle: isSlotActive || isHovered ? 'solid' : 'dashed',
+                        background: isHovered
+                          ? 'var(--blue-50)'
+                          : isSlotActive
+                            ? 'var(--surface)'
+                            : 'var(--surface-2)',
+                        opacity: isSlotActive || isHovered ? 1 : 0.78,
+                      }}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[12px] font-semibold uppercase">
+                            SLOT: {slotKey}
+                          </span>
+                          {slotDef ? (
+                            <Badge tone="neutral">
+                              max {slotDef.maxWidgets} · {slotDef.layoutOrientation}
+                            </Badge>
+                          ) : null}
+                          <Badge
+                            tone={isHovered ? 'info' : 'neutral'}
+                            icon={<Eye size={14} />}
+                          >
+                            {t.common.preview}
+                          </Badge>
+                        </div>
 
-              {activeValidationList.length > 0 ? (
-                <div className="p-3 rounded-lg bg-rose-surface border border-outline flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <ShieldAlert className="w-4 h-4 text-status-error shrink-0" />
-                    <span className="font-label text-[12px] font-medium text-on-rose-surface">
-                      {activeValidationList.length}{' '}
-                      {locale === 'en' ? 'issue(s) found' : 'xəta aşkarlandı'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigateSection('versions')}
-                    className="px-2.5 py-1 rounded bg-surface border border-outline font-label text-[11px] font-medium text-on-surface hover:bg-surface-container"
-                  >
-                    {locale === 'en' ? 'Inspect' : 'Bax'}
-                  </button>
-                </div>
-              ) : selectedVersion?.status === ConfigVersionStatus.Validated ||
-                selectedVersion?.status === ConfigVersionStatus.Published ? (
-                <div className="flex items-center gap-2 text-on-surface">
-                  <span className="w-2 h-2 rounded-full bg-status-active dot-breathe shrink-0" />
-                  <span className="font-mono text-[11px]">{t.studio.valPassedSchema}</span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 text-on-surface-variant">
-                  <span className="w-2 h-2 rounded-full bg-status-draft shrink-0" />
-                  <span className="font-mono text-[11px]">{t.studio.valClickHint}</span>
-                </div>
-              )}
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leadingIcon={<Plus size={16} />}
+                            data-help-key={slotIdx === 0 ? 'addWidget' : undefined}
+                            onClick={() => {
+                              const allowedFilters = (slotDef?.allowedWidgetTypes ?? []).filter(
+                                (w) => w !== 'search',
+                              );
+                              const canFilter = allowedFilters.length > 0;
+                              const canSearch = (slotDef?.allowedWidgetTypes ?? []).includes(
+                                'search',
+                              );
+                              const initialKind =
+                                slotKey === 'header' && canSearch
+                                  ? 'search'
+                                  : canFilter
+                                    ? 'filter'
+                                    : 'search';
+                              const initialAttr =
+                                initialKind === 'search'
+                                  ? ''
+                                  : doc.attributes[0]?.key ?? 'built_in:category';
+                              const compat = getCompatibleFilterTypes(
+                                initialAttr,
+                                slotDef?.allowedWidgetTypes,
+                                doc.attributes,
+                              );
+                              setWidgetKind(initialKind);
+                              if (compat.length > 0) {
+                                setWidgetFilterType(compat[0]);
+                              } else if (allowedFilters.length > 0) {
+                                setWidgetFilterType(allowedFilters[0] as ConfigFilterType);
+                              }
+                              setWidgetAttrKey(initialAttr);
+                              setWidgetModalSlot(slotKey);
+                            }}
+                          >
+                            {t.studio.addWidget}
+                          </Button>
+                          <Button
+                            variant={isSlotActive ? 'soft' : 'secondary'}
+                            size="sm"
+                            data-help-key={slotIdx === 0 ? 'toggleSlot' : undefined}
+                            onClick={() => handleToggleSlot(slotKey)}
+                          >
+                            {isSlotActive ? t.studio.slotActive : t.studio.slotDisabled}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {slotSearches.length === 0 &&
+                      slotFilters.length === 0 &&
+                      slotNavs.length === 0 &&
+                      slotBanners.length === 0 ? (
+                        <div
+                          className="rounded-lg border border-dashed p-3 text-center font-mono text-[12px]"
+                          style={{
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--text-3)',
+                          }}
+                        >
+                          {t.studio.noWidgetsInSlot} {slotKey}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {slotBanners.map((banner) => (
+                            <div
+                              key={banner.id}
+                              className="p-3 rounded-xl border flex items-center justify-between gap-2"
+                              style={{
+                                background: 'var(--surface-2)',
+                                borderColor: 'var(--border)',
+                              }}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Megaphone
+                                  size={16}
+                                  className="shrink-0"
+                                  style={{ color: 'var(--text-2)' }}
+                                  aria-hidden
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-[13px] font-semibold truncate">
+                                    {banner.title}
+                                  </p>
+                                  <p
+                                    className="font-mono text-[11px] truncate"
+                                    style={{ color: 'var(--text-3)' }}
+                                  >
+                                    banner{banner.badgeText ? ` · ${banner.badgeText}` : ''}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingBannerId(banner.id);
+                                    setWidgetKind('banner');
+                                    setBannerTitle(banner.title);
+                                    setBannerSubtitle(banner.subtitle ?? '');
+                                    setBannerBadgeText(banner.badgeText ?? '');
+                                    setBannerImageUrl(banner.imageUrl ?? '');
+                                    setBannerCtaLabel(banner.ctaLabel ?? '');
+                                    setBannerCtaUrl(banner.ctaUrl ?? '');
+                                    setWidgetModalSlot(slotKey);
+                                  }}
+                                  aria-label={
+                                    locale === 'en' ? 'Edit banner' : 'Banneri redaktə et'
+                                  }
+                                >
+                                  <Pencil size={16} />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRemoveBanner(banner.id)}
+                                  aria-label={
+                                    locale === 'en' ? 'Delete banner' : 'Banneri sil'
+                                  }
+                                >
+                                  <Trash2 size={16} />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+
+                          {slotNavs.map((nav) => (
+                            <div
+                              key={nav.id}
+                              className="p-3 rounded-xl border flex items-center justify-between gap-2"
+                              style={{
+                                background: 'var(--surface-2)',
+                                borderColor: 'var(--border)',
+                              }}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Link2
+                                  size={16}
+                                  className="shrink-0"
+                                  style={{ color: 'var(--text-2)' }}
+                                  aria-hidden
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-[13px] font-semibold truncate">
+                                    {nav.label}
+                                  </p>
+                                  <p
+                                    className="font-mono text-[11px] truncate"
+                                    style={{ color: 'var(--text-3)' }}
+                                  >
+                                    nav · {nav.targetType}
+                                    {nav.targetValue ? ` (${nav.targetValue})` : ''}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingNavId(nav.id);
+                                    setWidgetKind('nav');
+                                    setWidgetDisplayName(nav.label);
+                                    setNavTargetType(nav.targetType);
+                                    setNavTargetValue(nav.targetValue ?? '');
+                                    setNavPageTitle(nav.pageTitle ?? '');
+                                    setNavPageContent(nav.pageContent ?? '');
+                                    setWidgetModalSlot(slotKey);
+                                  }}
+                                  aria-label={
+                                    locale === 'en'
+                                      ? 'Edit navigation item'
+                                      : 'Naviqasiya elementini redaktə et'
+                                  }
+                                >
+                                  <Pencil size={16} />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRemoveNav(nav.id)}
+                                  aria-label={
+                                    locale === 'en'
+                                      ? 'Delete navigation item'
+                                      : 'Naviqasiya elementini sil'
+                                  }
+                                >
+                                  <Trash2 size={16} />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+
+                          {slotSearches.map((sw) => (
+                            <div
+                              key={sw.id}
+                              className="p-3 rounded-xl border flex items-center justify-between gap-2"
+                              style={{
+                                background: 'var(--surface-2)',
+                                borderColor: 'var(--border)',
+                              }}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Search
+                                  size={16}
+                                  className="shrink-0"
+                                  style={{ color: 'var(--text-2)' }}
+                                  aria-hidden
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-[13px] font-semibold truncate">
+                                    {sw.displayName}
+                                  </p>
+                                  <p
+                                    className="font-mono text-[11px] truncate"
+                                    style={{ color: 'var(--text-3)' }}
+                                  >
+                                    search · {sw.matchStrategy}
+                                  </p>
+                                </div>
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRemoveSearch(sw.id)}
+                                aria-label={`Delete ${sw.displayName}`}
+                              >
+                                <Trash2 size={16} />
+                              </Button>
+                            </div>
+                          ))}
+
+                          {slotFilters.map((fw) => (
+                            <div
+                              key={fw.id}
+                              className="p-3 rounded-xl border flex items-center justify-between gap-2"
+                              style={{
+                                background: 'var(--surface-2)',
+                                borderColor: 'var(--border)',
+                              }}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <GripVertical
+                                  size={16}
+                                  className="shrink-0"
+                                  style={{ color: 'var(--text-2)' }}
+                                  aria-hidden
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-[13px] font-semibold truncate">
+                                    {fw.displayName}
+                                  </p>
+                                  <p
+                                    className="font-mono text-[11px] truncate"
+                                    style={{ color: 'var(--text-3)' }}
+                                  >
+                                    {fw.filterType} → {fw.targetAttributes.join(', ')}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <Select
+                                  value={fw.placementSlot}
+                                  onChange={(e) =>
+                                    handleMoveFilterSlot(
+                                      fw.id,
+                                      e.target.value as ConfigPlacementSlot,
+                                    )
+                                  }
+                                  aria-label={`Move ${fw.displayName} slot`}
+                                  options={PLACEMENT_SLOTS.map((s) => ({
+                                    value: s,
+                                    label: s,
+                                  }))}
+                                />
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRemoveFilter(fw.id)}
+                                  aria-label={`Delete ${fw.displayName}`}
+                                >
+                                  <Trash2 size={16} />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </PanelSection>
+          </Panel>
+
+          <Panel
+            as="aside"
+            className="inspector"
+            title={t.studio.validationEngine}
+          >
+            <PanelSection>{validationContent}</PanelSection>
+
+            <PanelSection title={t.studio.versionHistory}>
+              {versionHistoryContent}
+            </PanelSection>
+
+            <div className="inspector__foot">
+              <Button
+                variant="secondary"
+                size="sm"
+                block
+                trailingIcon={<ArrowRight size={16} />}
+                onClick={() => navigateSection('versions')}
+              >
+                {locale === 'en' ? 'Details & JSON' : 'Təfərrüat & JSON'}
+              </Button>
             </div>
-          </aside>
+          </Panel>
         </div>
       ) : activeSection === 'theme' ? (
         <ThemeEditorSection
@@ -1500,910 +1765,721 @@ export function VisualConfigurationStudioPage() {
           locale={locale}
         />
       ) : activeSection === 'modules' ? (
-        <div className="flex-1 p-6 max-w-5xl w-full mx-auto flex flex-col gap-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2.5">
-                <Blocks className="w-5 h-5 text-primary" />
-                <h2 className="font-headline text-[22px] font-bold tracking-tight text-on-surface">
-                  {t.studio.moduleSwitches}
-                </h2>
-                <StatusPill
-                  tone="active"
-                  label={`${enabledModuleCount} / ${MODULE_ITEMS.length} ${
-                    locale === 'en' ? 'active' : 'aktiv'
-                  }`}
-                  mono
-                />
-              </div>
-              <p className="font-body text-[13px] text-on-surface-variant">
-                {locale === 'en'
-                  ? 'Toggle capabilities for this storefront. Active modules also control which operational tools appear in the Store Admin Panel after publishing.'
-                  : 'Bu mağaza üçün modulları aktiv və ya deaktiv edin. Yayımlandıqdan sonra Mağaza Admin Panelinin menyusu da aktiv modullara uyğun yenilənir.'}
-              </p>
-            </div>
-          </div>
+        <div className="studio-grid studio-grid--theme">
+          <Panel
+            style={{ gridColumn: '1 / -1' }}
+            title={
+              <span className="inline-flex items-center gap-2">
+                <Blocks size={20} style={{ color: 'var(--blue-600)' }} aria-hidden />
+                <span>{t.studio.moduleSwitches}</span>
+              </span>
+            }
+            description={
+              locale === 'en'
+                ? 'Toggle capabilities for this storefront. Active modules also control which operational tools appear in the Store Admin Panel after publishing.'
+                : 'Bu mağaza üçün modulları aktiv və ya deaktiv edin. Yayımlandıqdan sonra Mağaza Admin Panelinin menyusu da aktiv modullara uyğun yenilənir.'
+            }
+            actions={
+              <Badge tone="success" dot>
+                <span className="tabular">
+                  {enabledModuleCount} / {MODULE_ITEMS.length}{' '}
+                  {locale === 'en' ? 'active' : 'aktiv'}
+                </span>
+              </Badge>
+            }
+          />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {MODULE_GROUPS.map((group) => (
-              <section
-                key={group.id}
-                className="glass-surface border border-outline rounded-xl p-5 flex flex-col gap-3.5"
-              >
-                <div className="flex flex-col gap-0.5">
-                  <h3 className="font-headline text-[15px] font-semibold text-on-surface">
-                    {locale === 'en' ? group.titleEn : group.titleAz}
-                  </h3>
-                  <p className="font-body text-[12px] text-on-surface-variant">
-                    {locale === 'en' ? group.descEn : group.descAz}
-                  </p>
+          {MODULE_GROUPS.map((group) => (
+            <Panel
+              key={group.id}
+              title={locale === 'en' ? group.titleEn : group.titleAz}
+              description={locale === 'en' ? group.descEn : group.descAz}
+            >
+              <PanelSection>
+                <div className="flex flex-col gap-4">
+                  {group.keys.map((key) => (
+                    <Switch
+                      key={key}
+                      checked={Boolean(doc.modules?.[key])}
+                      onChange={() => handleToggleModule(key)}
+                      label={t.studio.modules[key]}
+                      description={`modules.${key}`}
+                    />
+                  ))}
                 </div>
-
-                <div className="flex flex-col gap-2">
-                  {group.keys.map((key) => {
-                    const enabled = Boolean(doc.modules?.[key]);
-                    return (
-                      <div
-                        key={key}
-                        className="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-outline bg-surface-container-low"
-                      >
-                        <div className="min-w-0 pr-3">
-                          <span className="font-label text-[13px] font-medium text-on-surface block">
-                            {t.studio.modules[key]}
-                          </span>
-                          <span className="font-mono text-[10px] text-on-surface-variant">
-                            modules.{key}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={enabled}
-                          onClick={() => handleToggleModule(key)}
-                          className={`w-10 h-5 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
-                            enabled
-                              ? 'bg-primary justify-end'
-                              : 'bg-outline-strong justify-start'
-                          }`}
-                        >
-                          <span className="w-4 h-4 rounded-full bg-on-primary" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-          </div>
+              </PanelSection>
+            </Panel>
+          ))}
         </div>
       ) : activeSection === 'attributes' ? (
-        <div className="flex-1 p-6 max-w-5xl w-full mx-auto flex flex-col gap-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2.5">
-                <Sliders className="w-5 h-5 text-primary" />
-                <h2 className="font-headline text-[22px] font-bold tracking-tight text-on-surface">
-                  {t.studio.customAttributes}
-                </h2>
-                <StatusPill
-                  tone="neutral"
-                  label={`${doc.attributes.length} ${
-                    locale === 'en' ? 'defined' : 'atribut'
-                  }`}
-                  mono
-                />
-              </div>
-              <p className="font-body text-[13px] text-on-surface-variant">
-                {locale === 'en'
-                  ? 'Define vertical-agnostic product specifications (RAM, Size, Color, Material) used in filters and search.'
-                  : 'Məhsullara əlavə olunacaq fərdi xüsusiyyətləri (RAM, Ölçü, Rəng, Material) və tiplərini təyin edin.'}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              data-help-key="addAttribute"
-              onClick={() => setAttrModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t.studio.addAttrSubmit}</span>
-            </button>
-          </div>
+        <div className="studio-grid studio-grid--theme">
+          <Panel
+            style={{ gridColumn: '1 / -1' }}
+            title={
+              <span className="inline-flex items-center gap-2">
+                <Sliders size={20} style={{ color: 'var(--blue-600)' }} aria-hidden />
+                <span>{t.studio.customAttributes}</span>
+              </span>
+            }
+            description={
+              locale === 'en'
+                ? 'Define vertical-agnostic product specifications (RAM, Size, Color, Material) used in filters and search.'
+                : 'Məhsullara əlavə olunacaq fərdi xüsusiyyətləri (RAM, Ölçü, Rəng, Material) və tiplərini təyin edin.'
+            }
+            actions={
+              <>
+                <Badge tone="neutral">
+                  <span className="tabular">
+                    {doc.attributes.length} {locale === 'en' ? 'defined' : 'atribut'}
+                  </span>
+                </Badge>
+                <Button
+                  variant="primary"
+                  leadingIcon={<Plus size={16} />}
+                  data-help-key="addAttribute"
+                  onClick={() => setAttrModalOpen(true)}
+                >
+                  {t.studio.addAttrSubmit}
+                </Button>
+              </>
+            }
+          />
 
           {doc.attributes.length === 0 ? (
-            <div className="glass-surface border border-dashed border-outline-strong rounded-xl p-10 text-center flex flex-col items-center gap-3">
-              <p className="font-body text-[14px] text-on-surface-variant max-w-md">
-                {t.studio.noAttributesHint}
-              </p>
-              <button
-                type="button"
-                onClick={() => setAttrModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{t.studio.addAttrSubmit}</span>
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {doc.attributes.map((attr) => (
-                <article
-                  key={attr.key}
-                  className="glass-surface border border-outline rounded-xl p-4 flex flex-col justify-between gap-3"
+            <Panel className="empty" style={{ gridColumn: '1 / -1' }}>
+              <span className="empty__icon" aria-hidden>
+                <Sliders size={20} />
+              </span>
+              <h2 className="empty__title">{t.studio.customAttributes}</h2>
+              <p className="empty__text">{t.studio.noAttributesHint}</p>
+              <div className="empty__actions">
+                <Button
+                  variant="primary"
+                  leadingIcon={<Plus size={16} />}
+                  onClick={() => setAttrModalOpen(true)}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-headline text-[15px] font-semibold text-on-surface truncate">
-                        {attr.displayName}
-                      </h3>
-                      <p className="font-mono text-[11px] text-on-surface-variant truncate mt-0.5">
-                        {attr.key} · {attr.dataType}
-                        {attr.unit ? ` (${attr.unit})` : ''}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAttribute(attr.key)}
-                      aria-label={`Delete ${attr.key}`}
-                      className="text-on-surface-variant hover:text-status-error p-1 shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {attr.options && attr.options.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-outline">
+                  {t.studio.addAttrSubmit}
+                </Button>
+              </div>
+            </Panel>
+          ) : (
+            doc.attributes.map((attr) => (
+              <Panel
+                key={attr.key}
+                title={attr.displayName}
+                description={`${attr.key} · ${attr.dataType}${attr.unit ? ` (${attr.unit})` : ''}`}
+                actions={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleRemoveAttribute(attr.key)}
+                    aria-label={`Delete ${attr.key}`}
+                  >
+                    <Trash2 size={16} />
+                  </Button>
+                }
+              >
+                {attr.options && attr.options.length > 0 ? (
+                  <PanelSection>
+                    <div className="flex flex-wrap gap-1.5">
                       {attr.options.map((opt) => (
-                        <span
-                          key={opt.value}
-                          className="px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface"
-                        >
+                        <Badge key={opt.value} tone="neutral">
                           {opt.label}
-                        </span>
+                        </Badge>
                       ))}
                     </div>
-                  ) : attr.rangeBounds ? (
-                    <div className="pt-2 border-t border-outline font-mono text-[11px] text-on-surface-variant tabular-nums">
+                  </PanelSection>
+                ) : attr.rangeBounds ? (
+                  <PanelSection>
+                    <span className="font-mono text-[12px] tabular" style={{ color: 'var(--text-2)' }}>
                       {attr.rangeBounds.min} – {attr.rangeBounds.max} (step{' '}
                       {attr.rangeBounds.step})
-                    </div>
-                  ) : null}
-                </article>
-              ))}
-            </div>
+                    </span>
+                  </PanelSection>
+                ) : null}
+              </Panel>
+            ))
           )}
         </div>
       ) : activeSection === 'engine' ? (
-        <div className="flex-1 p-6 max-w-5xl w-full mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <section className="glass-surface border border-outline rounded-xl p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-primary" />
-                <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-                  {locale === 'en' ? 'Shipping Methods' : 'Çatdırılma Tarifləri'}
-                </h2>
-              </div>
-              <button
-                type="button"
+        <div className="studio-grid studio-grid--theme">
+          <Panel
+            title={
+              <span className="inline-flex items-center gap-2">
+                <Truck size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+                <span>{locale === 'en' ? 'Shipping Methods' : 'Çatdırılma Tarifləri'}</span>
+              </span>
+            }
+            actions={
+              <Button
+                variant="primary"
+                size="sm"
+                leadingIcon={<Plus size={16} />}
                 onClick={() => setShippingModalOpen(true)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-[12px] font-medium hover:opacity-90"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t.common.add}</span>
-              </button>
-            </div>
-
-            {(doc.modules?.shipping &&
-              (doc.shippingMethods ?? []).filter((m) => m.enabled).length === 0) ? (
-              <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-surface text-on-amber-surface flex items-start gap-2.5">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <p className="font-body text-[12px] leading-relaxed">
-                  {locale === 'en'
-                    ? 'Shipping is enabled, but no active shipping methods are configured. Storefront checkout will fail with NoShippingMethodsConfigured until at least one method is added and enabled.'
-                    : 'Çatdırılma modulu aktivdir, lakin heç bir aktiv çatdırılma tarifi yoxdur. Ən azı bir aktiv çatdırılma tarifi əlavə edilməyənə qədər sifariş rəsmiləşdirməsi (checkout) NoShippingMethodsConfigured xətası ilə uğursuz olacaq.'}
-                </p>
-              </div>
-            ) : null}
-
-            {(doc.shippingMethods ?? []).length === 0 ? (
-              <p className="font-body text-[13px] text-on-surface-variant py-6 text-center border border-dashed border-outline rounded-lg">
-                {locale === 'en'
-                  ? 'No shipping methods configured yet. Add courier or pickup rates.'
-                  : 'Hələ çatdırılma tarifi yoxdur. Kuryer və ya mağazadan təhvil əlavə edin.'}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2.5">
-                {(doc.shippingMethods ?? []).map((method) => (
+                {t.common.add}
+              </Button>
+            }
+          >
+            <PanelSection>
+              <div className="flex flex-col gap-3">
+                {doc.modules?.shipping &&
+                (doc.shippingMethods ?? []).filter((m) => m.enabled).length === 0 ? (
                   <div
-                    key={method.id}
-                    className="p-3 rounded-lg border border-outline bg-surface-container-low flex items-start justify-between gap-3"
+                    className="p-3.5 rounded-xl border flex items-start gap-2.5"
+                    style={{
+                      background: 'var(--amber-50)',
+                      borderColor: 'var(--amber-line)',
+                      color: 'var(--amber-700)',
+                    }}
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-label text-[13px] font-medium text-on-surface truncate">
-                        {method.name}
-                      </p>
-                      {method.description ? (
-                        <p className="font-body text-[11px] text-on-surface-variant truncate">
-                          {method.description}
-                        </p>
-                      ) : null}
-                      <p className="font-mono text-[11px] text-on-surface-variant truncate tabular-nums mt-0.5">
-                        {method.price === 0
-                          ? locale === 'en'
-                            ? 'Free'
-                            : 'Pulsuz'
-                          : formatCurrency(method.price)}
-                        {method.freeOverAmount != null
-                          ? ` · ${locale === 'en' ? 'Free ≥' : 'Pulsuz ≥'} ${method.freeOverAmount}`
-                          : ''}
-                        {method.estimatedDays ? ` · ${method.estimatedDays}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={method.enabled}
-                        onClick={() => handleToggleShippingMethod(method.id)}
-                        className={`w-8 h-4 rounded-full p-0.5 flex items-center transition-colors ${
-                          method.enabled
-                            ? 'bg-primary justify-end'
-                            : 'bg-outline-strong justify-start'
-                        }`}
-                      >
-                        <span className="w-3 h-3 rounded-full bg-on-primary" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveShippingMethod(method.id)}
-                        aria-label={`Delete ${method.name}`}
-                        className="text-on-surface-variant hover:text-status-error p-1"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <AlertTriangle size={18} className="shrink-0 mt-0.5" aria-hidden />
+                    <p className="text-[13px] leading-relaxed">
+                      {locale === 'en'
+                        ? 'Shipping is enabled, but no active shipping methods are configured. Storefront checkout will fail with NoShippingMethodsConfigured until at least one method is added and enabled.'
+                        : 'Çatdırılma modulu aktivdir, lakin heç bir aktiv çatdırılma tarifi yoxdur. Ən azı bir aktiv çatdırılma tarifi əlavə edilməyənə qədər sifariş rəsmiləşdirməsi (checkout) NoShippingMethodsConfigured xətası ilə uğursuz olacaq.'}
+                    </p>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                ) : null}
 
-          <section className="glass-surface border border-outline rounded-xl p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MessageCircle className="w-4 h-4 text-primary" />
-                <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-                  {locale === 'en' ? 'Support (WhatsApp & FAQ)' : 'Dəstək (WhatsApp & FAQ)'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFaqModalOpen(true)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-[12px] font-medium hover:opacity-90"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>FAQ</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium text-on-surface-variant">
-                  {locale === 'en' ? 'WhatsApp Phone' : 'WhatsApp Nömrəsi'}
-                </span>
-                <input
-                  type="tel"
-                  value={doc.support?.whatsAppPhone ?? '+994 55 892 32 81'}
-                  onChange={(e) =>
-                    updateSupportConfig({
-                      whatsAppPhone: e.target.value,
-                      supportPhone: doc.support?.supportPhone || e.target.value,
-                    })
-                  }
-                  placeholder="+994 55 892 32 81"
-                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-mono text-[12px] focus:border-primary focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium text-on-surface-variant">
-                  {locale === 'en' ? 'Working Hours' : 'İş Saatları'}
-                </span>
-                <input
-                  type="text"
-                  value={doc.support?.workingHours ?? 'Hər gün 09:00 – 21:00'}
-                  onChange={(e) => updateSupportConfig({ workingHours: e.target.value })}
-                  placeholder="Hər gün 09:00 – 21:00"
-                  className="px-3 py-2 bg-surface border border-outline rounded-sm font-body text-[12px] focus:border-primary focus:outline-none"
-                />
-              </label>
-            </div>
-
-            {(doc.support?.faqs ?? []).length === 0 ? (
-              <p className="font-body text-[13px] text-on-surface-variant py-6 text-center border border-dashed border-outline rounded-lg">
-                {locale === 'en'
-                  ? 'No FAQ entries yet. Add common shopper questions.'
-                  : 'Hələ FAQ yoxdur. Tez-tez verilən sualları əlavə edin.'}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {(doc.support?.faqs ?? []).map((faq) => (
+                {(doc.shippingMethods ?? []).length === 0 ? (
                   <div
-                    key={faq.id}
-                    className="p-3 rounded-lg border border-outline bg-surface-container-low flex items-start justify-between gap-2"
+                    className="rounded-xl border border-dashed p-6 text-center text-[13px]"
+                    style={{ borderColor: 'var(--border-strong)', color: 'var(--text-3)' }}
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-label text-[13px] font-medium text-on-surface">
-                        {faq.question}
-                      </p>
-                      <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
-                        {faq.answer}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveFaq(faq.id)}
-                      aria-label={`Delete ${faq.question}`}
-                      className="text-on-surface-variant hover:text-status-error p-1 shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {locale === 'en'
+                      ? 'No shipping methods configured yet. Add courier or pickup rates.'
+                      : 'Hələ çatdırılma tarifi yoxdur. Kuryer və ya mağazadan təhvil əlavə edin.'}
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      ) : (
-        <div className="flex-1 p-6 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-7 flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <FileCode2 className="w-4 h-4 text-primary" />
-                <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-                  {t.studio.rawJsonTitle}
-                </h2>
-                <span className="font-mono text-[11px] text-on-surface-variant">
-                  {t.studio.liveSchema}
-                </span>
-              </div>
-              {rawJsonDirty ? (
-                <button
-                  type="button"
-                  onClick={handleApplyRawJson}
-                  className="px-3 py-1 rounded bg-primary text-on-primary font-label text-[11px] font-medium hover:opacity-90"
-                >
-                  {locale === 'en' ? 'Apply JSON Changes' : 'JSON Dəyişikliklərini Tətbiq Et'}
-                </button>
-              ) : null}
-            </div>
-
-            <textarea
-              ref={rawJsonRef}
-              value={rawJson}
-              onChange={(e) => {
-                setRawJson(e.target.value);
-                setRawJsonDirty(true);
-              }}
-              spellCheck={false}
-              className="w-full min-h-[620px] p-4 glass-surface border border-outline rounded-xl font-mono text-[12px] text-on-surface focus:border-primary focus:outline-none"
-            />
-          </section>
-
-          <aside className="lg:col-span-5 glass-surface border border-outline rounded-xl p-5 flex flex-col gap-6">
-            <section className="flex flex-col gap-3">
-              <h2 className="font-headline text-[15px] font-semibold text-on-surface">
-                {t.studio.validationEngine}
-              </h2>
-
-              <div
-                className={`p-3.5 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-2 ${
-                  valPulse ? 'val-pulse-once' : ''
-                }`}
-              >
-                {activeValidationList.length > 0 ? (
-                  activeValidationList.map((err, idx) => {
-                    const code =
-                      'code' in err
-                        ? (err.code ?? 'VAL-ERR')
-                        : ((err as ConfigValidationErrorItem).Code ?? 'VAL-ERR');
-                    const rawDesc =
-                      'description' in err
-                        ? err.description
-                        : (err as ConfigValidationErrorItem).Description ??
-                          (err as ConfigValidationErrorItem).message ??
-                          (err as ConfigValidationErrorItem).Message ??
-                          '';
-                    const guidance = getErrorGuidance(code, locale);
-
-                    return (
-                      <div
-                        key={idx}
-                        className="p-2.5 bg-rose-surface border border-outline rounded-lg flex flex-col gap-1.5"
-                      >
-                        <div className="flex items-start gap-2">
-                          <ShieldAlert className="w-3.5 h-3.5 text-status-error shrink-0 mt-0.5" />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface/80 border border-outline text-on-rose-surface">
-                                {code}
-                              </span>
-                              {guidance ? (
-                                <span className="font-headline text-[11px] font-semibold text-on-rose-surface">
-                                  {guidance.title}
-                                </span>
-                              ) : null}
-                            </div>
-                            <p className="font-body text-[11px] text-on-rose-surface mt-1 leading-relaxed">
-                              {guidance ? guidance.summary : rawDesc}
-                            </p>
-                          </div>
-                        </div>
-
-                        {guidance ? (
-                          <div className="p-2 rounded-md bg-surface/90 border border-outline flex items-start gap-1.5">
-                            <Lightbulb className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-                            <div className="min-w-0">
-                              <span className="font-label text-[10px] font-semibold uppercase tracking-[0.04em] text-on-surface block">
-                                {helpLabels.fixLabel}:
-                              </span>
-                              <p className="font-body text-[11px] text-on-surface leading-relaxed">
-                                {guidance.fix}
-                              </p>
-                            </div>
-                          </div>
-                        ) : null}
-
-                        {guidance && rawDesc ? (
-                          <p className="font-mono text-[10px] text-on-rose-surface/75 break-words pl-0.5">
-                            {helpLabels.technicalDetailLabel}: {rawDesc}
-                          </p>
-                        ) : null}
-                      </div>
-                    );
-                  })
-                ) : selectedVersion?.status === ConfigVersionStatus.Validated ||
-                  selectedVersion?.status === ConfigVersionStatus.Published ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-status-active dot-breathe" />
-                      <span className="font-mono text-[11px] text-on-surface">
-                        {t.studio.valPassedSchema}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-status-active" />
-                      <span className="font-mono text-[11px] text-on-surface">
-                        {t.studio.valPassedLayout}
-                      </span>
-                    </div>
-                  </>
                 ) : (
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-status-draft" />
-                    <span className="font-mono text-[11px] text-on-surface-variant">
-                      {t.studio.valClickHint}
-                    </span>
+                  <div className="flex flex-col gap-3">
+                    {(doc.shippingMethods ?? []).map((method) => (
+                      <div
+                        key={method.id}
+                        className="p-3.5 rounded-xl border flex items-center justify-between gap-3"
+                        style={{
+                          background: 'var(--surface-2)',
+                          borderColor: 'var(--border)',
+                        }}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[14px] font-semibold truncate">{method.name}</p>
+                          {method.description ? (
+                            <p
+                              className="text-[12px] truncate"
+                              style={{ color: 'var(--text-2)' }}
+                            >
+                              {method.description}
+                            </p>
+                          ) : null}
+                          <p
+                            className="font-mono text-[12px] truncate tabular mt-1"
+                            style={{ color: 'var(--text-3)' }}
+                          >
+                            {method.price === 0
+                              ? locale === 'en'
+                                ? 'Free'
+                                : 'Pulsuz'
+                              : formatCurrency(method.price)}
+                            {method.freeOverAmount != null
+                              ? ` · ${locale === 'en' ? 'Free ≥' : 'Pulsuz ≥'} ${method.freeOverAmount}`
+                              : ''}
+                            {method.estimatedDays ? ` · ${method.estimatedDays}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={method.enabled}
+                            onClick={() => handleToggleShippingMethod(method.id)}
+                            className={cn('switch', method.enabled && 'is-on')}
+                          >
+                            <span className="switch__thumb" />
+                          </button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveShippingMethod(method.id)}
+                            aria-label={`Delete ${method.name}`}
+                          >
+                            <Trash2 size={16} />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
-            </section>
+            </PanelSection>
+          </Panel>
 
-            <section className="flex flex-col gap-3 pt-4 border-t border-outline">
-              <h2 className="font-headline text-[15px] font-semibold text-on-surface">
-                {t.studio.versionHistory}
-              </h2>
+          <Panel
+            title={
+              <span className="inline-flex items-center gap-2">
+                <MessageCircle size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+                <span>
+                  {locale === 'en' ? 'Support (WhatsApp & FAQ)' : 'Dəstək (WhatsApp & FAQ)'}
+                </span>
+              </span>
+            }
+            actions={
+              <Button
+                variant="primary"
+                size="sm"
+                leadingIcon={<Plus size={16} />}
+                onClick={() => setFaqModalOpen(true)}
+              >
+                FAQ
+              </Button>
+            }
+          >
+            <PanelSection>
+              <div className="form-section__grid">
+                <Field label={locale === 'en' ? 'WhatsApp Phone' : 'WhatsApp Nömrəsi'}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="tel"
+                      value={doc.support?.whatsAppPhone ?? '+994 55 892 32 81'}
+                      onChange={(e) =>
+                        updateSupportConfig({
+                          whatsAppPhone: e.target.value,
+                          supportPhone: doc.support?.supportPhone || e.target.value,
+                        })
+                      }
+                      placeholder="+994 55 892 32 81"
+                    />
+                  )}
+                </Field>
 
-              <div className="flex flex-col gap-2 max-h-96 overflow-y-auto">
-                {(versionsQuery.data ?? []).map((version) => {
-                  const isSelected = selectedVersion?.id === version.id;
-                  const dotColor =
-                    version.status === ConfigVersionStatus.Published
-                      ? 'bg-status-active dot-breathe'
-                      : version.status === ConfigVersionStatus.Validated
-                        ? 'bg-primary'
-                        : version.status === ConfigVersionStatus.Draft
-                          ? 'bg-status-draft'
-                          : 'bg-outline-strong';
+                <Field label={locale === 'en' ? 'Working Hours' : 'İş Saatları'}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      value={doc.support?.workingHours ?? 'Hər gün 09:00 – 21:00'}
+                      onChange={(e) =>
+                        updateSupportConfig({ workingHours: e.target.value })
+                      }
+                      placeholder="Hər gün 09:00 – 21:00"
+                    />
+                  )}
+                </Field>
+              </div>
+            </PanelSection>
 
-                  return (
-                    <button
-                      key={version.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedVersion(version);
-                        const parsed = safeParseJson<StoreConfigDocument>(
-                          version.configJson,
-                          buildEmptyConfig(tenantId!),
-                        );
-                        syncDoc(parsed, false);
+            <PanelSection title="FAQ">
+              {(doc.support?.faqs ?? []).length === 0 ? (
+                <div
+                  className="rounded-xl border border-dashed p-6 text-center text-[13px]"
+                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-3)' }}
+                >
+                  {locale === 'en'
+                    ? 'No FAQ entries yet. Add common shopper questions.'
+                    : 'Hələ FAQ yoxdur. Tez-tez verilən sualları əlavə edin.'}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {(doc.support?.faqs ?? []).map((faq) => (
+                    <div
+                      key={faq.id}
+                      className="p-3.5 rounded-xl border flex items-start justify-between gap-2"
+                      style={{
+                        background: 'var(--surface-2)',
+                        borderColor: 'var(--border)',
                       }}
-                      className={`w-full text-left p-2.5 rounded-lg border transition-colors flex items-start gap-2.5 ${
-                        isSelected
-                          ? 'border-primary bg-surface-container-low'
-                          : 'border-outline bg-surface hover:bg-surface-container-low'
-                      }`}
                     >
-                      <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotColor}`} />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[12px] font-medium text-on-surface tabular-nums">
-                            v{version.versionNumber}.0
-                          </span>
-                          <span className="font-label text-[11px] text-on-surface-variant">
-                            {configStatusLabel(version.status)}
-                          </span>
-                        </div>
-                        <p className="font-mono text-[10px] text-on-surface-variant truncate mt-0.5">
-                          {formatDateTime(version.publishedAtUtc ?? version.createdAtUtc)}
+                        <p className="text-[13px] font-semibold">{faq.question}</p>
+                        <p className="text-[12px] mt-1" style={{ color: 'var(--text-2)' }}>
+                          {faq.answer}
                         </p>
                       </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          </aside>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemoveFaq(faq.id)}
+                        aria-label={`Delete ${faq.question}`}
+                      >
+                        <Trash2 size={16} />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </PanelSection>
+          </Panel>
+        </div>
+      ) : (
+        <div className="studio-grid studio-grid--theme">
+          <Panel
+            title={
+              <span className="inline-flex items-center gap-2">
+                <FileCode2 size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+                <span>{t.studio.rawJsonTitle}</span>
+              </span>
+            }
+            description={t.studio.liveSchema}
+            actions={
+              rawJsonDirty ? (
+                <Button variant="primary" size="sm" onClick={handleApplyRawJson}>
+                  {locale === 'en'
+                    ? 'Apply JSON Changes'
+                    : 'JSON Dəyişikliklərini Tətbiq Et'}
+                </Button>
+              ) : (
+                <Badge tone="neutral">JSON</Badge>
+              )
+            }
+          >
+            <PanelSection>
+              <textarea
+                ref={rawJsonRef}
+                value={rawJson}
+                onChange={(e) => {
+                  setRawJson(e.target.value);
+                  setRawJsonDirty(true);
+                }}
+                spellCheck={false}
+                className="json-view w-full"
+                style={{ maxHeight: 'none', minHeight: '620px' }}
+              />
+            </PanelSection>
+          </Panel>
+
+          <div className="studio-col">
+            <Panel title={t.studio.validationEngine}>
+              <PanelSection>{validationContent}</PanelSection>
+            </Panel>
+
+            <Panel title={t.studio.versionHistory}>
+              <PanelSection>{versionHistoryContent}</PanelSection>
+            </Panel>
+          </div>
         </div>
       )}
 
-      {/* Vertical Preset Picker Modal */}
       <Modal
         open={presetModalOpen}
         onClose={() => setPresetModalOpen(false)}
         title={t.studio.presetModalTitle}
-        subtitle={t.studio.presetModalSubtitle}
-        maxWidthClass="max-w-4xl"
+        description={t.studio.presetModalSubtitle}
+        size="lg"
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {VERTICAL_PRESETS.map((preset) => {
             const meta = preset[locale];
             const previewDoc = preset.build(tenantId ?? '');
             return (
-              <div
+              <Panel
                 key={preset.id}
-                className="glass-surface border border-outline rounded-xl p-4 flex flex-col justify-between gap-4 hover:border-primary/40"
+                title={meta.name}
+                description={meta.strategyLabel}
+                actions={<Badge tone="info">{preset.placementBadge}</Badge>}
               >
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex flex-col gap-1.5">
-                    <h3 className="font-headline text-[15px] font-semibold text-on-surface tracking-tight">
-                      {meta.name}
-                    </h3>
-                    <span className="self-start px-2 py-0.5 rounded-full bg-surface-container border border-outline font-mono text-[10px] text-on-surface-variant">
-                      {preset.placementBadge}
-                    </span>
-                    <span className="font-label text-[11px] font-medium text-on-surface-variant">
-                      {meta.strategyLabel}
-                    </span>
+                <PanelSection>
+                  <div className="flex flex-col gap-4">
+                    <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-2)' }}>
+                      {meta.description}
+                    </p>
+                    <div
+                      className="flex items-center justify-between font-mono text-[12px] tabular pt-3 border-t"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
+                      <span>
+                        {previewDoc.attributes.length} {t.studio.presetAttributesCount}
+                      </span>
+                      <span>
+                        {previewDoc.filters.length} {t.studio.presetFiltersCount}
+                      </span>
+                    </div>
+                    <Button
+                      variant="primary"
+                      block
+                      leadingIcon={<Sparkles size={16} />}
+                      onClick={() => {
+                        syncDoc(preset.build(tenantId!));
+                        setPresetModalOpen(false);
+                        toast.info(`${meta.name} ${t.studio.presetAppliedToast}`);
+                      }}
+                    >
+                      {t.studio.presetApplyBtn}
+                    </Button>
                   </div>
-                  <p className="font-body text-[12px] text-on-surface-variant leading-relaxed">
-                    {meta.description}
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-3 pt-3 border-t border-outline">
-                  <div className="flex items-center justify-between font-mono text-[11px] text-on-surface tabular-nums">
-                    <span>
-                      {previewDoc.attributes.length} {t.studio.presetAttributesCount}
-                    </span>
-                    <span>
-                      {previewDoc.filters.length} {t.studio.presetFiltersCount}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      syncDoc(preset.build(tenantId!));
-                      setPresetModalOpen(false);
-                      toast.info(`${meta.name} ${t.studio.presetAppliedToast}`);
-                    }}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-primary text-on-primary rounded font-label text-[12px] font-medium hover:opacity-90 active:scale-[0.98] transition-all"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{t.studio.presetApplyBtn}</span>
-                  </button>
-                </div>
-              </div>
+                </PanelSection>
+              </Panel>
             );
           })}
         </div>
       </Modal>
 
-      {/* Add Shipping Method Modal */}
       <Modal
         open={shippingModalOpen}
         onClose={() => setShippingModalOpen(false)}
         title={locale === 'en' ? 'Add Shipping Method' : 'Çatdırılma Tarifi Əlavə Et'}
-        subtitle={
+        description={
           locale === 'en'
             ? 'Configure delivery fee, free-shipping threshold, and estimated delivery window.'
             : 'Çatdırılma qiymətini, pulsuz çatdırılma limitini və təxmini müddəti təyin edin.'
         }
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setShippingModalOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button variant="primary" onClick={handleAddShippingMethod}>
+              {t.common.add}
+            </Button>
+          </>
+        }
       >
         <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">
-              {locale === 'en' ? 'Method Name' : 'Tarif Adı'}
-            </span>
-            <input
-              type="text"
-              placeholder={locale === 'en' ? 'Baku Courier' : 'Bakı Kuryer'}
-              value={shipName}
-              onChange={(e) => setShipName(e.target.value)}
-              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">
-              {locale === 'en' ? 'Description (Optional)' : 'Təsvir (İstəyə bağlı)'}
-            </span>
-            <input
-              type="text"
-              placeholder={
-                locale === 'en'
-                  ? 'Doorstep delivery across the city'
-                  : 'Şəhərdaxili qapıya çatdırılma'
-              }
-              value={shipDesc}
-              onChange={(e) => setShipDesc(e.target.value)}
-              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
-            />
-          </label>
-
-          <div className="grid grid-cols-3 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {locale === 'en' ? 'Price (AZN)' : 'Qiymət (AZN)'}
-              </span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={shipPrice}
-                onChange={(e) => setShipPrice(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {locale === 'en' ? 'Free Over (Optional)' : 'Pulsuz Limit'}
-              </span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="150"
-                value={shipFreeOver}
-                onChange={(e) => setShipFreeOver(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {locale === 'en' ? 'Est. Time' : 'Müddət'}
-              </span>
-              <input
+          <Field label={locale === 'en' ? 'Method Name' : 'Tarif Adı'}>
+            {(id) => (
+              <TextInput
+                id={id}
                 type="text"
-                placeholder={locale === 'en' ? '1-2 days' : '1-2 gün'}
-                value={shipDays}
-                onChange={(e) => setShipDays(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+                placeholder={locale === 'en' ? 'Baku Courier' : 'Bakı Kuryer'}
+                value={shipName}
+                onChange={(e) => setShipName(e.target.value)}
               />
-            </label>
-          </div>
+            )}
+          </Field>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
-            <button
-              type="button"
-              onClick={() => setShippingModalOpen(false)}
-              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
-            >
-              {t.common.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={handleAddShippingMethod}
-              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-            >
-              {t.common.add}
-            </button>
+          <Field label={locale === 'en' ? 'Description (Optional)' : 'Təsvir (İstəyə bağlı)'}>
+            {(id) => (
+              <TextInput
+                id={id}
+                type="text"
+                placeholder={
+                  locale === 'en'
+                    ? 'Doorstep delivery across the city'
+                    : 'Şəhərdaxili qapıya çatdırılma'
+                }
+                value={shipDesc}
+                onChange={(e) => setShipDesc(e.target.value)}
+              />
+            )}
+          </Field>
+
+          <div className="form-section__grid form-section__grid--3">
+            <Field label={locale === 'en' ? 'Price (AZN)' : 'Qiymət (AZN)'}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={shipPrice}
+                  onChange={(e) => setShipPrice(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={locale === 'en' ? 'Free Over (Optional)' : 'Pulsuz Limit'}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="150"
+                  value={shipFreeOver}
+                  onChange={(e) => setShipFreeOver(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={locale === 'en' ? 'Est. Time' : 'Müddət'}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="text"
+                  placeholder={locale === 'en' ? '1-2 days' : '1-2 gün'}
+                  value={shipDays}
+                  onChange={(e) => setShipDays(e.target.value)}
+                />
+              )}
+            </Field>
           </div>
         </div>
       </Modal>
 
-      {/* Add Support FAQ Modal */}
       <Modal
         open={faqModalOpen}
         onClose={() => setFaqModalOpen(false)}
         title={locale === 'en' ? 'Add FAQ Item' : 'Tez-tez Verilən Sual Əlavə Et'}
-        subtitle={
+        description={
           locale === 'en'
             ? 'Displayed inside the floating storefront support widget.'
             : 'Vitrin səhifəsindəki üzən dəstək vidjetində göstərilir.'
         }
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setFaqModalOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button variant="primary" onClick={handleAddFaq}>
+              {t.common.add}
+            </Button>
+          </>
+        }
       >
         <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">
-              {locale === 'en' ? 'Question' : 'Sual'}
-            </span>
-            <input
-              type="text"
-              placeholder={
-                locale === 'en'
-                  ? 'How long does delivery take?'
-                  : 'Çatdırılma neçə günə həyata keçirilir?'
-              }
-              value={faqQuestion}
-              onChange={(e) => setFaqQuestion(e.target.value)}
-              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">
-              {locale === 'en' ? 'Answer' : 'Cavab'}
-            </span>
-            <textarea
-              rows={3}
-              placeholder={
-                locale === 'en'
-                  ? 'Baku orders arrive within 1–2 business days.'
-                  : 'Bakı daxilində sifarişlər 1–2 iş günü ərzində çatdırılır.'
-              }
-              value={faqAnswer}
-              onChange={(e) => setFaqAnswer(e.target.value)}
-              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
-            />
-          </label>
-          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
-            <button
-              type="button"
-              onClick={() => setFaqModalOpen(false)}
-              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
-            >
-              {t.common.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={handleAddFaq}
-              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-            >
-              {t.common.add}
-            </button>
-          </div>
+          <Field label={locale === 'en' ? 'Question' : 'Sual'}>
+            {(id) => (
+              <TextInput
+                id={id}
+                type="text"
+                placeholder={
+                  locale === 'en'
+                    ? 'How long does delivery take?'
+                    : 'Çatdırılma neçə günə həyata keçirilir?'
+                }
+                value={faqQuestion}
+                onChange={(e) => setFaqQuestion(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={locale === 'en' ? 'Answer' : 'Cavab'}>
+            {(id) => (
+              <textarea
+                id={id}
+                rows={3}
+                placeholder={
+                  locale === 'en'
+                    ? 'Baku orders arrive within 1–2 business days.'
+                    : 'Bakı daxilində sifarişlər 1–2 iş günü ərzində çatdırılır.'
+                }
+                value={faqAnswer}
+                onChange={(e) => setFaqAnswer(e.target.value)}
+                className="w-full p-3 border text-[14px] outline-none"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  borderRadius: 'var(--r-control)',
+                  background: 'var(--surface)',
+                }}
+              />
+            )}
+          </Field>
         </div>
       </Modal>
 
-      {/* Add Attribute Modal */}
       <Modal
         open={attrModalOpen}
         onClose={() => setAttrModalOpen(false)}
         title={t.studio.addAttrModalTitle}
-        subtitle={t.studio.addAttrModalSubtitle}
+        description={t.studio.addAttrModalSubtitle}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAttrModalOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button variant="primary" onClick={handleAddAttribute}>
+              {t.studio.addAttrSubmit}
+            </Button>
+          </>
+        }
       >
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">{t.studio.attrKey}</span>
-              <input
-                type="text"
-                placeholder="ram_gb"
-                value={newAttrKey}
-                onChange={(e) => setNewAttrKey(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.studio.attrDisplayName}
-              </span>
-              <input
-                type="text"
-                placeholder="RAM Tutumu"
-                value={newAttrName}
-                onChange={(e) => setNewAttrName(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
-              />
-            </label>
+          <div className="form-section__grid">
+            <Field label={t.studio.attrKey}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="text"
+                  placeholder="ram_gb"
+                  value={newAttrKey}
+                  onChange={(e) => setNewAttrKey(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={t.studio.attrDisplayName}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="text"
+                  placeholder="RAM Tutumu"
+                  value={newAttrName}
+                  onChange={(e) => setNewAttrName(e.target.value)}
+                />
+              )}
+            </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">{t.studio.dataType}</span>
-              <select
-                value={newAttrType}
-                onChange={(e) => setNewAttrType(e.target.value as ConfigAttributeDataType)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface focus:border-primary focus:outline-none"
-              >
-                {DATA_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.studio.unitOptional}
-              </span>
-              <input
-                type="text"
-                placeholder="GB, sm, kq..."
-                value={newAttrUnit}
-                onChange={(e) => setNewAttrUnit(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
-              />
-            </label>
+          <div className="form-section__grid">
+            <Field label={t.studio.dataType}>
+              {(id) => (
+                <Select
+                  id={id}
+                  value={newAttrType}
+                  onChange={(e) => setNewAttrType(e.target.value as ConfigAttributeDataType)}
+                  options={DATA_TYPE_OPTIONS}
+                />
+              )}
+            </Field>
+            <Field label={t.studio.unitOptional}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="text"
+                  placeholder="GB, sm, kq..."
+                  value={newAttrUnit}
+                  onChange={(e) => setNewAttrUnit(e.target.value)}
+                />
+              )}
+            </Field>
           </div>
 
           {(newAttrType === 'select' || newAttrType === 'multi-select') && (
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.studio.optionsHint}
-              </span>
-              <input
-                type="text"
-                value={newAttrOptionsRaw}
-                onChange={(e) => setNewAttrOptionsRaw(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[12px] focus:border-primary focus:outline-none"
-              />
-            </label>
+            <Field label={t.studio.optionsHint}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="text"
+                  value={newAttrOptionsRaw}
+                  onChange={(e) => setNewAttrOptionsRaw(e.target.value)}
+                />
+              )}
+            </Field>
           )}
 
           {newAttrType === 'range' && (
-            <div className="grid grid-cols-3 gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">{t.studio.min}</span>
-                <input
-                  type="number"
-                  value={newAttrMin}
-                  onChange={(e) => setNewAttrMin(Number(e.target.value))}
-                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">{t.studio.max}</span>
-                <input
-                  type="number"
-                  value={newAttrMax}
-                  onChange={(e) => setNewAttrMax(Number(e.target.value))}
-                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">{t.studio.step}</span>
-                <input
-                  type="number"
-                  value={newAttrStep}
-                  onChange={(e) => setNewAttrStep(Number(e.target.value))}
-                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
-                />
-              </label>
+            <div className="form-section__grid form-section__grid--3">
+              <Field label={t.studio.min}>
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="number"
+                    value={newAttrMin}
+                    onChange={(e) => setNewAttrMin(Number(e.target.value))}
+                  />
+                )}
+              </Field>
+              <Field label={t.studio.max}>
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="number"
+                    value={newAttrMax}
+                    onChange={(e) => setNewAttrMax(Number(e.target.value))}
+                  />
+                )}
+              </Field>
+              <Field label={t.studio.step}>
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="number"
+                    value={newAttrStep}
+                    onChange={(e) => setNewAttrStep(Number(e.target.value))}
+                  />
+                )}
+              </Field>
             </div>
           )}
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
-            <button
-              type="button"
-              onClick={() => setAttrModalOpen(false)}
-              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
-            >
-              {t.common.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={handleAddAttribute}
-              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-            >
-              {t.studio.addAttrSubmit}
-            </button>
-          </div>
         </div>
       </Modal>
 
-      {/* Add Widget to Slot Modal */}
       <Modal
         open={Boolean(widgetModalSlot)}
         onClose={closeWidgetModal}
@@ -2418,11 +2494,31 @@ export function VisualConfigurationStudioPage() {
                 : 'Banneri Redaktə Et'
               : `${t.studio.addWidgetModalTitlePrefix} ${widgetModalSlot ?? ''}`
         }
-        subtitle={t.studio.addWidgetModalSubtitle}
+        description={t.studio.addWidgetModalSubtitle}
+        footer={
+          <>
+            <Button variant="ghost" onClick={closeWidgetModal}>
+              {t.common.cancel}
+            </Button>
+            <Button variant="primary" onClick={handleAddWidget}>
+              {editingNavId || editingBannerId
+                ? locale === 'en'
+                  ? 'Save'
+                  : 'Yadda Saxla'
+                : t.studio.placeInSlot}
+            </Button>
+          </>
+        }
       >
         <div className="flex flex-col gap-4">
           {widgetModalSlot ? (
-            <div className="p-3 bg-surface-container-low border border-outline rounded-lg">
+            <div
+              className="p-3 rounded-xl border"
+              style={{
+                background: 'var(--surface-2)',
+                borderColor: 'var(--border)',
+              }}
+            >
               <SlotPlacementPreview
                 slotKey={widgetModalSlot}
                 slotDisplayName={
@@ -2440,11 +2536,8 @@ export function VisualConfigurationStudioPage() {
           ) : null}
 
           <div
-            className={`grid gap-2 p-1 bg-surface-container rounded border border-outline ${
-              widgetModalSlot === 'header' || widgetModalSlot === 'top_bar'
-                ? 'grid-cols-2 sm:grid-cols-4'
-                : 'grid-cols-3'
-            }`}
+            className="segmented"
+            style={{ display: 'grid', gridTemplateColumns: widgetModalSlot === 'header' || widgetModalSlot === 'top_bar' ? 'repeat(4, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))' }}
           >
             <button
               type="button"
@@ -2453,17 +2546,19 @@ export function VisualConfigurationStudioPage() {
                 setWidgetKind('filter');
                 const nextAttr = widgetAttrKey || doc.attributes[0]?.key || 'built_in:category';
                 setWidgetAttrKey(nextAttr);
-                const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes;
+                const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)
+                  ?.allowedWidgetTypes;
                 const compat = getCompatibleFilterTypes(nextAttr, allowed, doc.attributes);
                 if (compat.length > 0 && !compat.includes(widgetFilterType)) {
                   setWidgetFilterType(compat[0]);
                 }
               }}
-              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed ${
-                widgetKind === 'filter' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
-              }`}
+              className={cn(
+                'segmented__item',
+                widgetKind === 'filter' && 'is-selected',
+              )}
             >
-              <Sliders className="w-3.5 h-3.5" />
+              <Sliders size={16} aria-hidden />
               <span>{t.studio.filterWidget}</span>
             </button>
             <button
@@ -2475,11 +2570,12 @@ export function VisualConfigurationStudioPage() {
                   setWidgetAttrKey('');
                 }
               }}
-              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed ${
-                widgetKind === 'search' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
-              }`}
+              className={cn(
+                'segmented__item',
+                widgetKind === 'search' && 'is-selected',
+              )}
             >
-              <Search className="w-3.5 h-3.5" />
+              <Search size={16} aria-hidden />
               <span>{t.studio.searchWidget}</span>
             </button>
             {widgetModalSlot === 'header' || widgetModalSlot === 'top_bar' ? (
@@ -2487,11 +2583,12 @@ export function VisualConfigurationStudioPage() {
                 type="button"
                 disabled={editingBannerId !== null}
                 onClick={() => setWidgetKind('nav')}
-                className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed ${
-                  widgetKind === 'nav' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
-                }`}
+                className={cn(
+                  'segmented__item',
+                  widgetKind === 'nav' && 'is-selected',
+                )}
               >
-                <Link2 className="w-3.5 h-3.5" />
+                <Link2 size={16} aria-hidden />
                 <span>{t.studio.navWidget}</span>
               </button>
             ) : null}
@@ -2499,117 +2596,115 @@ export function VisualConfigurationStudioPage() {
               type="button"
               disabled={editingNavId !== null}
               onClick={() => setWidgetKind('banner')}
-              className={`py-1.5 rounded font-label text-[12px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed ${
-                widgetKind === 'banner' ? 'bg-surface text-on-surface border border-outline' : 'text-on-surface-variant'
-              }`}
+              className={cn(
+                'segmented__item',
+                widgetKind === 'banner' && 'is-selected',
+              )}
             >
-              <Megaphone className="w-3.5 h-3.5" />
+              <Megaphone size={16} aria-hidden />
               <span>Banner</span>
             </button>
           </div>
 
           {widgetKind === 'banner' ? (
             <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {locale === 'en' ? 'Banner Title' : 'Banner Başlığı'}
-                  </span>
-                  <input
-                    type="text"
-                    placeholder={locale === 'en' ? 'Season Collection' : 'Yeni Mövsüm Kolleksiyası'}
-                    value={bannerTitle}
-                    onChange={(e) => setBannerTitle(e.target.value)}
-                    className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">Badge</span>
-                  <input
-                    type="text"
-                    placeholder={locale === 'en' ? 'NEW ARRIVALS' : 'YENİ MƏHSULLAR'}
-                    value={bannerBadgeText}
-                    onChange={(e) => setBannerBadgeText(e.target.value)}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[12px]"
-                  />
-                </label>
+              <div className="form-section__grid">
+                <Field label={locale === 'en' ? 'Banner Title' : 'Banner Başlığı'}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      placeholder={
+                        locale === 'en' ? 'Season Collection' : 'Yeni Mövsüm Kolleksiyası'
+                      }
+                      value={bannerTitle}
+                      onChange={(e) => setBannerTitle(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label="Badge">
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      placeholder={locale === 'en' ? 'NEW ARRIVALS' : 'YENİ MƏHSULLAR'}
+                      value={bannerBadgeText}
+                      onChange={(e) => setBannerBadgeText(e.target.value)}
+                    />
+                  )}
+                </Field>
               </div>
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">
-                  {locale === 'en' ? 'Subtitle' : 'Alt mətn'}
-                </span>
-                <input
-                  type="text"
-                  placeholder={
-                    locale === 'en'
-                      ? 'Short announcement or promo summary...'
-                      : 'Qısa elan və ya kampaniya mətni...'
-                  }
-                  value={bannerSubtitle}
-                  onChange={(e) => setBannerSubtitle(e.target.value)}
-                  className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">
-                  {locale === 'en' ? 'Image URL' : 'Şəkil URL'}
-                </span>
-                <input
-                  type="text"
-                  placeholder="https://..."
-                  value={bannerImageUrl}
-                  onChange={(e) => setBannerImageUrl(e.target.value)}
-                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[12px]"
-                />
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {locale === 'en' ? 'Button Label' : 'Düymə mətni'}
-                  </span>
-                  <input
+              <Field label={locale === 'en' ? 'Subtitle' : 'Alt mətn'}>
+                {(id) => (
+                  <TextInput
+                    id={id}
                     type="text"
-                    placeholder={locale === 'en' ? 'Shop Now' : 'İndi Bax'}
-                    value={bannerCtaLabel}
-                    onChange={(e) => setBannerCtaLabel(e.target.value)}
-                    className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
+                    placeholder={
+                      locale === 'en'
+                        ? 'Short announcement or promo summary...'
+                        : 'Qısa elan və ya kampaniya mətni...'
+                    }
+                    value={bannerSubtitle}
+                    onChange={(e) => setBannerSubtitle(e.target.value)}
                   />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {locale === 'en' ? 'Button URL' : 'Düymə linki'}
-                  </span>
-                  <input
+                )}
+              </Field>
+              <Field label={locale === 'en' ? 'Image URL' : 'Şəkil URL'}>
+                {(id) => (
+                  <TextInput
+                    id={id}
                     type="text"
-                    placeholder="https://... /s/store"
-                    value={bannerCtaUrl}
-                    onChange={(e) => setBannerCtaUrl(e.target.value)}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[12px]"
+                    placeholder="https://..."
+                    value={bannerImageUrl}
+                    onChange={(e) => setBannerImageUrl(e.target.value)}
                   />
-                </label>
+                )}
+              </Field>
+              <div className="form-section__grid">
+                <Field label={locale === 'en' ? 'Button Label' : 'Düymə mətni'}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      placeholder={locale === 'en' ? 'Shop Now' : 'İndi Bax'}
+                      value={bannerCtaLabel}
+                      onChange={(e) => setBannerCtaLabel(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label={locale === 'en' ? 'Button URL' : 'Düymə linki'}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      placeholder="https://... /s/store"
+                      value={bannerCtaUrl}
+                      onChange={(e) => setBannerCtaUrl(e.target.value)}
+                    />
+                  )}
+                </Field>
               </div>
             </div>
           ) : widgetKind === 'nav' ? (
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
-                <span className="font-label text-[11px] text-on-surface-variant">
-                  {t.studio.navQuickPresets}
-                </span>
+                <span className="field__label">{t.studio.navQuickPresets}</span>
                 <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setWidgetDisplayName(t.studio.navPresetHome);
                       setWidgetId('nav-home');
                       setNavTargetType('home');
                       setNavTargetValue('');
                     }}
-                    className="px-2.5 py-1 rounded-full bg-surface-container border border-outline font-label text-[11px] hover:border-primary"
                   >
                     + {t.studio.navPresetHome}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setWidgetDisplayName(t.studio.navPresetAbout);
                       setWidgetId('nav-about');
@@ -2620,12 +2715,12 @@ export function VisualConfigurationStudioPage() {
                         'Mağazamız haqqında ətraflı məlumat. Keyfiyyətli məhsullar və sürətli çatdırılma.',
                       );
                     }}
-                    className="px-2.5 py-1 rounded-full bg-surface-container border border-outline font-label text-[11px] hover:border-primary"
                   >
                     + {t.studio.navPresetAbout}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setWidgetDisplayName(t.studio.navPresetContact);
                       setWidgetId('nav-contact');
@@ -2634,256 +2729,254 @@ export function VisualConfigurationStudioPage() {
                       setNavPageTitle(t.studio.navPresetContact);
                       setNavPageContent('Telefon: +994 50 000 00 00\nÜnvan: Bakı şəhəri');
                     }}
-                    className="px-2.5 py-1 rounded-full bg-surface-container border border-outline font-label text-[11px] hover:border-primary"
                   >
                     + {t.studio.navPresetContact}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setWidgetDisplayName(t.studio.navPresetTrack);
                       setWidgetId('nav-track');
                       setNavTargetType('track_order');
                       setNavTargetValue('');
                     }}
-                    className="px-2.5 py-1 rounded-full bg-surface-container border border-outline font-label text-[11px] hover:border-primary"
                   >
                     + {t.studio.navPresetTrack}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.studio.navLabel}
-                  </span>
-                  <input
-                    type="text"
-                    placeholder={t.studio.navPresetAbout}
-                    value={widgetDisplayName}
-                    onChange={(e) => setWidgetDisplayName(e.target.value)}
-                    className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.studio.navTargetType}
-                  </span>
-                  <select
-                    value={navTargetType}
-                    onChange={(e) => setNavTargetType(e.target.value as NavigationTargetType)}
-                    className="px-3 py-2 border border-outline rounded-sm font-body text-[12px] bg-surface"
-                  >
-                    <option value="home">{t.studio.navTargetTypes.home}</option>
-                    <option value="page">{t.studio.navTargetTypes.page}</option>
-                    <option value="track_order">{t.studio.navTargetTypes.track_order}</option>
-                    <option value="category">{t.studio.navTargetTypes.category}</option>
-                    <option value="url">{t.studio.navTargetTypes.url}</option>
-                  </select>
-                </label>
+              <div className="form-section__grid">
+                <Field label={t.studio.navLabel}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      placeholder={t.studio.navPresetAbout}
+                      value={widgetDisplayName}
+                      onChange={(e) => setWidgetDisplayName(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label={t.studio.navTargetType}>
+                  {(id) => (
+                    <Select
+                      id={id}
+                      value={navTargetType}
+                      onChange={(e) => setNavTargetType(e.target.value as NavigationTargetType)}
+                      options={[
+                        { value: 'home', label: t.studio.navTargetTypes.home },
+                        { value: 'page', label: t.studio.navTargetTypes.page },
+                        { value: 'track_order', label: t.studio.navTargetTypes.track_order },
+                        { value: 'category', label: t.studio.navTargetTypes.category },
+                        { value: 'url', label: t.studio.navTargetTypes.url },
+                      ]}
+                    />
+                  )}
+                </Field>
               </div>
 
               {navTargetType === 'page' || navTargetType === 'category' || navTargetType === 'url' ? (
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.studio.navTargetValue}
-                  </span>
-                  <input
-                    type="text"
-                    placeholder={
-                      navTargetType === 'url'
-                        ? 'https://example.com'
-                        : navTargetType === 'category'
-                          ? 'laptops'
-                          : 'haqqimizda'
-                    }
-                    value={navTargetValue}
-                    onChange={(e) => setNavTargetValue(e.target.value)}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
-                  />
-                </label>
+                <Field label={t.studio.navTargetValue}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      placeholder={
+                        navTargetType === 'url'
+                          ? 'https://example.com'
+                          : navTargetType === 'category'
+                            ? 'laptops'
+                            : 'haqqimizda'
+                      }
+                      value={navTargetValue}
+                      onChange={(e) => setNavTargetValue(e.target.value)}
+                    />
+                  )}
+                </Field>
               ) : null}
 
               {navTargetType === 'page' ? (
                 <>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] font-medium">
-                      {t.studio.navPageTitle}
-                    </span>
-                    <input
-                      type="text"
-                      value={navPageTitle}
-                      onChange={(e) => setNavPageTitle(e.target.value)}
-                      className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] font-medium">
-                      {t.studio.navPageContent}
-                    </span>
-                    <textarea
-                      rows={3}
-                      value={navPageContent}
-                      onChange={(e) => setNavPageContent(e.target.value)}
-                      className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
-                    />
-                  </label>
+                  <Field label={t.studio.navPageTitle}>
+                    {(id) => (
+                      <TextInput
+                        id={id}
+                        type="text"
+                        value={navPageTitle}
+                        onChange={(e) => setNavPageTitle(e.target.value)}
+                      />
+                    )}
+                  </Field>
+                  <Field label={t.studio.navPageContent}>
+                    {(id) => (
+                      <textarea
+                        id={id}
+                        rows={3}
+                        value={navPageContent}
+                        onChange={(e) => setNavPageContent(e.target.value)}
+                        className="w-full p-3 border text-[14px] outline-none"
+                        style={{
+                          borderColor: 'var(--border-strong)',
+                          borderRadius: 'var(--r-control)',
+                          background: 'var(--surface)',
+                        }}
+                      />
+                    )}
+                  </Field>
                 </>
               ) : null}
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.studio.customDisplayName}
-                  </span>
-                  <input
-                    type="text"
-                    placeholder={widgetKind === 'filter' ? 'Texniki göstəricilər' : 'Sürətli axtarış'}
-                    value={widgetDisplayName}
-                    onChange={(e) => setWidgetDisplayName(e.target.value)}
-                    className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium">
-                    {t.studio.widgetIdOptional}
-                  </span>
-                  <input
-                    type="text"
-                    placeholder={t.studio.autoGenerated}
-                    value={widgetId}
-                    onChange={(e) => setWidgetId(e.target.value)}
-                    className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
-                  />
-                </label>
+              <div className="form-section__grid">
+                <Field label={t.studio.customDisplayName}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      placeholder={
+                        widgetKind === 'filter' ? 'Texniki göstəricilər' : 'Sürətli axtarış'
+                      }
+                      value={widgetDisplayName}
+                      onChange={(e) => setWidgetDisplayName(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label={t.studio.widgetIdOptional}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      type="text"
+                      placeholder={t.studio.autoGenerated}
+                      value={widgetId}
+                      onChange={(e) => setWidgetId(e.target.value)}
+                    />
+                  )}
+                </Field>
               </div>
 
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium">
-                  {t.studio.targetAttribute}
-                </span>
-                <select
-                  value={widgetAttrKey}
-                  onChange={(e) => {
-                    const nextKey = e.target.value;
-                    setWidgetAttrKey(nextKey);
-                    const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes;
-                    const compat = getCompatibleFilterTypes(nextKey, allowed, doc.attributes);
-                    if (compat.length > 0 && !compat.includes(widgetFilterType)) {
-                      setWidgetFilterType(compat[0]);
-                    }
-                  }}
-                  className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
-                >
-                  <option value="">
-                    {widgetKind === 'search' ? 'title, sku, description' : t.studio.selectAttribute}
-                  </option>
-                  {widgetKind === 'filter' ? (
-                    <>
-                      <option value="built_in:price">built_in:price (range)</option>
-                      <option value="built_in:category">built_in:category (category)</option>
-                    </>
-                  ) : null}
-                  {doc.attributes.map((attr) => (
-                    <option key={attr.key} value={attr.key}>
-                      {attr.key} ({attr.dataType})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Field label={t.studio.targetAttribute}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={widgetAttrKey}
+                    onChange={(e) => {
+                      const nextKey = e.target.value;
+                      setWidgetAttrKey(nextKey);
+                      const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)
+                        ?.allowedWidgetTypes;
+                      const compat = getCompatibleFilterTypes(nextKey, allowed, doc.attributes);
+                      if (compat.length > 0 && !compat.includes(widgetFilterType)) {
+                        setWidgetFilterType(compat[0]);
+                      }
+                    }}
+                    options={[
+                      {
+                        value: '',
+                        label:
+                          widgetKind === 'search'
+                            ? 'title, sku, description'
+                            : t.studio.selectAttribute,
+                      },
+                      ...(widgetKind === 'filter'
+                        ? [
+                            { value: 'built_in:price', label: 'built_in:price (range)' },
+                            {
+                              value: 'built_in:category',
+                              label: 'built_in:category (category)',
+                            },
+                          ]
+                        : []),
+                      ...doc.attributes.map((attr) => ({
+                        value: attr.key,
+                        label: `${attr.key} (${attr.dataType})`,
+                      })),
+                    ]}
+                  />
+                )}
+              </Field>
 
-              {widgetKind === 'filter' ? (() => {
-                const compat = getCompatibleFilterTypes(
-                  widgetAttrKey,
-                  slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes,
-                  doc.attributes,
-                );
-                return (
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] font-medium">
-                      {t.studio.filterUiType}
-                    </span>
-                    {compat.length === 0 && widgetAttrKey ? (
-                      <div className="p-2.5 bg-rose-surface border border-outline rounded font-mono text-[11px] text-on-rose-surface">
-                        VAL-FLT-003: {widgetAttrKey} ↔ {widgetModalSlot}
-                      </div>
-                    ) : (
-                      <select
-                        value={widgetFilterType}
-                        onChange={(e) => setWidgetFilterType(e.target.value as ConfigFilterType)}
-                        className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
-                      >
-                        {compat.map((ft) => (
-                          <option key={ft} value={ft}>
-                            {ft}
-                          </option>
-                        ))}
-                      </select>
+              {widgetKind === 'filter' ? (
+                (() => {
+                  const compat = getCompatibleFilterTypes(
+                    widgetAttrKey,
+                    slotDefs.find((s) => s.slotKey === widgetModalSlot)?.allowedWidgetTypes,
+                    doc.attributes,
+                  );
+                  return (
+                    <Field label={t.studio.filterUiType}>
+                      {(id) =>
+                        compat.length === 0 && widgetAttrKey ? (
+                          <div
+                            className="p-3 rounded-lg border font-mono text-[12px]"
+                            style={{
+                              background: 'var(--red-50)',
+                              borderColor: 'var(--red-line)',
+                              color: 'var(--red-700)',
+                            }}
+                          >
+                            VAL-FLT-003: {widgetAttrKey} ↔ {widgetModalSlot}
+                          </div>
+                        ) : (
+                          <Select
+                            id={id}
+                            value={widgetFilterType}
+                            onChange={(e) =>
+                              setWidgetFilterType(e.target.value as ConfigFilterType)
+                            }
+                            options={compat.map((ft) => ({ value: ft, label: ft }))}
+                          />
+                        )
+                      }
+                    </Field>
+                  );
+                })()
+              ) : (
+                <div className="form-section__grid">
+                  <Field label={t.studio.placeholderLabel}>
+                    {(id) => (
+                      <TextInput
+                        id={id}
+                        type="text"
+                        value={widgetPlaceholder}
+                        onChange={(e) => setWidgetPlaceholder(e.target.value)}
+                      />
                     )}
-                  </label>
-                );
-              })() : (
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] font-medium">
-                      {t.studio.placeholderLabel}
-                    </span>
-                    <input
-                      type="text"
-                      value={widgetPlaceholder}
-                      onChange={(e) => setWidgetPlaceholder(e.target.value)}
-                      className="px-3 py-2 border border-outline rounded-sm font-body text-[13px]"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] font-medium">
-                      {t.studio.matchStrategy}
-                    </span>
-                    <select
-                      value={widgetMatchStrategy}
-                      onChange={(e) => setWidgetMatchStrategy(e.target.value as ConfigMatchStrategy)}
-                      className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] bg-surface"
-                    >
-                      <option value="contains">contains</option>
-                      <option value="prefix">prefix</option>
-                    </select>
-                  </label>
+                  </Field>
+                  <Field label={t.studio.matchStrategy}>
+                    {(id) => (
+                      <Select
+                        id={id}
+                        value={widgetMatchStrategy}
+                        onChange={(e) =>
+                          setWidgetMatchStrategy(e.target.value as ConfigMatchStrategy)
+                        }
+                        options={[
+                          { value: 'contains', label: 'contains' },
+                          { value: 'prefix', label: 'prefix' },
+                        ]}
+                      />
+                    )}
+                  </Field>
                 </div>
               )}
             </>
           )}
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
-            <button
-              type="button"
-              onClick={closeWidgetModal}
-              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
-            >
-              {t.common.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={handleAddWidget}
-              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-            >
-              {editingNavId || editingBannerId
-                ? locale === 'en'
-                  ? 'Save'
-                  : 'Yadda Saxla'
-                : t.studio.placeInSlot}
-            </button>
-          </div>
         </div>
       </Modal>
 
-      {/* Floating Slot Preview on mobile/tablet only; desktop uses the sticky inspector panel */}
       {hoveredSlot && !widgetModalSlot && !presetModalOpen ? (
         <div
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-40 w-[320px] glass-obsidian rounded-2xl p-4 pointer-events-none hidden md:block lg:hidden"
+          className="fixed bottom-6 right-6 z-40 w-[320px] rounded-2xl p-4 pointer-events-none hidden md:block lg:hidden border"
+          style={{
+            background: 'var(--navy-900)',
+            borderColor: 'var(--navy-line)',
+            color: 'var(--navy-text)',
+            boxShadow: 'var(--shadow-modal)',
+          }}
         >
           <SlotPlacementPreview
             slotKey={hoveredSlot}

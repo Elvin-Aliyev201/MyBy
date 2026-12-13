@@ -1,13 +1,30 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, TicketPercent, Trash2 } from 'lucide-react';
+import { Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { couponsApi } from '@/api/couponsApi';
-import { EmptyState, LoadingCardSkeleton, Modal, StatusPill } from '@/components/ui/Primitives';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Switch } from '@/components/ui/Controls';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Field, Select, TextInput } from '@/components/ui/Field';
+import { FormSection } from '@/components/ui/FormSection';
+import { Modal } from '@/components/ui/Modal';
+import { Panel } from '@/components/ui/Panel';
+import { Segmented } from '@/components/ui/Segmented';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Table, type TableColumn } from '@/components/ui/Table';
 import { useTranslation } from '@/i18n/useTranslation';
+import { cn } from '@/lib/cn';
 import { extractProblemMessage, formatCurrency, formatDateTime } from '@/lib/format';
-import { CouponDiscountType, type CouponDiscountTypeValue } from '@/types/api';
+import {
+  CouponDiscountType,
+  type CouponDiscountTypeValue,
+  type CouponResponse,
+} from '@/types/api';
+
+type CouponStatusFilter = 'all' | 'active' | 'inactive';
 
 export function CouponsManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
@@ -21,6 +38,7 @@ export function CouponsManagerPage() {
       ? 'Faiz və ya sabit məbləğli endirim kodları yaradın, limitləri və aktivlik statusunu idarə edin.'
       : 'Create percentage or fixed-amount promo codes, configure limits, and toggle availability.',
     newCoupon: isAz ? 'Yeni Kupon' : 'New Coupon',
+    searchPlaceholder: isAz ? 'Kupon kodu ilə axtar...' : 'Search by coupon code...',
     emptyTitle: isAz ? 'Hələ kupon yoxdur' : 'No coupons yet',
     emptyDesc: isAz
       ? 'Müştərilərin checkout zamanı endirim əldə etməsi üçün ilk promo kodunuzu yaradın.'
@@ -35,6 +53,8 @@ export function CouponsManagerPage() {
     modalSubtitle: isAz
       ? 'Kupon kodunu və endirim şərtlərini təyin edin.'
       : 'Configure the promo code, discount rule, and optional usage limits.',
+    sectionRule: isAz ? 'Endirim qaydası' : 'Discount rule',
+    sectionLimits: isAz ? 'Limitlər və aktivlik' : 'Limits & availability',
     codeLabel: isAz ? 'Promo Kod' : 'Promo Code',
     typeLabel: isAz ? 'Endirim Növü' : 'Discount Type',
     percentageLabel: isAz ? 'Faiz (%)' : 'Percentage (%)',
@@ -56,6 +76,8 @@ export function CouponsManagerPage() {
     toggleAria: isAz ? 'Kupon statusunu dəyiş' : 'Toggle coupon active state',
   };
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<CouponStatusFilter>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [code, setCode] = useState('');
   const [discountType, setDiscountType] = useState<CouponDiscountTypeValue>(
@@ -168,266 +190,335 @@ export function CouponsManagerPage() {
 
   const coupons = couponsQuery.data ?? [];
 
-  return (
-    <div className="p-6 max-w-6xl mx-auto flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            {copy.title}
-          </h1>
-          <p className="font-body text-[14px] text-on-surface-variant">{copy.subtitle}</p>
-        </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+  const filteredCoupons = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return coupons.filter((coupon) => {
+      if (statusFilter === 'active' && !coupon.isActive) return false;
+      if (statusFilter === 'inactive' && coupon.isActive) return false;
+      if (q && !coupon.code.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [coupons, searchTerm, statusFilter]);
+
+  const columns: TableColumn<CouponResponse>[] = [
+    {
+      key: 'code',
+      header: copy.colCode,
+      render: (coupon) => (
+        <Badge tone="neutral">
+          <span
+            style={{
+              fontFamily: 'ui-monospace, monospace',
+              letterSpacing: '0.06em',
+            }}
+          >
+            {coupon.code}
+          </span>
+        </Badge>
+      ),
+    },
+    {
+      key: 'discount',
+      header: copy.colDiscount,
+      render: (coupon) => {
+        const discountText =
+          coupon.discountType === CouponDiscountType.Percentage
+            ? `${coupon.discountValue}%`
+            : formatCurrency(coupon.discountValue);
+        return (
+          <span className="tabular" style={{ fontWeight: 650, color: 'var(--text)' }}>
+            {discountText}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'minOrder',
+      header: copy.colMinOrder,
+      render: (coupon) => (
+        <span className="tabular" style={{ color: 'var(--text-2)', fontSize: 'var(--fs-13)' }}>
+          {coupon.minOrderAmount !== null ? formatCurrency(coupon.minOrderAmount) : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'usage',
+      header: copy.colUsage,
+      render: (coupon) => (
+        <span className="tabular" style={{ color: 'var(--text)', fontSize: 'var(--fs-13)' }}>
+          {coupon.currentUsageCount} / {coupon.maxUsageCount ?? '∞'}
+        </span>
+      ),
+    },
+    {
+      key: 'expires',
+      header: copy.colExpires,
+      render: (coupon) => (
+        <span
+          className="tabular"
+          style={{
+            color: 'var(--text-2)',
+            fontSize: 'var(--fs-12)',
+            whiteSpace: 'nowrap',
+          }}
         >
-          <Plus className="w-4 h-4" />
-          <span>{copy.newCoupon}</span>
-        </button>
+          {coupon.expiresAtUtc ? formatDateTime(coupon.expiresAtUtc) : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: t.common.status,
+      render: (coupon) => (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={coupon.isActive}
+            aria-label={`${copy.toggleAria} ${coupon.code}`}
+            disabled={toggleMutation.isPending}
+            onClick={() =>
+              toggleMutation.mutate({
+                couponId: coupon.id,
+                nextActive: !coupon.isActive,
+              })
+            }
+            className={cn('switch', coupon.isActive && 'is-on')}
+          >
+            <span className="switch__thumb" />
+          </button>
+          <StatusBadge
+            kind="boolean"
+            value={coupon.isActive}
+            label={coupon.isActive ? t.statuses.active : t.statuses.hidden}
+          />
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: t.common.actions,
+      align: 'right',
+      render: (coupon) => (
+        <Button
+          variant="danger"
+          size="sm"
+          disabled={deleteMutation.isPending}
+          onClick={() => deleteMutation.mutate(coupon.id)}
+          aria-label={`${copy.deleteAria} ${coupon.code}`}
+          title={copy.deleteAria}
+          leadingIcon={<Trash2 size={16} />}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title">{copy.title}</h1>
+          <p className="page-head__desc">{copy.subtitle}</p>
+        </div>
+        <div className="page-head__actions">
+          <Button
+            variant="primary"
+            leadingIcon={<Plus size={18} />}
+            onClick={openCreate}
+          >
+            {copy.newCoupon}
+          </Button>
+        </div>
       </div>
 
-      {couponsQuery.isLoading ? (
-        <LoadingCardSkeleton count={3} />
-      ) : coupons.length === 0 ? (
-        <EmptyState
-          icon={<TicketPercent className="w-5 h-5" />}
-          title={copy.emptyTitle}
-          description={copy.emptyDesc}
-          action={
-            <button
-              type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{copy.createCoupon}</span>
-            </button>
-          }
+      <div className="filter-bar">
+        <div className="filter-bar__search">
+          <TextInput
+            type="search"
+            leading={<Search size={16} />}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder={copy.searchPlaceholder}
+            aria-label={copy.searchPlaceholder}
+          />
+        </div>
+        <Segmented
+          value={statusFilter}
+          onChange={setStatusFilter}
+          label={t.common.status}
+          options={[
+            { value: 'all', label: t.common.all },
+            { value: 'active', label: t.statuses.active },
+            { value: 'inactive', label: t.statuses.hidden },
+          ]}
+        />
+      </div>
+
+      {couponsQuery.isError ? (
+        <ErrorState
+          title={isAz ? undefined : 'Failed to load coupons'}
+          description={isAz ? undefined : 'Could not fetch promo codes. Please try again.'}
+          retryLabel={isAz ? undefined : 'Retry'}
+          onRetry={() => void couponsQuery.refetch()}
         />
       ) : (
-        <div className="glass-surface border border-outline rounded-xl overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[760px]">
-            <thead className="bg-surface-container-low border-b border-outline">
-              <tr>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colCode}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colDiscount}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colMinOrder}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colUsage}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.colExpires}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {t.common.status}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant text-right">
-                  {t.common.actions}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline">
-              {coupons.map((coupon) => {
-                const discountText =
-                  coupon.discountType === CouponDiscountType.Percentage
-                    ? `${coupon.discountValue}%`
-                    : formatCurrency(coupon.discountValue);
-                return (
-                  <tr
-                    key={coupon.id}
-                    className="hover:bg-surface-container-low transition-colors"
-                  >
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center px-2.5 py-1 rounded bg-surface-container border border-outline font-mono text-[12px] font-semibold text-on-surface tracking-wider">
-                        {coupon.code}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[13px] font-medium text-on-surface tabular-nums">
-                      {discountText}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[12px] text-on-surface-variant tabular-nums">
-                      {coupon.minOrderAmount !== null
-                        ? formatCurrency(coupon.minOrderAmount)
-                        : '—'}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[12px] text-on-surface tabular-nums">
-                      {coupon.currentUsageCount} / {coupon.maxUsageCount ?? '∞'}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-on-surface-variant tabular-nums whitespace-nowrap">
-                      {coupon.expiresAtUtc ? formatDateTime(coupon.expiresAtUtc) : '—'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={coupon.isActive}
-                          aria-label={`${copy.toggleAria} ${coupon.code}`}
-                          disabled={toggleMutation.isPending}
-                          onClick={() =>
-                            toggleMutation.mutate({
-                              couponId: coupon.id,
-                              nextActive: !coupon.isActive,
-                            })
-                          }
-                          className={`w-9 h-5 rounded-full p-0.5 flex items-center transition-colors ${
-                            coupon.isActive
-                              ? 'bg-primary justify-end'
-                              : 'bg-outline-strong justify-start'
-                          }`}
-                        >
-                          <span className="w-4 h-4 rounded-full bg-on-primary" />
-                        </button>
-                        <StatusPill
-                          tone={coupon.isActive ? 'active' : 'neutral'}
-                          label={coupon.isActive ? t.statuses.active : t.statuses.hidden}
-                        />
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => deleteMutation.mutate(coupon.id)}
-                        aria-label={`${copy.deleteAria} ${coupon.code}`}
-                        title={copy.deleteAria}
-                        className="p-1.5 rounded border border-outline bg-surface text-on-surface-variant hover:text-status-error hover:border-status-error/40 transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Panel flush>
+          <Table
+            columns={columns}
+            data={filteredCoupons}
+            rowKey={(coupon) => coupon.id}
+            loading={couponsQuery.isLoading}
+            emptyTitle={copy.emptyTitle}
+            emptyDescription={copy.emptyDesc}
+            emptyActions={
+              coupons.length === 0 ? (
+                <Button
+                  variant="primary"
+                  leadingIcon={<Plus size={16} />}
+                  onClick={openCreate}
+                >
+                  {copy.createCoupon}
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setSearchTerm('');
+                    setStatusFilter('all');
+                  }}
+                >
+                  {isAz ? 'Filtrləri sıfırla' : 'Reset filters'}
+                </Button>
+              )
+            }
+          />
+        </Panel>
       )}
 
       <Modal
         open={modalOpen}
         onClose={closeModal}
         title={copy.modalTitle}
-        subtitle={copy.modalSubtitle}
-      >
-        <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">{copy.codeLabel}</span>
-            <input
-              type="text"
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="WELCOME15"
-              className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] uppercase tracking-wider focus:border-primary focus:outline-none"
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">{copy.typeLabel}</span>
-              <select
-                value={discountType}
-                onChange={(e) =>
-                  setDiscountType(Number(e.target.value) as CouponDiscountTypeValue)
-                }
-                className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] bg-surface focus:border-primary focus:outline-none"
-              >
-                <option value={CouponDiscountType.Percentage}>{copy.percentageLabel}</option>
-                <option value={CouponDiscountType.FixedAmount}>{copy.fixedLabel}</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">{copy.valueLabel}</span>
-              <input
-                type="number"
-                min="0.01"
-                step="0.01"
-                value={discountValue}
-                onChange={(e) => setDiscountValue(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">{copy.minOrderLabel}</span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="100"
-                value={minOrderAmount}
-                onChange={(e) => setMinOrderAmount(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">{copy.maxUsageLabel}</span>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                placeholder="50"
-                value={maxUsageCount}
-                onChange={(e) => setMaxUsageCount(e.target.value)}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">{copy.expiresLabel}</span>
-            <input
-              type="datetime-local"
-              value={expiresAtLocal}
-              onChange={(e) => setExpiresAtLocal(e.target.value)}
-              className="px-3 py-2 border border-outline rounded-sm font-mono text-[12px] focus:border-primary focus:outline-none"
-            />
-          </label>
-
-          <div className="flex items-center justify-between px-3 py-2.5 rounded-lg border border-outline bg-surface-container-low">
-            <span className="font-label text-[13px] font-medium text-on-surface">
-              {copy.activeLabel}
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isActive}
-              onClick={() => setIsActive((prev) => !prev)}
-              className={`w-10 h-5 rounded-full p-0.5 flex items-center transition-colors ${
-                isActive ? 'bg-primary justify-end' : 'bg-outline-strong justify-start'
-              }`}
-            >
-              <span className="w-4 h-4 rounded-full bg-on-primary" />
-            </button>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
-            <button
-              type="button"
-              onClick={closeModal}
-              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
-            >
+        description={copy.modalSubtitle}
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeModal}>
               {t.common.cancel}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="primary"
               disabled={createMutation.isPending}
               onClick={handleCreate}
-              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium disabled:opacity-50"
             >
               {createMutation.isPending ? t.common.saving : copy.saveCoupon}
-            </button>
-          </div>
-        </div>
+            </Button>
+          </>
+        }
+      >
+        <Panel flush>
+          <FormSection title={copy.sectionRule} columns={2}>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <Field label={copy.codeLabel}>
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="text"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    placeholder="WELCOME15"
+                    style={{
+                      fontFamily: 'ui-monospace, monospace',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                    }}
+                  />
+                )}
+              </Field>
+            </div>
+
+            <Field label={copy.typeLabel}>
+              {(id) => (
+                <Select
+                  id={id}
+                  value={String(discountType)}
+                  onChange={(e) =>
+                    setDiscountType(Number(e.target.value) as CouponDiscountTypeValue)
+                  }
+                  options={[
+                    { value: String(CouponDiscountType.Percentage), label: copy.percentageLabel },
+                    { value: String(CouponDiscountType.FixedAmount), label: copy.fixedLabel },
+                  ]}
+                />
+              )}
+            </Field>
+
+            <Field label={copy.valueLabel}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={discountValue}
+                  onChange={(e) => setDiscountValue(e.target.value)}
+                />
+              )}
+            </Field>
+          </FormSection>
+
+          <FormSection title={copy.sectionLimits} columns={2}>
+            <Field label={copy.minOrderLabel}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="100"
+                  value={minOrderAmount}
+                  onChange={(e) => setMinOrderAmount(e.target.value)}
+                />
+              )}
+            </Field>
+
+            <Field label={copy.maxUsageLabel}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="50"
+                  value={maxUsageCount}
+                  onChange={(e) => setMaxUsageCount(e.target.value)}
+                />
+              )}
+            </Field>
+
+            <div style={{ gridColumn: '1 / -1' }}>
+              <Field label={copy.expiresLabel}>
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="datetime-local"
+                    value={expiresAtLocal}
+                    onChange={(e) => setExpiresAtLocal(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+
+            <div style={{ gridColumn: '1 / -1' }}>
+              <Switch
+                checked={isActive}
+                onChange={setIsActive}
+                label={copy.activeLabel}
+              />
+            </div>
+          </FormSection>
+        </Panel>
       </Modal>
     </div>
   );
