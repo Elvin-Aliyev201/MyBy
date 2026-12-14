@@ -123,4 +123,16 @@ public static class OrdersErrors
     public static readonly Error ShippingModuleDisabled = Error.Validation(
         "Orders.ShippingModuleDisabled",
         "The shipping module is disabled for this store.");
+
+    public static readonly Error CampaignNotFound = Error.NotFound(
+        "Orders.CampaignNotFound",
+        "The requested campaign was not found.");
+
+    public static readonly Error CampaignInvalidWindow = Error.Validation(
+        "Orders.CampaignInvalidWindow",
+        "Campaign end date must be after start date.");
+
+    public static readonly Error CustomerNotFound = Error.NotFound(
+        "Orders.CustomerNotFound",
+        "The requested store customer was not found.");
 }

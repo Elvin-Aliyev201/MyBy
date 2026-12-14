@@ -120,4 +120,9 @@ public static class CatalogErrors
         Error.Validation(
             "Catalog.InvalidAttributeValue",
             $"Attribute '{key}' has an invalid value: {reason}");
+
+    public static Error CsvInvalidFormat(string reason) =>
+        Error.Validation(
+            "Catalog.CsvInvalidFormat",
+            reason);
 }

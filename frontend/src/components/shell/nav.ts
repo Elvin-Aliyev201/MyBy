@@ -6,6 +6,7 @@ import {
   Box,
   CheckCircle2,
   Code2,
+  Flame,
   FolderTree,
   LayoutGrid,
   MessageSquareText,
@@ -14,6 +15,7 @@ import {
   ReceiptText,
   Settings,
   ShieldCheck,
+  ShoppingCart,
   SlidersHorizontal,
   Store,
   TicketPercent,
@@ -235,6 +237,27 @@ export function buildStoreAdminSidebarNav(
             to: `${base}/coupons`,
             label: tr(locale, 'Kuponlar', 'Coupons', 'Купоны'),
             icon: TicketPercent,
+          },
+        ]
+      : []),
+    ...(can(TENANT_PERMISSIONS.OrdersRead)
+      ? [
+          {
+            id: 'campaigns',
+            to: `${base}/campaigns`,
+            label: tr(locale, 'Kampaniyalar', 'Campaigns', 'Кампании'),
+            icon: Flame,
+          },
+          {
+            id: 'abandoned-carts',
+            to: `${base}/abandoned-carts`,
+            label: tr(
+              locale,
+              'Tərk edilmiş səbətlər',
+              'Abandoned Carts',
+              'Брошенные корзины',
+            ),
+            icon: ShoppingCart,
           },
         ]
       : []),

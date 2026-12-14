@@ -10,4 +10,5 @@ public static class OrdersSchemas
     public const string OrderItems = "OrderItems";
     public const string Coupons = "Coupons";
     public const string StoreCustomers = "StoreCustomers";
+    public const string Campaigns = "Campaigns";
 }

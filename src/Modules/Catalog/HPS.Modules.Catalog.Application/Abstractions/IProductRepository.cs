@@ -20,4 +20,15 @@ public interface IProductRepository : IRepository<Product>
         int page,
         int pageSize,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Product>> GetByIdsForTenantAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Product>> GetAllByTenantAsNoTrackingAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<string, Product>> GetByTenantSkusAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string> normalizedSkus,
+        CancellationToken cancellationToken = default);
 }

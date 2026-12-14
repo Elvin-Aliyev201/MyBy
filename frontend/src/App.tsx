@@ -46,6 +46,12 @@ const BrandsManagerPage = lazy(() =>
 const CouponsManagerPage = lazy(() =>
   import('@/pages/admin/CouponsManagerPage').then((m) => ({ default: m.CouponsManagerPage })),
 );
+const CampaignsManagerPage = lazy(() =>
+  import('@/pages/admin/CampaignsManagerPage').then((m) => ({ default: m.CampaignsManagerPage })),
+);
+const AbandonedCartsPage = lazy(() =>
+  import('@/pages/admin/AbandonedCartsPage').then((m) => ({ default: m.AbandonedCartsPage })),
+);
 const ReviewsManagementPage = lazy(() =>
   import('@/pages/admin/ReviewsManagementPage').then((m) => ({ default: m.ReviewsManagementPage })),
 );
@@ -152,6 +158,8 @@ export function App() {
               <Route path="stores/:tenantId/orders" element={<OrdersManagementPage />} />
               <Route path="stores/:tenantId/customers" element={<CustomersManagerPage />} />
               <Route path="stores/:tenantId/coupons" element={<CouponsManagerPage />} />
+              <Route path="stores/:tenantId/campaigns" element={<CampaignsManagerPage />} />
+              <Route path="stores/:tenantId/abandoned-carts" element={<AbandonedCartsPage />} />
               <Route path="stores/:tenantId/reviews" element={<ReviewsManagementPage />} />
               <Route path="stores/:tenantId/shipping-support" element={<StoreOperationsPage />} />
               <Route path="stores/:tenantId/team" element={<StoreTeamPage />} />

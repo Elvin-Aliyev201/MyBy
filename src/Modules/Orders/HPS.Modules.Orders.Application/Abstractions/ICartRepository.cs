@@ -22,4 +22,12 @@ public interface ICartRepository : IRepository<Cart>
         Guid cartId,
         DateTime utcNow,
         CancellationToken cancellationToken = default);
+
+    Task<(IReadOnlyList<Cart> Items, int TotalCount, decimal TotalAbandonedValue, int AbandonedCount, int ActiveCount)> GetAbandonedPagedAsNoTrackingAsync(
+        Guid tenantId,
+        DateTime utcNow,
+        int page,
+        int pageSize,
+        bool includeActive,
+        CancellationToken cancellationToken = default);
 }
