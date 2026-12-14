@@ -76,6 +76,7 @@ export interface AuthResponse {
   userId: string;
   email: string;
   fullName: string;
+  avatarUrl?: string | null;
   accessToken: string;
   accessTokenExpiresAtUtc: string;
   refreshToken: string;
@@ -86,6 +87,7 @@ export interface UserProfileResponse {
   userId: string;
   email: string;
   fullName: string;
+  avatarUrl?: string | null;
   status: number;
   primaryProvider: number;
   defaultTenantId: string | null;

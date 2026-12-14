@@ -16,6 +16,38 @@ public sealed class MediaController(
     LocalMediaStorageService mediaStorageService) : ControllerBase
 {
     private const string BaseRoute = "api/v1/tenants/{tenantId:guid}/media";
+    private const string UploadMyAvatarRoute = "/api/v1/auth/me/avatar";
+
+    [HttpPost(UploadMyAvatarRoute)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(LocalMediaStorageService.MaxFileSizeBytes)]
+    [ProducesResponseType(typeof(MediaUploadResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> UploadMyAvatar(
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        var userId = currentUserContext.UserId;
+        if (!userId.HasValue || userId.Value == Guid.Empty)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Unauthorized",
+                detail: "Authentication is required to upload an avatar.");
+        }
+
+        var saveResult = await mediaStorageService.SaveImageAsync(userId.Value, file, cancellationToken);
+        if (saveResult.IsFailure)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Validation Error",
+                detail: saveResult.Error.Description);
+        }
+
+        return Created(saveResult.Value.Url, saveResult.Value);
+    }
 
     [HttpPost]
     [Consumes("multipart/form-data")]

@@ -15,7 +15,8 @@ internal static class AuthMappingExtensions
             tokenPair.AccessToken,
             tokenPair.AccessTokenExpiresAtUtc,
             tokenPair.RefreshToken,
-            tokenPair.RefreshTokenExpiresAtUtc);
+            tokenPair.RefreshTokenExpiresAtUtc,
+            user.AvatarUrl);
     }
 
     public static UserProfileResponse ToUserProfileResponse(this User user)
@@ -27,6 +28,7 @@ internal static class AuthMappingExtensions
             user.Status,
             user.PrimaryProvider,
             user.DefaultTenantId,
-            user.CreatedAtUtc);
+            user.CreatedAtUtc,
+            user.AvatarUrl);
     }
 }
