@@ -97,6 +97,30 @@ export const ALLOWED_FOOTER_TONES: readonly FooterToneOption[] = [
   'glass',
 ];
 
+export const ZONE_DIMENSION_BOUNDS = {
+  headerHeightPx: { min: 48, max: 120, step: 2, defaultPx: 68 },
+  headerMaxWidthPx: { min: 960, max: 1920, step: 20, defaultPx: 1360 },
+  headerPaddingX: { min: 8, max: 64, step: 4, defaultPx: 24 },
+  mainMaxWidthPx: { min: 960, max: 1920, step: 20, defaultPx: 1360 },
+  mainSectionGapPx: { min: 12, max: 80, step: 4, defaultPx: 32 },
+  mainPaddingY: { min: 12, max: 80, step: 4, defaultPx: 28 },
+  pdpMaxWidthPx: { min: 960, max: 1920, step: 20, defaultPx: 1360 },
+  pdpGalleryWidthPercent: { min: 35, max: 65, step: 5, defaultPct: 50 },
+  sidebarWidthPx: { min: 200, max: 420, step: 8, defaultPx: 272 },
+  cartDrawerWidthPx: { min: 340, max: 640, step: 12, defaultPx: 448 },
+  footerMaxWidthPx: { min: 960, max: 1920, step: 20, defaultPx: 1360 },
+  footerPaddingY: { min: 16, max: 96, step: 4, defaultPx: 32 },
+} as const;
+
+function clampOptionalInt(
+  value: number | null | undefined,
+  min: number,
+  max: number,
+): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
 export const SEMANTIC_ZONE_BLOCK_TYPES: Record<SemanticZoneKey, readonly string[]> = {
   header: HEADER_BLOCK_TYPES,
   main: MAIN_BLOCK_TYPES,
@@ -922,6 +946,9 @@ export function resolveSemanticLayout(
         announcementCtaLabel: null,
         announcementCtaUrl: null,
         height: 'standard',
+        heightPx: null,
+        maxWidthPx: null,
+        paddingX: null,
         sticky: true,
         glass: Boolean(doc?.theme?.effects?.enableGlassmorphism),
         showCategoryRibbon: true,
@@ -930,20 +957,29 @@ export function resolveSemanticLayout(
         rightBlocks: defaultHeader.right,
       },
       main: {
+        maxWidthPx: null,
+        sectionGapPx: null,
+        paddingY: null,
         sections: defaultMain,
       },
       pdp: {
         galleryLayout: 'thumbnails_bottom',
+        maxWidthPx: null,
+        galleryWidthPercent: null,
         blocks: defaultPdp,
       },
       aside: {
         sidebarPosition: deriveSidebarPosition(doc),
+        sidebarWidthPx: null,
+        cartDrawerWidthPx: null,
         sidebarBlocks: defaultSidebar,
         cartDrawerBlocks: defaultDrawer,
       },
       footer: {
         columnsDesktop: 4,
         tone: 'surface',
+        maxWidthPx: null,
+        paddingY: null,
         copyrightText: null,
         showPoweredBy: true,
         blocks: defaultFooter,
@@ -958,6 +994,21 @@ export function resolveSemanticLayout(
       announcementCtaLabel: existing.header?.announcementCtaLabel ?? null,
       announcementCtaUrl: existing.header?.announcementCtaUrl ?? null,
       height: existing.header?.height ?? 'standard',
+      heightPx: clampOptionalInt(
+        existing.header?.heightPx,
+        ZONE_DIMENSION_BOUNDS.headerHeightPx.min,
+        ZONE_DIMENSION_BOUNDS.headerHeightPx.max,
+      ),
+      maxWidthPx: clampOptionalInt(
+        existing.header?.maxWidthPx,
+        ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.min,
+        ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.max,
+      ),
+      paddingX: clampOptionalInt(
+        existing.header?.paddingX,
+        ZONE_DIMENSION_BOUNDS.headerPaddingX.min,
+        ZONE_DIMENSION_BOUNDS.headerPaddingX.max,
+      ),
       sticky: existing.header?.sticky ?? true,
       glass: existing.header?.glass ?? false,
       showCategoryRibbon: existing.header?.showCategoryRibbon ?? true,
@@ -972,16 +1023,51 @@ export function resolveSemanticLayout(
         : defaultHeader.right,
     },
     main: {
+      maxWidthPx: clampOptionalInt(
+        existing.main?.maxWidthPx,
+        ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.min,
+        ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.max,
+      ),
+      sectionGapPx: clampOptionalInt(
+        existing.main?.sectionGapPx,
+        ZONE_DIMENSION_BOUNDS.mainSectionGapPx.min,
+        ZONE_DIMENSION_BOUNDS.mainSectionGapPx.max,
+      ),
+      paddingY: clampOptionalInt(
+        existing.main?.paddingY,
+        ZONE_DIMENSION_BOUNDS.mainPaddingY.min,
+        ZONE_DIMENSION_BOUNDS.mainPaddingY.max,
+      ),
       sections: existing.main?.sections?.length
         ? existing.main.sections
         : defaultMain,
     },
     pdp: {
       galleryLayout: existing.pdp?.galleryLayout ?? 'thumbnails_bottom',
+      maxWidthPx: clampOptionalInt(
+        existing.pdp?.maxWidthPx,
+        ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.min,
+        ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.max,
+      ),
+      galleryWidthPercent: clampOptionalInt(
+        existing.pdp?.galleryWidthPercent,
+        ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.min,
+        ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.max,
+      ),
       blocks: existing.pdp?.blocks?.length ? existing.pdp.blocks : defaultPdp,
     },
     aside: {
       sidebarPosition: existing.aside?.sidebarPosition ?? deriveSidebarPosition(doc),
+      sidebarWidthPx: clampOptionalInt(
+        existing.aside?.sidebarWidthPx,
+        ZONE_DIMENSION_BOUNDS.sidebarWidthPx.min,
+        ZONE_DIMENSION_BOUNDS.sidebarWidthPx.max,
+      ),
+      cartDrawerWidthPx: clampOptionalInt(
+        existing.aside?.cartDrawerWidthPx,
+        ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.min,
+        ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.max,
+      ),
       sidebarBlocks: existing.aside?.sidebarBlocks?.length
         ? existing.aside.sidebarBlocks
         : defaultSidebar,
@@ -992,6 +1078,16 @@ export function resolveSemanticLayout(
     footer: {
       columnsDesktop: existing.footer?.columnsDesktop ?? 4,
       tone: existing.footer?.tone ?? 'surface',
+      maxWidthPx: clampOptionalInt(
+        existing.footer?.maxWidthPx,
+        ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.min,
+        ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.max,
+      ),
+      paddingY: clampOptionalInt(
+        existing.footer?.paddingY,
+        ZONE_DIMENSION_BOUNDS.footerPaddingY.min,
+        ZONE_DIMENSION_BOUNDS.footerPaddingY.max,
+      ),
       copyrightText: existing.footer?.copyrightText ?? null,
       showPoweredBy: existing.footer?.showPoweredBy ?? true,
       blocks: existing.footer?.blocks?.length

@@ -1102,7 +1102,14 @@ export function StorefrontDiscoveryPage() {
         ) : null}
 
         {hasAnySidebar ? (
-          <div className={catalogGridClass}>
+          <div
+            className={catalogGridClass}
+            style={
+              semantic.aside.sidebarWidthPx
+                ? ({ '--sf-sidebar-width': `${semantic.aside.sidebarWidthPx}px` } as CSSProperties)
+                : undefined
+            }
+          >
             {leftSidebarNode}
             {renderResultsSection(section)}
             {rightSidebarNode}
@@ -1163,7 +1170,22 @@ export function StorefrontDiscoveryPage() {
         tr={trDyn}
       />
 
-      <main className="sf-page" style={{ width: '100%', flex: 1 }}>
+      <main
+        className="sf-page"
+        style={{
+          width: '100%',
+          flex: 1,
+          ...(semantic.main.maxWidthPx
+            ? { '--sf-main-max-width': `${semantic.main.maxWidthPx}px` }
+            : {}),
+          ...(semantic.main.sectionGapPx
+            ? { '--sf-main-gap': `${semantic.main.sectionGapPx}px` }
+            : {}),
+          ...(semantic.main.paddingY
+            ? { '--sf-main-py': `${semantic.main.paddingY}px` }
+            : {}),
+        } as CSSProperties}
+      >
         {semantic.main.sections.map((section) => {
           if (!section.enabled || (!section.visibleDesktop && !section.visibleMobile)) {
             return null;

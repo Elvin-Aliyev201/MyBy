@@ -925,6 +925,30 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"height '{header.Height}' is not an allowed option."));
             }
 
+            ValidateOptionalDimensionRange(
+                "header",
+                "heightPx",
+                header.HeightPx,
+                StoreConfigValidationRules.HeaderMinHeightPx,
+                StoreConfigValidationRules.HeaderMaxHeightPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "header",
+                "maxWidthPx",
+                header.MaxWidthPx,
+                StoreConfigValidationRules.ZoneMinMaxWidthPx,
+                StoreConfigValidationRules.ZoneMaxMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "header",
+                "paddingX",
+                header.PaddingX,
+                StoreConfigValidationRules.HeaderMinPaddingX,
+                StoreConfigValidationRules.HeaderMaxPaddingX,
+                errors);
+
             if (ContainsUnsafeHtml(header.AnnouncementText) || ContainsUnsafeHtml(header.AnnouncementCtaLabel))
             {
                 errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
@@ -938,20 +962,83 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             }
         }
 
-        if (semanticLayout.Pdp is { } pdp &&
-            !StoreConfigValidationRules.AllowedPdpGalleryLayouts.Contains(pdp.GalleryLayout ?? string.Empty))
+        if (semanticLayout.Main is { } main)
         {
-            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
-                "pdp",
-                $"galleryLayout '{pdp.GalleryLayout}' is not an allowed option."));
+            ValidateOptionalDimensionRange(
+                "main",
+                "maxWidthPx",
+                main.MaxWidthPx,
+                StoreConfigValidationRules.ZoneMinMaxWidthPx,
+                StoreConfigValidationRules.ZoneMaxMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "main",
+                "sectionGapPx",
+                main.SectionGapPx,
+                StoreConfigValidationRules.MainMinSectionGapPx,
+                StoreConfigValidationRules.MainMaxSectionGapPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "main",
+                "paddingY",
+                main.PaddingY,
+                StoreConfigValidationRules.MainMinPaddingY,
+                StoreConfigValidationRules.MainMaxPaddingY,
+                errors);
         }
 
-        if (semanticLayout.Aside is { } aside &&
-            !StoreConfigValidationRules.AllowedSidebarPositions.Contains(aside.SidebarPosition ?? string.Empty))
+        if (semanticLayout.Pdp is { } pdp)
         {
-            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+            if (!StoreConfigValidationRules.AllowedPdpGalleryLayouts.Contains(pdp.GalleryLayout ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "pdp",
+                    $"galleryLayout '{pdp.GalleryLayout}' is not an allowed option."));
+            }
+
+            ValidateOptionalDimensionRange(
+                "pdp",
+                "maxWidthPx",
+                pdp.MaxWidthPx,
+                StoreConfigValidationRules.ZoneMinMaxWidthPx,
+                StoreConfigValidationRules.ZoneMaxMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "pdp",
+                "galleryWidthPercent",
+                pdp.GalleryWidthPercent,
+                StoreConfigValidationRules.PdpMinGalleryWidthPercent,
+                StoreConfigValidationRules.PdpMaxGalleryWidthPercent,
+                errors);
+        }
+
+        if (semanticLayout.Aside is { } aside)
+        {
+            if (!StoreConfigValidationRules.AllowedSidebarPositions.Contains(aside.SidebarPosition ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "aside",
+                    $"sidebarPosition '{aside.SidebarPosition}' is not an allowed option."));
+            }
+
+            ValidateOptionalDimensionRange(
                 "aside",
-                $"sidebarPosition '{aside.SidebarPosition}' is not an allowed option."));
+                "sidebarWidthPx",
+                aside.SidebarWidthPx,
+                StoreConfigValidationRules.SidebarMinWidthPx,
+                StoreConfigValidationRules.SidebarMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "aside",
+                "cartDrawerWidthPx",
+                aside.CartDrawerWidthPx,
+                StoreConfigValidationRules.CartDrawerMinWidthPx,
+                StoreConfigValidationRules.CartDrawerMaxWidthPx,
+                errors);
         }
 
         if (semanticLayout.Footer is { } footer)
@@ -970,11 +1057,43 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"columnsDesktop must be between {StoreConfigValidationRules.FooterMinColumnsDesktop} and {StoreConfigValidationRules.FooterMaxColumnsDesktop}."));
             }
 
+            ValidateOptionalDimensionRange(
+                "footer",
+                "maxWidthPx",
+                footer.MaxWidthPx,
+                StoreConfigValidationRules.ZoneMinMaxWidthPx,
+                StoreConfigValidationRules.ZoneMaxMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "footer",
+                "paddingY",
+                footer.PaddingY,
+                StoreConfigValidationRules.FooterMinPaddingY,
+                StoreConfigValidationRules.FooterMaxPaddingY,
+                errors);
+
             if (ContainsUnsafeHtml(footer.CopyrightText))
             {
                 errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                     "Footer copyrightText contains unsafe HTML or script content."));
             }
+        }
+    }
+
+    private static void ValidateOptionalDimensionRange(
+        string zoneName,
+        string propertyName,
+        int? value,
+        int min,
+        int max,
+        List<Error> errors)
+    {
+        if (value is { } numericValue && (numericValue < min || numericValue > max))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"{propertyName} must be between {min} and {max}."));
         }
     }
 

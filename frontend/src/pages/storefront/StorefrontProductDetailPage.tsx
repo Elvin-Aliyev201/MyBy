@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -272,7 +272,7 @@ export function StorefrontProductDetailPage() {
     if (galleryLayout === 'stack') {
       const displayImages = images.length > 0 ? images : [null];
       return (
-        <div className="lg:col-span-7 flex flex-col gap-4">
+        <div className="flex flex-col gap-4">
           {displayImages.map((url, idx) => (
             <div key={url ?? `empty-${idx}`} className="sf-card">
               <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
@@ -296,7 +296,7 @@ export function StorefrontProductDetailPage() {
 
     if (galleryLayout === 'thumbnails_left') {
       return (
-        <div className="lg:col-span-7 flex flex-col sm:flex-row gap-3 items-start">
+        <div className="flex flex-col sm:flex-row gap-3 items-start">
           {images.length > 1 ? (
             <div className="flex sm:flex-col gap-2.5 overflow-x-auto sm:overflow-visible order-2 sm:order-1 sm:w-20 shrink-0 w-full">
               {images.map((url, idx) => (
@@ -340,7 +340,7 @@ export function StorefrontProductDetailPage() {
     }
 
     return (
-      <div className="lg:col-span-7 flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <div className="sf-card">
           <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
             {images[selectedImage] ? (
@@ -770,7 +770,24 @@ export function StorefrontProductDetailPage() {
       style={sfStyle}
       {...sfAttrs}
     >
-      <header className="sf-header">
+      <header
+        className="sf-header"
+        style={{
+          ...(semantic.header.heightPx
+            ? {
+                '--sf-header-height': `${semantic.header.heightPx}px`,
+                '--sf-header-py':
+                  semantic.header.heightPx <= 58 ? '6px' : semantic.header.heightPx >= 92 ? '18px' : '12px',
+              }
+            : {}),
+          ...(semantic.header.maxWidthPx
+            ? { '--sf-header-max-width': `${semantic.header.maxWidthPx}px` }
+            : {}),
+          ...(semantic.header.paddingX
+            ? { '--sf-header-px': `${semantic.header.paddingX}px` }
+            : {}),
+        } as CSSProperties}
+      >
         <div className="sf-header__bar">
           <Link to={`/s/${slug}`} className="sf-brand">
             <StorefrontBrandMark name={storeName} logoUrl={configQuery.data?.logoUrl} />
@@ -794,7 +811,14 @@ export function StorefrontProductDetailPage() {
         </div>
       </header>
 
-      <main className="sf-page flex-1 w-full">
+      <main
+        className="sf-page flex-1 w-full"
+        style={
+          semantic.pdp.maxWidthPx
+            ? ({ '--sf-main-max-width': `${semantic.pdp.maxWidthPx}px` } as CSSProperties)
+            : undefined
+        }
+      >
         {breadcrumbBlocks.map((block) => (
           <nav
             key={block.id}
@@ -849,10 +873,17 @@ export function StorefrontProductDetailPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+            <div
+              className="sf-pdp-split"
+              style={
+                semantic.pdp.galleryWidthPercent
+                  ? ({ '--sf-pdp-gallery-pct': `${semantic.pdp.galleryWidthPercent}%` } as CSSProperties)
+                  : undefined
+              }
+            >
               {renderGallery()}
 
-              <div className="lg:col-span-5 flex flex-col gap-4">
+              <div className="flex flex-col gap-4">
                 {rightColumnBlocks.map((block) => renderRightColumnBlock(block))}
               </div>
             </div>

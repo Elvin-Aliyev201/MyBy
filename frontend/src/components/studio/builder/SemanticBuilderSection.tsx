@@ -32,6 +32,7 @@ import {
   Monitor,
   Plus,
   Redo2,
+  RotateCcw,
   Smartphone,
   Tablet,
   Trash2,
@@ -52,6 +53,7 @@ import {
   ALLOWED_SIDEBAR_POSITIONS,
   SEMANTIC_BLOCK_CATALOG,
   SEMANTIC_ZONE_BLOCK_TYPES,
+  ZONE_DIMENSION_BOUNDS,
   createSemanticBlock,
   resolveSemanticLayout,
   type SemanticBlockCatalogItem,
@@ -278,6 +280,80 @@ function findBlockWithLocation(
   if (footerMatch) return { zone: 'footer', block: footerMatch };
 
   return null;
+}
+
+interface ZoneDimensionSliderProps {
+  label: string;
+  value: number | null | undefined;
+  defaultValue: number;
+  min: number;
+  max: number;
+  step: number;
+  unit: 'px' | '%';
+  locale: Locale;
+  onChange: (next: number | null) => void;
+}
+
+function ZoneDimensionSlider({
+  label,
+  value,
+  defaultValue,
+  min,
+  max,
+  step,
+  unit,
+  locale,
+  onChange,
+}: ZoneDimensionSliderProps) {
+  const isCustom = typeof value === 'number' && Number.isFinite(value);
+  const effectiveValue = isCustom ? value : defaultValue;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-medium" style={{ color: 'var(--text)' }}>
+          {label}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <span
+            className="font-mono text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded"
+            style={{
+              background: isCustom
+                ? 'color-mix(in srgb, var(--accent) 12%, transparent)'
+                : 'var(--surface-2)',
+              color: isCustom ? 'var(--accent)' : 'var(--text-2)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            {effectiveValue}
+            {unit}
+          </span>
+          {isCustom ? (
+            <button
+              type="button"
+              onClick={() => onChange(null)}
+              title={tr(locale, 'Varsayılana qaytar', 'Reset to default', 'Сбросить')}
+              aria-label={tr(locale, 'Varsayılana qaytar', 'Reset to default', 'Сбросить')}
+              className="p-1 rounded hover:bg-[var(--surface-2)] transition-colors"
+              style={{ color: 'var(--text-2)' }}
+            >
+              <RotateCcw size={11} aria-hidden />
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={effectiveValue}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--accent)]"
+        aria-label={label}
+      />
+    </div>
+  );
 }
 
 interface SortableLayerCardProps {
@@ -1547,100 +1623,336 @@ export function SemanticBuilderSection({
                     }}
                     label={tr(locale, 'Kateqoriya Zolağı', 'Category Ribbon', 'Лента категорий')}
                   />
+
+                  <div
+                    className="pt-2 mt-1 flex flex-col gap-2.5"
+                    style={{ borderTop: '1px solid var(--border)' }}
+                  >
+                    <span
+                      className="text-[11px] font-semibold uppercase tracking-wide"
+                      style={{ color: 'var(--text-2)' }}
+                    >
+                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
+                    </span>
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Dəqiq Hündürlük (px)', 'Exact Height (px)', 'Точная высота (px)')}
+                      value={semantic.header.heightPx}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.headerHeightPx.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.headerHeightPx.min}
+                      max={ZONE_DIMENSION_BOUNDS.headerHeightPx.max}
+                      step={ZONE_DIMENSION_BOUNDS.headerHeightPx.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, heightPx: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'header' });
+                      }}
+                    />
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Konteyner Eni (px)', 'Container Width (px)', 'Ширина контейнера (px)')}
+                      value={semantic.header.maxWidthPx}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.min}
+                      max={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.max}
+                      step={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, maxWidthPx: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'header' });
+                      }}
+                    />
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Üfüqi Boşluq / Padding (px)', 'Horizontal Padding (px)', 'Боковой отступ (px)')}
+                      value={semantic.header.paddingX}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.headerPaddingX.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.headerPaddingX.min}
+                      max={ZONE_DIMENSION_BOUNDS.headerPaddingX.max}
+                      step={ZONE_DIMENSION_BOUNDS.headerPaddingX.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, paddingX: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'header' });
+                      }}
+                    />
+                  </div>
                 </div>
               ) : null}
 
               {activeZone === 'main' ? (
-                <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
-                  {tr(
-                    locale,
-                    'Ana səhifə bölmələrinin ardıcıllığını sürükləyərək dəyişin.',
-                    'Drag sections to reorder your storefront home layout.',
-                    'Перетащите секции, чтобы изменить порядок на главной странице.',
-                  )}
-                </p>
+                <div className="builder-options-stack">
+                  <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
+                    {tr(
+                      locale,
+                      'Ana səhifə bölmələrinin ardıcıllığını sürükləyərək dəyişin.',
+                      'Drag sections to reorder your storefront home layout.',
+                      'Перетащите секции, чтобы изменить порядок на главной странице.',
+                    )}
+                  </p>
+                  <div
+                    className="pt-2 flex flex-col gap-2.5"
+                    style={{ borderTop: '1px solid var(--border)' }}
+                  >
+                    <span
+                      className="text-[11px] font-semibold uppercase tracking-wide"
+                      style={{ color: 'var(--text-2)' }}
+                    >
+                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
+                    </span>
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Konteyner Eni (px)', 'Container Width (px)', 'Ширина контейнера (px)')}
+                      value={semantic.main.maxWidthPx}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.min}
+                      max={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.max}
+                      step={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          main: { ...semantic.main, maxWidthPx: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'main' });
+                      }}
+                    />
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Bölmələr Arası Məsafə (px)', 'Section Gap (px)', 'Отступ между секциями (px)')}
+                      value={semantic.main.sectionGapPx}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.min}
+                      max={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.max}
+                      step={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          main: { ...semantic.main, sectionGapPx: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'main' });
+                      }}
+                    />
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Şaquli Boşluq / Padding (px)', 'Vertical Padding (px)', 'Вертикальный отступ (px)')}
+                      value={semantic.main.paddingY}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.mainPaddingY.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.mainPaddingY.min}
+                      max={ZONE_DIMENSION_BOUNDS.mainPaddingY.max}
+                      step={ZONE_DIMENSION_BOUNDS.mainPaddingY.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          main: { ...semantic.main, paddingY: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'main' });
+                      }}
+                    />
+                  </div>
+                </div>
               ) : null}
 
               {activeZone === 'pdp' ? (
-                <Field label={tr(locale, 'Qalereya Düzülüşü', 'Gallery Layout', 'Макет галереи')}>
-                  {(id) => (
-                    <Select
-                      id={id}
-                      value={semantic.pdp.galleryLayout}
-                      options={ALLOWED_PDP_GALLERY_LAYOUTS.map((opt) => ({
-                        value: opt,
-                        label:
-                          opt === 'thumbnails_left'
-                            ? tr(locale, 'Miniatürlər solda', 'Thumbnails left', 'Миниатюры слева')
-                            : opt === 'stack'
-                              ? tr(locale, 'Şaquli sıra (Stack)', 'Vertical stack', 'Вертикальный стек')
-                              : tr(locale, 'Miniatürlər aşağıda', 'Thumbnails bottom', 'Миниатюры снизу'),
-                      }))}
-                      onChange={(e) => {
+                <div className="builder-options-stack">
+                  <Field label={tr(locale, 'Qalereya Düzülüşü', 'Gallery Layout', 'Макет галереи')}>
+                    {(id) => (
+                      <Select
+                        id={id}
+                        value={semantic.pdp.galleryLayout}
+                        options={ALLOWED_PDP_GALLERY_LAYOUTS.map((opt) => ({
+                          value: opt,
+                          label:
+                            opt === 'thumbnails_left'
+                              ? tr(locale, 'Miniatürlər solda', 'Thumbnails left', 'Миниатюры слева')
+                              : opt === 'stack'
+                                ? tr(locale, 'Şaquli sıra (Stack)', 'Vertical stack', 'Вертикальный стек')
+                                : tr(locale, 'Miniatürlər aşağıda', 'Thumbnails bottom', 'Миниатюры снизу'),
+                        }))}
+                        onChange={(e) => {
+                          commitSemantic({
+                            ...semantic,
+                            pdp: {
+                              ...semantic.pdp,
+                              galleryLayout: e.target.value as PdpGalleryLayout,
+                            },
+                          });
+                          scrollCanvasToTarget({ zone: 'pdp' });
+                        }}
+                      />
+                    )}
+                  </Field>
+
+                  <div
+                    className="pt-2 flex flex-col gap-2.5"
+                    style={{ borderTop: '1px solid var(--border)' }}
+                  >
+                    <span
+                      className="text-[11px] font-semibold uppercase tracking-wide"
+                      style={{ color: 'var(--text-2)' }}
+                    >
+                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
+                    </span>
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Konteyner Eni (px)', 'Container Width (px)', 'Ширина контейнера (px)')}
+                      value={semantic.pdp.maxWidthPx}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.min}
+                      max={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.max}
+                      step={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
                         commitSemantic({
                           ...semantic,
-                          pdp: {
-                            ...semantic.pdp,
-                            galleryLayout: e.target.value as PdpGalleryLayout,
-                          },
+                          pdp: { ...semantic.pdp, maxWidthPx: next },
                         });
                         scrollCanvasToTarget({ zone: 'pdp' });
                       }}
                     />
-                  )}
-                </Field>
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Qalereya Eni (%)', 'Gallery Width (%)', 'Ширина галереи (%)')}
+                      value={semantic.pdp.galleryWidthPercent}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.defaultPct}
+                      min={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.min}
+                      max={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.max}
+                      step={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.step}
+                      unit="%"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          pdp: { ...semantic.pdp, galleryWidthPercent: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'pdp' });
+                      }}
+                    />
+                  </div>
+                </div>
               ) : null}
 
               {activeZone === 'sidebar' ? (
-                <Field
-                  label={tr(locale, 'Yan Panel Mövqeyi', 'Sidebar Position', 'Положение боковой панели')}
-                  hint={tr(
-                    locale,
-                    'Uyğun sidebar slotlarını avtomatik aktivləşdirir.',
-                    'Automatically syncs active sidebar layout slots.',
-                    'Автоматически синхронизирует активные слоты боковых панелей.',
-                  )}
-                >
-                  {(id) => (
-                    <Select
-                      id={id}
-                      value={semantic.aside.sidebarPosition}
-                      options={ALLOWED_SIDEBAR_POSITIONS.map((opt) => ({
-                        value: opt,
-                        label:
-                          opt === 'left'
-                            ? tr(locale, 'Sol', 'Left', 'Слева')
-                            : opt === 'right'
-                              ? tr(locale, 'Sağ', 'Right', 'Справа')
-                              : opt === 'both'
-                                ? tr(locale, 'Hər iki tərəf', 'Both sides', 'С обеих сторон')
-                                : tr(locale, 'Yoxdur', 'None', 'Нет'),
-                      }))}
-                      onChange={(e) => {
-                        const pos = e.target.value as SidebarPositionOption;
-                        commitSemantic(
-                          {
-                            ...semantic,
-                            aside: { ...semantic.aside, sidebarPosition: pos },
-                          },
-                          pos,
-                        );
+                <div className="builder-options-stack">
+                  <Field
+                    label={tr(locale, 'Yan Panel Mövqeyi', 'Sidebar Position', 'Положение боковой панели')}
+                    hint={tr(
+                      locale,
+                      'Uyğun sidebar slotlarını avtomatik aktivləşdirir.',
+                      'Automatically syncs active sidebar layout slots.',
+                      'Автоматически синхронизирует активные слоты боковых панелей.',
+                    )}
+                  >
+                    {(id) => (
+                      <Select
+                        id={id}
+                        value={semantic.aside.sidebarPosition}
+                        options={ALLOWED_SIDEBAR_POSITIONS.map((opt) => ({
+                          value: opt,
+                          label:
+                            opt === 'left'
+                              ? tr(locale, 'Sol', 'Left', 'Слева')
+                              : opt === 'right'
+                                ? tr(locale, 'Sağ', 'Right', 'Справа')
+                                : opt === 'both'
+                                  ? tr(locale, 'Hər iki tərəf', 'Both sides', 'С обеих сторон')
+                                  : tr(locale, 'Yoxdur', 'None', 'Нет'),
+                        }))}
+                        onChange={(e) => {
+                          const pos = e.target.value as SidebarPositionOption;
+                          commitSemantic(
+                            {
+                              ...semantic,
+                              aside: { ...semantic.aside, sidebarPosition: pos },
+                            },
+                            pos,
+                          );
+                          scrollCanvasToTarget({ zone: 'sidebar' });
+                        }}
+                      />
+                    )}
+                  </Field>
+
+                  <div
+                    className="pt-2 flex flex-col gap-2.5"
+                    style={{ borderTop: '1px solid var(--border)' }}
+                  >
+                    <span
+                      className="text-[11px] font-semibold uppercase tracking-wide"
+                      style={{ color: 'var(--text-2)' }}
+                    >
+                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
+                    </span>
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Yan Panel Eni (px)', 'Sidebar Width (px)', 'Ширина панели (px)')}
+                      value={semantic.aside.sidebarWidthPx}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.min}
+                      max={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.max}
+                      step={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          aside: { ...semantic.aside, sidebarWidthPx: next },
+                        });
                         scrollCanvasToTarget({ zone: 'sidebar' });
                       }}
                     />
-                  )}
-                </Field>
+                  </div>
+                </div>
               ) : null}
 
               {activeZone === 'cart_drawer' ? (
-                <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
-                  {tr(
-                    locale,
-                    'Səbət drawer bloklarını və pulsuz çatdırılma limitini tənzimləyin.',
-                    'Configure slide-over cart drawer blocks and free-shipping threshold.',
-                    'Настройте блоки выдвижной корзины и порог бесплатной доставки.',
-                  )}
-                </p>
+                <div className="builder-options-stack">
+                  <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
+                    {tr(
+                      locale,
+                      'Səbət drawer bloklarını və pulsuz çatdırılma limitini tənzimləyin.',
+                      'Configure slide-over cart drawer blocks and free-shipping threshold.',
+                      'Настройте блоки выдвижной корзины и порог бесплатной доставки.',
+                    )}
+                  </p>
+                  <div
+                    className="pt-2 flex flex-col gap-2.5"
+                    style={{ borderTop: '1px solid var(--border)' }}
+                  >
+                    <span
+                      className="text-[11px] font-semibold uppercase tracking-wide"
+                      style={{ color: 'var(--text-2)' }}
+                    >
+                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
+                    </span>
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Drawer Eni (px)', 'Drawer Width (px)', 'Ширина корзины (px)')}
+                      value={semantic.aside.cartDrawerWidthPx}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.min}
+                      max={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.max}
+                      step={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          aside: { ...semantic.aside, cartDrawerWidthPx: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'cart_drawer' });
+                      }}
+                    />
+                  </div>
+                </div>
               ) : null}
 
               {activeZone === 'footer' ? (
@@ -1726,6 +2038,51 @@ export function SemanticBuilderSection({
                     }}
                     label={tr(locale, 'Powered by HPS nişanı', 'Show Powered by HPS', 'Показать Powered by HPS')}
                   />
+                  <div
+                    className="pt-2 flex flex-col gap-2.5"
+                    style={{ borderTop: '1px solid var(--border)' }}
+                  >
+                    <span
+                      className="text-[11px] font-semibold uppercase tracking-wide"
+                      style={{ color: 'var(--text-2)' }}
+                    >
+                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
+                    </span>
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Konteyner Eni (px)', 'Container Width (px)', 'Ширина контейнера (px)')}
+                      value={semantic.footer.maxWidthPx}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.min}
+                      max={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.max}
+                      step={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          footer: { ...semantic.footer, maxWidthPx: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'footer' });
+                      }}
+                    />
+                    <ZoneDimensionSlider
+                      label={tr(locale, 'Şaquli Boşluq / Padding (px)', 'Vertical Padding (px)', 'Вертикальный отступ (px)')}
+                      value={semantic.footer.paddingY}
+                      defaultValue={ZONE_DIMENSION_BOUNDS.footerPaddingY.defaultPx}
+                      min={ZONE_DIMENSION_BOUNDS.footerPaddingY.min}
+                      max={ZONE_DIMENSION_BOUNDS.footerPaddingY.max}
+                      step={ZONE_DIMENSION_BOUNDS.footerPaddingY.step}
+                      unit="px"
+                      locale={locale}
+                      onChange={(next) => {
+                        commitSemantic({
+                          ...semantic,
+                          footer: { ...semantic.footer, paddingY: next },
+                        });
+                        scrollCanvasToTarget({ zone: 'footer' });
+                      }}
+                    />
+                  </div>
                 </div>
               ) : null}
             </PanelSection>
@@ -1970,6 +2327,17 @@ export function SemanticBuilderSection({
                             semantic.header.height === 'compact' && 'builder-sf-header__bar--compact',
                             semantic.header.height === 'tall' && 'builder-sf-header__bar--tall',
                           )}
+                          style={{
+                            minHeight: semantic.header.heightPx
+                              ? `${Math.max(40, Math.round(semantic.header.heightPx * 0.85))}px`
+                              : undefined,
+                            paddingLeft: semantic.header.paddingX
+                              ? `${Math.max(8, Math.round(semantic.header.paddingX * 0.65))}px`
+                              : undefined,
+                            paddingRight: semantic.header.paddingX
+                              ? `${Math.max(8, Math.round(semantic.header.paddingX * 0.65))}px`
+                              : undefined,
+                          }}
                         >
                           {HEADER_SUBZONES.map((sz) => {
                             const isTarget = activeZone === 'header' && targetHeaderSubZone === sz.key;
@@ -2045,6 +2413,12 @@ export function SemanticBuilderSection({
                         'is-zone-active',
                         pulsedKey === 'zone:pdp' && 'is-focus-pulsed',
                       )}
+                      style={{
+                        gridTemplateColumns:
+                          viewport !== 'mobile' && semantic.pdp.galleryWidthPercent
+                            ? `${semantic.pdp.galleryWidthPercent}% minmax(0, ${100 - semantic.pdp.galleryWidthPercent}%)`
+                            : undefined,
+                      }}
                     >
                       <div
                         className={cn(
@@ -2097,6 +2471,11 @@ export function SemanticBuilderSection({
                           'builder-sf-drawer-shell builder-zone-box is-zone-active',
                           pulsedKey === 'zone:cart_drawer' && 'is-focus-pulsed',
                         )}
+                        style={{
+                          maxWidth: semantic.aside.cartDrawerWidthPx
+                            ? `${semantic.aside.cartDrawerWidthPx}px`
+                            : undefined,
+                        }}
                       >
                         <div className="flex items-center justify-between">
                           <strong className="text-[14px]">
@@ -2140,13 +2519,28 @@ export function SemanticBuilderSection({
                       {renderSidebarBlocks()}
                     </div>
                   ) : canvasMode === 'focus' && activeZone === 'main' ? (
-                    <div className="builder-canvas-focus-wrap">
+                    <div
+                      className="builder-canvas-focus-wrap"
+                      style={{
+                        paddingTop: semantic.main.paddingY
+                          ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
+                          : undefined,
+                        paddingBottom: semantic.main.paddingY
+                          ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
+                          : undefined,
+                      }}
+                    >
                       <main
                         data-canvas-zone="main"
                         className={cn(
                           'flex flex-col gap-3 min-w-0 builder-zone-box is-zone-active',
                           pulsedKey === 'zone:main' && 'is-focus-pulsed',
                         )}
+                        style={{
+                          gap: semantic.main.sectionGapPx
+                            ? `${Math.max(8, Math.round(semantic.main.sectionGapPx * 0.45))}px`
+                            : undefined,
+                        }}
                       >
                         {semantic.main.sections.map((block) =>
                           renderCanvasBlock(block, 'main', renderMainBlockPreview(block)),
@@ -2162,6 +2556,30 @@ export function SemanticBuilderSection({
                         sidebarPos === 'right' && 'builder-sf-main-layout--right',
                         sidebarPos === 'both' && 'builder-sf-main-layout--both',
                       )}
+                      style={(() => {
+                        const scaledSidebar = semantic.aside.sidebarWidthPx
+                          ? Math.max(130, Math.round(semantic.aside.sidebarWidthPx * 0.66))
+                          : null;
+                        const gridTemplateColumns =
+                          viewport === 'mobile' || !scaledSidebar
+                            ? undefined
+                            : sidebarPos === 'left'
+                              ? `${scaledSidebar}px minmax(0, 1fr)`
+                              : sidebarPos === 'right'
+                                ? `minmax(0, 1fr) ${scaledSidebar}px`
+                                : sidebarPos === 'both'
+                                  ? `${scaledSidebar}px minmax(0, 1fr) ${scaledSidebar}px`
+                                  : undefined;
+                        return {
+                          gridTemplateColumns,
+                          paddingTop: semantic.main.paddingY
+                            ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
+                            : undefined,
+                          paddingBottom: semantic.main.paddingY
+                            ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
+                            : undefined,
+                        };
+                      })()}
                     >
                       {(sidebarPos === 'left' || sidebarPos === 'both') && renderSidebarBlocks()}
 
@@ -2173,6 +2591,11 @@ export function SemanticBuilderSection({
                           activeZone !== 'main' && 'is-zone-dimmed',
                           pulsedKey === 'zone:main' && 'is-focus-pulsed',
                         )}
+                        style={{
+                          gap: semantic.main.sectionGapPx
+                            ? `${Math.max(8, Math.round(semantic.main.sectionGapPx * 0.45))}px`
+                            : undefined,
+                        }}
                         onClick={() => setActiveZone('main')}
                       >
                         {semantic.main.sections.map((block) =>
@@ -2196,6 +2619,14 @@ export function SemanticBuilderSection({
                         canvasMode === 'full' && activeZone !== 'footer' && 'is-zone-dimmed',
                         pulsedKey === 'zone:footer' && 'is-focus-pulsed',
                       )}
+                      style={{
+                        paddingTop: semantic.footer.paddingY
+                          ? `${Math.max(10, Math.round(semantic.footer.paddingY * 0.6))}px`
+                          : undefined,
+                        paddingBottom: semantic.footer.paddingY
+                          ? `${Math.max(10, Math.round(semantic.footer.paddingY * 0.6))}px`
+                          : undefined,
+                      }}
                       onClick={() => setActiveZone('footer')}
                     >
                       <div

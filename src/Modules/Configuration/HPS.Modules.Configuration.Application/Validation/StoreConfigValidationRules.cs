@@ -64,6 +64,24 @@ internal static partial class StoreConfigValidationRules
     public const int HeroSliderMaxSlides = 10;
     public const int HeroSliderMinAutoplayMs = 2000;
     public const int HeroSliderMaxAutoplayMs = 15000;
+    public const int HeaderMinHeightPx = 48;
+    public const int HeaderMaxHeightPx = 120;
+    public const int HeaderMinPaddingX = 8;
+    public const int HeaderMaxPaddingX = 64;
+    public const int ZoneMinMaxWidthPx = 960;
+    public const int ZoneMaxMaxWidthPx = 1920;
+    public const int MainMinSectionGapPx = 12;
+    public const int MainMaxSectionGapPx = 80;
+    public const int MainMinPaddingY = 12;
+    public const int MainMaxPaddingY = 80;
+    public const int PdpMinGalleryWidthPercent = 35;
+    public const int PdpMaxGalleryWidthPercent = 65;
+    public const int SidebarMinWidthPx = 200;
+    public const int SidebarMaxWidthPx = 420;
+    public const int CartDrawerMinWidthPx = 340;
+    public const int CartDrawerMaxWidthPx = 640;
+    public const int FooterMinPaddingY = 16;
+    public const int FooterMaxPaddingY = 96;
 
     public const string SemanticBlockLogo = "logo";
     public const string SemanticBlockCartTrigger = "cart_trigger";

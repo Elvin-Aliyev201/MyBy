@@ -16,6 +16,9 @@ public sealed record HeaderZoneConfig
     public string? AnnouncementCtaLabel { get; init; }
     public string? AnnouncementCtaUrl { get; init; }
     public string Height { get; init; } = "standard";
+    public int? HeightPx { get; init; }
+    public int? MaxWidthPx { get; init; }
+    public int? PaddingX { get; init; }
     public bool Sticky { get; init; } = true;
     public bool Glass { get; init; }
     public bool ShowCategoryRibbon { get; init; } = true;
@@ -26,18 +29,25 @@ public sealed record HeaderZoneConfig
 
 public sealed record MainZoneConfig
 {
+    public int? MaxWidthPx { get; init; }
+    public int? SectionGapPx { get; init; }
+    public int? PaddingY { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? Sections { get; init; }
 }
 
 public sealed record PdpZoneConfig
 {
     public string GalleryLayout { get; init; } = "thumbnails_bottom";
+    public int? MaxWidthPx { get; init; }
+    public int? GalleryWidthPercent { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? Blocks { get; init; }
 }
 
 public sealed record AsideZoneConfig
 {
     public string SidebarPosition { get; init; } = "left";
+    public int? SidebarWidthPx { get; init; }
+    public int? CartDrawerWidthPx { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? SidebarBlocks { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? CartDrawerBlocks { get; init; }
 }
@@ -46,6 +56,8 @@ public sealed record FooterZoneConfig
 {
     public int ColumnsDesktop { get; init; } = 4;
     public string Tone { get; init; } = "surface";
+    public int? MaxWidthPx { get; init; }
+    public int? PaddingY { get; init; }
     public string? CopyrightText { get; init; }
     public bool ShowPoweredBy { get; init; } = true;
     public IReadOnlyList<SemanticBlockConfig>? Blocks { get; init; }

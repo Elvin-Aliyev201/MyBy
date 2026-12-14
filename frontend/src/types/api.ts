@@ -339,6 +339,9 @@ export interface HeaderZoneConfig {
   announcementCtaLabel?: string | null;
   announcementCtaUrl?: string | null;
   height: HeaderHeightOption;
+  heightPx?: number | null;
+  maxWidthPx?: number | null;
+  paddingX?: number | null;
   sticky: boolean;
   glass: boolean;
   showCategoryRibbon: boolean;
@@ -348,16 +351,23 @@ export interface HeaderZoneConfig {
 }
 
 export interface MainZoneConfig {
+  maxWidthPx?: number | null;
+  sectionGapPx?: number | null;
+  paddingY?: number | null;
   sections: SemanticBlockConfig[];
 }
 
 export interface PdpZoneConfig {
   galleryLayout: PdpGalleryLayout;
+  maxWidthPx?: number | null;
+  galleryWidthPercent?: number | null;
   blocks: SemanticBlockConfig[];
 }
 
 export interface AsideZoneConfig {
   sidebarPosition: SidebarPositionOption;
+  sidebarWidthPx?: number | null;
+  cartDrawerWidthPx?: number | null;
   sidebarBlocks: SemanticBlockConfig[];
   cartDrawerBlocks: SemanticBlockConfig[];
 }
@@ -365,6 +375,8 @@ export interface AsideZoneConfig {
 export interface FooterZoneConfig {
   columnsDesktop: number;
   tone: FooterToneOption;
+  maxWidthPx?: number | null;
+  paddingY?: number | null;
   copyrightText?: string | null;
   showPoweredBy: boolean;
   blocks: SemanticBlockConfig[];

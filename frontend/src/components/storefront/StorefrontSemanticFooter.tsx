@@ -211,7 +211,11 @@ export function StorefrontSemanticFooter({
   return (
     <footer
       className={cn('sf-footer-wrap', `sf-footer-wrap--${footer.tone}`)}
-      style={{ width: '100%' }}
+      style={{
+        width: '100%',
+        ...(footer.maxWidthPx ? { '--sf-footer-max-width': `${footer.maxWidthPx}px` } : {}),
+        ...(footer.paddingY ? { '--sf-footer-py': `${footer.paddingY}px` } : {}),
+      } as CSSProperties}
     >
       {enabledBlocks.length > 0 ? (
         <div

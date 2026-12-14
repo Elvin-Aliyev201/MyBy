@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -364,11 +365,30 @@ export function StorefrontSemanticHeader({
     'sf-header__group sf-header__group--right sf-header__actions',
   );
 
+  const headerSizeStyle: CSSProperties = {
+    width: '100%',
+    ...(header.heightPx
+      ? {
+          '--sf-header-height': `${header.heightPx}px`,
+          '--sf-header-py': header.heightPx <= 58 ? '6px' : header.heightPx >= 92 ? '18px' : '12px',
+        }
+      : {}),
+    ...(header.maxWidthPx ? { '--sf-header-max-width': `${header.maxWidthPx}px` } : {}),
+    ...(header.paddingX ? { '--sf-header-px': `${header.paddingX}px` } : {}),
+  } as CSSProperties;
+
   return (
     <>
       {header.announcementEnabled && header.announcementText?.trim() ? (
         <div className="sf-announcement" role="region" aria-label={t.storefront.catalog}>
-          <div className="sf-announcement__inner">
+          <div
+            className="sf-announcement__inner"
+            style={
+              header.maxWidthPx
+                ? { maxWidth: `${header.maxWidthPx}px` }
+                : undefined
+            }
+          >
             <Sparkles size={13} aria-hidden="true" />
             <span>{trDyn(header.announcementText)}</span>
             {header.announcementCtaLabel?.trim() && announcementCta ? (
@@ -412,7 +432,7 @@ export function StorefrontSemanticHeader({
           !header.sticky && 'sf-header--static',
           `sf-header--${header.height}`,
         )}
-        style={{ width: '100%' }}
+        style={headerSizeStyle}
       >
         <div className="sf-header__bar">
           {leftGroup}

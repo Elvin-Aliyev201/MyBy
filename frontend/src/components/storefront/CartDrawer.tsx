@@ -500,6 +500,9 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
         className="glass glass--strong relative z-10 w-full max-w-md border-l flex flex-col justify-between h-full"
         data-glass-pointer
         style={{
+          maxWidth: semantic.aside.cartDrawerWidthPx
+            ? `${semantic.aside.cartDrawerWidthPx}px`
+            : undefined,
           background: 'color-mix(in srgb, var(--sf-surface, var(--surface)) 86%, transparent)',
           borderColor: 'var(--sf-border, var(--border))',
           color: 'var(--sf-text, var(--text))',
