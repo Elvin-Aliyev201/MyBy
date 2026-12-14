@@ -49,6 +49,7 @@ public static class CatalogInfrastructureExtensions
         services.AddScoped<IDiscoveryCatalogReader, DiscoveryCatalogReader>();
         services.AddScoped<ICatalogCheckoutService, CatalogCheckoutService>();
         services.AddScoped<ICatalogAttributeSyncService, CatalogAttributeSyncService>();
+        services.AddScoped<IAnalyticsCatalogReader, AnalyticsCatalogReader>();
 
         return services;
     }

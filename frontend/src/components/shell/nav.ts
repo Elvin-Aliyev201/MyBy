@@ -58,13 +58,15 @@ export function buildPlatformTopNav(tenantId: string | null, locale: Locale): Sh
       to: tenantId ? `/admin/stores/${tenantId}/products` : '/admin/stores',
       label: tr(locale, 'Admin Panel', 'Admin Panel', 'Админ-панель'),
       icon: Box,
-      matchFn: (pathname) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$))/.test(pathname),
+      matchFn: (pathname) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$)|analytics(?:\/|$))/.test(pathname),
     },
     {
       id: 'analytics',
-      to: '/admin/metrics',
+      to: tenantId ? `/admin/stores/${tenantId}/analytics` : '/admin/metrics',
       label: tr(locale, 'Analitika', 'Analytics', 'Аналитика'),
       icon: BarChart3,
+      match: '/analytics',
+      matchFn: (pathname) => pathname.includes('/analytics') || pathname === '/admin/metrics',
     },
     {
       id: 'about',
@@ -176,6 +178,16 @@ export function buildStoreAdminSidebarNav(
   const can = (permission: string) => (!access || access.isOwner ? true : access.can(permission));
 
   return [
+    ...(can(TENANT_PERMISSIONS.AnalyticsView)
+      ? [
+          {
+            id: 'analytics',
+            to: `${base}/analytics`,
+            label: tr(locale, 'Analitika', 'Analytics', 'Аналитика'),
+            icon: BarChart3,
+          },
+        ]
+      : []),
     ...(isOn('products') && can(TENANT_PERMISSIONS.CatalogRead)
       ? [
           {
