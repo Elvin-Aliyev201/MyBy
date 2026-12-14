@@ -1,27 +1,181 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Keyboard, Layers, PlayCircle, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  GripVertical,
+  Keyboard,
+  Layers,
+  LayoutGrid,
+  Package,
+  PanelBottom,
+  PanelLeft,
+  PanelTop,
+  PlayCircle,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+} from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useHelpModeStore } from '@/stores/helpModeStore';
 import { useLiveTourStore } from '@/stores/liveTourStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
-import { PlatformWalkthroughPlayer } from '@/components/guide/PlatformWalkthroughPlayer';
-import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
 import { Logo } from '@/components/shell/Logo';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { Panel, PanelSection } from '@/components/ui/Panel';
-import type { ConfigPlacementSlot } from '@/types/api';
 
-const SLOT_KEYS: ConfigPlacementSlot[] = [
-  'header',
-  'top_bar',
-  'left_sidebar',
-  'right_sidebar',
-  'category_header',
-  'above_product_grid',
+type SemanticZoneKey = 'header' | 'home' | 'pdp' | 'sidebar' | 'cart_drawer' | 'footer';
+
+interface SemanticZoneItem {
+  key: SemanticZoneKey;
+  code: string;
+  title: { az: string; en: string; ru: string };
+  caption: { az: string; en: string; ru: string };
+  description: { az: string; en: string; ru: string };
+  blocks: { az: string; en: string; ru: string }[];
+  icon: typeof PanelTop;
+}
+
+const SEMANTIC_ZONES: SemanticZoneItem[] = [
+  {
+    key: 'header',
+    code: 'HEADER_NAV',
+    title: { az: 'Header & Nav', en: 'Header & Nav', ru: 'Header и Навигация' },
+    caption: {
+      az: 'Üst naviqasiya zolağı, axtarış və sürətli keçidlər',
+      en: 'Top navigation bar, search, and quick links',
+      ru: 'Верхняя панель навигации, поиск и быстрые ссылки',
+    },
+    description: {
+      az: 'Mağazanın loqosu, fərdi menyu linkləri, dil dəyişdirici, canlı axtarış çubuğu və səbət açarı bu zonada yerləşdirilir.',
+      en: 'Houses the store logo, custom navigation links, language switcher, live search bar, and shopping cart trigger.',
+      ru: 'Содержит логотип магазина, ссылки меню, переключатель языка, строку живого поиска и кнопку корзины.',
+    },
+    blocks: [
+      { az: 'Naviqasiya Linkləri', en: 'Navigation Links', ru: 'Ссылки навигации' },
+      { az: 'Canlı Axtarış Çubuğu', en: 'Live Search Bar', ru: 'Живой поиск' },
+      { az: 'Kateqoriya Menyu Açarı', en: 'Category Menu Trigger', ru: 'Меню категорий' },
+      { az: 'Səbət & Dil Dəyişdirici', en: 'Cart & Language Switcher', ru: 'Корзина и язык' },
+    ],
+    icon: PanelTop,
+  },
+  {
+    key: 'home',
+    code: 'HOME_CANVAS',
+    title: { az: 'Ana Səhifə', en: 'Home Page', ru: 'Главная страница' },
+    caption: {
+      az: 'Hero slaydlar, kateqoriya blokları və əsas məhsul şəbəkəsi',
+      en: 'Hero banners, category showcases, and primary product grid',
+      ru: 'Hero-баннеры, витрина категорий и основная сетка товаров',
+    },
+    description: {
+      az: 'Müştərini qarşılayan promo slaydlar, seçilmiş kateqoriya kartları, üfüqi filtr zolağı və dinamik sıralanan məhsul şəbəkəsi burada qurulur.',
+      en: 'Composes promotional hero sliders, featured category grids, inline sort/filter bars, and the dynamic product catalog grid.',
+      ru: 'Формирует промо-слайдеры, карточки категорий, панель быстрой фильтрации и динамическую сетку товаров.',
+    },
+    blocks: [
+      { az: 'Hero Promo Slayder', en: 'Hero Promo Slider', ru: 'Промо-слайдер Hero' },
+      { az: 'Kateqoriya Vitrin Bloku', en: 'Category Showcase Grid', ru: 'Сетка категорий' },
+      { az: 'Üfüqi Filtr & Sıralama', en: 'Inline Filter & Sort Bar', ru: 'Фильтры и сортировка' },
+      { az: 'Məhsul Kartları Şəbəkəsi', en: 'Product Card Grid', ru: 'Сетка карточек товаров' },
+    ],
+    icon: LayoutGrid,
+  },
+  {
+    key: 'pdp',
+    code: 'PRODUCT_PDP',
+    title: {
+      az: 'Məhsul Səhifəsi (PDP)',
+      en: 'Product Page (PDP)',
+      ru: 'Страница товара (PDP)',
+    },
+    caption: {
+      az: 'Şəkil qalereyası, dinamik atribut cədvəli və səbətə əlavə bloku',
+      en: 'Media gallery, dynamic attribute specs, and add-to-cart actions',
+      ru: 'Галерея фото, таблица динамических характеристик и кнопка покупки',
+    },
+    description: {
+      az: 'Yayımlanmış atribut sxeminə uyğun texniki göstəricilər, variant seçiciləri, stok durumu və yüksək keyfiyyətli media qalereyası burada göstərilir.',
+      en: 'Renders technical specifications generated from published attributes, variant pickers, live stock status, and media gallery.',
+      ru: 'Отображает характеристики из опубликованной схемы атрибутов, выбор вариантов, остаток и медиа-галерею.',
+    },
+    blocks: [
+      { az: 'Media Qalereya & Zoom', en: 'Media Gallery & Zoom', ru: 'Галерея изображений' },
+      { az: 'Dinamik Atribut Cədvəli', en: 'Dynamic Specs Table', ru: 'Таблица характеристик' },
+      { az: 'Stok & Qiymət Bloku', en: 'Stock & Pricing Block', ru: 'Блок цены и остатка' },
+      { az: 'Səbətə Əlavə Düyməsi', en: 'Add-to-Cart Action', ru: 'Кнопка «В корзину»' },
+    ],
+    icon: Package,
+  },
+  {
+    key: 'sidebar',
+    code: 'FACET_SIDEBAR',
+    title: { az: 'Yan Panel', en: 'Sidebar', ru: 'Боковая панель' },
+    caption: {
+      az: 'Fasetli filtrlər, qiymət/aralıq slayderi və atribut siyahıları',
+      en: 'Faceted filters, range sliders, and attribute checklists',
+      ru: 'Фасетные фильтры, ползунки диапазона и списки атрибутов',
+    },
+    description: {
+      az: 'Dinamik atributlara bağlı range slayderlər, checkbox qrupları, boolean açarları və real-vaxt məhsul sayğacları yan paneldə cəmlənir.',
+      en: 'Collects attribute-bound range sliders, multi-select checkboxes, boolean toggles, and live facet product counts.',
+      ru: 'Объединяет ползунки диапазона, группы чекбоксов, переключатели и живые счётчики подходящих товаров.',
+    },
+    blocks: [
+      { az: 'Aralıq Slayderi (Range)', en: 'Range Slider Widget', ru: 'Ползунок диапазона' },
+      { az: 'Çoxseçimli Filtr (Facet)', en: 'Multi-Select Facet Filter', ru: 'Множественный фильтр' },
+      { az: 'Boolean Açar Filtri', en: 'Boolean Toggle Filter', ru: 'Логический переключатель' },
+      { az: 'Aktiv Filtrləri Təmizlə', en: 'Clear Active Filters', ru: 'Сброс фильтров' },
+    ],
+    icon: PanelLeft,
+  },
+  {
+    key: 'cart_drawer',
+    code: 'CART_DRAWER',
+    title: { az: 'Səbət Drawer', en: 'Cart Drawer', ru: 'Выдвижная корзина' },
+    caption: {
+      az: 'Sürüşən şüşə səbət paneli, say tənzimləmə və checkout axını',
+      en: 'Slide-over frosted cart drawer, quantity controls, and checkout',
+      ru: 'Выдвижная панель корзины, изменение количества и оформление',
+    },
+    description: {
+      az: 'Səhifəni tərk etmədən səbətdəki məhsulları redaktə etmək, cəm məbləği görmək və atomik stok yoxlaması ilə sifarişi tamamlamaq üçün istifadə olunur.',
+      en: 'Lets shoppers adjust quantities, inspect subtotal snapshots, and trigger atomic stock checkout without leaving the current page.',
+      ru: 'Позволяет менять количество товаров, видеть итоговую сумму и переходить к оформлению заказа с атомарной бронью.',
+    },
+    blocks: [
+      { az: 'Səbət Məhsul Siyahısı', en: 'Cart Line Items', ru: 'Список позиций корзины' },
+      { az: 'Say Artır/Azalt İdarəsi', en: 'Quantity Stepper Controls', ru: 'Управление количеством' },
+      { az: 'X-Cart-Session Cəmi', en: 'Session Subtotal Summary', ru: 'Итог по X-Cart-Session' },
+      { az: 'Sürətli Sifariş Düyməsi', en: 'Checkout Action CTA', ru: 'Переход к оформлению' },
+    ],
+    icon: ShoppingBag,
+  },
+  {
+    key: 'footer',
+    code: 'FOOTER_ZONE',
+    title: { az: 'Footer', en: 'Footer', ru: 'Футер' },
+    caption: {
+      az: 'Mağaza məlumatları, hüquqi səhifələr, əlaqə və alt keçidlər',
+      en: 'Store summary, policy pages, contact info, and bottom links',
+      ru: 'Информация о магазине, правовые страницы, контакты и ссылки',
+    },
+    description: {
+      az: 'Haqqımızda, Çatdırılma, Qaytarılma şərtləri kimi fərdi CMS səhifələrinə keçidlər, əlaqə məlumatları və brend imzası burada göstərilir.',
+      en: 'Displays links to custom CMS pages (About, Shipping, Returns), merchant contact details, and storefront branding.',
+      ru: 'Содержит ссылки на пользовательские страницы (О нас, Доставка, Возврат), контакты магазина и подпись бренда.',
+    },
+    blocks: [
+      { az: 'Fərdi Səhifə Linkləri', en: 'Custom Page Links', ru: 'Ссылки на страницы' },
+      { az: 'Əlaqə & Dəstək Bloku', en: 'Contact & Support Block', ru: 'Контакты и поддержка' },
+      { az: 'Sifariş İzləmə Keçidi', en: 'Order Tracking Link', ru: 'Отслеживание заказа' },
+      { az: 'Brend & Hüquqi Mətn', en: 'Brand & Legal Notice', ru: 'Бренд и правовая информация' },
+    ],
+    icon: PanelBottom,
+  },
 ];
 
 export function AboutPlatformPage() {
@@ -31,10 +185,14 @@ export function AboutPlatformPage() {
   const activeTenantId = useAuthStore((s) => s.activeTenantId);
   const setHelpEnabled = useHelpModeStore((s) => s.setEnabled);
   const startTour = useLiveTourStore((s) => s.startTour);
-  const [selectedSlot, setSelectedSlot] = useState<ConfigPlacementSlot>('left_sidebar');
+  const [selectedZone, setSelectedZone] = useState<SemanticZoneKey>('header');
 
   const backHref = accessToken ? '/admin/stores' : '/login';
   const backLabel = accessToken ? t.about.backToStudio : t.about.backToLogin;
+
+  const activeZone =
+    SEMANTIC_ZONES.find((zone) => zone.key === selectedZone) ?? SEMANTIC_ZONES[0];
+  const ActiveZoneIcon = activeZone.icon;
 
   function handleStartLiveTour() {
     if (!accessToken) {
@@ -108,14 +266,6 @@ export function AboutPlatformPage() {
                 >
                   {t.about.tryF1Btn}
                 </Button>
-                <a href="#walkthrough-guide" className="btn btn--soft">
-                  <span className="btn__icon" aria-hidden>
-                    <PlayCircle size={16} />
-                  </span>
-                  <span className="btn__label">
-                    {tr(locale, 'Animasiyalı Video Bələdçi', 'Animated Walkthrough', 'Анимационный гид')}
-                  </span>
-                </a>
                 <Link to={backHref} className="btn btn--secondary">
                   <span className="btn__icon" aria-hidden>
                     <BookOpen size={16} />
@@ -126,18 +276,6 @@ export function AboutPlatformPage() {
             </div>
           </PanelSection>
         </Panel>
-
-        <section
-          id="walkthrough-guide"
-          aria-label={tr(
-            locale,
-            'Animasiyalı Sistem Bələdçisi',
-            'Animated System Walkthrough',
-            'Анимационный гид по системе',
-          )}
-        >
-          <PlatformWalkthroughPlayer />
-        </section>
 
         <Panel
           title={t.about.workflowTitle}
@@ -157,7 +295,7 @@ export function AboutPlatformPage() {
                   }}
                 >
                   <Badge tone="neutral" className="self-start tabular">
-                    STEP {step.num}
+                    {tr(locale, 'ADDIM', 'STEP', 'ШАГ')} {step.num}
                   </Badge>
                   <h3
                     style={{
@@ -195,14 +333,14 @@ export function AboutPlatformPage() {
           <PanelSection>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-5 flex flex-col gap-2">
-                {SLOT_KEYS.map((slotKey) => {
-                  const active = selectedSlot === slotKey;
-                  const info = t.slots[slotKey];
+                {SEMANTIC_ZONES.map((zone) => {
+                  const active = selectedZone === zone.key;
+                  const ZoneIcon = zone.icon;
                   return (
                     <button
-                      key={slotKey}
+                      key={zone.key}
                       type="button"
-                      onClick={() => setSelectedSlot(slotKey)}
+                      onClick={() => setSelectedZone(zone.key)}
                       className="w-full text-left p-3.5 transition-colors flex flex-col gap-1"
                       style={{
                         borderRadius: 'var(--r-control)',
@@ -214,15 +352,21 @@ export function AboutPlatformPage() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
+                          className="inline-flex items-center gap-2"
                           style={{
                             fontSize: 'var(--fs-14)',
                             fontWeight: 650,
                             color: 'var(--text)',
                           }}
                         >
-                          {info.title}
+                          <ZoneIcon
+                            size={15}
+                            aria-hidden
+                            style={{ color: active ? 'var(--blue-600)' : 'var(--text-3)' }}
+                          />
+                          <span>{tr(locale, zone.title.az, zone.title.en, zone.title.ru)}</span>
                         </span>
-                        <Badge tone={active ? 'info' : 'neutral'}>{slotKey}</Badge>
+                        <Badge tone={active ? 'info' : 'neutral'}>{zone.code}</Badge>
                       </div>
                       <span
                         style={{
@@ -230,7 +374,7 @@ export function AboutPlatformPage() {
                           color: 'var(--text-2)',
                         }}
                       >
-                        {info.caption}
+                        {tr(locale, zone.caption.az, zone.caption.en, zone.caption.ru)}
                       </span>
                     </button>
                   );
@@ -238,14 +382,204 @@ export function AboutPlatformPage() {
               </div>
 
               <div
-                className="lg:col-span-7 p-5"
+                className="lg:col-span-7 p-5 flex flex-col gap-4"
                 style={{
                   background: 'var(--surface-2)',
                   border: '1px solid var(--border)',
                   borderRadius: 'var(--r-card)',
                 }}
               >
-                <SlotPlacementPreview slotKey={selectedSlot} />
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="inline-flex items-center justify-center shrink-0"
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 'var(--r-control)',
+                        background: 'var(--blue-50)',
+                        border: '1px solid var(--blue-100)',
+                        color: 'var(--blue-600)',
+                      }}
+                    >
+                      <ActiveZoneIcon size={18} aria-hidden />
+                    </span>
+                    <div>
+                      <h3
+                        style={{
+                          fontSize: 'var(--fs-17)',
+                          fontWeight: 700,
+                          color: 'var(--text)',
+                          lineHeight: 1.25,
+                        }}
+                      >
+                        {tr(
+                          locale,
+                          activeZone.title.az,
+                          activeZone.title.en,
+                          activeZone.title.ru,
+                        )}
+                      </h3>
+                      <span
+                        style={{
+                          fontSize: 'var(--fs-12)',
+                          color: 'var(--text-3)',
+                        }}
+                      >
+                        {tr(
+                          locale,
+                          '6 Semantik Zona · Vitrin Xəritəsi',
+                          '6 Semantic Zones · Storefront Map',
+                          '6 семантических зон · Карта витрины',
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                  <Badge tone="info">{activeZone.code}</Badge>
+                </div>
+
+                <p
+                  style={{
+                    fontSize: 'var(--fs-13)',
+                    lineHeight: 1.55,
+                    color: 'var(--text-2)',
+                  }}
+                >
+                  {tr(
+                    locale,
+                    activeZone.description.az,
+                    activeZone.description.en,
+                    activeZone.description.ru,
+                  )}
+                </p>
+
+                <div
+                  className="p-3.5 flex flex-col gap-2"
+                  style={{
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-control)',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 'var(--fs-11)',
+                      fontWeight: 700,
+                      letterSpacing: '0.04em',
+                      textTransform: 'uppercase',
+                      color: 'var(--text-3)',
+                    }}
+                  >
+                    {tr(
+                      locale,
+                      'Bu zonada yerləşdirilən bloklar',
+                      'Blocks Configured in This Zone',
+                      'Блоки, размещаемые в этой зоне',
+                    )}
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {activeZone.blocks.map((block) => (
+                      <div
+                        key={block.en}
+                        className="flex items-center gap-2 px-3 py-2"
+                        style={{
+                          background: 'var(--surface-2)',
+                          border: '1px solid var(--border)',
+                          borderRadius: 'var(--r-small)',
+                          fontSize: 'var(--fs-12)',
+                          fontWeight: 600,
+                          color: 'var(--text)',
+                        }}
+                      >
+                        <GripVertical
+                          size={13}
+                          aria-hidden
+                          style={{ color: 'var(--blue-500)', flexShrink: 0 }}
+                        />
+                        <span>{tr(locale, block.az, block.en, block.ru)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  className="p-3.5 grid grid-cols-3 gap-2"
+                  aria-hidden
+                  style={{
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-control)',
+                  }}
+                >
+                  {(
+                    [
+                      { key: 'header', span: 'col-span-3', label: 'Header & Nav' },
+                      { key: 'sidebar', span: 'col-span-1', label: 'Sidebar' },
+                      { key: 'home', span: 'col-span-2', label: 'Home / PDP' },
+                      { key: 'pdp', span: 'col-span-2', label: 'PDP Specs' },
+                      { key: 'cart_drawer', span: 'col-span-1', label: 'Cart Drawer' },
+                      { key: 'footer', span: 'col-span-3', label: 'Footer' },
+                    ] as const
+                  ).map((tile) => {
+                    const isLit = tile.key === selectedZone;
+                    return (
+                      <div
+                        key={tile.key}
+                        className={`${tile.span} px-2.5 py-1.5 text-center truncate`}
+                        style={{
+                          borderRadius: 'var(--r-small)',
+                          fontSize: 'var(--fs-11)',
+                          fontWeight: isLit ? 700 : 500,
+                          border: isLit
+                            ? '1.5px solid var(--blue-500)'
+                            : '1px dashed var(--border-strong)',
+                          background: isLit ? 'var(--blue-50)' : 'var(--surface-2)',
+                          color: isLit ? 'var(--blue-700)' : 'var(--text-3)',
+                        }}
+                      >
+                        {tile.label}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div
+                  className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  style={{
+                    background: 'var(--blue-50)',
+                    border: '1px solid var(--blue-100)',
+                    borderRadius: 'var(--r-control)',
+                  }}
+                >
+                  <p
+                    style={{
+                      fontSize: 'var(--fs-12)',
+                      lineHeight: 1.5,
+                      color: 'var(--text)',
+                    }}
+                  >
+                    {tr(
+                      locale,
+                      'Bütün filtrləri, naviqasiya linklərini və axtarış bloklarını birbaşa Semantik Builder (D&D) daxilində sürüşdürüb tənzimləyə, yaxud canlı Studio üzərində addım-addım tura başlaya bilərsiniz.',
+                      'Configure all filters, navigation links, and search blocks directly inside Semantik Builder (D&D), or start the interactive spotlight tour on the live Studio UI.',
+                      'Настраивайте фильтры, навигацию и блоки поиска напрямую в Semantik Builder (D&D) или запустите интерактивный тур прямо поверх живого интерфейса Studio.',
+                    )}
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    leadingIcon={<PlayCircle size={15} />}
+                    onClick={handleStartLiveTour}
+                    className="shrink-0"
+                  >
+                    {tr(
+                      locale,
+                      'Canlı Sayt Üzərində Tur',
+                      'Live On-Site Tour',
+                      'Живой тур по сайту',
+                    )}
+                  </Button>
+                </div>
               </div>
             </div>
           </PanelSection>

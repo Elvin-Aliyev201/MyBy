@@ -731,16 +731,6 @@
   flex-direction: column;
 }
 
-.studio-floating-preview {
-  display: none;
-}
-
-@media (max-width: 1180px) and (min-width: 768px) {
-  .studio-floating-preview {
-    display: block;
-  }
-}
-
 .inspector .panel__section {
   padding-top: 16px;
 }

@@ -169,7 +169,7 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
 
       {isModalOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/50 backdrop-blur-[3px]"
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 overflow-y-auto bg-black/50 backdrop-blur-[3px]"
           onClick={closeModal}
         >
           <div

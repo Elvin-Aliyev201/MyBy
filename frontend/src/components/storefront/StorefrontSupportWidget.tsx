@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import {
   ChevronDown,
   Clock,
@@ -8,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { tr, useTranslation } from '@/i18n/useTranslation';
+import { useCompareStore } from '@/stores/compareStore';
 import type { SupportConfig } from '@/types/api';
 
 const DEFAULT_SUPPORT_PHONE = '+994 55 892 32 81';
@@ -28,6 +30,10 @@ interface StorefrontSupportWidgetProps {
 
 export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProps) {
   const { locale } = useTranslation();
+  const { slug } = useParams<{ slug?: string }>();
+  const hasCompareItems = useCompareStore((s) =>
+    slug ? (s.bySlug[slug]?.length ?? 0) > 0 : false,
+  );
 
   const [open, setOpen] = useState(false);
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
@@ -79,7 +85,9 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-30 flex flex-col items-end gap-3">
+    <div
+      className={`fixed ${hasCompareItems ? 'bottom-24' : 'bottom-5'} right-5 z-30 flex flex-col items-end gap-3`}
+    >
       {open ? (
         <div
           role="dialog"

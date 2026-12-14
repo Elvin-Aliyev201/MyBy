@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Configuration.Application.Abstractions;
+using HPS.Modules.Configuration.Application.Features.Translations;
 using HPS.Modules.Configuration.Infrastructure.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -15,7 +16,6 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
     private const string ProviderGoogleCloud = "GoogleCloud";
     private const string ProviderGemini = "Gemini";
     private const string ProviderNone = "None";
-    private const string DefaultGeminiModel = "gemini-3.5-flash-lite";
     private const string GoogleCloudBaseUrl = "https://translation.googleapis.com/language/translate/v2";
     private const string GeminiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -57,16 +57,14 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
 
         if (!IsConfigured)
         {
-            return Result.Failure<IReadOnlyList<string>>(
-                Error.Failure("Translation.NotConfigured", "No translation provider is configured."));
+            return Result.Failure<IReadOnlyList<string>>(TranslationErrors.NotConfigured());
         }
 
         return ActiveProviderName switch
         {
             ProviderGoogleCloud => await TranslateWithGoogleCloudAsync(texts, targetLanguage, cancellationToken),
             ProviderGemini => await TranslateWithGeminiAsync(texts, targetLanguage, cancellationToken),
-            _ => Result.Failure<IReadOnlyList<string>>(
-                Error.Failure("Translation.NotConfigured", "No translation provider is configured."))
+            _ => Result.Failure<IReadOnlyList<string>>(TranslationErrors.NotConfigured())
         };
     }
 
@@ -84,7 +82,7 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
         if (string.IsNullOrWhiteSpace(apiKey))
         {
             return Result.Failure<IReadOnlyList<string>>(
-                Error.Failure("Translation.NotConfigured", "Google Cloud Translation API key is missing."));
+                TranslationErrors.NotConfigured("Google Cloud Translation API key is missing."));
         }
 
         var endpoint = $"{GoogleCloudBaseUrl}?key={Uri.EscapeDataString(apiKey.Trim())}";
@@ -105,9 +103,7 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
                     (int)response.StatusCode);
 
                 return Result.Failure<IReadOnlyList<string>>(
-                    Error.Failure(
-                        "Translation.GoogleCloudRequestFailed",
-                        $"Google Cloud Translation failed with status code {(int)response.StatusCode}."));
+                    TranslationErrors.GoogleCloudRequestFailed((int)response.StatusCode));
             }
 
             var payload = await response.Content.ReadFromJsonAsync<GoogleTranslateResponse>(cancellationToken);
@@ -117,9 +113,7 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
             {
                 _logger.LogWarning("Google Cloud Translation returned an unexpected item count.");
                 return Result.Failure<IReadOnlyList<string>>(
-                    Error.Failure(
-                        "Translation.GoogleCloudInvalidResponse",
-                        "Google Cloud Translation returned an invalid response payload."));
+                    TranslationErrors.GoogleCloudInvalidResponse());
             }
 
             var translated = new string[items.Count];
@@ -141,9 +135,7 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
                 ex.GetType().Name);
 
             return Result.Failure<IReadOnlyList<string>>(
-                Error.Failure(
-                    "Translation.GoogleCloudUnavailable",
-                    "Google Cloud Translation request could not be completed."));
+                TranslationErrors.GoogleCloudUnavailable());
         }
     }
 
@@ -156,11 +148,11 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
         if (string.IsNullOrWhiteSpace(apiKey))
         {
             return Result.Failure<IReadOnlyList<string>>(
-                Error.Failure("Translation.NotConfigured", "Gemini API key is missing."));
+                TranslationErrors.NotConfigured("Gemini API key is missing."));
         }
 
         var model = string.IsNullOrWhiteSpace(_options.GeminiModel)
-            ? DefaultGeminiModel
+            ? TranslationOptions.DefaultModel
             : _options.GeminiModel.Trim();
 
         var endpoint = $"{GeminiBaseUrl}/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey.Trim())}";
@@ -195,9 +187,7 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
                     (int)response.StatusCode);
 
                 return Result.Failure<IReadOnlyList<string>>(
-                    Error.Failure(
-                        "Translation.GeminiRequestFailed",
-                        $"Gemini translation failed with status code {(int)response.StatusCode}."));
+                    TranslationErrors.GeminiRequestFailed((int)response.StatusCode));
             }
 
             var payload = await response.Content.ReadFromJsonAsync<GeminiGenerateContentResponse>(cancellationToken);
@@ -207,9 +197,7 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
             {
                 _logger.LogWarning("Gemini translation returned an empty response payload.");
                 return Result.Failure<IReadOnlyList<string>>(
-                    Error.Failure(
-                        "Translation.GeminiInvalidResponse",
-                        "Gemini translation returned an empty response."));
+                    TranslationErrors.GeminiInvalidResponse("Gemini translation returned an empty response."));
             }
 
             var cleanedJson = StripJsonCodeFence(rawText);
@@ -219,9 +207,7 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
             {
                 _logger.LogWarning("Gemini translation returned an unexpected array length or null items.");
                 return Result.Failure<IReadOnlyList<string>>(
-                    Error.Failure(
-                        "Translation.GeminiInvalidResponse",
-                        "Gemini translation returned an invalid JSON array."));
+                    TranslationErrors.GeminiInvalidResponse("Gemini translation returned an invalid JSON array."));
             }
 
             return Result.Success<IReadOnlyList<string>>(translated);
@@ -237,9 +223,7 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
                 ex.GetType().Name);
 
             return Result.Failure<IReadOnlyList<string>>(
-                Error.Failure(
-                    "Translation.GeminiUnavailable",
-                    "Gemini translation request could not be completed."));
+                TranslationErrors.GeminiUnavailable());
         }
     }
 
