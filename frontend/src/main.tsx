@@ -18,6 +18,7 @@ import './styles/walkthrough.css';
 import './styles/storefront.css';
 import './styles/brand.css';
 import './styles/glass.css';
+import './styles/analytics.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(

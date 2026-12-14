@@ -52,6 +52,9 @@ const ReviewsManagementPage = lazy(() =>
 const CustomersManagerPage = lazy(() =>
   import('@/pages/admin/CustomersManagerPage').then((m) => ({ default: m.CustomersManagerPage })),
 );
+const StoreAnalyticsPage = lazy(() =>
+  import('@/pages/admin/StoreAnalyticsPage').then((m) => ({ default: m.StoreAnalyticsPage })),
+);
 const StorefrontDiscoveryPage = lazy(() =>
   import('@/pages/storefront/StorefrontDiscoveryPage').then((m) => ({ default: m.StorefrontDiscoveryPage })),
 );
@@ -142,6 +145,7 @@ export function App() {
               <Route path="metrics" element={<PilotMetricsPage />} />
               <Route path="security" element={<AccountSecurityPage />} />
               <Route path="stores/:tenantId/studio" element={<VisualConfigurationStudioPage />} />
+              <Route path="stores/:tenantId/analytics" element={<StoreAnalyticsPage />} />
               <Route path="stores/:tenantId/categories" element={<CategoriesManagerPage />} />
               <Route path="stores/:tenantId/brands" element={<BrandsManagerPage />} />
               <Route path="stores/:tenantId/products" element={<ProductsAttributesManagerPage />} />
