@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Application.Data;
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Configuration.Application.Abstractions;
 using HPS.Modules.Configuration.Application.Contracts;
@@ -17,17 +18,22 @@ namespace HPS.Modules.Configuration.Application.Features.Configs.Commands.Publis
 
 public sealed class PublishConfigVersionCommandHandler(
     ITenantRepository tenantRepository,
+    ITenantAccessService tenantAccessService,
     IStoreConfigVersionRepository storeConfigVersionRepository,
     ILayoutSlotRepository layoutSlotRepository,
     IStoreConfigSerializer storeConfigSerializer,
     IStoreConfigValidator storeConfigValidator,
     ICatalogAttributeSyncService catalogAttributeSyncService,
+    ITenantAuditLogger auditLogger,
     IConfigurationUnitOfWork unitOfWork,
     ISharedTransactionCoordinator sharedTransactionCoordinator,
     ICurrentUserContext currentUserContext,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<PublishConfigVersionCommand, StoreConfigVersionResponse>
 {
+    private const string AuditActionPublished = "config.published";
+    private const string AuditEntityConfigVersion = "StoreConfigVersion";
+
     private static readonly JsonSerializerOptions SyncJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -41,8 +47,10 @@ public sealed class PublishConfigVersionCommandHandler(
     {
         var tenantResult = await TenantAuthorizationHelper.GetAuthorizedTenantAsync(
             tenantRepository,
+            tenantAccessService,
             currentUserContext,
             command.TenantId,
+            TenantPermissions.StudioManage,
             trackChanges: true,
             cancellationToken);
         if (tenantResult.IsFailure)
@@ -133,6 +141,19 @@ public sealed class PublishConfigVersionCommandHandler(
             cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
+
+        if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)
+        {
+            await auditLogger.LogAsync(
+                tenant.Id,
+                actorUserId,
+                AuditActionPublished,
+                AuditEntityConfigVersion,
+                target.Id.ToString(),
+                $"v{target.VersionNumber}",
+                cancellationToken);
+        }
+
         return target.ToStoreConfigVersionResponse();
     }
 

@@ -22,6 +22,7 @@ namespace HPS.Api.Controllers;
 [Route(BaseRoute)]
 public sealed class PilotMetricsController(
     ICurrentUserContext currentUser,
+    ITenantAccessService tenantAccessService,
     ConfigurationDbContext configurationDbContext,
     CatalogDbContext catalogDbContext,
     OrdersDbContext ordersDbContext,
@@ -49,11 +50,17 @@ public sealed class PilotMetricsController(
             return Unauthorized();
         }
 
-        var tenants = await configurationDbContext.Tenants
-            .AsNoTracking()
-            .Where(t => t.OwnerUserId == userId.Value)
-            .OrderBy(t => t.CreatedAtUtc)
-            .ToListAsync(cancellationToken);
+        var accessibleTenantIds = await tenantAccessService.GetAccessibleTenantIdsAsync(
+            userId.Value,
+            cancellationToken);
+
+        var tenants = accessibleTenantIds.Count == 0
+            ? []
+            : await configurationDbContext.Tenants
+                .AsNoTracking()
+                .Where(t => accessibleTenantIds.Contains(t.Id))
+                .OrderBy(t => t.CreatedAtUtc)
+                .ToListAsync(cancellationToken);
 
         var tenantIds = tenants.Select(t => t.Id).ToList();
 

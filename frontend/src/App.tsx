@@ -22,6 +22,9 @@ const PilotMetricsPage = lazy(() =>
 const StoreSettingsPage = lazy(() =>
   import('@/pages/admin/StoreSettingsPage').then((m) => ({ default: m.StoreSettingsPage })),
 );
+const StoreTeamPage = lazy(() =>
+  import('@/pages/admin/StoreTeamPage').then((m) => ({ default: m.StoreTeamPage })),
+);
 const StoreOperationsPage = lazy(() =>
   import('@/pages/admin/StoreOperationsPage').then((m) => ({ default: m.StoreOperationsPage })),
 );
@@ -147,6 +150,7 @@ export function App() {
               <Route path="stores/:tenantId/coupons" element={<CouponsManagerPage />} />
               <Route path="stores/:tenantId/reviews" element={<ReviewsManagementPage />} />
               <Route path="stores/:tenantId/shipping-support" element={<StoreOperationsPage />} />
+              <Route path="stores/:tenantId/team" element={<StoreTeamPage />} />
               <Route path="stores/:tenantId/settings" element={<StoreSettingsPage />} />
             </Route>
 

@@ -7,6 +7,7 @@ using HPS.Modules.Identity.Infrastructure.Context;
 using HPS.Modules.Identity.Infrastructure.Persistence;
 using HPS.Modules.Identity.Infrastructure.Persistence.Repositories;
 using HPS.Modules.Identity.Infrastructure.Security;
+using HPS.Modules.Identity.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +52,7 @@ public static class IdentityInfrastructureExtensions
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 
         services.AddScoped<ICurrentUserContext, HttpCurrentUserContext>();
+        services.AddScoped<IUserDirectoryService, UserDirectoryService>();
 
         return services;
     }

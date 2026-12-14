@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Orders.Application.Abstractions;
@@ -21,7 +22,8 @@ public sealed class GetTenantCouponsQueryHandler(
             tenantLookupService,
             currentUserContext,
             query.TenantId,
-            cancellationToken);
+            cancellationToken,
+            TenantPermissions.OrdersRead);
 
         if (authResult.IsFailure)
         {

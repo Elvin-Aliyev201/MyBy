@@ -1,5 +1,6 @@
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Configuration.Application.Abstractions;
 using HPS.Modules.Configuration.Application.Contracts;
@@ -10,18 +11,25 @@ namespace HPS.Modules.Configuration.Application.Features.Tenants.Commands.Change
 
 public sealed class ChangeTenantStatusCommandHandler(
     ITenantRepository tenantRepository,
+    ITenantAccessService tenantAccessService,
+    ITenantAuditLogger auditLogger,
     IConfigurationUnitOfWork unitOfWork,
     ICurrentUserContext currentUserContext)
     : ICommandHandler<ChangeTenantStatusCommand, TenantResponse>
 {
+    private const string AuditActionStatusChanged = "tenant.status_changed";
+    private const string AuditEntityTenant = "Tenant";
+
     public async Task<Result<TenantResponse>> HandleAsync(
         ChangeTenantStatusCommand command,
         CancellationToken cancellationToken)
     {
         var tenantResult = await TenantAuthorizationHelper.GetAuthorizedTenantAsync(
             tenantRepository,
+            tenantAccessService,
             currentUserContext,
             command.TenantId,
+            TenantPermissions.SettingsManage,
             trackChanges: true,
             cancellationToken);
         if (tenantResult.IsFailure)
@@ -41,6 +49,18 @@ public sealed class ChangeTenantStatusCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)
+        {
+            await auditLogger.LogAsync(
+                tenant.Id,
+                actorUserId,
+                AuditActionStatusChanged,
+                AuditEntityTenant,
+                tenant.Id.ToString(),
+                command.Status.ToString(),
+                cancellationToken);
+        }
 
         return tenant.ToTenantResponse();
     }

@@ -41,10 +41,14 @@ public static class ConfigurationInfrastructureExtensions
         });
 
         services.AddScoped<ITenantRepository, TenantRepository>();
+        services.AddScoped<ITenantMemberRepository, TenantMemberRepository>();
+        services.AddScoped<ITenantAuditLogRepository, TenantAuditLogRepository>();
         services.AddScoped<IStoreConfigVersionRepository, StoreConfigVersionRepository>();
         services.AddScoped<ILayoutSlotRepository, LayoutSlotRepository>();
         services.AddScoped<IConfigurationUnitOfWork, ConfigurationUnitOfWork>();
         services.AddScoped<ITenantLookupService, TenantLookupService>();
+        services.AddScoped<ITenantAccessService, TenantAccessService>();
+        services.AddScoped<ITenantAuditLogger, TenantAuditLogger>();
         services.AddScoped<IStoreConfigReader, StoreConfigReader>();
         services.AddMemoryCache();
         services.Configure<TranslationOptions>(configuration.GetSection(TranslationOptions.SectionName));

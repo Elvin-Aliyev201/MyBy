@@ -1,5 +1,6 @@
 using HPS.Api.Services;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -11,7 +12,7 @@ namespace HPS.Api.Controllers;
 [EnableRateLimiting("api")]
 [Route(BaseRoute)]
 public sealed class MediaController(
-    ITenantLookupService tenantLookupService,
+    ITenantAccessService tenantAccessService,
     ICurrentUserContext currentUserContext,
     LocalMediaStorageService mediaStorageService) : ControllerBase
 {
@@ -71,8 +72,13 @@ public sealed class MediaController(
                 detail: "Authentication is required to upload media.");
         }
 
-        var tenant = await tenantLookupService.GetByIdAsync(tenantId, cancellationToken);
-        if (tenant is null)
+        var decision = await tenantAccessService.CheckAccessAsync(
+            tenantId,
+            userId.Value,
+            requiredPermission: null,
+            cancellationToken);
+
+        if (!decision.TenantExists)
         {
             return Problem(
                 statusCode: StatusCodes.Status404NotFound,
@@ -80,7 +86,13 @@ public sealed class MediaController(
                 detail: "The requested tenant was not found.");
         }
 
-        if (tenant.OwnerUserId != userId.Value)
+        var canUploadMedia = decision.IsOwner ||
+            (decision.HasAccess &&
+             (decision.Permissions.Contains(TenantPermissions.CatalogManage) ||
+              decision.Permissions.Contains(TenantPermissions.StudioManage) ||
+              decision.Permissions.Contains(TenantPermissions.SettingsManage)));
+
+        if (!canUploadMedia)
         {
             return Problem(
                 statusCode: StatusCodes.Status403Forbidden,

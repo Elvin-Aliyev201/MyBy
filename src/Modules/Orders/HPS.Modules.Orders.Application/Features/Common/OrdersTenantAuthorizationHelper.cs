@@ -10,7 +10,8 @@ internal static class OrdersTenantAuthorizationHelper
         ITenantLookupService tenantLookupService,
         ICurrentUserContext currentUserContext,
         Guid tenantId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? requiredPermission = null)
     {
         var userId = currentUserContext.UserId;
         if (!userId.HasValue || userId.Value == Guid.Empty)
@@ -18,17 +19,22 @@ internal static class OrdersTenantAuthorizationHelper
             return OrdersApplicationConstants.UnauthorizedError;
         }
 
-        var tenant = await tenantLookupService.GetByIdAsync(tenantId, cancellationToken);
-        if (tenant is null)
+        var decision = await tenantLookupService.CheckAccessAsync(
+            tenantId,
+            userId.Value,
+            requiredPermission,
+            cancellationToken);
+
+        if (!decision.TenantExists || decision.Tenant is null)
         {
             return OrdersErrors.TenantNotFound;
         }
 
-        if (tenant.OwnerUserId != userId.Value)
+        if (!decision.HasAccess)
         {
             return OrdersErrors.TenantAccessDenied;
         }
 
-        return tenant;
+        return decision.Tenant;
     }
 }

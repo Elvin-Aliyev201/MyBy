@@ -1,5 +1,6 @@
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Configuration.Application.Abstractions;
 using HPS.Modules.Configuration.Application.Contracts;
@@ -12,6 +13,7 @@ namespace HPS.Modules.Configuration.Application.Features.Configs.Commands.Valida
 
 public sealed class ValidateConfigVersionCommandHandler(
     ITenantRepository tenantRepository,
+    ITenantAccessService tenantAccessService,
     IStoreConfigVersionRepository storeConfigVersionRepository,
     ILayoutSlotRepository layoutSlotRepository,
     IStoreConfigSerializer storeConfigSerializer,
@@ -27,8 +29,10 @@ public sealed class ValidateConfigVersionCommandHandler(
     {
         var tenantResult = await TenantAuthorizationHelper.GetAuthorizedTenantAsync(
             tenantRepository,
+            tenantAccessService,
             currentUserContext,
             command.TenantId,
+            TenantPermissions.StudioManage,
             trackChanges: false,
             cancellationToken);
         if (tenantResult.IsFailure)
