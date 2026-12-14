@@ -7,11 +7,13 @@ import {
   CheckCircle2,
   ChevronDown,
   Code2,
+  ExternalLink,
   FileCode2,
   LayoutGrid,
   Lightbulb,
   Link2,
   Megaphone,
+  MoreHorizontal,
   Pencil,
   Plus,
   Rocket,
@@ -322,6 +324,30 @@ function getCompatibleFilterTypes(
   if (!dataType) return slotFilters;
   const byType = COMPATIBLE_FILTER_TYPES[dataType] ?? [];
   return slotFilters.filter((ft) => byType.includes(ft));
+}
+
+function extractValidationCode(
+  err: ProblemValidationError | ConfigValidationErrorItem,
+): string {
+  if ('code' in err && err.code) return err.code;
+  if ('Code' in err && err.Code) return err.Code;
+  return 'VAL-ERR';
+}
+
+function resolveValidationTargetSection(code: string): StudioSection {
+  if (code.startsWith('VAL-THM-')) return 'theme';
+  if (code.startsWith('VAL-SEM-')) return 'builder';
+  if (code.startsWith('VAL-MOD-')) return 'modules';
+  if (code.startsWith('VAL-ATTR-')) return 'attributes';
+  if (
+    code.startsWith('VAL-FLT-') ||
+    code.startsWith('VAL-SRC-') ||
+    code.startsWith('VAL-SLT-') ||
+    code.startsWith('VAL-BNR-')
+  ) {
+    return 'layout';
+  }
+  return 'versions';
 }
 
 export function VisualConfigurationStudioPage() {
@@ -1057,10 +1083,7 @@ export function VisualConfigurationStudioPage() {
     <div className={cn('flex flex-col gap-2.5', valPulse && 'val-pulse-once')}>
       {activeValidationList.length > 0 ? (
         activeValidationList.map((err, idx) => {
-          const code =
-            'code' in err
-              ? (err.code ?? 'VAL-ERR')
-              : ((err as ConfigValidationErrorItem).Code ?? 'VAL-ERR');
+          const code = extractValidationCode(err);
           const rawDesc =
             'description' in err
               ? err.description
@@ -1083,13 +1106,24 @@ export function VisualConfigurationStudioPage() {
               <div className="flex items-start gap-2">
                 <ShieldAlert size={16} className="shrink-0 mt-0.5" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone="danger">{code}</Badge>
-                    {guidance ? (
-                      <span className="text-[12px] font-semibold">
-                        {guidance.title}
-                      </span>
-                    ) : null}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone="danger">{code}</Badge>
+                      {guidance ? (
+                        <span className="text-[12px] font-semibold">
+                          {guidance.title}
+                        </span>
+                      ) : null}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="soft"
+                      size="sm"
+                      trailingIcon={<ArrowRight size={13} />}
+                      onClick={() => navigateSection(resolveValidationTargetSection(code))}
+                    >
+                      {tr(locale, 'Düzəlt', 'Fix', 'Исправить')}
+                    </Button>
                   </div>
                   <p className="text-[12px] mt-1 leading-relaxed">
                     {guidance ? guidance.summary : rawDesc}
@@ -1281,7 +1315,13 @@ export function VisualConfigurationStudioPage() {
               variant="danger"
               size="sm"
               leadingIcon={<ShieldAlert size={16} />}
-              onClick={() => navigateSection('versions')}
+              onClick={() =>
+                navigateSection(
+                  resolveValidationTargetSection(
+                    extractValidationCode(activeValidationList[0]),
+                  ),
+                )
+              }
             >
               {activeValidationList.length}{' '}
               {tr(locale, 'Yoxlama Xətası', 'Validation Issue(s)', 'Ошибки проверки')}
@@ -1290,25 +1330,17 @@ export function VisualConfigurationStudioPage() {
         </div>
 
         <div className="studio-head__actions">
-          <Button
-            variant="secondary"
-            leadingIcon={<Sparkles size={16} />}
-            data-help-key="loadSample"
-            onClick={() => setPresetModalOpen(true)}
-          >
-            {t.studio.loadSample}
-          </Button>
-
-          <Button
-            variant="secondary"
-            leadingIcon={
-              activeSection === 'versions' ? <LayoutGrid size={16} /> : <Code2 size={16} />
-            }
-            data-help-key="rawJson"
-            onClick={handleToggleJsonSection}
-          >
-            {activeSection === 'versions' ? t.studio.visualMap : t.studio.rawJson}
-          </Button>
+          {activeTenant?.slug ? (
+            <Button
+              variant="ghost"
+              leadingIcon={<ExternalLink size={16} />}
+              onClick={() =>
+                window.open(`/s/${activeTenant.slug}`, '_blank', 'noopener,noreferrer')
+              }
+            >
+              {tr(locale, 'Canlı Vitrinə Bax', 'View Live Store', 'Открыть витрину')}
+            </Button>
+          ) : null}
 
           <Button
             variant={isDirty || rawJsonDirty ? 'soft' : 'secondary'}
@@ -1321,16 +1353,6 @@ export function VisualConfigurationStudioPage() {
           </Button>
 
           <Button
-            variant="soft"
-            leadingIcon={<CheckCircle2 size={16} />}
-            data-help-key="validateConfig"
-            onClick={handleValidateNow}
-            disabled={isValidating}
-          >
-            {t.studio.validate}
-          </Button>
-
-          <Button
             variant="primary"
             leadingIcon={<Rocket size={16} />}
             data-help-key="publishLive"
@@ -1339,6 +1361,51 @@ export function VisualConfigurationStudioPage() {
           >
             {t.studio.publishLive}
           </Button>
+
+          <Menu
+            align="end"
+            trigger={({ toggle, open, menuId }) => (
+              <Button
+                type="button"
+                variant="secondary"
+                leadingIcon={<MoreHorizontal size={16} />}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-controls={open ? menuId : undefined}
+                onClick={toggle}
+              >
+                {tr(locale, 'Digər', 'More', 'Ещё')}
+              </Button>
+            )}
+            items={[
+              {
+                id: 'load-sample',
+                icon: <Sparkles size={15} />,
+                label: t.studio.loadSample,
+                onSelect: () => setPresetModalOpen(true),
+              },
+              {
+                id: 'validate',
+                icon: <CheckCircle2 size={15} />,
+                label: isValidating ? t.common.loading : t.studio.validate,
+                onSelect: () => void handleValidateNow(),
+              },
+              {
+                id: 'toggle-json',
+                icon:
+                  activeSection === 'versions' ? (
+                    <LayoutGrid size={15} />
+                  ) : (
+                    <Code2 size={15} />
+                  ),
+                label:
+                  activeSection === 'versions'
+                    ? t.studio.visualMap
+                    : t.studio.rawJson,
+                onSelect: handleToggleJsonSection,
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -1372,6 +1439,7 @@ export function VisualConfigurationStudioPage() {
         </div>
       ) : activeSection === 'builder' ? (
         <SemanticBuilderSection
+          tenantId={tenantId ?? ''}
           doc={doc}
           storeName={activeTenant?.name ?? doc.storeId}
           storeSlug={activeTenant?.slug ?? ''}
