@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowRight,
   Blocks,
   CheckCircle2,
@@ -15,7 +14,6 @@ import {
   Lightbulb,
   Link2,
   Megaphone,
-  MessageCircle,
   Pencil,
   Plus,
   Rocket,
@@ -51,7 +49,6 @@ import {
   configStatusLabel,
   extractProblemMessage,
   extractProblemValidationErrors,
-  formatCurrency,
   formatDateTime,
   safeParseJson,
   tenantStatusLabel,
@@ -71,11 +68,8 @@ import {
   type NavigationItemConfig,
   type NavigationTargetType,
   type SearchWidgetConfig,
-  type ShippingMethodConfig,
   type StoreConfigDocument,
   type StoreConfigVersionResponse,
-  type SupportConfig,
-  type SupportFaqItemConfig,
   type TenantResponse,
 } from '@/types/api';
 
@@ -361,17 +355,6 @@ export function VisualConfigurationStudioPage() {
   const [bannerImageUrl, setBannerImageUrl] = useState('');
   const [bannerCtaLabel, setBannerCtaLabel] = useState('');
   const [bannerCtaUrl, setBannerCtaUrl] = useState('');
-
-  const [shippingModalOpen, setShippingModalOpen] = useState(false);
-  const [shipName, setShipName] = useState('');
-  const [shipDesc, setShipDesc] = useState('');
-  const [shipPrice, setShipPrice] = useState('5');
-  const [shipFreeOver, setShipFreeOver] = useState('');
-  const [shipDays, setShipDays] = useState('');
-
-  const [faqModalOpen, setFaqModalOpen] = useState(false);
-  const [faqQuestion, setFaqQuestion] = useState('');
-  const [faqAnswer, setFaqAnswer] = useState('');
 
   const slotsQuery = useQuery({
     queryKey: ['layout-slots'],
@@ -664,134 +647,6 @@ export function VisualConfigurationStudioPage() {
     syncDoc({
       ...doc,
       attributes: doc.attributes.filter((a) => a.key !== key),
-    });
-  }
-
-  function handleAddShippingMethod() {
-    if (!shipName.trim()) {
-      toast.error(locale === 'en' ? 'Shipping method name is required' : 'Çatdırılma tarifinin adı tələb olunur');
-      return;
-    }
-    const parsedPrice = Number(shipPrice);
-    if (
-      !Number.isFinite(parsedPrice) ||
-      parsedPrice < 0 ||
-      Math.round(parsedPrice * 100) / 100 !== parsedPrice
-    ) {
-      toast.error(
-        locale === 'en'
-          ? 'Enter a valid non-negative price with at most 2 decimal places'
-          : 'Qiymət 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
-      );
-      return;
-    }
-    let parsedFreeOver: number | null = null;
-    if (shipFreeOver.trim()) {
-      const freeOverVal = Number(shipFreeOver);
-      if (
-        !Number.isFinite(freeOverVal) ||
-        freeOverVal < 0 ||
-        Math.round(freeOverVal * 100) / 100 !== freeOverVal
-      ) {
-        toast.error(
-          locale === 'en'
-            ? 'Free-over threshold must be a non-negative number with at most 2 decimal places'
-            : 'Pulsuz çatdırılma limiti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
-        );
-        return;
-      }
-      parsedFreeOver = freeOverVal;
-    }
-    const cleanId =
-      shipName
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9-]+/g, '-')
-        .replace(/^-+|-+$/g, '') || `ship-${Date.now()}`;
-    const existing = doc.shippingMethods ?? [];
-    const nextMethod: ShippingMethodConfig = {
-      id: existing.some((m) => m.id === cleanId) ? `${cleanId}-${Date.now()}` : cleanId,
-      name: shipName.trim(),
-      description: shipDesc.trim() || null,
-      price: parsedPrice,
-      freeOverAmount: parsedFreeOver,
-      estimatedDays: shipDays.trim() || null,
-      enabled: true,
-    };
-    syncDoc({
-      ...doc,
-      shippingMethods: [...existing, nextMethod],
-    });
-    setShipName('');
-    setShipDesc('');
-    setShipPrice('5');
-    setShipFreeOver('');
-    setShipDays('');
-    setShippingModalOpen(false);
-    toast.success(
-      locale === 'en'
-        ? `Shipping method "${nextMethod.name}" added`
-        : `"${nextMethod.name}" çatdırılma tarifi əlavə edildi`,
-    );
-  }
-
-  function handleToggleShippingMethod(methodId: string) {
-    syncDoc({
-      ...doc,
-      shippingMethods: (doc.shippingMethods ?? []).map((m) =>
-        m.id === methodId ? { ...m, enabled: !m.enabled } : m,
-      ),
-    });
-  }
-
-  function handleRemoveShippingMethod(methodId: string) {
-    syncDoc({
-      ...doc,
-      shippingMethods: (doc.shippingMethods ?? []).filter((m) => m.id !== methodId),
-    });
-  }
-
-  function updateSupportConfig(patch: Partial<SupportConfig>) {
-    const current: SupportConfig = doc.support ?? {
-      whatsAppPhone: '+994 55 892 32 81',
-      supportPhone: '+994 55 892 32 81',
-      workingHours: 'Hər gün 09:00 – 21:00',
-      faqs: [],
-    };
-    syncDoc({
-      ...doc,
-      support: {
-        ...current,
-        ...patch,
-      },
-    });
-  }
-
-  function handleAddFaq() {
-    if (!faqQuestion.trim() || !faqAnswer.trim()) {
-      toast.error(
-        locale === 'en'
-          ? 'Both FAQ question and answer are required'
-          : 'Sual və cavab sahələri tələb olunur',
-      );
-      return;
-    }
-    const existingFaqs = doc.support?.faqs ?? [];
-    const nextFaq: SupportFaqItemConfig = {
-      id: `faq-${Date.now()}`,
-      question: faqQuestion.trim(),
-      answer: faqAnswer.trim(),
-    };
-    updateSupportConfig({ faqs: [...existingFaqs, nextFaq] });
-    setFaqQuestion('');
-    setFaqAnswer('');
-    setFaqModalOpen(false);
-    toast.success(locale === 'en' ? 'FAQ item added' : 'FAQ sualı əlavə edildi');
-  }
-
-  function handleRemoveFaq(faqId: string) {
-    updateSupportConfig({
-      faqs: (doc.support?.faqs ?? []).filter((f) => f.id !== faqId),
     });
   }
 
@@ -1928,215 +1783,42 @@ export function VisualConfigurationStudioPage() {
           )}
         </div>
       ) : activeSection === 'engine' ? (
-        <div className="studio-grid studio-grid--theme">
-          <Panel
-            title={
-              <span className="inline-flex items-center gap-2">
-                <Truck size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
-                <span>{locale === 'en' ? 'Shipping Methods' : 'Çatdırılma Tarifləri'}</span>
+        <Panel
+          title={
+            <span className="inline-flex items-center gap-2">
+              <Truck size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+              <span>
+                {locale === 'en' ? 'Shipping & Support' : 'Çatdırılma və Dəstək'}
               </span>
-            }
-            actions={
-              <Button
-                variant="primary"
-                size="sm"
-                leadingIcon={<Plus size={16} />}
-                onClick={() => setShippingModalOpen(true)}
-              >
-                {t.common.add}
-              </Button>
-            }
-          >
-            <PanelSection>
-              <div className="flex flex-col gap-3">
-                {doc.modules?.shipping &&
-                (doc.shippingMethods ?? []).filter((m) => m.enabled).length === 0 ? (
-                  <div
-                    className="p-3.5 rounded-xl border flex items-start gap-2.5"
-                    style={{
-                      background: 'var(--amber-50)',
-                      borderColor: 'var(--amber-line)',
-                      color: 'var(--amber-700)',
-                    }}
-                  >
-                    <AlertTriangle size={18} className="shrink-0 mt-0.5" aria-hidden />
-                    <p className="text-[13px] leading-relaxed">
-                      {locale === 'en'
-                        ? 'Shipping is enabled, but no active shipping methods are configured. Storefront checkout will fail with NoShippingMethodsConfigured until at least one method is added and enabled.'
-                        : 'Çatdırılma modulu aktivdir, lakin heç bir aktiv çatdırılma tarifi yoxdur. Ən azı bir aktiv çatdırılma tarifi əlavə edilməyənə qədər sifariş rəsmiləşdirməsi (checkout) NoShippingMethodsConfigured xətası ilə uğursuz olacaq.'}
-                    </p>
-                  </div>
-                ) : null}
-
-                {(doc.shippingMethods ?? []).length === 0 ? (
-                  <div
-                    className="rounded-xl border border-dashed p-6 text-center text-[13px]"
-                    style={{ borderColor: 'var(--border-strong)', color: 'var(--text-3)' }}
-                  >
-                    {locale === 'en'
-                      ? 'No shipping methods configured yet. Add courier or pickup rates.'
-                      : 'Hələ çatdırılma tarifi yoxdur. Kuryer və ya mağazadan təhvil əlavə edin.'}
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    {(doc.shippingMethods ?? []).map((method) => (
-                      <div
-                        key={method.id}
-                        className="p-3.5 rounded-xl border flex items-center justify-between gap-3"
-                        style={{
-                          background: 'var(--surface-2)',
-                          borderColor: 'var(--border)',
-                        }}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[14px] font-semibold truncate">{method.name}</p>
-                          {method.description ? (
-                            <p
-                              className="text-[12px] truncate"
-                              style={{ color: 'var(--text-2)' }}
-                            >
-                              {method.description}
-                            </p>
-                          ) : null}
-                          <p
-                            className="font-mono text-[12px] truncate tabular mt-1"
-                            style={{ color: 'var(--text-3)' }}
-                          >
-                            {method.price === 0
-                              ? locale === 'en'
-                                ? 'Free'
-                                : 'Pulsuz'
-                              : formatCurrency(method.price)}
-                            {method.freeOverAmount != null
-                              ? ` · ${locale === 'en' ? 'Free ≥' : 'Pulsuz ≥'} ${method.freeOverAmount}`
-                              : ''}
-                            {method.estimatedDays ? ` · ${method.estimatedDays}` : ''}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={method.enabled}
-                            onClick={() => handleToggleShippingMethod(method.id)}
-                            className={cn('switch', method.enabled && 'is-on')}
-                          >
-                            <span className="switch__thumb" />
-                          </button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleRemoveShippingMethod(method.id)}
-                            aria-label={`Delete ${method.name}`}
-                          >
-                            <Trash2 size={16} />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </PanelSection>
-          </Panel>
-
-          <Panel
-            title={
-              <span className="inline-flex items-center gap-2">
-                <MessageCircle size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
-                <span>
-                  {locale === 'en' ? 'Support (WhatsApp & FAQ)' : 'Dəstək (WhatsApp & FAQ)'}
-                </span>
-              </span>
-            }
-            actions={
-              <Button
-                variant="primary"
-                size="sm"
-                leadingIcon={<Plus size={16} />}
-                onClick={() => setFaqModalOpen(true)}
-              >
-                FAQ
-              </Button>
-            }
-          >
-            <PanelSection>
-              <div className="form-section__grid">
-                <Field label={locale === 'en' ? 'WhatsApp Phone' : 'WhatsApp Nömrəsi'}>
-                  {(id) => (
-                    <TextInput
-                      id={id}
-                      type="tel"
-                      value={doc.support?.whatsAppPhone ?? '+994 55 892 32 81'}
-                      onChange={(e) =>
-                        updateSupportConfig({
-                          whatsAppPhone: e.target.value,
-                          supportPhone: doc.support?.supportPhone || e.target.value,
-                        })
-                      }
-                      placeholder="+994 55 892 32 81"
-                    />
-                  )}
-                </Field>
-
-                <Field label={locale === 'en' ? 'Working Hours' : 'İş Saatları'}>
-                  {(id) => (
-                    <TextInput
-                      id={id}
-                      type="text"
-                      value={doc.support?.workingHours ?? 'Hər gün 09:00 – 21:00'}
-                      onChange={(e) =>
-                        updateSupportConfig({ workingHours: e.target.value })
-                      }
-                      placeholder="Hər gün 09:00 – 21:00"
-                    />
-                  )}
-                </Field>
-              </div>
-            </PanelSection>
-
-            <PanelSection title="FAQ">
-              {(doc.support?.faqs ?? []).length === 0 ? (
-                <div
-                  className="rounded-xl border border-dashed p-6 text-center text-[13px]"
-                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-3)' }}
-                >
+            </span>
+          }
+        >
+          <PanelSection>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-col gap-1.5 max-w-2xl">
+                <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
                   {locale === 'en'
-                    ? 'No FAQ entries yet. Add common shopper questions.'
-                    : 'Hələ FAQ yoxdur. Tez-tez verilən sualları əlavə edin.'}
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2.5">
-                  {(doc.support?.faqs ?? []).map((faq) => (
-                    <div
-                      key={faq.id}
-                      className="p-3.5 rounded-xl border flex items-start justify-between gap-2"
-                      style={{
-                        background: 'var(--surface-2)',
-                        borderColor: 'var(--border)',
-                      }}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-semibold">{faq.question}</p>
-                        <p className="text-[12px] mt-1" style={{ color: 'var(--text-2)' }}>
-                          {faq.answer}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemoveFaq(faq.id)}
-                        aria-label={`Delete ${faq.question}`}
-                      >
-                        <Trash2 size={16} />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </PanelSection>
-          </Panel>
-        </div>
+                    ? 'Shipping and customer support settings have moved to the Store Admin Panel'
+                    : 'Çatdırılma və müştəri dəstəyi ayarları Mağaza Admin Panelinə köçürülüb'}
+                </p>
+                <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-2)' }}>
+                  {locale === 'en'
+                    ? 'Manage shipping methods, delivery fees, WhatsApp/phone contacts, and storefront FAQs directly from Store Operations. Existing shipping and support settings remain safely preserved in your configuration.'
+                    : 'Çatdırılma tariflərini, pulsuz çatdırılma limitlərini, WhatsApp/telefon əlaqələrini və FAQ suallarını birbaşa Mağaza Admin Panelindən idarə edin. Mövcud ayarlarınız konfiqurasiyada qorunub saxlanılır.'}
+                </p>
+              </div>
+              <Button
+                variant="primary"
+                trailingIcon={<ArrowRight size={16} />}
+                onClick={() => navigate(`/admin/stores/${tenantId}/shipping-support`)}
+              >
+                {locale === 'en'
+                  ? 'Open Shipping & Support'
+                  : 'Çatdırılma və Dəstək Səhifəsinə Keç'}
+              </Button>
+            </div>
+          </PanelSection>
+        </Panel>
       ) : (
         <div className="studio-grid studio-grid--theme">
           <Panel
@@ -2237,156 +1919,6 @@ export function VisualConfigurationStudioPage() {
               </Panel>
             );
           })}
-        </div>
-      </Modal>
-
-      <Modal
-        open={shippingModalOpen}
-        onClose={() => setShippingModalOpen(false)}
-        title={locale === 'en' ? 'Add Shipping Method' : 'Çatdırılma Tarifi Əlavə Et'}
-        description={
-          locale === 'en'
-            ? 'Configure delivery fee, free-shipping threshold, and estimated delivery window.'
-            : 'Çatdırılma qiymətini, pulsuz çatdırılma limitini və təxmini müddəti təyin edin.'
-        }
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setShippingModalOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button variant="primary" onClick={handleAddShippingMethod}>
-              {t.common.add}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <Field label={locale === 'en' ? 'Method Name' : 'Tarif Adı'}>
-            {(id) => (
-              <TextInput
-                id={id}
-                type="text"
-                placeholder={locale === 'en' ? 'Baku Courier' : 'Bakı Kuryer'}
-                value={shipName}
-                onChange={(e) => setShipName(e.target.value)}
-              />
-            )}
-          </Field>
-
-          <Field label={locale === 'en' ? 'Description (Optional)' : 'Təsvir (İstəyə bağlı)'}>
-            {(id) => (
-              <TextInput
-                id={id}
-                type="text"
-                placeholder={
-                  locale === 'en'
-                    ? 'Doorstep delivery across the city'
-                    : 'Şəhərdaxili qapıya çatdırılma'
-                }
-                value={shipDesc}
-                onChange={(e) => setShipDesc(e.target.value)}
-              />
-            )}
-          </Field>
-
-          <div className="form-section__grid form-section__grid--3">
-            <Field label={locale === 'en' ? 'Price (AZN)' : 'Qiymət (AZN)'}>
-              {(id) => (
-                <TextInput
-                  id={id}
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={shipPrice}
-                  onChange={(e) => setShipPrice(e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={locale === 'en' ? 'Free Over (Optional)' : 'Pulsuz Limit'}>
-              {(id) => (
-                <TextInput
-                  id={id}
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="150"
-                  value={shipFreeOver}
-                  onChange={(e) => setShipFreeOver(e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={locale === 'en' ? 'Est. Time' : 'Müddət'}>
-              {(id) => (
-                <TextInput
-                  id={id}
-                  type="text"
-                  placeholder={locale === 'en' ? '1-2 days' : '1-2 gün'}
-                  value={shipDays}
-                  onChange={(e) => setShipDays(e.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
-        open={faqModalOpen}
-        onClose={() => setFaqModalOpen(false)}
-        title={locale === 'en' ? 'Add FAQ Item' : 'Tez-tez Verilən Sual Əlavə Et'}
-        description={
-          locale === 'en'
-            ? 'Displayed inside the floating storefront support widget.'
-            : 'Vitrin səhifəsindəki üzən dəstək vidjetində göstərilir.'
-        }
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setFaqModalOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button variant="primary" onClick={handleAddFaq}>
-              {t.common.add}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <Field label={locale === 'en' ? 'Question' : 'Sual'}>
-            {(id) => (
-              <TextInput
-                id={id}
-                type="text"
-                placeholder={
-                  locale === 'en'
-                    ? 'How long does delivery take?'
-                    : 'Çatdırılma neçə günə həyata keçirilir?'
-                }
-                value={faqQuestion}
-                onChange={(e) => setFaqQuestion(e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={locale === 'en' ? 'Answer' : 'Cavab'}>
-            {(id) => (
-              <textarea
-                id={id}
-                rows={3}
-                placeholder={
-                  locale === 'en'
-                    ? 'Baku orders arrive within 1–2 business days.'
-                    : 'Bakı daxilində sifarişlər 1–2 iş günü ərzində çatdırılır.'
-                }
-                value={faqAnswer}
-                onChange={(e) => setFaqAnswer(e.target.value)}
-                className="w-full p-3 border text-[14px] outline-none"
-                style={{
-                  borderColor: 'var(--border-strong)',
-                  borderRadius: 'var(--r-control)',
-                  background: 'var(--surface)',
-                }}
-              />
-            )}
-          </Field>
         </div>
       </Modal>
 

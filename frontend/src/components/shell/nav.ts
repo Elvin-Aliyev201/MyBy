@@ -87,7 +87,6 @@ export function buildStudioSidebarNav(tenantId: string): ShellNavItem[] {
     { to: `${base}?section=theme`, label: 'Tema və dizayn', icon: Palette },
     { to: `${base}?section=modules`, label: 'Modullar', icon: LayoutGrid, count: 17 },
     { to: `${base}?section=attributes`, label: 'Dinamik atributlar', icon: SlidersHorizontal },
-    { to: `${base}?section=engine`, label: 'Çatdırılma və dəstək', icon: Truck },
     { to: `${base}?section=versions`, label: 'Yoxlama və versiyalar', icon: CheckCircle2 },
   ];
 }
@@ -121,6 +120,7 @@ export function buildStoreAdminSidebarNav(
     ...(isOn('customers')
       ? [{ to: `${base}/customers`, label: 'Müştərilər', icon: Users }]
       : []),
+    { to: `${base}/shipping-support`, label: 'Çatdırılma və dəstək', icon: Truck },
     { to: `${base}/settings`, label: 'Mağaza ayarları', icon: Settings },
   ];
 }

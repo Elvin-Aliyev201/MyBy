@@ -9,4 +9,5 @@ public sealed record UserProfileResponse(
     UserStatus Status,
     AuthProvider PrimaryProvider,
     Guid? DefaultTenantId,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    string? AvatarUrl = null);

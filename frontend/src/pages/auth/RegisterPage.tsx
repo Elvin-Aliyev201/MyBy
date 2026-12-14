@@ -54,6 +54,7 @@ export function RegisterPage() {
           userId: response.userId,
           email: response.email,
           fullName: response.fullName,
+          avatarUrl: response.avatarUrl ?? null,
         },
         accessToken: response.accessToken,
         refreshToken: response.refreshToken,

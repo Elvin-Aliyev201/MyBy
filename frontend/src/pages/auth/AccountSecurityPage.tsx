@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { KeyRound, LogOut, ShieldCheck } from 'lucide-react';
+import { Camera, Check, KeyRound, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { authApi } from '@/api/authApi';
@@ -17,13 +17,32 @@ import { FormSection } from '@/components/ui/FormSection';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { extractProblemMessage, formatDateTime } from '@/lib/format';
+import {
+  extractProblemMessage,
+  formatDateTime,
+  resolveMediaUrl,
+} from '@/lib/format';
+
+function computeInitials(nameOrEmail: string): string {
+  const trimmed = nameOrEmail.trim();
+  const parts = trimmed.split(/[\s@._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]![0]}${parts[1]![0]}`.toUpperCase();
+  }
+  return (trimmed.slice(0, 2) || 'HP').toUpperCase();
+}
 
 export function AccountSecurityPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { refreshToken, clearSession } = useAuthStore();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [draftFullName, setDraftFullName] = useState('');
+  const [avatarError, setAvatarError] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [isRemovingAvatar, setIsRemovingAvatar] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const changePasswordSchema = useMemo(
     () =>
@@ -51,6 +70,19 @@ export function AccountSecurityPage() {
     queryFn: authApi.getMe,
   });
 
+  const avatarUrl = meQuery.data?.avatarUrl ?? null;
+  const resolvedAvatarUrl = avatarUrl ? resolveMediaUrl(avatarUrl) : '';
+
+  useEffect(() => {
+    if (meQuery.data) {
+      setDraftFullName(meQuery.data.fullName);
+    }
+  }, [meQuery.data]);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [avatarUrl]);
+
   const {
     register,
     handleSubmit,
@@ -71,6 +103,98 @@ export function AccountSecurityPage() {
       reset();
     } catch (error) {
       toast.error(extractProblemMessage(error, t.auth.errChangePasswordFailed));
+    }
+  }
+
+  async function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !meQuery.data) return;
+
+    setIsUploadingAvatar(true);
+    try {
+      const uploaded = await authApi.uploadAvatar(file);
+      const updated = await authApi.updateProfile({
+        fullName: draftFullName.trim() || meQuery.data.fullName,
+        avatarUrl: uploaded.url,
+      });
+      useAuthStore.getState().updateUser({
+        fullName: updated.fullName,
+        avatarUrl: updated.avatarUrl ?? null,
+      });
+      queryClient.setQueryData(['auth', 'me'], updated);
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      setAvatarError(false);
+      toast.success(locale === 'en' ? 'Profile photo updated' : 'Profil şəkli yeniləndi');
+    } catch (error) {
+      toast.error(
+        extractProblemMessage(
+          error,
+          locale === 'en' ? 'Could not upload photo' : 'Şəkil yüklənə bilmədi',
+        ),
+      );
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    if (!meQuery.data) return;
+    setIsRemovingAvatar(true);
+    try {
+      const updated = await authApi.updateProfile({
+        fullName: draftFullName.trim() || meQuery.data.fullName,
+        avatarUrl: null,
+      });
+      useAuthStore.getState().updateUser({
+        fullName: updated.fullName,
+        avatarUrl: null,
+      });
+      queryClient.setQueryData(['auth', 'me'], updated);
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      toast.success(locale === 'en' ? 'Profile photo removed' : 'Profil şəkli silindi');
+    } catch (error) {
+      toast.error(
+        extractProblemMessage(
+          error,
+          locale === 'en' ? 'Could not remove photo' : 'Şəkil silinə bilmədi',
+        ),
+      );
+    } finally {
+      setIsRemovingAvatar(false);
+    }
+  }
+
+  async function handleSaveProfile() {
+    if (!meQuery.data) return;
+    const trimmed = draftFullName.trim();
+    if (trimmed.length < 2) {
+      toast.error(t.auth.errFullNameMin2);
+      return;
+    }
+
+    setIsSavingProfile(true);
+    try {
+      const updated = await authApi.updateProfile({
+        fullName: trimmed,
+        avatarUrl: meQuery.data.avatarUrl ?? null,
+      });
+      useAuthStore.getState().updateUser({
+        fullName: updated.fullName,
+        avatarUrl: updated.avatarUrl ?? null,
+      });
+      queryClient.setQueryData(['auth', 'me'], updated);
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      toast.success(locale === 'en' ? 'Profile updated' : 'Profil yeniləndi');
+    } catch (error) {
+      toast.error(
+        extractProblemMessage(
+          error,
+          locale === 'en' ? 'Could not update profile' : 'Profil yenilənə bilmədi',
+        ),
+      );
+    } finally {
+      setIsSavingProfile(false);
     }
   }
 
@@ -134,18 +258,159 @@ export function AccountSecurityPage() {
               <ErrorState onRetry={() => void meQuery.refetch()} />
             ) : meQuery.data ? (
               <>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '16px',
+                    padding: '12px',
+                    borderRadius: 'var(--r-card)',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '76px',
+                      height: '76px',
+                      flexShrink: 0,
+                      overflow: 'hidden',
+                      borderRadius: '999px',
+                      border: '1px solid var(--border)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      background: 'linear-gradient(135deg, var(--navy-700), var(--navy-900))',
+                      color: 'var(--surface)',
+                      fontSize: 'var(--fs-20)',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {resolvedAvatarUrl && !avatarError ? (
+                      <img
+                        src={resolvedAvatarUrl}
+                        alt={draftFullName.trim() || meQuery.data.fullName}
+                        onError={() => setAvatarError(true)}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          display: 'block',
+                        }}
+                      />
+                    ) : (
+                      <span>
+                        {computeInitials(draftFullName.trim() || meQuery.data.fullName || meQuery.data.email)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      minWidth: 0,
+                      flex: 1,
+                    }}
+                  >
+                    <div>
+                      <div
+                        style={{
+                          fontSize: 'var(--fs-14)',
+                          fontWeight: 600,
+                          color: 'var(--text)',
+                        }}
+                      >
+                        {locale === 'en' ? 'Profile Avatar' : 'Profil Şəkli'}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 'var(--fs-12)',
+                          color: 'var(--text-3)',
+                        }}
+                      >
+                        PNG, JPG, WebP
+                      </div>
+                    </div>
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="sr-only"
+                      onChange={handleAvatarChange}
+                    />
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<Camera size={14} />}
+                        disabled={isUploadingAvatar || isRemovingAvatar}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        {isUploadingAvatar
+                          ? locale === 'en'
+                            ? 'Uploading...'
+                            : 'Yüklənir...'
+                          : locale === 'en'
+                            ? 'Upload Photo'
+                            : 'Şəkil Yüklə'}
+                      </Button>
+
+                      {avatarUrl ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          leadingIcon={<Trash2 size={14} />}
+                          disabled={isUploadingAvatar || isRemovingAvatar}
+                          onClick={handleRemoveAvatar}
+                        >
+                          {isRemovingAvatar
+                            ? locale === 'en'
+                              ? 'Removing...'
+                              : 'Silinir...'
+                            : locale === 'en'
+                              ? 'Remove Photo'
+                              : 'Şəkli Sil'}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
                 <Field label={t.auth.fullName}>
                   {(id) => (
-                    <TextInput
-                      id={id}
-                      type="text"
-                      value={meQuery.data.fullName}
-                      readOnly
-                      style={{
-                        background: 'var(--surface-2)',
-                        color: 'var(--text)',
-                      }}
-                    />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <TextInput
+                        id={id}
+                        type="text"
+                        value={draftFullName}
+                        onChange={(e) => setDraftFullName(e.target.value)}
+                      />
+                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          leadingIcon={<Check size={14} />}
+                          disabled={
+                            isSavingProfile ||
+                            draftFullName.trim().length < 2 ||
+                            draftFullName.trim() === meQuery.data.fullName
+                          }
+                          onClick={handleSaveProfile}
+                        >
+                          {isSavingProfile
+                            ? t.common.saving
+                            : locale === 'en'
+                              ? 'Save Profile'
+                              : 'Profili Yadda Saxla'}
+                        </Button>
+                      </div>
+                    </div>
                   )}
                 </Field>
                 <Field label={t.auth.workEmail}>

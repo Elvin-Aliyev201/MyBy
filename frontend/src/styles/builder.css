@@ -103,6 +103,7 @@
 }
 
 .builder-left,
+.builder-center,
 .builder-inspector {
   position: sticky;
   top: calc(var(--topbar-h) + var(--studio-head-h, 96px) + 16px);
@@ -113,13 +114,6 @@
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-}
-
-.builder-center {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
 }
 
 .builder-subzone-title {

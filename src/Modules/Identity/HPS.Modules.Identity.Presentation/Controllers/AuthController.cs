@@ -118,6 +118,26 @@ public sealed class AuthController(
     }
 
     [Authorize]
+    [HttpPut(MeRoute)]
+    [ProducesResponseType(typeof(UserProfileResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateMe(
+        [FromBody] UpdateProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (currentUserContext.UserId is not { } userId)
+        {
+            return HandleFailure(Result.Failure(IdentityErrors.InvalidCredentials));
+        }
+
+        var command = new UpdateProfileCommand(userId, request.FullName, request.AvatarUrl);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [Authorize]
     [HttpPost(ChangePasswordRoute)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

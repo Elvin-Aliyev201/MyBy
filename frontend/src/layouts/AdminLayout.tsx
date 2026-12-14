@@ -44,8 +44,35 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t, locale, setLocale } = useTranslation();
-  const { user, activeTenantId, refreshToken, setActiveTenantId, clearSession } =
-    useAuthStore();
+  const {
+    user,
+    activeTenantId,
+    refreshToken,
+    setActiveTenantId,
+    updateUser,
+    clearSession,
+  } = useAuthStore();
+
+  const meQuery = useQuery({
+    queryKey: ['auth', 'me'],
+    queryFn: authApi.getMe,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (!meQuery.data) return;
+    const nextAvatarUrl = meQuery.data.avatarUrl ?? null;
+    if (
+      user?.fullName !== meQuery.data.fullName ||
+      (user?.avatarUrl ?? null) !== nextAvatarUrl
+    ) {
+      updateUser({
+        fullName: meQuery.data.fullName,
+        avatarUrl: nextAvatarUrl,
+      });
+    }
+  }, [meQuery.data, user?.fullName, user?.avatarUrl, updateUser]);
 
   const tenantsQuery = useQuery({
     queryKey: ['tenants', 'mine'],
@@ -151,11 +178,13 @@ export function AdminLayout() {
     return buildPlatformSidebarNav(resolvedTenantId);
   }, [mode, resolvedTenantId, activeModules]);
 
-  const userName = user?.fullName || user?.email || 'HPS İstifadəçi';
-  const userEmail = user?.email || '';
+  const displayFullName = meQuery.data?.fullName ?? user?.fullName;
+  const userName = displayFullName || user?.email || 'HPS İstifadəçi';
+  const userEmail = meQuery.data?.email || user?.email || '';
+  const userAvatarUrl = meQuery.data?.avatarUrl ?? user?.avatarUrl ?? null;
   const userInitials = useMemo(
-    () => computeUserInitials(user?.fullName || user?.email || 'HPS'),
-    [user?.fullName, user?.email],
+    () => computeUserInitials(displayFullName || userEmail || 'HPS'),
+    [displayFullName, userEmail],
   );
 
   const footerCard =
@@ -197,6 +226,7 @@ export function AdminLayout() {
         userName,
         userEmail,
         userInitials,
+        userAvatarUrl,
         onNavigateSecurity: () => navigate('/admin/security'),
         onLogout: handleLogout,
         rightExtras: (

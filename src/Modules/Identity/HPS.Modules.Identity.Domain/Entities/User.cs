@@ -36,6 +36,7 @@ public sealed class User : AggregateRoot, IAuditableEntity
     public string NormalizedEmail { get; private set; } = string.Empty;
     public string PasswordHash { get; private set; } = string.Empty;
     public string FullName { get; private set; } = string.Empty;
+    public string? AvatarUrl { get; private set; }
     public UserStatus Status { get; private set; }
     public AuthProvider PrimaryProvider { get; private set; }
     public Guid? DefaultTenantId { get; private set; }
@@ -160,10 +161,15 @@ public sealed class User : AggregateRoot, IAuditableEntity
         DefaultTenantId = tenantId;
     }
 
-    public void UpdateProfile(string fullName)
+    public Result UpdateProfile(string fullName, string? avatarUrl)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
-        FullName = fullName.Trim();
+        if (!string.IsNullOrWhiteSpace(fullName))
+        {
+            FullName = fullName.Trim();
+        }
+
+        AvatarUrl = string.IsNullOrWhiteSpace(avatarUrl) ? null : avatarUrl.Trim();
+        return Result.Success();
     }
 
     public void ChangePassword(string newPasswordHash)

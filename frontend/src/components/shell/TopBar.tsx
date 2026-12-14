@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
@@ -9,6 +9,7 @@ import {
   User,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { resolveMediaUrl } from '@/lib/format';
 import { IconButton } from '@/components/ui/Button';
 import { Menu } from '@/components/ui/Menu';
 import { Logo } from './Logo';
@@ -24,6 +25,7 @@ export interface TopBarProps {
   userName: string;
   userEmail: string;
   userInitials: string;
+  userAvatarUrl?: string | null;
   onNavigateSecurity: () => void;
   onLogout: () => void;
   rightExtras?: ReactNode;
@@ -39,12 +41,20 @@ export function TopBar({
   userName,
   userEmail,
   userInitials,
+  userAvatarUrl,
   onNavigateSecurity,
   onLogout,
   rightExtras,
 }: TopBarProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [userAvatarUrl]);
+
+  const resolvedAvatarUrl = userAvatarUrl ? resolveMediaUrl(userAvatarUrl) : '';
 
   return (
     <header className="topbar glass glass--bar">
@@ -164,7 +174,16 @@ export function TopBar({
                 onClick={toggle}
               >
                 <span className="user-chip__avatar" aria-hidden>
-                  {userInitials}
+                  {resolvedAvatarUrl && !imgError ? (
+                    <img
+                      src={resolvedAvatarUrl}
+                      alt=""
+                      className="user-chip__avatar-img"
+                      onError={() => setImgError(true)}
+                    />
+                  ) : (
+                    userInitials
+                  )}
                 </span>
                 <span className="user-chip__name">{userName}</span>
                 <ChevronDown size={16} aria-hidden />

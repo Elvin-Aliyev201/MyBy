@@ -32,6 +32,27 @@ export const authApi = {
     return data;
   },
 
+  async updateProfile(payload: {
+    fullName: string;
+    avatarUrl?: string | null;
+  }): Promise<UserProfileResponse> {
+    const { data } = await apiClient.put<UserProfileResponse>('/api/v1/auth/me', payload);
+    return data;
+  },
+
+  async uploadAvatar(file: File): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const { data } = await apiClient.post<{ url: string }>(
+      '/api/v1/auth/me/avatar',
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      },
+    );
+    return data;
+  },
+
   async changePassword(payload: {
     currentPassword: string;
     newPassword: string;
