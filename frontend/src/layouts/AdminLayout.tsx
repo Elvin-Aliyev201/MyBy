@@ -7,12 +7,13 @@ import {
   useParams,
 } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowRight, ExternalLink, PlayCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
 import { authApi } from '@/api/authApi';
 import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
+import { useLiveTourStore } from '@/stores/liveTourStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { AppShell } from '@/components/shell/AppShell';
 import {
@@ -44,6 +45,7 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t, locale, setLocale } = useTranslation();
+  const startTour = useLiveTourStore((s) => s.startTour);
   const {
     user,
     activeTenantId,
@@ -268,6 +270,24 @@ export function AdminLayout() {
                 </span>
               </a>
             ) : null}
+            <button
+              type="button"
+              onClick={() => startTour(resolvedTenantId)}
+              className="btn btn--soft btn--sm"
+              title={tr(
+                locale,
+                'Canlı sayt üzərində addım-addım animasiyalı turu başlat',
+                'Start live animated tour on the actual workspace',
+                'Запустить анимированный тур прямо по сайту',
+              )}
+            >
+              <span className="btn__icon" aria-hidden>
+                <PlayCircle size={15} />
+              </span>
+              <span className="btn__label">
+                {tr(locale, 'Canlı Tur', 'Live Tour', 'Живой тур')}
+              </span>
+            </button>
             <HelpTriggerButton />
           </>
         ),

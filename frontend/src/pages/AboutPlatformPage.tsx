@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Keyboard, Layers, PlayCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useHelpModeStore } from '@/stores/helpModeStore';
+import { useLiveTourStore } from '@/stores/liveTourStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { PlatformWalkthroughPlayer } from '@/components/guide/PlatformWalkthroughPlayer';
 import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
@@ -25,12 +26,28 @@ const SLOT_KEYS: ConfigPlacementSlot[] = [
 
 export function AboutPlatformPage() {
   const { t, locale } = useTranslation();
+  const navigate = useNavigate();
   const accessToken = useAuthStore((s) => s.accessToken);
+  const activeTenantId = useAuthStore((s) => s.activeTenantId);
   const setHelpEnabled = useHelpModeStore((s) => s.setEnabled);
+  const startTour = useLiveTourStore((s) => s.startTour);
   const [selectedSlot, setSelectedSlot] = useState<ConfigPlacementSlot>('left_sidebar');
 
   const backHref = accessToken ? '/admin/stores' : '/login';
   const backLabel = accessToken ? t.about.backToStudio : t.about.backToLogin;
+
+  function handleStartLiveTour() {
+    if (!accessToken) {
+      navigate('/login');
+      return;
+    }
+    if (!activeTenantId) {
+      navigate('/admin/stores');
+      return;
+    }
+    startTour(activeTenantId);
+    navigate(`/admin/stores/${activeTenantId}/studio?section=builder`);
+  }
 
   return (
     <div className="shell">
@@ -73,6 +90,18 @@ export function AboutPlatformPage() {
               <div className="page-head__actions">
                 <Button
                   variant="primary"
+                  leadingIcon={<PlayCircle size={16} />}
+                  onClick={handleStartLiveTour}
+                >
+                  {tr(
+                    locale,
+                    'Canlı Sayt Üzərində Tur',
+                    'Start Live On-Site Tour',
+                    'Живой тур по сайту',
+                  )}
+                </Button>
+                <Button
+                  variant="secondary"
                   leadingIcon={<Sparkles size={16} />}
                   onClick={() => setHelpEnabled(true)}
                   data-help-key="f1Toggle"
