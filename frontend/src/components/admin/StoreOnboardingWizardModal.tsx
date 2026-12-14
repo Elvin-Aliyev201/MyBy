@@ -431,6 +431,14 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
           updateLaunchStep('publish', 'done');
         } else {
           updateLaunchStep('publish', 'skipped');
+          toast.warning(
+            tr(
+              locale,
+              'Mağaza qaralama kimi yaradıldı — yayımlamaq üçün Studiyada "Canlı Yayımla" düyməsini sıxın.',
+              'Store created as draft — click "Publish Live" in Studio to launch.',
+              'Магазин создан как черновик — нажмите «Опубликовать» в Студии.',
+            ),
+          );
         }
       }
 

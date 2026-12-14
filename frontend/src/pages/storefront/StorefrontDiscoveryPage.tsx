@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import {
   ArrowRight,
   ChevronDown,
@@ -761,7 +762,33 @@ export function StorefrontDiscoveryPage() {
             ))}
           </div>
         ) : configQuery.isError ? (
-          <ErrorState onRetry={() => configQuery.refetch()} />
+          isAxiosError(configQuery.error) && configQuery.error.response?.status === 404 ? (
+            <ErrorState
+              title={tr(
+                locale,
+                'Bu mağaza hələ canlı yayımlanmayıb',
+                'Storefront not published yet',
+                'Витрина ещё не опубликована',
+              )}
+              description={tr(
+                locale,
+                'Yeni yaratdığınız mağazanı müştərilərə açmaq üçün Vizual Studiyaya keçib "Canlı Yayımla" düyməsini sıxın.',
+                'Open Visual Studio and click "Publish Live" to make your new storefront visible to shoppers.',
+                'Откройте Визуальную студию и нажмите «Опубликовать», чтобы открыть витрину покупателям.',
+              )}
+              onRetry={() => configQuery.refetch()}
+              actions={
+                <Link to="/admin/stores" className="btn btn--primary">
+                  {tr(locale, 'Studiyaya Keç', 'Open Studio', 'Открыть студию')}
+                </Link>
+              }
+            />
+          ) : (
+            <ErrorState
+              description={extractProblemMessage(configQuery.error)}
+              onRetry={() => configQuery.refetch()}
+            />
+          )
         ) : configQuery.data && modules?.products === false ? (
           <div className="sf-empty">
             <Package aria-hidden="true" />
@@ -783,7 +810,10 @@ export function StorefrontDiscoveryPage() {
             </p>
           </div>
         ) : searchQuery.isError ? (
-          <ErrorState onRetry={() => searchQuery.refetch()} />
+          <ErrorState
+            description={extractProblemMessage(searchQuery.error)}
+            onRetry={() => searchQuery.refetch()}
+          />
         ) : (searchData?.products ?? []).length === 0 ? (
           <div className="sf-empty">
             <SearchX aria-hidden="true" />

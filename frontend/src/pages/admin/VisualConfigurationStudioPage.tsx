@@ -1032,7 +1032,10 @@ export function VisualConfigurationStudioPage() {
         </div>
       ) : versionsQuery.isError ? (
         <div className="studio-grid">
-          <ErrorState onRetry={() => void versionsQuery.refetch()} />
+          <ErrorState
+            description={extractProblemMessage(versionsQuery.error)}
+            onRetry={() => void versionsQuery.refetch()}
+          />
         </div>
       ) : activeSection === 'builder' ? (
         <SemanticBuilderSection
