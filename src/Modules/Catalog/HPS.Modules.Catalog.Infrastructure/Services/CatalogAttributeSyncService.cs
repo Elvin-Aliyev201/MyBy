@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Catalog.Domain.Entities;
@@ -13,7 +14,9 @@ public sealed class CatalogAttributeSyncService(CatalogDbContext dbContext) : IC
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        PropertyNameCaseInsensitive = true
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
     public async Task<Result> ValidateSafeSyncAsync(
         Guid tenantId,
@@ -59,7 +62,7 @@ public sealed class CatalogAttributeSyncService(CatalogDbContext dbContext) : IC
 
             if (!incomingByNormalizedKey.TryGetValue(existing.NormalizedKey, out var incoming))
             {
-                return Result.Failure(CatalogErrors.AttributeInUseCannotDelete);
+                continue;
             }
 
             if (MapDataType(incoming.DataType) != existing.DataType)
@@ -69,15 +72,15 @@ public sealed class CatalogAttributeSyncService(CatalogDbContext dbContext) : IC
 
             if (existing.DataType is CatalogAttributeDataType.Select or CatalogAttributeDataType.MultiSelect)
             {
-                var allowedOptions = ParseOptionValues(incoming.OptionsJson);
-                if (await HasValuesOutsideOptionsAsync(tenantId, existing.Id, existing.DataType, allowedOptions, cancellationToken))
+                var mergedOptions = MergeOptionValues(existing.OptionsJson, incoming.OptionsJson);
+                if (await HasValuesOutsideOptionsAsync(tenantId, existing.Id, existing.DataType, mergedOptions, cancellationToken))
                 {
                     return Result.Failure(CatalogErrors.AttributeOptionInUseCannotDelete);
                 }
             }
             else if (existing.DataType == CatalogAttributeDataType.Range)
             {
-                var (min, max) = ParseRangeBounds(incoming.RangeBoundsJson);
+                var (min, max) = MergeRangeBounds(existing.RangeBoundsJson, incoming.RangeBoundsJson);
                 if (await HasValuesOutsideRangeAsync(tenantId, existing.Id, min, max, cancellationToken))
                 {
                     return Result.Failure(CatalogErrors.AttributeRangeBoundsExcludeExistingValues);
@@ -113,12 +116,23 @@ public sealed class CatalogAttributeSyncService(CatalogDbContext dbContext) : IC
 
             if (existingByNormalizedKey.TryGetValue(normalizedKey, out var existing))
             {
+                var effectiveOptionsJson =
+                    dataType == existing.DataType &&
+                    dataType is CatalogAttributeDataType.Select or CatalogAttributeDataType.MultiSelect
+                        ? MergeOptionsJson(existing.OptionsJson, item.OptionsJson)
+                        : item.OptionsJson;
+
+                var effectiveRangeBoundsJson =
+                    dataType == existing.DataType && dataType == CatalogAttributeDataType.Range
+                        ? MergeRangeBoundsJson(existing.RangeBoundsJson, item.RangeBoundsJson)
+                        : item.RangeBoundsJson;
+
                 existing.Update(
                     item.DisplayName,
                     dataType,
                     item.Unit,
-                    item.OptionsJson,
-                    item.RangeBoundsJson,
+                    effectiveOptionsJson,
+                    effectiveRangeBoundsJson,
                     item.CategoryScopeJson,
                     item.IsFilterable,
                     item.IsSearchable,
@@ -140,14 +154,6 @@ public sealed class CatalogAttributeSyncService(CatalogDbContext dbContext) : IC
                     item.IsRequired);
 
                 dbContext.ProductAttributeDefinitions.Add(created);
-            }
-        }
-
-        foreach (var existing in existingDefinitions)
-        {
-            if (!incomingByNormalizedKey.ContainsKey(existing.NormalizedKey))
-            {
-                dbContext.ProductAttributeDefinitions.Remove(existing);
             }
         }
 
@@ -219,52 +225,154 @@ public sealed class CatalogAttributeSyncService(CatalogDbContext dbContext) : IC
                 cancellationToken);
     }
 
-    private static HashSet<string> ParseOptionValues(string? optionsJson)
+    private static HashSet<string> MergeOptionValues(string? existingOptionsJson, string? incomingOptionsJson)
     {
-        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var merged = new HashSet<string>(ParseOptionValues(incomingOptionsJson), StringComparer.OrdinalIgnoreCase);
+        foreach (var value in ParseOptionValues(existingOptionsJson))
+        {
+            merged.Add(value);
+        }
+
+        return merged;
+    }
+
+    private static string? MergeOptionsJson(string? existingOptionsJson, string? incomingOptionsJson)
+    {
+        var incoming = DeserializeOptions(incomingOptionsJson);
+        var existing = DeserializeOptions(existingOptionsJson);
+
+        if (incoming.Count == 0)
+        {
+            return existingOptionsJson;
+        }
+
+        if (existing.Count == 0)
+        {
+            return incomingOptionsJson;
+        }
+
+        var merged = new List<OptionFullItem>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var opt in incoming)
+        {
+            if (string.IsNullOrWhiteSpace(opt.Value))
+            {
+                continue;
+            }
+
+            var trimmedValue = opt.Value.Trim();
+            if (seen.Add(trimmedValue))
+            {
+                merged.Add(opt);
+            }
+        }
+
+        foreach (var opt in existing)
+        {
+            if (string.IsNullOrWhiteSpace(opt.Value))
+            {
+                continue;
+            }
+
+            var trimmedValue = opt.Value.Trim();
+            if (seen.Add(trimmedValue))
+            {
+                merged.Add(opt);
+            }
+        }
+
+        return merged.Count == 0 ? incomingOptionsJson : JsonSerializer.Serialize(merged, JsonOptions);
+    }
+
+    private static List<OptionFullItem> DeserializeOptions(string? optionsJson)
+    {
         if (string.IsNullOrWhiteSpace(optionsJson))
         {
-            return result;
+            return [];
         }
 
         try
         {
-            var options = JsonSerializer.Deserialize<OptionValueItem[]>(optionsJson, JsonOptions);
-            if (options is null)
-            {
-                return result;
-            }
-
-            foreach (var option in options)
-            {
-                if (!string.IsNullOrWhiteSpace(option?.Value))
-                {
-                    result.Add(option.Value.Trim());
-                }
-            }
+            return JsonSerializer.Deserialize<List<OptionFullItem>>(optionsJson, JsonOptions) ?? [];
         }
         catch (JsonException)
         {
+            return [];
+        }
+    }
+
+    private static HashSet<string> ParseOptionValues(string? optionsJson)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var option in DeserializeOptions(optionsJson))
+        {
+            if (!string.IsNullOrWhiteSpace(option.Value))
+            {
+                result.Add(option.Value.Trim());
+            }
         }
 
         return result;
     }
 
-    private static (decimal? Min, decimal? Max) ParseRangeBounds(string? rangeBoundsJson)
+    private static (decimal? Min, decimal? Max) MergeRangeBounds(string? existingJson, string? incomingJson)
+    {
+        var existing = ParseFullRangeBounds(existingJson);
+        var incoming = ParseFullRangeBounds(incomingJson);
+        if (existing is null)
+        {
+            return incoming is null ? (null, null) : (incoming.Min, incoming.Max);
+        }
+
+        if (incoming is null)
+        {
+            return (existing.Min, existing.Max);
+        }
+
+        decimal? min = existing.Min.HasValue && incoming.Min.HasValue
+            ? Math.Min(existing.Min.Value, incoming.Min.Value)
+            : existing.Min ?? incoming.Min;
+        decimal? max = existing.Max.HasValue && incoming.Max.HasValue
+            ? Math.Max(existing.Max.Value, incoming.Max.Value)
+            : existing.Max ?? incoming.Max;
+
+        return (min, max);
+    }
+
+    private static string? MergeRangeBoundsJson(string? existingJson, string? incomingJson)
+    {
+        var existing = ParseFullRangeBounds(existingJson);
+        var incoming = ParseFullRangeBounds(incomingJson);
+        if (existing is null)
+        {
+            return incomingJson;
+        }
+
+        if (incoming is null)
+        {
+            return existingJson;
+        }
+
+        var (min, max) = MergeRangeBounds(existingJson, incomingJson);
+        var step = incoming.Step ?? existing.Step ?? 1m;
+        return JsonSerializer.Serialize(new RangeBoundsItem(min, max, step), JsonOptions);
+    }
+
+    private static RangeBoundsItem? ParseFullRangeBounds(string? rangeBoundsJson)
     {
         if (string.IsNullOrWhiteSpace(rangeBoundsJson))
         {
-            return (null, null);
+            return null;
         }
 
         try
         {
-            var parsed = JsonSerializer.Deserialize<RangeBoundsItem>(rangeBoundsJson, JsonOptions);
-            return parsed is null ? (null, null) : (parsed.Min, parsed.Max);
+            return JsonSerializer.Deserialize<RangeBoundsItem>(rangeBoundsJson, JsonOptions);
         }
         catch (JsonException)
         {
-            return (null, null);
+            return null;
         }
     }
 
@@ -285,9 +393,9 @@ public sealed class CatalogAttributeSyncService(CatalogDbContext dbContext) : IC
         }
     }
 
-    private sealed record OptionValueItem(string? Value);
+    private sealed record OptionFullItem(string? Value, string? Label, JsonElement? Meta);
 
-    private sealed record RangeBoundsItem(decimal? Min, decimal? Max);
+    private sealed record RangeBoundsItem(decimal? Min, decimal? Max, decimal? Step);
 
     private static CatalogAttributeDataType MapDataType(string dataType) =>
         dataType.Trim().ToLowerInvariant() switch

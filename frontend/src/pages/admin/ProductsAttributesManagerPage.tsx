@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CloudUpload,
-  Eye,
+  Copy,
   FileSpreadsheet,
   Layers,
   Package,
@@ -17,9 +17,14 @@ import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
 import { configApi } from '@/api/configApi';
 import { variantsApi } from '@/api/variantsApi';
+import {
+  AttributeEditorModal,
+  normalizeOptionValue,
+} from '@/components/admin/AttributeEditorModal';
 import { CsvProductImportModal } from '@/components/admin/CsvProductImportModal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Switch } from '@/components/ui/Controls';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Field, Select, TextInput } from '@/components/ui/Field';
@@ -118,9 +123,12 @@ export function ProductsAttributesManagerPage() {
   const [page, setPage] = useState(1);
 
   const [draft, setDraft] = useState<ProductDraftState | null>(null);
-  const [selectedAttribute, setSelectedAttribute] = useState<AttributeDefinitionResponse | null>(
-    null,
-  );
+  const [attrEditorOpen, setAttrEditorOpen] = useState(false);
+  const [editingAttribute, setEditingAttribute] = useState<AttributeDefinitionResponse | null>(null);
+  const [deletingAttribute, setDeletingAttribute] = useState<AttributeDefinitionResponse | null>(null);
+  const [inlineOptionAttrId, setInlineOptionAttrId] = useState<string | null>(null);
+  const [inlineOptionText, setInlineOptionText] = useState('');
+  const [inlineAttrSavingId, setInlineAttrSavingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
 
@@ -249,8 +257,23 @@ export function ProductsAttributesManagerPage() {
 
   const saveMutation = useMutation({
     mutationFn: (payload: ProductDraftState) => {
-      const attributes: ProductAttributeInput[] = Object.entries(payload.attrValues)
-        .filter(([, value]) => {
+      const catSlug =
+        categories.find((c) => c.id === payload.categoryId)?.slug?.toLowerCase() ?? null;
+      const applicableKeys = new Set(
+        attributes
+          .filter(
+            (attr) =>
+              !attr.categoryScope ||
+              attr.categoryScope.length === 0 ||
+              !catSlug ||
+              attr.categoryScope.some((s) => s.toLowerCase() === catSlug),
+          )
+          .map((attr) => attr.key),
+      );
+
+      const productAttributes: ProductAttributeInput[] = Object.entries(payload.attrValues)
+        .filter(([key, value]) => {
+          if (!applicableKeys.has(key)) return false;
           if (value === null || value === undefined || value === '') return false;
           if (Array.isArray(value) && value.length === 0) return false;
           return true;
@@ -273,7 +296,7 @@ export function ProductsAttributesManagerPage() {
         currency: payload.currency.trim() || 'AZN',
         stockQuantity: Number(payload.stockQuantity),
         imageUrls: payload.imageUrls,
-        attributes,
+        attributes: productAttributes,
       };
       if (payload.id) {
         return catalogApi.updateProduct(tenantId!, payload.id, commonBody);
@@ -365,6 +388,32 @@ export function ProductsAttributesManagerPage() {
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
+  const deleteAttributeMutation = useMutation({
+    mutationFn: (attributeId: string) => catalogApi.deleteAttribute(tenantId!, attributeId),
+    onSuccess: () => {
+      toast.success(
+        tr(locale, 'Atribut silindi', 'Attribute deleted', 'Атрибут удалён'),
+      );
+      setDeletingAttribute(null);
+      queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  function duplicateProduct(product: ProductResponse) {
+    resetVariantForm();
+    const cloned = toDraftFromProduct(product);
+    const suffix = Date.now().toString(36).slice(-4);
+    setDraft({
+      ...cloned,
+      id: null,
+      sku: `${cloned.sku}-COPY-${suffix.toUpperCase()}`,
+      title: `${cloned.title} (${tr(locale, 'Kopya', 'Copy', 'Копия')})`,
+      slug: `${cloned.slug}-copy-${suffix}`,
+      status: ProductStatus.Draft,
+    });
+  }
+
   function startNewProduct() {
     resetVariantForm();
     const firstCat = categoriesQuery.data?.[0]?.id ?? '';
@@ -387,6 +436,8 @@ export function ProductsAttributesManagerPage() {
 
   function closeProductModal() {
     resetVariantForm();
+    setInlineOptionAttrId(null);
+    setInlineOptionText('');
     setDraft(null);
   }
 
@@ -422,47 +473,210 @@ export function ProductsAttributesManagerPage() {
     });
   }
 
+  async function handleQuickAddOption(attr: AttributeDefinitionResponse) {
+    if (!tenantId) return;
+    const rawLabel = inlineOptionText.trim();
+    if (!rawLabel) return;
+
+    const existing = attr.options ?? [];
+    const value = normalizeOptionValue(rawLabel);
+    if (existing.some((o) => o.value.toLowerCase() === value.toLowerCase())) {
+      toast.error(
+        tr(
+          locale,
+          'Bu seçim artıq mövcuddur.',
+          'This option already exists.',
+          'Этот вариант уже существует.',
+        ),
+      );
+      return;
+    }
+
+    const updatedOptions = [...existing, { value, label: rawLabel }];
+    setInlineAttrSavingId(attr.id);
+    try {
+      await catalogApi.updateAttribute(tenantId, attr.id, {
+        displayName: attr.displayName,
+        dataType: attr.dataType,
+        unit: attr.unit ?? null,
+        options: updatedOptions,
+        rangeBounds: attr.rangeBounds ?? null,
+        categoryScope: attr.categoryScope ?? null,
+        isFilterable: attr.isFilterable,
+        isSearchable: attr.isSearchable,
+        isRequired: attr.isRequired,
+      });
+
+      queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
+      if (attr.dataType === CatalogAttributeDataType.MultiSelect) {
+        const current = draft?.attrValues[attr.key];
+        const arr = Array.isArray(current) ? current : [];
+        updateAttr(attr.key, arr.includes(value) ? arr : [...arr, value]);
+      } else {
+        updateAttr(attr.key, value);
+      }
+      setInlineOptionAttrId(null);
+      setInlineOptionText('');
+      toast.success(
+        tr(
+          locale,
+          `"${rawLabel}" seçimi əlavə edildi`,
+          `Option "${rawLabel}" added`,
+          `Вариант «${rawLabel}» добавлен`,
+        ),
+      );
+    } catch (err) {
+      toast.error(extractProblemMessage(err));
+    } finally {
+      setInlineAttrSavingId(null);
+    }
+  }
+
+  async function handleExpandRangeBounds(attr: AttributeDefinitionResponse, targetValue: number) {
+    if (!tenantId || !attr.rangeBounds) return;
+    const nextMin = Math.min(attr.rangeBounds.min, targetValue);
+    const nextMax = Math.max(attr.rangeBounds.max, targetValue);
+    setInlineAttrSavingId(attr.id);
+    try {
+      await catalogApi.updateAttribute(tenantId, attr.id, {
+        displayName: attr.displayName,
+        dataType: attr.dataType,
+        unit: attr.unit ?? null,
+        options: attr.options ?? null,
+        rangeBounds: {
+          min: nextMin,
+          max: nextMax,
+          step: attr.rangeBounds.step,
+        },
+        categoryScope: attr.categoryScope ?? null,
+        isFilterable: attr.isFilterable,
+        isSearchable: attr.isSearchable,
+        isRequired: attr.isRequired,
+      });
+      queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
+      toast.success(
+        tr(
+          locale,
+          `Aralıq yeniləndi: ${nextMin} – ${nextMax}`,
+          `Range expanded: ${nextMin} – ${nextMax}`,
+          `Диапазон расширен: ${nextMin} – ${nextMax}`,
+        ),
+      );
+    } catch (err) {
+      toast.error(extractProblemMessage(err));
+    } finally {
+      setInlineAttrSavingId(null);
+    }
+  }
+
+  function renderInlineOptionAdder(attr: AttributeDefinitionResponse) {
+    const isOpen = inlineOptionAttrId === attr.id;
+    const isSaving = inlineAttrSavingId === attr.id;
+    if (!isOpen) {
+      return (
+        <div style={{ marginTop: 6 }}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            leadingIcon={<Plus size={14} />}
+            onClick={() => {
+              setInlineOptionAttrId(attr.id);
+              setInlineOptionText('');
+            }}
+          >
+            {tr(locale, 'Yeni seçim əlavə et', 'Add new option', 'Добавить вариант')}
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
+        <div style={{ flex: 1 }}>
+          <TextInput
+            type="text"
+            value={inlineOptionText}
+            onChange={(e) => setInlineOptionText(e.target.value)}
+            placeholder={tr(locale, 'Məs: 256 GB', 'e.g. 256 GB', 'Напр.: 256 GB')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void handleQuickAddOption(attr);
+              }
+            }}
+          />
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={isSaving || !inlineOptionText.trim()}
+          onClick={() => void handleQuickAddOption(attr)}
+        >
+          {t.common.add}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setInlineOptionAttrId(null);
+            setInlineOptionText('');
+          }}
+          aria-label={t.common.close}
+          leadingIcon={<X size={14} />}
+        />
+      </div>
+    );
+  }
+
   function renderAttributeInput(attr: AttributeDefinitionResponse) {
     const current = draft?.attrValues[attr.key];
 
     if (attr.dataType === CatalogAttributeDataType.Select) {
       return (
-        <Select
-          value={typeof current === 'string' ? current : ''}
-          onChange={(e) => updateAttr(attr.key, e.target.value || null)}
-          options={[
-            { value: '', label: t.products.selectOption },
-            ...(attr.options ?? []).map((opt) => ({
-              value: opt.value,
-              label: opt.label,
-            })),
-          ]}
-        />
+        <div>
+          <Select
+            value={typeof current === 'string' ? current : ''}
+            onChange={(e) => updateAttr(attr.key, e.target.value || null)}
+            options={[
+              { value: '', label: t.products.selectOption },
+              ...(attr.options ?? []).map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+              })),
+            ]}
+          />
+          {renderInlineOptionAdder(attr)}
+        </div>
       );
     }
 
     if (attr.dataType === CatalogAttributeDataType.MultiSelect) {
       const selected = Array.isArray(current) ? current : [];
       return (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {(attr.options ?? []).map((opt) => {
-            const active = selected.includes(opt.value);
-            return (
-              <Button
-                key={opt.value}
-                size="sm"
-                variant={active ? 'primary' : 'secondary'}
-                onClick={() => {
-                  const next = active
-                    ? selected.filter((v) => v !== opt.value)
-                    : [...selected, opt.value];
-                  updateAttr(attr.key, next);
-                }}
-              >
-                {opt.label}
-              </Button>
-            );
-          })}
+        <div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {(attr.options ?? []).map((opt) => {
+              const active = selected.includes(opt.value);
+              return (
+                <Button
+                  key={opt.value}
+                  size="sm"
+                  variant={active ? 'primary' : 'secondary'}
+                  onClick={() => {
+                    const next = active
+                      ? selected.filter((v) => v !== opt.value)
+                      : [...selected, opt.value];
+                    updateAttr(attr.key, next);
+                  }}
+                >
+                  {opt.label}
+                </Button>
+              );
+            })}
+          </div>
+          {renderInlineOptionAdder(attr)}
         </div>
       );
     }
@@ -471,15 +685,15 @@ export function ProductsAttributesManagerPage() {
       const min = attr.rangeBounds?.min ?? 0;
       const max = attr.rangeBounds?.max ?? 1000;
       const step = attr.rangeBounds?.step ?? 1;
-      const numVal = typeof current === 'number' ? current : min;
+      const hasNum = typeof current === 'number' && Number.isFinite(current);
+      const numVal = hasNum ? Math.min(Math.max(current, min), max) : min;
       const pct = max > min ? ((numVal - min) / (max - min)) * 100 : 0;
+      const outOfBounds = hasNum && (current < min || current > max);
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <TextInput
             type="number"
-            min={min}
-            max={max}
-            step={step}
+            step="any"
             value={typeof current === 'number' ? current : ''}
             trailing={attr.unit ?? undefined}
             onChange={(e) =>
@@ -496,6 +710,22 @@ export function ProductsAttributesManagerPage() {
             className="slider__input"
             style={{ '--fill': `${pct}%` } as React.CSSProperties}
           />
+          {outOfBounds ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={inlineAttrSavingId === attr.id}
+              onClick={() => void handleExpandRangeBounds(attr, current)}
+            >
+              {tr(
+                locale,
+                `Aralığı genişləndir (${Math.min(min, current)} – ${Math.max(max, current)})`,
+                `Expand range (${Math.min(min, current)} – ${Math.max(max, current)})`,
+                `Расширить диапазон (${Math.min(min, current)} – ${Math.max(max, current)})`,
+              )}
+            </Button>
+          ) : null}
         </div>
       );
     }
@@ -669,18 +899,36 @@ export function ProductsAttributesManagerPage() {
       header: t.common.actions,
       align: 'right',
       render: (product) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={(e) => {
-            e.stopPropagation();
-            resetVariantForm();
-            setDraft(toDraftFromProduct(product));
-          }}
-          aria-label={`${t.common.edit} ${product.title}`}
-          title={t.common.edit}
-          leadingIcon={<Pencil size={16} />}
-        />
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={(e) => {
+              e.stopPropagation();
+              duplicateProduct(product);
+            }}
+            aria-label={tr(
+              locale,
+              `Məhsulu kopyala: ${product.title}`,
+              `Duplicate ${product.title}`,
+              `Дублировать ${product.title}`,
+            )}
+            title={tr(locale, 'Kopyala', 'Duplicate', 'Дублировать')}
+            leadingIcon={<Copy size={16} />}
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={(e) => {
+              e.stopPropagation();
+              resetVariantForm();
+              setDraft(toDraftFromProduct(product));
+            }}
+            aria-label={`${t.common.edit} ${product.title}`}
+            title={t.common.edit}
+            leadingIcon={<Pencil size={16} />}
+          />
+        </div>
       ),
     },
   ];
@@ -747,17 +995,31 @@ export function ProductsAttributesManagerPage() {
       header: t.common.actions,
       align: 'right',
       render: (attr) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={(e) => {
-            e.stopPropagation();
-            setSelectedAttribute(attr);
-          }}
-          aria-label={`${t.common.preview} ${attr.displayName}`}
-          title={t.common.preview}
-          leadingIcon={<Eye size={16} />}
-        />
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditingAttribute(attr);
+              setAttrEditorOpen(true);
+            }}
+            aria-label={`${t.common.edit} ${attr.displayName}`}
+            title={t.common.edit}
+            leadingIcon={<Pencil size={16} />}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeletingAttribute(attr);
+            }}
+            aria-label={`${tr(locale, 'Sil', 'Delete', 'Удалить')} ${attr.displayName}`}
+            title={tr(locale, 'Sil', 'Delete', 'Удалить')}
+            leadingIcon={<Trash2 size={16} />}
+          />
+        </div>
       ),
     },
   ];
@@ -951,22 +1213,47 @@ export function ProductsAttributesManagerPage() {
           onRetry={() => void attributesQuery.refetch()}
         />
       ) : (
-        <Panel flush>
-          <Table
-            columns={attributeColumns}
-            data={attributes}
-            rowKey={(attr) => attr.id}
-            loading={attributesQuery.isLoading}
-            onRowClick={(attr) => setSelectedAttribute(attr)}
-            emptyTitle={tr(
-              locale,
-              'Hələ dinamik atribut yoxdur',
-              'No dynamic attributes yet',
-              'Динамических атрибутов пока нет',
-            )}
-            emptyDescription={t.products.noDynamicAttrsHint}
-          />
-        </Panel>
+        <>
+          <div className="filter-bar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <p style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)', margin: 0 }}>
+              {tr(
+                locale,
+                'Məhsullar üçün fərdi seçimlər, aralıqlar və xüsusiyyətlər yaradın və ya redaktə edin.',
+                'Create or customize attribute definitions, choices, and numeric ranges for your catalog.',
+                'Создавайте и редактируйте атрибуты, списки вариантов и диапазоны для вашего каталога.',
+              )}
+            </p>
+            <Button
+              variant="secondary"
+              leadingIcon={<Plus size={16} />}
+              onClick={() => {
+                setEditingAttribute(null);
+                setAttrEditorOpen(true);
+              }}
+            >
+              {tr(locale, 'Yeni Atribut', 'New Attribute', 'Новый атрибут')}
+            </Button>
+          </div>
+          <Panel flush>
+            <Table
+              columns={attributeColumns}
+              data={attributes}
+              rowKey={(attr) => attr.id}
+              loading={attributesQuery.isLoading}
+              onRowClick={(attr) => {
+                setEditingAttribute(attr);
+                setAttrEditorOpen(true);
+              }}
+              emptyTitle={tr(
+                locale,
+                'Hələ dinamik atribut yoxdur',
+                'No dynamic attributes yet',
+                'Динамических атрибутов пока нет',
+              )}
+              emptyDescription={t.products.noDynamicAttrsHint}
+            />
+          </Panel>
+        </>
       )}
 
       <Modal
@@ -1267,39 +1554,67 @@ export function ProductsAttributesManagerPage() {
               </div>
             </FormSection>
 
-            <FormSection
-              title={`${t.products.dynamicAttributes} (${attributes.length})`}
-              columns={2}
-            >
-              {attributes.length === 0 ? (
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <p style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)' }}>
-                    {t.products.noDynamicAttrsHint}
-                  </p>
-                </div>
-              ) : (
-                attributes.map((attr) => (
-                  <Field
-                    key={attr.id}
-                    label={`${attr.displayName} (${attr.key})`}
-                    aside={
-                      <span
-                        style={{
-                          fontFamily: 'monospace',
-                          fontSize: 'var(--fs-11)',
-                          color: 'var(--text-3)',
-                        }}
+            {(() => {
+              const selectedCategorySlug =
+                categories.find((c) => c.id === draft.categoryId)?.slug?.toLowerCase() ?? null;
+              const applicableAttributes = attributes.filter(
+                (attr) =>
+                  !attr.categoryScope ||
+                  attr.categoryScope.length === 0 ||
+                  !selectedCategorySlug ||
+                  attr.categoryScope.some((s) => s.toLowerCase() === selectedCategorySlug),
+              );
+
+              return (
+                <FormSection
+                  title={`${t.products.dynamicAttributes} (${applicableAttributes.length})`}
+                  columns={2}
+                  aside={
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      leadingIcon={<Plus size={16} />}
+                      onClick={() => {
+                        setEditingAttribute(null);
+                        setAttrEditorOpen(true);
+                      }}
+                    >
+                      {tr(locale, 'Yeni atribut yarat', 'Create attribute', 'Создать атрибут')}
+                    </Button>
+                  }
+                >
+                  {applicableAttributes.length === 0 ? (
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <p style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)' }}>
+                        {t.products.noDynamicAttrsHint}
+                      </p>
+                    </div>
+                  ) : (
+                    applicableAttributes.map((attr) => (
+                      <Field
+                        key={attr.id}
+                        label={`${attr.displayName} (${attr.key})`}
+                        aside={
+                          <span
+                            style={{
+                              fontFamily: 'monospace',
+                              fontSize: 'var(--fs-11)',
+                              color: 'var(--text-3)',
+                            }}
+                          >
+                            {catalogDataTypeLabel(attr.dataType)}
+                            {attr.isRequired ? ` · ${t.common.required}` : ''}
+                          </span>
+                        }
                       >
-                        {catalogDataTypeLabel(attr.dataType)}
-                        {attr.isRequired ? ` · ${t.common.required}` : ''}
-                      </span>
-                    }
-                  >
-                    {() => renderAttributeInput(attr)}
-                  </Field>
-                ))
-              )}
-            </FormSection>
+                        {() => renderAttributeInput(attr)}
+                      </Field>
+                    ))
+                  )}
+                </FormSection>
+              );
+            })()}
 
             {draft.id ? (
               <FormSection
@@ -1551,89 +1866,41 @@ export function ProductsAttributesManagerPage() {
         ) : null}
       </Modal>
 
-      <Modal
-        open={Boolean(selectedAttribute)}
-        onClose={() => setSelectedAttribute(null)}
-        size="md"
-        title={selectedAttribute?.displayName ?? ''}
-        description={selectedAttribute ? `${selectedAttribute.key}` : undefined}
-        footer={
-          <div style={{ marginLeft: 'auto' }}>
-            <Button variant="secondary" onClick={() => setSelectedAttribute(null)}>
-              {t.common.close}
-            </Button>
-          </div>
-        }
-      >
-        {selectedAttribute ? (
-          <FormSection
-            title={tr(locale, 'Atribut Tərifi', 'Attribute Definition', 'Описание атрибута')}
-            columns={2}
-          >
-            <Field label={tr(locale, 'Tip', 'Data Type', 'Тип данных')}>
-              {() => (
-                <div>
-                  <Badge tone="info">{catalogDataTypeLabel(selectedAttribute.dataType)}</Badge>
-                </div>
-              )}
-            </Field>
-            <Field label={tr(locale, 'Ölçü vahidi', 'Unit', 'Ед. изм.')}>
-              {() => (
-                <span style={{ fontFamily: 'monospace', color: 'var(--text-2)' }}>
-                  {selectedAttribute.unit || '—'}
-                </span>
-              )}
-            </Field>
-            <div style={{ gridColumn: '1 / -1' }}>
-              <Field label={tr(locale, 'Xüsusiyyətlər', 'Capabilities', 'Свойства')}>
-                {() => (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    <Badge tone={selectedAttribute.isFilterable ? 'success' : 'neutral'}>
-                      {tr(locale, 'Filtrlənən', 'Filterable', 'Фильтруемый')}:{' '}
-                      {selectedAttribute.isFilterable ? t.common.yes : t.common.no}
-                    </Badge>
-                    <Badge tone={selectedAttribute.isSearchable ? 'success' : 'neutral'}>
-                      {tr(locale, 'Axtarılan', 'Searchable', 'Индексируемый')}:{' '}
-                      {selectedAttribute.isSearchable ? t.common.yes : t.common.no}
-                    </Badge>
-                    <Badge tone={selectedAttribute.isRequired ? 'warning' : 'neutral'}>
-                      {t.common.required}:{' '}
-                      {selectedAttribute.isRequired ? t.common.yes : t.common.no}
-                    </Badge>
-                  </div>
-                )}
-              </Field>
-            </div>
-            {selectedAttribute.options && selectedAttribute.options.length > 0 ? (
-              <div style={{ gridColumn: '1 / -1' }}>
-                <Field label={tr(locale, 'Seçimlər', 'Options', 'Варианты')}>
-                  {() => (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {selectedAttribute.options!.map((opt) => (
-                        <Badge key={opt.value} tone="neutral">
-                          {opt.label} ({opt.value})
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-                </Field>
-              </div>
-            ) : null}
-            {selectedAttribute.rangeBounds ? (
-              <div style={{ gridColumn: '1 / -1' }}>
-                <Field label={tr(locale, 'Aralıq', 'Range Bounds', 'Диапазон')}>
-                  {() => (
-                    <span className="tabular" style={{ fontFamily: 'monospace' }}>
-                      {selectedAttribute.rangeBounds!.min} – {selectedAttribute.rangeBounds!.max}{' '}
-                      ({tr(locale, 'addım', 'step', 'шаг')} {selectedAttribute.rangeBounds!.step})
-                    </span>
-                  )}
-                </Field>
-              </div>
-            ) : null}
-          </FormSection>
-        ) : null}
-      </Modal>
+      <AttributeEditorModal
+        open={attrEditorOpen}
+        onClose={() => {
+          setAttrEditorOpen(false);
+          setEditingAttribute(null);
+        }}
+        tenantId={tenantId!}
+        attribute={editingAttribute}
+        categories={categories}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingAttribute)}
+        onClose={() => setDeletingAttribute(null)}
+        onConfirm={() => {
+          if (deletingAttribute) {
+            deleteAttributeMutation.mutate(deletingAttribute.id);
+          }
+        }}
+        tone="danger"
+        loading={deleteAttributeMutation.isPending}
+        title={tr(
+          locale,
+          `Atributu sil: ${deletingAttribute?.displayName ?? ''}`,
+          `Delete attribute: ${deletingAttribute?.displayName ?? ''}`,
+          `Удалить атрибут: ${deletingAttribute?.displayName ?? ''}`,
+        )}
+        description={tr(
+          locale,
+          'Bu atributu silmək istədiyinizə əminsiniz? Məhsullarda istifadə edilən atributları silmək mümkün deyil.',
+          'Are you sure you want to delete this attribute? Attributes already used by products cannot be deleted.',
+          'Вы уверены, что хотите удалить этот атрибут? Атрибуты, используемые в товарах, удалить нельзя.',
+        )}
+        confirmLabel={tr(locale, 'Sil', 'Delete', 'Удалить')}
+      />
 
       <CsvProductImportModal
         open={csvOpen}

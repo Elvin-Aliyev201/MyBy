@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import type { ThemeCardRadius, ThemeConfig } from '@/types/api';
 import { mergeThemeWithDefaults, pickReadableTextColor } from '@/lib/themeTokens';
