@@ -257,13 +257,33 @@ export function ThemeEditorSection({
   const hasContrastIssue = contrastChecks.some((c) => !c.pass);
 
   function updateColors(patch: Partial<ThemeColorsConfig>) {
+    const nextColors: ThemeColorsConfig = {
+      ...resolved.colors,
+      ...patch,
+    };
+
+    if (patch.primary !== undefined && patch.onPrimary === undefined) {
+      nextColors.onPrimary = pickReadableTextColor(nextColors.primary);
+    }
+
+    if ((patch.background !== undefined || patch.surface !== undefined) && patch.textPrimary === undefined) {
+      if (
+        calculateContrastRatio(nextColors.textPrimary, nextColors.surface) < 4.5 ||
+        calculateContrastRatio(nextColors.textPrimary, nextColors.background) < 4.5
+      ) {
+        const candidateSurfaceText = pickReadableTextColor(nextColors.surface);
+        if (calculateContrastRatio(candidateSurfaceText, nextColors.background) >= 4.5) {
+          nextColors.textPrimary = candidateSurfaceText;
+        } else {
+          nextColors.textPrimary = pickReadableTextColor(nextColors.background);
+        }
+      }
+    }
+
     onChange({
       ...resolved,
       presetId: 'custom',
-      colors: {
-        ...resolved.colors,
-        ...patch,
-      },
+      colors: nextColors,
     });
   }
 

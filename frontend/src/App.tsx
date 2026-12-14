@@ -164,7 +164,7 @@ export function App() {
         </Suspense>
       </BrowserRouter>
       <Toaster
-        position="bottom-right"
+        position="top-right"
         richColors
         closeButton
         duration={6500}

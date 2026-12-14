@@ -257,11 +257,13 @@ export function LiveSiteTourOverlay() {
       if (r.width === 0 && r.height === 0) return false;
 
       const pad = 8;
+      const top = Math.max(72, r.top - pad);
+      const bottom = Math.min(window.innerHeight - 12, r.bottom + pad);
       setTargetRect({
-        top: Math.max(4, r.top - pad),
+        top,
         left: Math.max(4, r.left - pad),
-        width: r.width + pad * 2,
-        height: r.height + pad * 2,
+        width: Math.min(window.innerWidth - 8, r.width + pad * 2),
+        height: Math.max(40, bottom - top),
       });
       return true;
     };
@@ -305,21 +307,20 @@ export function LiveSiteTourOverlay() {
     const tickMs = 50;
     const increment = (tickMs / STEP_DURATION_MS) * 100;
     const timer = window.setInterval(() => {
-      setStepProgress((prev) => {
-        const next = prev + increment;
-        if (next >= 100) {
-          if (clampedIdx < TOUR_STEPS.length - 1) {
-            setStepIndex(clampedIdx + 1);
-            return 0;
-          }
-          toggleAutoPlay();
-          return 100;
-        }
-        return next;
-      });
+      setStepProgress((prev) => Math.min(100, prev + increment));
     }, tickMs);
     return () => window.clearInterval(timer);
-  }, [active, autoPlay, clampedIdx, setStepIndex, toggleAutoPlay]);
+  }, [active, autoPlay]);
+
+  useEffect(() => {
+    if (!active || !autoPlay || stepProgress < 100) return;
+    if (clampedIdx < TOUR_STEPS.length - 1) {
+      setStepIndex(clampedIdx + 1);
+      setStepProgress(0);
+    } else {
+      toggleAutoPlay();
+    }
+  }, [active, autoPlay, stepProgress, clampedIdx, setStepIndex, toggleAutoPlay]);
 
   useEffect(() => {
     if (!active) return;
