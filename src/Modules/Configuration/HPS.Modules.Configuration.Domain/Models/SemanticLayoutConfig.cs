@@ -51,6 +51,17 @@ public sealed record FooterZoneConfig
     public IReadOnlyList<SemanticBlockConfig>? Blocks { get; init; }
 }
 
+public sealed record SemanticSlideConfig
+{
+    public string Id { get; init; } = string.Empty;
+    public string? BadgeText { get; init; }
+    public string? Title { get; init; }
+    public string? Subtitle { get; init; }
+    public string? ImageUrl { get; init; }
+    public string? CtaLabel { get; init; }
+    public string? CtaUrl { get; init; }
+}
+
 public sealed record SemanticBlockConfig
 {
     public string Id { get; init; } = string.Empty;
@@ -67,6 +78,8 @@ public sealed record SemanticBlockConfig
     public int ColumnsMobile { get; init; } = 1;
     public decimal? ThresholdAmount { get; init; }
     public string? VariantStyle { get; init; }
+    public IReadOnlyList<SemanticSlideConfig>? Slides { get; init; }
+    public int? AutoplayIntervalMs { get; init; }
     public bool VisibleDesktop { get; init; } = true;
     public bool VisibleMobile { get; init; } = true;
     public bool Enabled { get; init; } = true;

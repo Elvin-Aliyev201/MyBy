@@ -28,6 +28,7 @@ export const HEADER_BLOCK_TYPES = [
 
 export const MAIN_BLOCK_TYPES = [
   'hero_banner',
+  'hero_slider',
   'promo_split',
   'category_bento',
   'brand_marquee',
@@ -224,6 +225,15 @@ export const SEMANTIC_BLOCK_CATALOG: readonly SemanticBlockCatalogItem[] = [
     az: { title: 'Hero Banner', description: 'Əsas vitrin kampaniya və başlıq zolağı' },
     en: { title: 'Hero Banner', description: 'Primary storefront showcase hero' },
     ru: { title: 'Главный баннер', description: 'Основная промо-секция витрины' },
+  },
+  {
+    type: 'hero_slider',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Slayder / Karusel', description: 'Avto-keçidli çox-slaydlı əsas banner karuseli' },
+    en: { title: 'Hero Slider / Carousel', description: 'Interactive multi-slide hero carousel with autoplay' },
+    ru: { title: 'Слайдер / Карусель', description: 'Многослайдовая карусель с автопрокруткой' },
   },
   {
     type: 'promo_split',
@@ -545,6 +555,71 @@ export function createSemanticBlock(
         ),
         ctaLabel: tr(locale, 'Kataloqa Bax', 'Browse Catalog', 'Смотреть каталог'),
         ctaUrl: '#catalog',
+      };
+    case 'hero_slider':
+      return {
+        ...base,
+        title: tr(locale, 'Əsas Slayder', 'Hero Slider', 'Главный слайдер'),
+        autoplayIntervalMs: 5000,
+        slides: [
+          {
+            id: `${base.id}-slide-1`,
+            badgeText: tr(locale, 'YENİ NƏSİL', 'NEW ARRIVALS', 'НОВИНКИ'),
+            title: tr(
+              locale,
+              'Flaqman Texnologiya Kolleksiyası',
+              'Flagship Technology Collection',
+              'Флагманская коллекция техники',
+            ),
+            subtitle: tr(
+              locale,
+              'Yüksək performans, rəsmi zəmanət və sürətli kuryer çatdırılması.',
+              'High performance, official warranty, and fast courier delivery.',
+              'Высокая производительность, официальная гарантия и быстрая доставка.',
+            ),
+            ctaLabel: tr(locale, 'Kataloqa Bax', 'Explore Catalog', 'Смотреть каталог'),
+            ctaUrl: '#catalog',
+            imageUrl: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=1000&q=85',
+          },
+          {
+            id: `${base.id}-slide-2`,
+            badgeText: tr(locale, 'XÜSUSİ KAMPANİYA', 'SPECIAL OFFER', 'СПЕЦПРЕДЛОЖЕНИЕ'),
+            title: tr(
+              locale,
+              'Seçilmiş Modellərdə Endirim Fürsəti',
+              'Exclusive Savings on Selected Picks',
+              'Выгодные скидки на избранные модели',
+            ),
+            subtitle: tr(
+              locale,
+              'Promo kodu checkout zamanı tətbiq edin və ani endirim qazanın.',
+              'Apply promo codes at checkout for instant savings.',
+              'Применяйте промокоды при оформлении для мгновенной выгоды.',
+            ),
+            ctaLabel: tr(locale, 'Fürsətləri Gör', 'View Deals', 'Смотреть акции'),
+            ctaUrl: '#catalog',
+            imageUrl: 'https://images.unsplash.com/photo-1593640408182-31c70c8268f5?auto=format&fit=crop&w=1000&q=85',
+          },
+          {
+            id: `${base.id}-slide-3`,
+            badgeText: tr(locale, 'EKSPRESS ÇATDIRILMA', 'EXPRESS DELIVERY', 'ЭКСПРЕСС-ДОСТАВКА'),
+            title: tr(
+              locale,
+              '2 Saat Ərzində Qapıya Təhvil',
+              'Delivered to Your Door in 2 Hours',
+              'Доставка до двери за 2 часа',
+            ),
+            subtitle: tr(
+              locale,
+              'Sifarişinizin hər addımını canlı izləyin və rahat ödənişdən yararlanın.',
+              'Track every step of your order live with flexible payment options.',
+              'Отслеживайте заказ в реальном времени и выбирайте удобный способ оплаты.',
+            ),
+            ctaLabel: tr(locale, 'İndi Sifariş Et', 'Shop Now', 'Заказать сейчас'),
+            ctaUrl: '#catalog',
+            imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1000&q=85',
+          },
+        ],
       };
     case 'promo_split':
       return {

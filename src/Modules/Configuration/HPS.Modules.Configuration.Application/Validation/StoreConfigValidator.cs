@@ -1056,6 +1056,22 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"Block '{blockId}' thresholdAmount cannot be negative."));
             }
 
+            if (block.AutoplayIntervalMs is { } interval and not 0 &&
+                (interval < StoreConfigValidationRules.HeroSliderMinAutoplayMs ||
+                 interval > StoreConfigValidationRules.HeroSliderMaxAutoplayMs))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' autoplayIntervalMs must be 0 or between {StoreConfigValidationRules.HeroSliderMinAutoplayMs} and {StoreConfigValidationRules.HeroSliderMaxAutoplayMs}."));
+            }
+
+            if (block.Slides is { Count: > StoreConfigValidationRules.HeroSliderMaxSlides })
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' allows at most {StoreConfigValidationRules.HeroSliderMaxSlides} slides."));
+            }
+
             ValidateSemanticBlockSecurity(zoneName, blockId, block, errors);
         }
     }
@@ -1087,6 +1103,33 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         {
             errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                 $"Semantic block '{blockId}' in '{zoneName}' has an unsafe ctaUrl '{block.CtaUrl}'."));
+        }
+
+        if (block.Slides is not null)
+        {
+            foreach (var slide in block.Slides)
+            {
+                if (ContainsUnsafeHtml(slide.BadgeText) ||
+                    ContainsUnsafeHtml(slide.Title) ||
+                    ContainsUnsafeHtml(slide.Subtitle) ||
+                    ContainsUnsafeHtml(slide.CtaLabel))
+                {
+                    errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                        $"Slide '{slide.Id}' in semantic block '{blockId}' contains unsafe HTML or script content."));
+                }
+
+                if (!string.IsNullOrWhiteSpace(slide.ImageUrl) && !IsSafeUrl(slide.ImageUrl))
+                {
+                    errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                        $"Slide '{slide.Id}' in semantic block '{blockId}' has an unsafe imageUrl '{slide.ImageUrl}'."));
+                }
+
+                if (!string.IsNullOrWhiteSpace(slide.CtaUrl) && !IsSafeUrl(slide.CtaUrl))
+                {
+                    errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                        $"Slide '{slide.Id}' in semantic block '{blockId}' has an unsafe ctaUrl '{slide.CtaUrl}'."));
+                }
+            }
         }
     }
 
