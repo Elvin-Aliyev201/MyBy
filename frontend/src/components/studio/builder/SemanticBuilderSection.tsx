@@ -307,6 +307,72 @@ export function SemanticBuilderSection({
   const semantic = useMemo(() => resolveSemanticLayout(doc, storeName), [doc, storeName]);
   const history = useBuilderHistory(doc, onChangeDoc);
   const prevStoreIdRef = useRef(doc.storeId);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const pulseTimerRef = useRef<number | null>(null);
+  const [pulsedKey, setPulsedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current);
+      }
+    };
+  }, []);
+
+  function scrollCanvasToTarget(
+    target: { blockId?: string | null; zone?: SemanticZoneKey },
+    force = false,
+  ) {
+    const pulseId = target.blockId || (target.zone ? `zone:${target.zone}` : null);
+    if (pulseId) {
+      setPulsedKey(pulseId);
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current);
+      }
+      pulseTimerRef.current = window.setTimeout(() => {
+        setPulsedKey(null);
+        pulseTimerRef.current = null;
+      }, 950);
+    }
+
+    window.requestAnimationFrame(() => {
+      const container = canvasRef.current;
+      if (!container) return;
+
+      const byBlock = target.blockId
+        ? Array.from(container.querySelectorAll<HTMLElement>('[data-canvas-block-id]')).find(
+            (node) => node.dataset.canvasBlockId === target.blockId,
+          )
+        : undefined;
+      const byZone = target.zone
+        ? Array.from(container.querySelectorAll<HTMLElement>('[data-canvas-zone]')).find(
+            (node) => node.dataset.canvasZone === target.zone,
+          )
+        : undefined;
+      const el = byBlock ?? byZone;
+      if (!el) return;
+
+      const studioHeadBottom =
+        document.querySelector('.studio-head')?.getBoundingClientRect().bottom ?? 180;
+      const rect = el.getBoundingClientRect();
+      const isVisible =
+        rect.top >= studioHeadBottom + 12 && rect.bottom <= window.innerHeight - 20;
+
+      if (force || !isVisible) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      }
+    });
+  }
+
+  function handleZoneChange(zone: SemanticZoneKey) {
+    setActiveZone(zone);
+    scrollCanvasToTarget({ zone }, true);
+  }
+
+  function handleSelectLayer(blockId: string) {
+    setSelectedBlockId(blockId);
+    scrollCanvasToTarget({ blockId }, true);
+  }
 
   useEffect(() => {
     if (prevStoreIdRef.current !== doc.storeId) {
@@ -451,6 +517,7 @@ export function SemanticBuilderSection({
       },
       headerSubZone,
     );
+    scrollCanvasToTarget({ blockId: String(active.id), zone }, true);
   }
 
   function handleMoveHeaderBlock(blockId: string, from: HeaderSubZone, to: HeaderSubZone) {
@@ -467,6 +534,7 @@ export function SemanticBuilderSection({
       },
     });
     setSelectedBlockId(blockId);
+    scrollCanvasToTarget({ blockId, zone: 'header' }, true);
   }
 
   function handleToggleBlock(
@@ -479,6 +547,7 @@ export function SemanticBuilderSection({
       (blocks) => blocks.map((b) => (b.id === blockId ? { ...b, enabled: !b.enabled } : b)),
       headerSubZone,
     );
+    scrollCanvasToTarget({ blockId, zone });
   }
 
   function handleRemoveBlock(
@@ -496,6 +565,7 @@ export function SemanticBuilderSection({
     if (selectedBlockId === block.id) {
       setSelectedBlockId(null);
     }
+    scrollCanvasToTarget({ zone });
   }
 
   function handleAddBlock(type: string) {
@@ -516,6 +586,7 @@ export function SemanticBuilderSection({
       updateZoneBlocks(activeZone, (blocks) => [...blocks, newBlock]);
     }
     setSelectedBlockId(newBlock.id);
+    scrollCanvasToTarget({ blockId: newBlock.id, zone: activeZone }, true);
   }
 
   function handleUpdateSelectedBlock(patch: Partial<SemanticBlockConfig>) {
@@ -526,6 +597,7 @@ export function SemanticBuilderSection({
       (blocks) => blocks.map((b) => (b.id === block.id ? { ...b, ...patch } : b)),
       subZone,
     );
+    scrollCanvasToTarget({ blockId: block.id, zone });
   }
 
   function handleSelectFromCanvas(zone: SemanticZoneKey, blockId: string) {
@@ -550,6 +622,7 @@ export function SemanticBuilderSection({
   ) => (
     <div
       key={block.id}
+      data-canvas-block-id={block.id}
       role="button"
       tabIndex={0}
       onClick={(e) => {
@@ -566,6 +639,7 @@ export function SemanticBuilderSection({
       className={cn(
         'builder-sf-block',
         selectedBlockId === block.id && 'is-selected',
+        pulsedKey === block.id && 'is-focus-pulsed',
         !block.enabled && 'is-muted',
       )}
     >
@@ -681,8 +755,13 @@ export function SemanticBuilderSection({
 
   const renderSidebarBlocks = () => (
     <aside
+      data-canvas-zone="sidebar"
       aria-label={locale === 'en' ? 'Storefront Sidebar' : 'Vitrin Yan Paneli'}
-      className={cn('builder-sf-aside builder-zone-box', activeZone === 'sidebar' && 'is-zone-active')}
+      className={cn(
+        'builder-sf-aside builder-zone-box',
+        activeZone === 'sidebar' && 'is-zone-active',
+        pulsedKey === 'zone:sidebar' && 'is-focus-pulsed',
+      )}
       onClick={() => setActiveZone('sidebar')}
     >
       <div className="flex items-center justify-between gap-2">
@@ -726,7 +805,7 @@ export function SemanticBuilderSection({
                 role="tab"
                 aria-selected={isActive}
                 className={cn('builder-zone-tab', isActive && 'is-active')}
-                onClick={() => setActiveZone(zone.key)}
+                onClick={() => handleZoneChange(zone.key)}
               >
                 <span>{locale === 'en' ? zone.en : zone.az}</span>
                 <span className="builder-zone-tab__count">{count}</span>
@@ -805,12 +884,13 @@ export function SemanticBuilderSection({
                 <div className="builder-options-stack">
                   <Switch
                     checked={semantic.header.announcementEnabled}
-                    onChange={(checked) =>
+                    onChange={(checked) => {
                       commitSemantic({
                         ...semantic,
                         header: { ...semantic.header, announcementEnabled: checked },
-                      })
-                    }
+                      });
+                      scrollCanvasToTarget({ zone: 'header' });
+                    }}
                     label={locale === 'en' ? 'Announcement Bar' : 'Elan Zolağı (Topbar)'}
                   />
                   {semantic.header.announcementEnabled ? (
@@ -820,15 +900,16 @@ export function SemanticBuilderSection({
                           <TextInput
                             id={id}
                             value={semantic.header.announcementText ?? ''}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               commitSemantic({
                                 ...semantic,
                                 header: {
                                   ...semantic.header,
                                   announcementText: e.target.value || null,
                                 },
-                              })
-                            }
+                              });
+                              scrollCanvasToTarget({ zone: 'header' });
+                            }}
                           />
                         )}
                       </Field>
@@ -838,15 +919,16 @@ export function SemanticBuilderSection({
                             <TextInput
                               id={id}
                               value={semantic.header.announcementCtaLabel ?? ''}
-                              onChange={(e) =>
+                              onChange={(e) => {
                                 commitSemantic({
                                   ...semantic,
                                   header: {
                                     ...semantic.header,
                                     announcementCtaLabel: e.target.value || null,
                                   },
-                                })
-                              }
+                                });
+                                scrollCanvasToTarget({ zone: 'header' });
+                              }}
                             />
                           )}
                         </Field>
@@ -855,15 +937,16 @@ export function SemanticBuilderSection({
                             <TextInput
                               id={id}
                               value={semantic.header.announcementCtaUrl ?? ''}
-                              onChange={(e) =>
+                              onChange={(e) => {
                                 commitSemantic({
                                   ...semantic,
                                   header: {
                                     ...semantic.header,
                                     announcementCtaUrl: e.target.value || null,
                                   },
-                                })
-                              }
+                                });
+                                scrollCanvasToTarget({ zone: 'header' });
+                              }}
                             />
                           )}
                         </Field>
@@ -877,47 +960,51 @@ export function SemanticBuilderSection({
                         id={id}
                         value={semantic.header.height}
                         options={ALLOWED_HEADER_HEIGHTS.map((h) => ({ value: h, label: h }))}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           commitSemantic({
                             ...semantic,
                             header: {
                               ...semantic.header,
                               height: e.target.value as HeaderHeightOption,
                             },
-                          })
-                        }
+                          });
+                          scrollCanvasToTarget({ zone: 'header' });
+                        }}
                       />
                     )}
                   </Field>
 
                   <Switch
                     checked={semantic.header.sticky}
-                    onChange={(checked) =>
+                    onChange={(checked) => {
                       commitSemantic({
                         ...semantic,
                         header: { ...semantic.header, sticky: checked },
-                      })
-                    }
+                      });
+                      scrollCanvasToTarget({ zone: 'header' });
+                    }}
                     label={locale === 'en' ? 'Sticky Header' : 'Sabit Başlıq (Sticky)'}
                   />
                   <Switch
                     checked={semantic.header.glass}
-                    onChange={(checked) =>
+                    onChange={(checked) => {
                       commitSemantic({
                         ...semantic,
                         header: { ...semantic.header, glass: checked },
-                      })
-                    }
+                      });
+                      scrollCanvasToTarget({ zone: 'header' });
+                    }}
                     label={locale === 'en' ? 'Glass Header Surface' : 'Şüşə (Glass) Başlıq'}
                   />
                   <Switch
                     checked={semantic.header.showCategoryRibbon}
-                    onChange={(checked) =>
+                    onChange={(checked) => {
                       commitSemantic({
                         ...semantic,
                         header: { ...semantic.header, showCategoryRibbon: checked },
-                      })
-                    }
+                      });
+                      scrollCanvasToTarget({ zone: 'header' });
+                    }}
                     label={locale === 'en' ? 'Category Ribbon' : 'Kateqoriya Zolağı'}
                   />
                 </div>
@@ -941,15 +1028,16 @@ export function SemanticBuilderSection({
                         value: opt,
                         label: opt,
                       }))}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         commitSemantic({
                           ...semantic,
                           pdp: {
                             ...semantic.pdp,
                             galleryLayout: e.target.value as PdpGalleryLayout,
                           },
-                        })
-                      }
+                        });
+                        scrollCanvasToTarget({ zone: 'pdp' });
+                      }}
                     />
                   )}
                 </Field>
@@ -981,6 +1069,7 @@ export function SemanticBuilderSection({
                           },
                           pos,
                         );
+                        scrollCanvasToTarget({ zone: 'sidebar' });
                       }}
                     />
                   )}
@@ -1007,15 +1096,16 @@ export function SemanticBuilderSection({
                             value: String(n),
                             label: `${n}`,
                           }))}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             commitSemantic({
                               ...semantic,
                               footer: {
                                 ...semantic.footer,
                                 columnsDesktop: Number(e.target.value),
                               },
-                            })
-                          }
+                            });
+                            scrollCanvasToTarget({ zone: 'footer' });
+                          }}
                         />
                       )}
                     </Field>
@@ -1025,15 +1115,16 @@ export function SemanticBuilderSection({
                           id={id}
                           value={semantic.footer.tone}
                           options={ALLOWED_FOOTER_TONES.map((t) => ({ value: t, label: t }))}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             commitSemantic({
                               ...semantic,
                               footer: {
                                 ...semantic.footer,
                                 tone: e.target.value as FooterToneOption,
                               },
-                            })
-                          }
+                            });
+                            scrollCanvasToTarget({ zone: 'footer' });
+                          }}
                         />
                       )}
                     </Field>
@@ -1044,26 +1135,28 @@ export function SemanticBuilderSection({
                         id={id}
                         placeholder={`© ${new Date().getFullYear()} ${storeName}`}
                         value={semantic.footer.copyrightText ?? ''}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           commitSemantic({
                             ...semantic,
                             footer: {
                               ...semantic.footer,
                               copyrightText: e.target.value || null,
                             },
-                          })
-                        }
+                          });
+                          scrollCanvasToTarget({ zone: 'footer' });
+                        }}
                       />
                     )}
                   </Field>
                   <Switch
                     checked={semantic.footer.showPoweredBy}
-                    onChange={(checked) =>
+                    onChange={(checked) => {
                       commitSemantic({
                         ...semantic,
                         footer: { ...semantic.footer, showPoweredBy: checked },
-                      })
-                    }
+                      });
+                      scrollCanvasToTarget({ zone: 'footer' });
+                    }}
                     label={locale === 'en' ? 'Show Powered by HPS' : 'Powered by HPS nişanı'}
                   />
                 </div>
@@ -1108,7 +1201,7 @@ export function SemanticBuilderSection({
                                     locale={locale}
                                     isSelected={selectedBlockId === block.id}
                                     headerSubZone={sz.key}
-                                    onSelect={() => setSelectedBlockId(block.id)}
+                                    onSelect={() => handleSelectLayer(block.id)}
                                     onToggleEnabled={() =>
                                       handleToggleBlock('header', block.id, sz.key)
                                     }
@@ -1148,7 +1241,7 @@ export function SemanticBuilderSection({
                             block={block}
                             locale={locale}
                             isSelected={selectedBlockId === block.id}
-                            onSelect={() => setSelectedBlockId(block.id)}
+                            onSelect={() => handleSelectLayer(block.id)}
                             onToggleEnabled={() => handleToggleBlock(activeZone, block.id)}
                             onRemove={() => handleRemoveBlock(activeZone, block)}
                           />
@@ -1221,7 +1314,7 @@ export function SemanticBuilderSection({
               </span>
             </div>
 
-            <div className="builder-canvas-stage">
+            <div className="builder-canvas-stage" ref={canvasRef}>
               <div
                 className={cn(
                   'builder-canvas-frame',
@@ -1243,10 +1336,12 @@ export function SemanticBuilderSection({
                   ) : null}
 
                   <header
+                    data-canvas-zone="header"
                     className={cn(
                       'builder-sf-header builder-zone-box',
                       semantic.header.glass && 'is-glass',
                       activeZone === 'header' && 'is-zone-active',
+                      pulsedKey === 'zone:header' && 'is-focus-pulsed',
                     )}
                     onClick={() => setActiveZone('header')}
                   >
@@ -1291,9 +1386,11 @@ export function SemanticBuilderSection({
 
                   {activeZone === 'pdp' ? (
                     <main
+                      data-canvas-zone="pdp"
                       className={cn(
                         'builder-sf-pdp-grid builder-zone-box',
                         'is-zone-active',
+                        pulsedKey === 'zone:pdp' && 'is-focus-pulsed',
                       )}
                     >
                       <div
@@ -1340,8 +1437,12 @@ export function SemanticBuilderSection({
                   ) : activeZone === 'cart_drawer' ? (
                     <main className="p-4">
                       <aside
+                        data-canvas-zone="cart_drawer"
                         aria-label={locale === 'en' ? 'Cart Drawer' : 'Səbət Drawer'}
-                        className="builder-sf-drawer-shell builder-zone-box is-zone-active"
+                        className={cn(
+                          'builder-sf-drawer-shell builder-zone-box is-zone-active',
+                          pulsedKey === 'zone:cart_drawer' && 'is-focus-pulsed',
+                        )}
                       >
                         <div className="flex items-center justify-between">
                           <strong className="text-[14px]">
@@ -1389,9 +1490,11 @@ export function SemanticBuilderSection({
                       {(sidebarPos === 'left' || sidebarPos === 'both') && renderSidebarBlocks()}
 
                       <main
+                        data-canvas-zone="main"
                         className={cn(
                           'flex flex-col gap-3 min-w-0 builder-zone-box',
                           activeZone === 'main' && 'is-zone-active',
+                          pulsedKey === 'zone:main' && 'is-focus-pulsed',
                         )}
                         onClick={() => setActiveZone('main')}
                       >
@@ -1405,11 +1508,13 @@ export function SemanticBuilderSection({
                   )}
 
                   <footer
+                    data-canvas-zone="footer"
                     className={cn(
                       'builder-sf-footer builder-zone-box',
                       semantic.footer.tone === 'dark' && 'builder-sf-footer--dark',
                       semantic.footer.tone === 'glass' && 'builder-sf-footer--glass',
                       activeZone === 'footer' && 'is-zone-active',
+                      pulsedKey === 'zone:footer' && 'is-focus-pulsed',
                     )}
                     onClick={() => setActiveZone('footer')}
                   >
