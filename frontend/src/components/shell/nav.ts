@@ -11,7 +11,6 @@ import {
   MessageSquareText,
   Package,
   Palette,
-  PanelsTopLeft,
   ReceiptText,
   Settings,
   ShieldCheck,
@@ -131,12 +130,6 @@ export function buildStudioSidebarNav(tenantId: string, locale: Locale): ShellNa
       to: `${base}?section=builder`,
       label: tr(locale, 'Semantik Builder (D&D)', 'Semantic Builder (D&D)', 'Семантический Builder (D&D)'),
       icon: Blocks,
-    },
-    {
-      id: 'layout',
-      to: `${base}?section=layout`,
-      label: tr(locale, 'Layout və widget-lər', 'Layout & Widgets', 'Макет и виджеты'),
-      icon: PanelsTopLeft,
     },
     {
       id: 'theme',

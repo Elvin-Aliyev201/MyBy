@@ -329,7 +329,7 @@ export function StoresDashboardPage() {
                     </span>
                   </Link>
                   <Link
-                    to={`/admin/stores/${tenant.id}/studio?section=layout`}
+                    to={`/admin/stores/${tenant.id}/studio?section=builder`}
                     data-help-key={idx === 0 ? 'openStudio' : undefined}
                     onClick={() => setActiveTenantId(tenant.id)}
                     className="btn btn--primary btn--md"
