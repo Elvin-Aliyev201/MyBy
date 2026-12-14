@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -177,10 +177,12 @@ export function OrdersManagementPage() {
     },
   ];
 
-  const searchPlaceholder =
-    locale === 'en'
-      ? 'Search by order #, customer, or phone...'
-      : 'Sifariş №, müştəri və ya telefon ilə axtar...';
+  const searchPlaceholder = tr(
+    locale,
+    'Sifariş №, müştəri və ya telefon ilə axtar...',
+    'Search by order #, customer, or phone...',
+    'Поиск по № заказа, клиенту или телефону...',
+  );
 
   return (
     <div className="page">
@@ -222,13 +224,19 @@ export function OrdersManagementPage() {
 
       {ordersQuery.isError ? (
         <ErrorState
-          title={locale === 'en' ? 'Failed to load orders' : undefined}
-          description={
-            locale === 'en'
-              ? 'Could not fetch tenant orders. Please try again.'
-              : undefined
-          }
-          retryLabel={locale === 'en' ? 'Retry' : undefined}
+          title={tr(
+            locale,
+            'Sifarişləri yükləmək mümkün olmadı',
+            'Failed to load orders',
+            'Не удалось загрузить заказы',
+          )}
+          description={tr(
+            locale,
+            'Mağaza sifarişlərini almaq mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not fetch tenant orders. Please try again.',
+            'Не удалось получить заказы магазина. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
           onRetry={() => void ordersQuery.refetch()}
         />
       ) : (
@@ -251,7 +259,7 @@ export function OrdersManagementPage() {
                     setPage(1);
                   }}
                 >
-                  {locale === 'en' ? 'Clear search' : 'Axtarışı sıfırla'}
+                  {tr(locale, 'Axtarışı sıfırla', 'Clear search', 'Сбросить поиск')}
                 </Button>
               ) : undefined
             }
@@ -262,11 +270,12 @@ export function OrdersManagementPage() {
               totalPages={totalPages}
               totalCount={filteredOrders.length}
               onPageChange={setPage}
-              label={
-                locale === 'en'
-                  ? `Page ${safePage} / ${totalPages} · Total ${filteredOrders.length}`
-                  : undefined
-              }
+              label={tr(
+                locale,
+                `Səhifə ${safePage} / ${totalPages} · Cəmi ${filteredOrders.length}`,
+                `Page ${safePage} / ${totalPages} · Total ${filteredOrders.length}`,
+                `Страница ${safePage} / ${totalPages} · Всего ${filteredOrders.length}`,
+              )}
             />
           )}
         </Panel>
@@ -383,7 +392,7 @@ export function OrdersManagementPage() {
             </Panel>
 
             <Panel
-              title={locale === 'en' ? 'Summary & Status' : 'Xülasə & Status'}
+              title={tr(locale, 'Xülasə & Status', 'Summary & Status', 'Сводка и статус')}
               flush
             >
               <PanelSection title={t.orders.shippingAddress}>
@@ -425,7 +434,7 @@ export function OrdersManagementPage() {
                       }}
                     >
                       <span style={{ color: 'var(--text-2)' }}>
-                        {locale === 'en' ? 'Subtotal' : 'Ara cəm'}
+                        {tr(locale, 'Ara cəm', 'Subtotal', 'Подытог')}
                       </span>
                       <span className="tabular" style={{ color: 'var(--text)' }}>
                         {formatCurrency(selectedOrder.subtotalAmount, selectedOrder.currency)}
@@ -451,7 +460,7 @@ export function OrdersManagementPage() {
                           color: 'var(--text-2)',
                         }}
                       >
-                        {locale === 'en' ? 'Discount' : 'Endirim'}
+                        {tr(locale, 'Endirim', 'Discount', 'Скидка')}
                         {selectedOrder.couponCode ? (
                           <Badge tone="info">{selectedOrder.couponCode}</Badge>
                         ) : null}
@@ -476,16 +485,14 @@ export function OrdersManagementPage() {
                       }}
                     >
                       <span style={{ color: 'var(--text-2)' }}>
-                        {locale === 'en' ? 'Shipping' : 'Çatdırılma'}
+                        {tr(locale, 'Çatdırılma', 'Shipping', 'Доставка')}
                         {selectedOrder.shippingMethodName
                           ? ` (${selectedOrder.shippingMethodName})`
                           : ''}
                       </span>
                       <span className="tabular" style={{ color: 'var(--text)' }}>
                         {(selectedOrder.shippingFee ?? 0) === 0
-                          ? locale === 'en'
-                            ? 'Free'
-                            : 'Pulsuz'
+                          ? tr(locale, 'Pulsuz', 'Free', 'Бесплатно')
                           : formatCurrency(
                               selectedOrder.shippingFee ?? 0,
                               selectedOrder.currency,

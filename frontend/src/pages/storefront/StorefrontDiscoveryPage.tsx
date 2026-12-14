@@ -30,7 +30,7 @@ import {
   themeDataAttributes,
   themeToCssVars,
 } from '@/lib/themeVars';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { WishlistDrawer } from '@/components/storefront/WishlistDrawer';
@@ -381,23 +381,23 @@ export function StorefrontDiscoveryPage() {
     categoriesQuery.data,
   ]);
 
-  const { tr } = useDynamicTranslations(dynamicTexts, Boolean(configQuery.data));
+  const { tr: trDyn } = useDynamicTranslations(dynamicTexts, Boolean(configQuery.data));
 
   const translatedBanners = useMemo(
     () =>
       banners.map((b) => ({
         ...b,
-        title: tr(b.title),
-        subtitle: b.subtitle ? tr(b.subtitle) : b.subtitle,
-        badgeText: b.badgeText ? tr(b.badgeText) : b.badgeText,
-        ctaLabel: b.ctaLabel ? tr(b.ctaLabel) : b.ctaLabel,
+        title: trDyn(b.title),
+        subtitle: b.subtitle ? trDyn(b.subtitle) : b.subtitle,
+        badgeText: b.badgeText ? trDyn(b.badgeText) : b.badgeText,
+        ctaLabel: b.ctaLabel ? trDyn(b.ctaLabel) : b.ctaLabel,
       })),
-    [banners, tr],
+    [banners, trDyn],
   );
 
   const matchedCategory = categories.find((c) => c.slug === categorySlug);
   const activeCategoryName = matchedCategory
-    ? tr(matchedCategory.displayName)
+    ? trDyn(matchedCategory.displayName)
     : t.storefront.catalog;
 
   const hasTopBarExtras = Boolean(
@@ -430,13 +430,13 @@ export function StorefrontDiscoveryPage() {
                   <Search aria-hidden="true" />
                   <input
                     type="search"
-                    aria-label={tr(sw.displayName) || t.storefront.searchPlaceholder}
+                    aria-label={trDyn(sw.displayName) || t.storefront.searchPlaceholder}
                     value={searchInput}
                     onChange={(e) => {
                       setActiveSearchId(sw.id);
                       setSearchInput(e.target.value);
                     }}
-                    placeholder={tr(sw.placeholder) || t.storefront.searchPlaceholder}
+                    placeholder={trDyn(sw.placeholder) || t.storefront.searchPlaceholder}
                   />
                 </div>
               ))}
@@ -449,13 +449,13 @@ export function StorefrontDiscoveryPage() {
             <Search aria-hidden="true" />
             <input
               type="search"
-              aria-label={(block.title?.trim() ? tr(block.title) : '') || t.storefront.searchPlaceholder}
+              aria-label={(block.title?.trim() ? trDyn(block.title) : '') || t.storefront.searchPlaceholder}
               value={searchInput}
               onChange={(e) => {
                 setActiveSearchId(activeAnySearchWidget.id);
                 setSearchInput(e.target.value);
               }}
-              placeholder={(block.subtitle?.trim() ? tr(block.subtitle) : '') || t.storefront.searchPlaceholder}
+              placeholder={(block.subtitle?.trim() ? trDyn(block.subtitle) : '') || t.storefront.searchPlaceholder}
             />
           </div>
         );
@@ -470,7 +470,7 @@ export function StorefrontDiscoveryPage() {
               return (
                 <DynamicFilterWidget
                   key={fw.id}
-                  widget={{ ...resolved, displayName: tr(resolved.displayName) }}
+                  widget={{ ...resolved, displayName: trDyn(resolved.displayName) }}
                   value={filterInputs[fw.id]}
                   onChange={(next) => updateFilter(fw.id, next)}
                 />
@@ -493,12 +493,12 @@ export function StorefrontDiscoveryPage() {
       case 'sidebar_promo_card': {
         const promoImg = resolveMediaUrl(block.imageUrl);
         const promoCta = resolveSafeSidebarHref(block.ctaUrl);
-        const promoTitle = tr(block.title);
-        const promoCtaLabel = tr(block.ctaLabel);
+        const promoTitle = trDyn(block.title);
+        const promoCtaLabel = trDyn(block.ctaLabel);
         return (
           <div key={block.id} className={cn('sf-sidebar-promo', vis)}>
             {block.badgeText?.trim() ? (
-              <span className="sf-chip sf-sidebar-promo__badge">{tr(block.badgeText)}</span>
+              <span className="sf-chip sf-sidebar-promo__badge">{trDyn(block.badgeText)}</span>
             ) : null}
             {promoImg ? (
               <img
@@ -512,10 +512,10 @@ export function StorefrontDiscoveryPage() {
               <h3 className="sf-sidebar-promo__title">{promoTitle}</h3>
             ) : null}
             {block.subtitle?.trim() ? (
-              <p className="sf-sidebar-promo__text">{tr(block.subtitle)}</p>
+              <p className="sf-sidebar-promo__text">{trDyn(block.subtitle)}</p>
             ) : null}
             {block.bodyText?.trim() ? (
-              <p className="sf-sidebar-promo__text">{tr(block.bodyText)}</p>
+              <p className="sf-sidebar-promo__text">{trDyn(block.bodyText)}</p>
             ) : null}
             {block.ctaLabel?.trim() && promoCta ? (
               promoCta.kind === 'internal' ? (
@@ -605,14 +605,10 @@ export function StorefrontDiscoveryPage() {
     if (renderedBlocks.length === 0) return null;
 
     const heading = slotTitle
-      ? tr(slotTitle)
+      ? trDyn(slotTitle)
       : side === 'left'
-        ? locale === 'en'
-          ? 'Filters'
-          : 'Filtrlər'
-        : locale === 'en'
-          ? 'Refinements'
-          : 'Əlavə Seçim';
+        ? tr(locale, 'Filtrlər', 'Filters', 'Фильтры')
+        : tr(locale, 'Əlavə Seçim', 'Refinements', 'Дополнительно');
 
     return (
       <aside className="sf-filters" aria-label={heading}>
@@ -657,7 +653,7 @@ export function StorefrontDiscoveryPage() {
                 className="sf-pill"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                <span>{tr(af.displayName)}</span>
+                <span>{trDyn(af.displayName)}</span>
                 <X size={13} aria-hidden="true" />
               </button>
             ))}
@@ -667,7 +663,7 @@ export function StorefrontDiscoveryPage() {
               return (
                 <DynamicFilterWidget
                   key={fw.id}
-                  widget={{ ...resolved, displayName: tr(resolved.displayName) }}
+                  widget={{ ...resolved, displayName: trDyn(resolved.displayName) }}
                   value={filterInputs[fw.id]}
                   onChange={(next) => updateFilter(fw.id, next)}
                   compact
@@ -685,7 +681,7 @@ export function StorefrontDiscoveryPage() {
                 onClick={() => setFiltersOpen((v) => !v)}
               >
                 <SlidersHorizontal aria-hidden="true" />
-                {locale === 'en' ? 'Filters' : 'Filtrlər'}
+                {tr(locale, 'Filtrlər', 'Filters', 'Фильтры')}
                 {filtersArray.length > 0 ? ` (${filtersArray.length})` : ''}
               </button>
             ) : null}
@@ -712,12 +708,12 @@ export function StorefrontDiscoveryPage() {
             <div
               className="sf-view"
               role="group"
-              aria-label={locale === 'en' ? 'View' : 'Görünüş'}
+              aria-label={tr(locale, 'Görünüş', 'View', 'Вид')}
             >
               <button
                 type="button"
                 aria-pressed={layoutMode === 'grid'}
-                aria-label={locale === 'en' ? 'Grid view' : 'Şəbəkə görünüşü'}
+                aria-label={tr(locale, 'Şəbəkə görünüşü', 'Grid view', 'Сетка')}
                 className={cn(layoutMode === 'grid' && 'is-active')}
                 onClick={() => setLayoutMode('grid')}
               >
@@ -726,7 +722,7 @@ export function StorefrontDiscoveryPage() {
               <button
                 type="button"
                 aria-pressed={layoutMode === 'list'}
-                aria-label={locale === 'en' ? 'List view' : 'Siyahı görünüşü'}
+                aria-label={tr(locale, 'Siyahı görünüşü', 'List view', 'Список')}
                 className={cn(layoutMode === 'list' && 'is-active')}
                 onClick={() => setLayoutMode('list')}
               >
@@ -760,12 +756,20 @@ export function StorefrontDiscoveryPage() {
           <div className="sf-empty">
             <Package aria-hidden="true" />
             <h3>
-              {locale === 'en' ? 'Products Module Disabled' : 'Məhsullar Modulu Söndürülüb'}
+              {tr(
+                locale,
+                'Məhsullar Modulu Söndürülüb',
+                'Products Module Disabled',
+                'Модуль товаров отключён',
+              )}
             </h3>
             <p>
-              {locale === 'en'
-                ? 'This storefront currently has the products catalog turned off.'
-                : 'Bu mağaza hazırda məhsullar kataloqunu söndürüb.'}
+              {tr(
+                locale,
+                'Bu mağaza hazırda məhsullar kataloqunu söndürüb.',
+                'This storefront currently has the products catalog turned off.',
+                'На этой витрине каталог товаров сейчас отключён.',
+              )}
             </p>
           </div>
         ) : searchQuery.isError ? (
@@ -797,7 +801,7 @@ export function StorefrontDiscoveryPage() {
           >
             {(searchData?.products ?? []).map((product) => {
               const thumb = product.imageUrls[0];
-              const productTitle = tr(product.title);
+              const productTitle = trDyn(product.title);
               const highlights = product.attributes.slice(0, 2);
               const isWishlisted = wishlistItems.some((item) => item.id === product.id);
               const isCompared = compareItems.some((item) => item.id === product.id);
@@ -876,9 +880,12 @@ export function StorefrontDiscoveryPage() {
                           const result = toggleCompare(slug, product);
                           if (result === 'limit') {
                             toast.info(
-                              locale === 'en'
-                                ? 'You can compare up to 4 products'
-                                : 'Ən çox 4 məhsulu müqayisə edə bilərsiniz',
+                              tr(
+                                locale,
+                                'Ən çox 4 məhsulu müqayisə edə bilərsiniz',
+                                'You can compare up to 4 products',
+                                'Можно сравнить не более 4 товаров',
+                              ),
                             );
                           }
                         }}
@@ -896,7 +903,7 @@ export function StorefrontDiscoveryPage() {
                       <ul className="sf-chips" aria-label={t.storefront.specifications}>
                         {highlights.map((a) => (
                           <li key={a.attributeDefinitionId} className="sf-chip">
-                            {formatAttributeValue(a)} {tr(a.displayName)}
+                            {formatAttributeValue(a)} {trDyn(a.displayName)}
                           </li>
                         ))}
                       </ul>
@@ -914,9 +921,12 @@ export function StorefrontDiscoveryPage() {
                       </p>
                       {product.stockQuantity > 0 && product.stockQuantity <= 4 ? (
                         <span className="sf-stock">
-                          {locale === 'en'
-                            ? `Only ${product.stockQuantity} left`
-                            : `Son ${product.stockQuantity} ədəd qalıb`}
+                          {tr(
+                            locale,
+                            `Son ${product.stockQuantity} ədəd qalıb`,
+                            `Only ${product.stockQuantity} left`,
+                            `Осталось всего ${product.stockQuantity} шт.`,
+                          )}
                         </span>
                       ) : null}
                     </div>
@@ -1013,7 +1023,7 @@ export function StorefrontDiscoveryPage() {
             }}
           >
             <span style={{ fontFamily: 'var(--sf-font-heading)', fontSize: '15px', fontWeight: 700 }}>
-              {tr(categoryHeaderSlot.displayName)}
+              {trDyn(categoryHeaderSlot.displayName)}
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
               {categoryHeaderSlot.searchWidgets.map((sw) => (
@@ -1021,13 +1031,13 @@ export function StorefrontDiscoveryPage() {
                   <Search aria-hidden="true" />
                   <input
                     type="search"
-                    aria-label={tr(sw.displayName) || t.storefront.searchPlaceholder}
+                    aria-label={trDyn(sw.displayName) || t.storefront.searchPlaceholder}
                     value={searchInput}
                     onChange={(e) => {
                       setActiveSearchId(sw.id);
                       setSearchInput(e.target.value);
                     }}
-                    placeholder={tr(sw.placeholder) || t.storefront.searchPlaceholder}
+                    placeholder={trDyn(sw.placeholder) || t.storefront.searchPlaceholder}
                   />
                 </div>
               ))}
@@ -1036,7 +1046,7 @@ export function StorefrontDiscoveryPage() {
                 return (
                   <DynamicFilterWidget
                     key={fw.id}
-                    widget={{ ...resolved, displayName: tr(resolved.displayName) }}
+                    widget={{ ...resolved, displayName: trDyn(resolved.displayName) }}
                     value={filterInputs[fw.id]}
                     onChange={(next) => updateFilter(fw.id, next)}
                     compact
@@ -1109,7 +1119,7 @@ export function StorefrontDiscoveryPage() {
         onUpdateFilter={updateFilter}
         onOpenWishlist={openWishlistDrawer}
         onOpenCart={openDrawer}
-        tr={tr}
+        tr={trDyn}
       />
 
       <main className="sf-page" style={{ width: '100%', flex: 1 }}>
@@ -1154,7 +1164,7 @@ export function StorefrontDiscoveryPage() {
                 setPage(1);
               }}
               onAddToCart={(pid) => addToCartMutation.mutate(pid)}
-              tr={tr}
+              tr={trDyn}
             />
           );
         })}
@@ -1166,7 +1176,7 @@ export function StorefrontDiscoveryPage() {
         footer={semantic.footer}
         navigation={configQuery.data?.config.navigation}
         support={configQuery.data?.config.support}
-        tr={tr}
+        tr={trDyn}
       />
 
       {slug && cartEnabled ? <CartDrawer slug={slug} storeName={layout?.storeName} /> : null}

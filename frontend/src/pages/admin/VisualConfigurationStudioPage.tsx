@@ -27,7 +27,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
+import type { Locale } from '@/i18n/types';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
 import { VERTICAL_PRESETS } from '@/data/verticalPresets';
 import { DEFAULT_THEME } from '@/lib/themeTokens';
@@ -73,7 +74,7 @@ import {
   type TenantResponse,
 } from '@/types/api';
 
-function buildEmptyConfig(storeId: string): StoreConfigDocument {
+function buildEmptyConfig(storeId: string, locale: Locale = 'az'): StoreConfigDocument {
   return {
     schemaVersion: '1.0',
     storeId,
@@ -102,8 +103,8 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
     search: [
       {
         id: 'main-search',
-        displayName: 'Catalog Search',
-        placeholder: 'Search products...',
+        displayName: tr(locale, 'Kataloq Axtarışı', 'Catalog Search', 'Поиск по каталогу'),
+        placeholder: tr(locale, 'Məhsul axtar...', 'Search products...', 'Поиск товаров...'),
         builtInFields: ['title', 'sku', 'description'],
         targetAttributes: [],
         placementSlot: 'header',
@@ -116,7 +117,7 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
     navigation: [
       {
         id: 'nav-home',
-        label: 'Ana Səhifə',
+        label: tr(locale, 'Ana Səhifə', 'Home', 'Главная'),
         targetType: 'home',
         targetValue: '',
         placementSlot: 'header',
@@ -125,7 +126,7 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
       },
       {
         id: 'nav-track',
-        label: 'Sifarişi İzlə',
+        label: tr(locale, 'Sifarişi İzlə', 'Track Order', 'Отследить заказ'),
         targetType: 'track_order',
         targetValue: '',
         placementSlot: 'header',
@@ -138,13 +139,18 @@ function buildEmptyConfig(storeId: string): StoreConfigDocument {
     support: {
       whatsAppPhone: '+994 55 892 32 81',
       supportPhone: '+994 55 892 32 81',
-      workingHours: 'Hər gün 09:00 – 21:00',
+      workingHours: tr(
+        locale,
+        'Hər gün 09:00 – 21:00',
+        'Daily 09:00 – 21:00',
+        'Ежедневно 09:00 – 21:00',
+      ),
       faqs: [],
     },
     layout: {
       activeSlots: ['header', 'left_sidebar', 'above_product_grid'],
       slotTitles: {
-        left_sidebar: 'Filters',
+        left_sidebar: tr(locale, 'Filtrlər', 'Filters', 'Фильтры'),
       },
     },
   };
@@ -176,43 +182,89 @@ const MODULE_GROUPS: {
   id: string;
   titleAz: string;
   titleEn: string;
+  titleRu: string;
   descAz: string;
   descEn: string;
+  descRu: string;
   keys: (keyof ModulesConfig)[];
 }[] = [
   {
     id: 'core',
     titleAz: 'Əsas Ticarət',
     titleEn: 'Core Commerce',
+    titleRu: 'Базовая торговля',
     descAz: 'Məhsul kataloqu, kateqoriyalar, brendlər, səbət və sifariş axını.',
     descEn: 'Product catalog, categories, brands, cart, and checkout flow.',
+    descRu: 'Каталог товаров, категории, бренды, корзина и оформление заказов.',
     keys: ['products', 'categories', 'brands', 'cart', 'orders'],
   },
   {
     id: 'discovery',
     titleAz: 'Kəşf & Dizayn',
     titleEn: 'Discovery & Layout',
+    titleRu: 'Поиск и витрина',
     descAz: 'Dinamik atribut sxemi, filtr vidjetləri, axtarış və reklam bannerləri.',
     descEn: 'Dynamic attribute schema, filter widgets, search, and promotional banners.',
+    descRu: 'Схема динамических атрибутов, фильтры, поиск и промо-баннеры.',
     keys: ['attributes', 'filters', 'search', 'banners'],
   },
   {
     id: 'conversion',
     titleAz: 'Konversiya & Marketinq',
     titleEn: 'Conversion & Marketing',
+    titleRu: 'Конверсия и маркетинг',
     descAz: 'Məhsul variantları, seçilmişlər, müqayisə, rəylər və promo kuponlar.',
     descEn: 'Product variants, wishlist, compare, reviews, and promo coupons.',
+    descRu: 'Варианты товаров, избранное, сравнение, отзывы и промокоды.',
     keys: ['variants', 'wishlist', 'compare', 'reviews', 'coupons'],
   },
   {
     id: 'operations',
     titleAz: 'Əməliyyat & Dəstək',
     titleEn: 'Operations & Support',
+    titleRu: 'Доставка и поддержка',
     descAz: 'Çatdırılma tarifləri, müştəri kabineti və WhatsApp / FAQ dəstəyi.',
     descEn: 'Shipping rates, customer accounts, and WhatsApp / FAQ support.',
+    descRu: 'Тарифы доставки, кабинет клиента и поддержка через WhatsApp / FAQ.',
     keys: ['shipping', 'customers', 'support'],
   },
 ];
+
+const VERTICAL_PRESET_RU: Record<
+  string,
+  { name: string; description: string; strategyLabel: string }
+> = {
+  electronics: {
+    name: 'Электроника и технологии',
+    description:
+      'Технический каталог со слайдером объёма RAM, фильтрами SSD, цветами корпуса и быстрой доставкой.',
+    strategyLabel: 'Левая панель + Верхняя полоса',
+  },
+  fashion: {
+    name: 'Одежда и мода',
+    description:
+      'Витрина одежды с фильтрами по размеру, палитре цветов, материалу, сезону и экспресс-доставке.',
+    strategyLabel: 'Верхняя полоса + Заголовок категории + Правая панель',
+  },
+  barber: {
+    name: 'Барбершоп и мужской уход',
+    description:
+      'Каталог мужского ухода с фильтрами по типу волос, фиксации, финишу, аромату и объёму.',
+    strategyLabel: 'Левая панель + Верхняя полоса',
+  },
+  cosmetics: {
+    name: 'Косметика и парфюмерия',
+    description:
+      'Бьюти-витрина с фильтрами по типу кожи, объёму (мл), уровню защиты SPF и органическому составу.',
+    strategyLabel: 'Верхняя полоса + Левая панель',
+  },
+  furniture: {
+    name: 'Мебель и интерьер',
+    description:
+      'Каталог мебели с диапазоном ширины (см), выбором материалов, цветовой палитрой и сборкой.',
+    strategyLabel: 'Правая панель + Верхняя полоса',
+  },
+};
 
 const DATA_TYPE_OPTIONS: { value: ConfigAttributeDataType; label: string }[] = [
   { value: 'select', label: 'select' },
@@ -308,7 +360,7 @@ export function VisualConfigurationStudioPage() {
       : 'layout';
 
   const [doc, setDoc] = useState<StoreConfigDocument>(() =>
-    buildEmptyConfig(tenantId ?? ''),
+    buildEmptyConfig(tenantId ?? '', locale),
   );
   const [selectedVersion, setSelectedVersion] =
     useState<StoreConfigVersionResponse | null>(null);
@@ -329,7 +381,14 @@ export function VisualConfigurationStudioPage() {
   const [newAttrName, setNewAttrName] = useState('');
   const [newAttrType, setNewAttrType] = useState<ConfigAttributeDataType>('select');
   const [newAttrUnit, setNewAttrUnit] = useState('');
-  const [newAttrOptionsRaw, setNewAttrOptionsRaw] = useState('s:Small, m:Medium, l:Large');
+  const [newAttrOptionsRaw, setNewAttrOptionsRaw] = useState(() =>
+    tr(
+      locale,
+      's:Kiçik, m:Orta, l:Böyük',
+      's:Small, m:Medium, l:Large',
+      's:Малый, m:Средний, l:Большой',
+    ),
+  );
   const [newAttrMin, setNewAttrMin] = useState(0);
   const [newAttrMax, setNewAttrMax] = useState(100);
   const [newAttrStep, setNewAttrStep] = useState(1);
@@ -342,7 +401,9 @@ export function VisualConfigurationStudioPage() {
   const [widgetDisplayName, setWidgetDisplayName] = useState('');
   const [widgetAttrKey, setWidgetAttrKey] = useState('');
   const [widgetFilterType, setWidgetFilterType] = useState<ConfigFilterType>('checkbox');
-  const [widgetPlaceholder, setWidgetPlaceholder] = useState('Search catalog...');
+  const [widgetPlaceholder, setWidgetPlaceholder] = useState(() =>
+    tr(locale, 'Kataloqda axtar...', 'Search catalog...', 'Поиск в каталоге...'),
+  );
   const [widgetMatchStrategy, setWidgetMatchStrategy] =
     useState<ConfigMatchStrategy>('contains');
   const [navTargetType, setNavTargetType] = useState<NavigationTargetType>('page');
@@ -377,7 +438,7 @@ export function VisualConfigurationStudioPage() {
       setRawJsonDirty(false);
       setLiveValidationErrors([]);
       if (versions.length === 0) {
-        const empty = buildEmptyConfig(tenantId);
+        const empty = buildEmptyConfig(tenantId, locale);
         setSelectedVersion(null);
         setDoc(empty);
         setRawJson(JSON.stringify(empty, null, 2));
@@ -387,7 +448,7 @@ export function VisualConfigurationStudioPage() {
       setSelectedVersion(latest);
       const parsed = safeParseJson<StoreConfigDocument>(
         latest.configJson,
-        buildEmptyConfig(tenantId),
+        buildEmptyConfig(tenantId, locale),
       );
       setDoc(parsed);
       setRawJson(JSON.stringify(parsed, null, 2));
@@ -495,7 +556,12 @@ export function VisualConfigurationStudioPage() {
     }
     syncDoc(parsed);
     toast.success(
-      locale === 'en' ? 'JSON applied to visual editor.' : 'JSON vizual redaktora tətbiq edildi.',
+      tr(
+        locale,
+        'JSON vizual redaktora tətbiq edildi.',
+        'JSON applied to visual editor.',
+        'JSON применён к визуальному редактору.',
+      ),
     );
   }
 
@@ -686,7 +752,14 @@ export function VisualConfigurationStudioPage() {
 
     if (widgetKind === 'banner') {
       if (!bannerTitle.trim()) {
-        toast.error(locale === 'en' ? 'Banner title is required' : 'Banner başlığı tələb olunur');
+        toast.error(
+          tr(
+            locale,
+            'Banner başlığı tələb olunur',
+            'Banner title is required',
+            'Укажите заголовок баннера',
+          ),
+        );
         return;
       }
       const existingBanners = doc.banners ?? [];
@@ -711,7 +784,7 @@ export function VisualConfigurationStudioPage() {
           layout: { ...doc.layout, activeSlots },
         });
         closeWidgetModal();
-        toast.success(locale === 'en' ? 'Banner updated.' : 'Banner yeniləndi.');
+        toast.success(tr(locale, 'Banner yeniləndi.', 'Banner updated.', 'Баннер обновлён.'));
         return;
       }
       const cleanBannerId =
@@ -741,7 +814,9 @@ export function VisualConfigurationStudioPage() {
         layout: { ...doc.layout, activeSlots },
       });
       closeWidgetModal();
-      toast.success(locale === 'en' ? 'Banner added to slot.' : 'Banner slota əlavə edildi.');
+      toast.success(
+        tr(locale, 'Banner slota əlavə edildi.', 'Banner added to slot.', 'Баннер добавлен в слот.'),
+      );
       return;
     }
 
@@ -808,7 +883,12 @@ export function VisualConfigurationStudioPage() {
         });
         closeWidgetModal();
         toast.success(
-          locale === 'en' ? 'Navigation item updated.' : 'Naviqasiya elementi yeniləndi.',
+          tr(
+            locale,
+            'Naviqasiya elementi yeniləndi.',
+            'Navigation item updated.',
+            'Пункт навигации обновлён.',
+          ),
         );
         return;
       }
@@ -833,7 +913,7 @@ export function VisualConfigurationStudioPage() {
       const nextSearch: SearchWidgetConfig = {
         id: cleanId,
         displayName: widgetDisplayName.trim(),
-        placeholder: widgetPlaceholder.trim() || 'Search...',
+        placeholder: widgetPlaceholder.trim() || tr(locale, 'Axtar...', 'Search...', 'Поиск...'),
         builtInFields: ['title', 'sku', 'description'],
         targetAttributes:
           widgetAttrKey && !widgetAttrKey.startsWith('built_in:') ? [widgetAttrKey] : [],
@@ -1008,7 +1088,7 @@ export function VisualConfigurationStudioPage() {
               setSelectedVersion(version);
               const parsed = safeParseJson<StoreConfigDocument>(
                 version.configJson,
-                buildEmptyConfig(tenantId!),
+                buildEmptyConfig(tenantId!, locale),
               );
               syncDoc(parsed, false);
             }}
@@ -1046,7 +1126,7 @@ export function VisualConfigurationStudioPage() {
           {activeTenant ? (
             <Menu
               align="start"
-              heading={locale === 'en' ? 'Select store' : 'Mağaza seç'}
+              heading={tr(locale, 'Mağaza seç', 'Select store', 'Выберите магазин')}
               items={tenants.map((store) => ({
                 id: store.id,
                 label: store.name,
@@ -1100,7 +1180,12 @@ export function VisualConfigurationStudioPage() {
 
           {isDirty ? (
             <Badge tone="warning" dot>
-              {locale === 'en' ? 'Unsaved changes' : 'Yayımlanmamış dəyişikliklər'}
+              {tr(
+                locale,
+                'Yayımlanmamış dəyişikliklər',
+                'Unsaved changes',
+                'Несохранённые изменения',
+              )}
             </Badge>
           ) : null}
 
@@ -1112,7 +1197,7 @@ export function VisualConfigurationStudioPage() {
               onClick={() => navigateSection('versions')}
             >
               {activeValidationList.length}{' '}
-              {locale === 'en' ? 'Validation Issue(s)' : 'Yoxlama Xətası'}
+              {tr(locale, 'Yoxlama Xətası', 'Validation Issue(s)', 'Ошибки проверки')}
             </Button>
           ) : null}
         </div>
@@ -1212,16 +1297,23 @@ export function VisualConfigurationStudioPage() {
             <Panel
               title={
                 hoveredSlot
-                  ? locale === 'en'
-                    ? 'Active Slot Preview'
-                    : 'Aktiv Slot Ön İzləməsi'
-                  : locale === 'en'
-                    ? 'Storefront Slot Map'
-                    : 'Vitrin Slot Xəritəsi'
+                  ? tr(
+                      locale,
+                      'Aktiv Slot Ön İzləməsi',
+                      'Active Slot Preview',
+                      'Предпросмотр активного слота',
+                    )
+                  : tr(
+                      locale,
+                      'Vitrin Slot Xəritəsi',
+                      'Storefront Slot Map',
+                      'Карта слотов витрины',
+                    )
               }
               actions={
                 <Badge tone="neutral">
-                  {hoveredSlot ?? (locale === 'en' ? 'Hover any slot' : 'Slota yaxınlaşdırın')}
+                  {hoveredSlot ??
+                    tr(locale, 'Slota yaxınlaşdırın', 'Hover any slot', 'Наведите на слот')}
                 </Badge>
               }
             >
@@ -1248,9 +1340,12 @@ export function VisualConfigurationStudioPage() {
                   trailingIcon={<ArrowRight size={14} />}
                   onClick={() => navigateSection('builder')}
                 >
-                  {locale === 'en'
-                    ? 'Open Semantic Drag & Drop Builder'
-                    : 'Tam Semantik Drag & Drop Builder-i Aç'}
+                  {tr(
+                    locale,
+                    'Tam Semantik Drag & Drop Builder-i Aç',
+                    'Open Semantic Drag & Drop Builder',
+                    'Открыть семантический Drag & Drop конструктор',
+                  )}
                 </Button>
                 <Badge tone="info">
                   <span className="tabular">
@@ -1302,7 +1397,13 @@ export function VisualConfigurationStudioPage() {
                           </span>
                           {slotDef ? (
                             <Badge tone="neutral">
-                              max {slotDef.maxWidgets} · {slotDef.layoutOrientation}
+                              {tr(
+                                locale,
+                                `maks ${slotDef.maxWidgets}`,
+                                `max ${slotDef.maxWidgets}`,
+                                `макс. ${slotDef.maxWidgets}`,
+                              )}{' '}
+                              · {slotDef.layoutOrientation}
                             </Badge>
                           ) : null}
                           <Badge
@@ -1423,9 +1524,12 @@ export function VisualConfigurationStudioPage() {
                                     setBannerCtaUrl(banner.ctaUrl ?? '');
                                     setWidgetModalSlot(slotKey);
                                   }}
-                                  aria-label={
-                                    locale === 'en' ? 'Edit banner' : 'Banneri redaktə et'
-                                  }
+                                  aria-label={tr(
+                                    locale,
+                                    'Banneri redaktə et',
+                                    'Edit banner',
+                                    'Редактировать баннер',
+                                  )}
                                 >
                                   <Pencil size={16} />
                                 </Button>
@@ -1433,9 +1537,12 @@ export function VisualConfigurationStudioPage() {
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => handleRemoveBanner(banner.id)}
-                                  aria-label={
-                                    locale === 'en' ? 'Delete banner' : 'Banneri sil'
-                                  }
+                                  aria-label={tr(
+                                    locale,
+                                    'Banneri sil',
+                                    'Delete banner',
+                                    'Удалить баннер',
+                                  )}
                                 >
                                   <Trash2 size={16} />
                                 </Button>
@@ -1486,11 +1593,12 @@ export function VisualConfigurationStudioPage() {
                                     setNavPageContent(nav.pageContent ?? '');
                                     setWidgetModalSlot(slotKey);
                                   }}
-                                  aria-label={
-                                    locale === 'en'
-                                      ? 'Edit navigation item'
-                                      : 'Naviqasiya elementini redaktə et'
-                                  }
+                                  aria-label={tr(
+                                    locale,
+                                    'Naviqasiya elementini redaktə et',
+                                    'Edit navigation item',
+                                    'Редактировать пункт навигации',
+                                  )}
                                 >
                                   <Pencil size={16} />
                                 </Button>
@@ -1498,11 +1606,12 @@ export function VisualConfigurationStudioPage() {
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => handleRemoveNav(nav.id)}
-                                  aria-label={
-                                    locale === 'en'
-                                      ? 'Delete navigation item'
-                                      : 'Naviqasiya elementini sil'
-                                  }
+                                  aria-label={tr(
+                                    locale,
+                                    'Naviqasiya elementini sil',
+                                    'Delete navigation item',
+                                    'Удалить пункт навигации',
+                                  )}
                                 >
                                   <Trash2 size={16} />
                                 </Button>
@@ -1542,7 +1651,12 @@ export function VisualConfigurationStudioPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleRemoveSearch(sw.id)}
-                                aria-label={`Delete ${sw.displayName}`}
+                                aria-label={tr(
+                                  locale,
+                                  `${sw.displayName} sil`,
+                                  `Delete ${sw.displayName}`,
+                                  `Удалить ${sw.displayName}`,
+                                )}
                               >
                                 <Trash2 size={16} />
                               </Button>
@@ -1583,7 +1697,12 @@ export function VisualConfigurationStudioPage() {
                                   size="sm"
                                   className="shrink-0"
                                   onClick={() => handleRemoveFilter(fw.id)}
-                                  aria-label={`Delete ${fw.displayName}`}
+                                  aria-label={tr(
+                                    locale,
+                                    `${fw.displayName} sil`,
+                                    `Delete ${fw.displayName}`,
+                                    `Удалить ${fw.displayName}`,
+                                  )}
                                 >
                                   <Trash2 size={16} />
                                 </Button>
@@ -1598,7 +1717,12 @@ export function VisualConfigurationStudioPage() {
                                     e.target.value as ConfigPlacementSlot,
                                   )
                                 }
-                                aria-label={`Move ${fw.displayName} slot`}
+                                aria-label={tr(
+                                  locale,
+                                  `${fw.displayName} slotunu dəyiş`,
+                                  `Move ${fw.displayName} slot`,
+                                  `Переместить ${fw.displayName} в слот`,
+                                )}
                                 options={PLACEMENT_SLOTS.map((s) => ({
                                   value: s,
                                   label: s,
@@ -1634,7 +1758,7 @@ export function VisualConfigurationStudioPage() {
                 trailingIcon={<ArrowRight size={16} />}
                 onClick={() => navigateSection('versions')}
               >
-                {locale === 'en' ? 'Details & JSON' : 'Təfərrüat & JSON'}
+                {tr(locale, 'Təfərrüat & JSON', 'Details & JSON', 'Детали и JSON')}
               </Button>
             </div>
           </Panel>
@@ -1655,16 +1779,17 @@ export function VisualConfigurationStudioPage() {
                 <span>{t.studio.moduleSwitches}</span>
               </span>
             }
-            description={
-              locale === 'en'
-                ? 'Toggle capabilities for this storefront. Active modules also control which operational tools appear in the Store Admin Panel after publishing.'
-                : 'Bu mağaza üçün modulları aktiv və ya deaktiv edin. Yayımlandıqdan sonra Mağaza Admin Panelinin menyusu da aktiv modullara uyğun yenilənir.'
-            }
+            description={tr(
+              locale,
+              'Bu mağaza üçün modulları aktiv və ya deaktiv edin. Yayımlandıqdan sonra Mağaza Admin Panelinin menyusu da aktiv modullara uyğun yenilənir.',
+              'Toggle capabilities for this storefront. Active modules also control which operational tools appear in the Store Admin Panel after publishing.',
+              'Включайте и отключайте модули витрины. Активные модули определяют доступные разделы в панели управления магазином после публикации.',
+            )}
             actions={
               <Badge tone="success" dot>
                 <span className="tabular">
                   {enabledModuleCount} / {MODULE_ITEMS.length}{' '}
-                  {locale === 'en' ? 'active' : 'aktiv'}
+                  {tr(locale, 'aktiv', 'active', 'активно')}
                 </span>
               </Badge>
             }
@@ -1673,8 +1798,8 @@ export function VisualConfigurationStudioPage() {
           {MODULE_GROUPS.map((group) => (
             <Panel
               key={group.id}
-              title={locale === 'en' ? group.titleEn : group.titleAz}
-              description={locale === 'en' ? group.descEn : group.descAz}
+              title={tr(locale, group.titleAz, group.titleEn, group.titleRu)}
+              description={tr(locale, group.descAz, group.descEn, group.descRu)}
             >
               <PanelSection>
                 <div className="flex flex-col gap-4">
@@ -1702,16 +1827,17 @@ export function VisualConfigurationStudioPage() {
                 <span>{t.studio.customAttributes}</span>
               </span>
             }
-            description={
-              locale === 'en'
-                ? 'Define vertical-agnostic product specifications (RAM, Size, Color, Material) used in filters and search.'
-                : 'Məhsullara əlavə olunacaq fərdi xüsusiyyətləri (RAM, Ölçü, Rəng, Material) və tiplərini təyin edin.'
-            }
+            description={tr(
+              locale,
+              'Məhsullara əlavə olunacaq fərdi xüsusiyyətləri (RAM, Ölçü, Rəng, Material) və tiplərini təyin edin.',
+              'Define vertical-agnostic product specifications (RAM, Size, Color, Material) used in filters and search.',
+              'Настройте пользовательские характеристики товаров (RAM, размер, цвет, материал) для фильтров и поиска.',
+            )}
             actions={
               <>
                 <Badge tone="neutral">
                   <span className="tabular">
-                    {doc.attributes.length} {locale === 'en' ? 'defined' : 'atribut'}
+                    {doc.attributes.length} {tr(locale, 'atribut', 'defined', 'атрибутов')}
                   </span>
                 </Badge>
                 <Button
@@ -1754,7 +1880,12 @@ export function VisualConfigurationStudioPage() {
                     variant="ghost"
                     size="sm"
                     onClick={() => handleRemoveAttribute(attr.key)}
-                    aria-label={`Delete ${attr.key}`}
+                    aria-label={tr(
+                      locale,
+                      `${attr.key} sil`,
+                      `Delete ${attr.key}`,
+                      `Удалить ${attr.key}`,
+                    )}
                   >
                     <Trash2 size={16} />
                   </Button>
@@ -1773,8 +1904,8 @@ export function VisualConfigurationStudioPage() {
                 ) : attr.rangeBounds ? (
                   <PanelSection>
                     <span className="font-mono text-[12px] tabular" style={{ color: 'var(--text-2)' }}>
-                      {attr.rangeBounds.min} – {attr.rangeBounds.max} (step{' '}
-                      {attr.rangeBounds.step})
+                      {attr.rangeBounds.min} – {attr.rangeBounds.max} (
+                      {tr(locale, 'addım', 'step', 'шаг')} {attr.rangeBounds.step})
                     </span>
                   </PanelSection>
                 ) : null}
@@ -1788,7 +1919,7 @@ export function VisualConfigurationStudioPage() {
             <span className="inline-flex items-center gap-2">
               <Truck size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
               <span>
-                {locale === 'en' ? 'Shipping & Support' : 'Çatdırılma və Dəstək'}
+                {tr(locale, 'Çatdırılma və Dəstək', 'Shipping & Support', 'Доставка и поддержка')}
               </span>
             </span>
           }
@@ -1797,14 +1928,20 @@ export function VisualConfigurationStudioPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-col gap-1.5 max-w-2xl">
                 <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
-                  {locale === 'en'
-                    ? 'Shipping and customer support settings have moved to the Store Admin Panel'
-                    : 'Çatdırılma və müştəri dəstəyi ayarları Mağaza Admin Panelinə köçürülüb'}
+                  {tr(
+                    locale,
+                    'Çatdırılma və müştəri dəstəyi ayarları Mağaza Admin Panelinə köçürülüb',
+                    'Shipping and customer support settings have moved to the Store Admin Panel',
+                    'Настройки доставки и поддержки перенесены в панель управления магазином',
+                  )}
                 </p>
                 <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-2)' }}>
-                  {locale === 'en'
-                    ? 'Manage shipping methods, delivery fees, WhatsApp/phone contacts, and storefront FAQs directly from Store Operations. Existing shipping and support settings remain safely preserved in your configuration.'
-                    : 'Çatdırılma tariflərini, pulsuz çatdırılma limitlərini, WhatsApp/telefon əlaqələrini və FAQ suallarını birbaşa Mağaza Admin Panelindən idarə edin. Mövcud ayarlarınız konfiqurasiyada qorunub saxlanılır.'}
+                  {tr(
+                    locale,
+                    'Çatdırılma tariflərini, pulsuz çatdırılma limitlərini, WhatsApp/telefon əlaqələrini və FAQ suallarını birbaşa Mağaza Admin Panelindən idarə edin. Mövcud ayarlarınız konfiqurasiyada qorunub saxlanılır.',
+                    'Manage shipping methods, delivery fees, WhatsApp/phone contacts, and storefront FAQs directly from Store Operations. Existing shipping and support settings remain safely preserved in your configuration.',
+                    'Управляйте способами доставки, тарифами, контактами WhatsApp/телефона и FAQ прямо в разделе операций магазина. Существующие настройки сохранены в конфигурации.',
+                  )}
                 </p>
               </div>
               <Button
@@ -1812,9 +1949,12 @@ export function VisualConfigurationStudioPage() {
                 trailingIcon={<ArrowRight size={16} />}
                 onClick={() => navigate(`/admin/stores/${tenantId}/shipping-support`)}
               >
-                {locale === 'en'
-                  ? 'Open Shipping & Support'
-                  : 'Çatdırılma və Dəstək Səhifəsinə Keç'}
+                {tr(
+                  locale,
+                  'Çatdırılma və Dəstək Səhifəsinə Keç',
+                  'Open Shipping & Support',
+                  'Открыть доставку и поддержку',
+                )}
               </Button>
             </div>
           </PanelSection>
@@ -1832,9 +1972,12 @@ export function VisualConfigurationStudioPage() {
             actions={
               rawJsonDirty ? (
                 <Button variant="primary" size="sm" onClick={handleApplyRawJson}>
-                  {locale === 'en'
-                    ? 'Apply JSON Changes'
-                    : 'JSON Dəyişikliklərini Tətbiq Et'}
+                  {tr(
+                    locale,
+                    'JSON Dəyişikliklərini Tətbiq Et',
+                    'Apply JSON Changes',
+                    'Применить изменения JSON',
+                  )}
                 </Button>
               ) : (
                 <Badge tone="neutral">JSON</Badge>
@@ -1877,7 +2020,12 @@ export function VisualConfigurationStudioPage() {
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {VERTICAL_PRESETS.map((preset) => {
-            const meta = preset[locale === 'az' ? 'az' : 'en'];
+            const meta = tr(
+              locale,
+              preset.az,
+              preset.en,
+              VERTICAL_PRESET_RU[preset.id] ?? preset.en,
+            );
             const previewDoc = preset.build(tenantId ?? '');
             return (
               <Panel
@@ -1956,7 +2104,7 @@ export function VisualConfigurationStudioPage() {
                 <TextInput
                   id={id}
                   type="text"
-                  placeholder="RAM Tutumu"
+                  placeholder={tr(locale, 'RAM Tutumu', 'RAM Capacity', 'Объём RAM')}
                   value={newAttrName}
                   onChange={(e) => setNewAttrName(e.target.value)}
                 />
@@ -1980,7 +2128,7 @@ export function VisualConfigurationStudioPage() {
                 <TextInput
                   id={id}
                   type="text"
-                  placeholder="GB, sm, kq..."
+                  placeholder={tr(locale, 'GB, sm, kq...', 'GB, cm, kg...', 'ГБ, см, кг...')}
                   value={newAttrUnit}
                   onChange={(e) => setNewAttrUnit(e.target.value)}
                 />
@@ -2043,13 +2191,14 @@ export function VisualConfigurationStudioPage() {
         onClose={closeWidgetModal}
         title={
           editingNavId
-            ? locale === 'en'
-              ? 'Edit Navigation Item'
-              : 'Naviqasiya Elementini Redaktə Et'
+            ? tr(
+                locale,
+                'Naviqasiya Elementini Redaktə Et',
+                'Edit Navigation Item',
+                'Редактировать пункт навигации',
+              )
             : editingBannerId
-              ? locale === 'en'
-                ? 'Edit Banner'
-                : 'Banneri Redaktə Et'
+              ? tr(locale, 'Banneri Redaktə Et', 'Edit Banner', 'Редактировать баннер')
               : `${t.studio.addWidgetModalTitlePrefix} ${widgetModalSlot ?? ''}`
         }
         description={t.studio.addWidgetModalSubtitle}
@@ -2060,9 +2209,7 @@ export function VisualConfigurationStudioPage() {
             </Button>
             <Button variant="primary" onClick={handleAddWidget}>
               {editingNavId || editingBannerId
-                ? locale === 'en'
-                  ? 'Save'
-                  : 'Yadda Saxla'
+                ? tr(locale, 'Yadda Saxla', 'Save', 'Сохранить')
                 : t.studio.placeInSlot}
             </Button>
           </>
@@ -2160,54 +2307,58 @@ export function VisualConfigurationStudioPage() {
               )}
             >
               <Megaphone size={16} aria-hidden />
-              <span>Banner</span>
+              <span>{tr(locale, 'Banner', 'Banner', 'Баннер')}</span>
             </button>
           </div>
 
           {widgetKind === 'banner' ? (
             <div className="flex flex-col gap-3">
               <div className="form-section__grid">
-                <Field label={locale === 'en' ? 'Banner Title' : 'Banner Başlığı'}>
+                <Field label={tr(locale, 'Banner Başlığı', 'Banner Title', 'Заголовок баннера')}>
                   {(id) => (
                     <TextInput
                       id={id}
                       type="text"
-                      placeholder={
-                        locale === 'en' ? 'Season Collection' : 'Yeni Mövsüm Kolleksiyası'
-                      }
+                      placeholder={tr(
+                        locale,
+                        'Yeni Mövsüm Kolleksiyası',
+                        'Season Collection',
+                        'Новая сезонная коллекция',
+                      )}
                       value={bannerTitle}
                       onChange={(e) => setBannerTitle(e.target.value)}
                     />
                   )}
                 </Field>
-                <Field label="Badge">
+                <Field label={tr(locale, 'Nişan (Badge)', 'Badge', 'Бейдж')}>
                   {(id) => (
                     <TextInput
                       id={id}
                       type="text"
-                      placeholder={locale === 'en' ? 'NEW ARRIVALS' : 'YENİ MƏHSULLAR'}
+                      placeholder={tr(locale, 'YENİ MƏHSULLAR', 'NEW ARRIVALS', 'НОВИНКИ')}
                       value={bannerBadgeText}
                       onChange={(e) => setBannerBadgeText(e.target.value)}
                     />
                   )}
                 </Field>
               </div>
-              <Field label={locale === 'en' ? 'Subtitle' : 'Alt mətn'}>
+              <Field label={tr(locale, 'Alt mətn', 'Subtitle', 'Подзаголовок')}>
                 {(id) => (
                   <TextInput
                     id={id}
                     type="text"
-                    placeholder={
-                      locale === 'en'
-                        ? 'Short announcement or promo summary...'
-                        : 'Qısa elan və ya kampaniya mətni...'
-                    }
+                    placeholder={tr(
+                      locale,
+                      'Qısa elan və ya kampaniya mətni...',
+                      'Short announcement or promo summary...',
+                      'Краткое объявление или описание акции...',
+                    )}
                     value={bannerSubtitle}
                     onChange={(e) => setBannerSubtitle(e.target.value)}
                   />
                 )}
               </Field>
-              <Field label={locale === 'en' ? 'Image URL' : 'Şəkil URL'}>
+              <Field label={tr(locale, 'Şəkil URL', 'Image URL', 'URL изображения')}>
                 {(id) => (
                   <TextInput
                     id={id}
@@ -2219,18 +2370,18 @@ export function VisualConfigurationStudioPage() {
                 )}
               </Field>
               <div className="form-section__grid">
-                <Field label={locale === 'en' ? 'Button Label' : 'Düymə mətni'}>
+                <Field label={tr(locale, 'Düymə mətni', 'Button Label', 'Текст кнопки')}>
                   {(id) => (
                     <TextInput
                       id={id}
                       type="text"
-                      placeholder={locale === 'en' ? 'Shop Now' : 'İndi Bax'}
+                      placeholder={tr(locale, 'İndi Bax', 'Shop Now', 'Смотреть')}
                       value={bannerCtaLabel}
                       onChange={(e) => setBannerCtaLabel(e.target.value)}
                     />
                   )}
                 </Field>
-                <Field label={locale === 'en' ? 'Button URL' : 'Düymə linki'}>
+                <Field label={tr(locale, 'Düymə linki', 'Button URL', 'Ссылка кнопки')}>
                   {(id) => (
                     <TextInput
                       id={id}
@@ -2270,7 +2421,12 @@ export function VisualConfigurationStudioPage() {
                       setNavTargetValue('haqqimizda');
                       setNavPageTitle(t.studio.navPresetAbout);
                       setNavPageContent(
-                        'Mağazamız haqqında ətraflı məlumat. Keyfiyyətli məhsullar və sürətli çatdırılma.',
+                        tr(
+                          locale,
+                          'Mağazamız haqqında ətraflı məlumat. Keyfiyyətli məhsullar və sürətli çatdırılma.',
+                          'Detailed information about our store. Quality products and fast delivery.',
+                          'Подробная информация о нашем магазине. Качественные товары и быстрая доставка.',
+                        ),
                       );
                     }}
                   >
@@ -2285,7 +2441,14 @@ export function VisualConfigurationStudioPage() {
                       setNavTargetType('page');
                       setNavTargetValue('elaqe');
                       setNavPageTitle(t.studio.navPresetContact);
-                      setNavPageContent('Telefon: +994 50 000 00 00\nÜnvan: Bakı şəhəri');
+                      setNavPageContent(
+                        tr(
+                          locale,
+                          'Telefon: +994 50 000 00 00\nÜnvan: Bakı şəhəri',
+                          'Phone: +994 50 000 00 00\nAddress: Baku',
+                          'Телефон: +994 50 000 00 00\nАдрес: г. Баку',
+                        ),
+                      );
                     }}
                   >
                     + {t.studio.navPresetContact}
@@ -2395,7 +2558,14 @@ export function VisualConfigurationStudioPage() {
                       id={id}
                       type="text"
                       placeholder={
-                        widgetKind === 'filter' ? 'Texniki göstəricilər' : 'Sürətli axtarış'
+                        widgetKind === 'filter'
+                          ? tr(
+                              locale,
+                              'Texniki göstəricilər',
+                              'Technical Specs',
+                              'Технические характеристики',
+                            )
+                          : tr(locale, 'Sürətli axtarış', 'Quick Search', 'Быстрый поиск')
                       }
                       value={widgetDisplayName}
                       onChange={(e) => setWidgetDisplayName(e.target.value)}

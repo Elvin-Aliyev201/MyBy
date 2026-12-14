@@ -14,7 +14,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Panel } from '@/components/ui/Panel';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, resolveMediaUrl, slugify } from '@/lib/format';
 import type { BrandResponse } from '@/types/api';
 
@@ -22,39 +22,57 @@ export function BrandsManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
-  const isAz = locale === 'az';
 
   const copy = {
-    title: isAz ? 'Brendlər' : 'Brands',
-    subtitle: isAz
-      ? 'Mağazanızdakı brendləri, loqoları və vitrin sıralamasını idarə edin.'
-      : 'Manage store brands, logos, and storefront showcase ordering.',
-    newBrand: isAz ? 'Yeni Brend' : 'New Brand',
-    emptyTitle: isAz ? 'Hələ brend yoxdur' : 'No brands yet',
-    emptyDesc: isAz
-      ? 'Vitrin səhifəsində brend zolağı göstərmək üçün ilk brendinizi əlavə edin.'
-      : 'Create your first brand to showcase trusted labels on the storefront.',
-    createBrand: isAz ? 'Brend Yarat' : 'Create Brand',
-    colBrand: isAz ? 'Brend' : 'Brand',
-    colSlug: isAz ? 'Slug' : 'Slug',
-    colSort: isAz ? 'Sıra' : 'Sort',
-    editTitle: isAz ? 'Brendi Redaktə Et' : 'Edit Brand',
-    createTitle: isAz ? 'Yeni Brend Yarat' : 'Create Brand',
-    sectionTitle: isAz ? 'Brend Məlumatları' : 'Brand Details',
-    nameLabel: isAz ? 'Brendin Adı' : 'Brand Name',
-    slugLabel: isAz ? 'Slug' : 'Slug',
-    logoUrlLabel: isAz ? 'Loqo URL (İstəyə bağlı)' : 'Logo URL (Optional)',
-    sortOrderLabel: isAz ? 'Sıralama Nömrəsi' : 'Sort Order',
-    activeLabel: isAz ? 'Vitrində aktivdir' : 'Active on storefront',
-    saveBrand: isAz ? 'Brendi Saxla' : 'Save Brand',
-    savedUpdate: isAz ? 'Brend yeniləndi' : 'Brand updated',
-    savedCreate: isAz ? 'Brend yaradıldı' : 'Brand created',
-    deletedToast: isAz ? 'Brend silindi' : 'Brand deleted',
-    nameRequired: isAz ? 'Brend adı və slug tələb olunur' : 'Brand name and slug are required',
-    deleteAria: isAz ? 'Brendi sil' : 'Delete brand',
-    deleteConfirmDesc: isAz
-      ? 'Bu brend mağazadan silinəcək. Davam etmək istəyirsiniz?'
-      : 'This brand will be removed from the store. Do you want to continue?',
+    title: tr(locale, 'Brendlər', 'Brands', 'Бренды'),
+    subtitle: tr(
+      locale,
+      'Mağazanızdakı brendləri, loqoları və vitrin sıralamasını idarə edin.',
+      'Manage store brands, logos, and storefront showcase ordering.',
+      'Управляйте брендами магазина, логотипами и порядком отображения на витрине.',
+    ),
+    newBrand: tr(locale, 'Yeni Brend', 'New Brand', 'Новый бренд'),
+    emptyTitle: tr(locale, 'Hələ brend yoxdur', 'No brands yet', 'Брендов пока нет'),
+    emptyDesc: tr(
+      locale,
+      'Vitrin səhifəsində brend zolağı göstərmək üçün ilk brendinizi əlavə edin.',
+      'Create your first brand to showcase trusted labels on the storefront.',
+      'Добавьте первый бренд, чтобы отображать ленту брендов на витрине.',
+    ),
+    createBrand: tr(locale, 'Brend Yarat', 'Create Brand', 'Создать бренд'),
+    colBrand: tr(locale, 'Brend', 'Brand', 'Бренд'),
+    colSlug: 'Slug',
+    colSort: tr(locale, 'Sıra', 'Sort', 'Порядок'),
+    editTitle: tr(locale, 'Brendi Redaktə Et', 'Edit Brand', 'Редактировать бренд'),
+    createTitle: tr(locale, 'Yeni Brend Yarat', 'Create Brand', 'Создать бренд'),
+    sectionTitle: tr(locale, 'Brend Məlumatları', 'Brand Details', 'Данные бренда'),
+    nameLabel: tr(locale, 'Brendin Adı', 'Brand Name', 'Название бренда'),
+    slugLabel: 'Slug',
+    logoUrlLabel: tr(
+      locale,
+      'Loqo URL (İstəyə bağlı)',
+      'Logo URL (Optional)',
+      'URL логотипа (необязательно)',
+    ),
+    sortOrderLabel: tr(locale, 'Sıralama Nömrəsi', 'Sort Order', 'Порядок сортировки'),
+    activeLabel: tr(locale, 'Vitrində aktivdir', 'Active on storefront', 'Активен на витрине'),
+    saveBrand: tr(locale, 'Brendi Saxla', 'Save Brand', 'Сохранить бренд'),
+    savedUpdate: tr(locale, 'Brend yeniləndi', 'Brand updated', 'Бренд обновлён'),
+    savedCreate: tr(locale, 'Brend yaradıldı', 'Brand created', 'Бренд создан'),
+    deletedToast: tr(locale, 'Brend silindi', 'Brand deleted', 'Бренд удалён'),
+    nameRequired: tr(
+      locale,
+      'Brend adı və slug tələb olunur',
+      'Brand name and slug are required',
+      'Название бренда и slug обязательны',
+    ),
+    deleteAria: tr(locale, 'Brendi sil', 'Delete brand', 'Удалить бренд'),
+    deleteConfirmDesc: tr(
+      locale,
+      'Bu brend mağazadan silinəcək. Davam etmək istəyirsiniz?',
+      'This brand will be removed from the store. Do you want to continue?',
+      'Этот бренд будет удалён из магазина. Вы хотите продолжить?',
+    ),
   };
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -255,7 +273,22 @@ export function BrandsManagerPage() {
       </div>
 
       {brandsQuery.isError ? (
-        <ErrorState onRetry={() => void brandsQuery.refetch()} />
+        <ErrorState
+          title={tr(
+            locale,
+            'Məlumatı yükləmək mümkün olmadı',
+            'Failed to load brands',
+            'Не удалось загрузить бренды',
+          )}
+          description={tr(
+            locale,
+            'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not fetch brands. Please try again.',
+            'Не удалось получить список брендов. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
+          onRetry={() => void brandsQuery.refetch()}
+        />
       ) : (
         <Panel flush>
           <Table

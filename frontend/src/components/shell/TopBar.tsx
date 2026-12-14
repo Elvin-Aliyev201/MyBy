@@ -15,6 +15,7 @@ import { Menu } from '@/components/ui/Menu';
 import { Logo } from './Logo';
 import type { ShellNavItem } from './nav';
 import type { Locale } from '@/i18n/types';
+import { tr } from '@/i18n/useTranslation';
 
 export interface TopBarProps {
   onOpenNav: () => void;
@@ -61,7 +62,7 @@ export function TopBar({
     <header className="topbar glass glass--bar">
       <div className="topbar__brand">
         <IconButton
-          label="Menyunu aç"
+          label={tr(locale, 'Menyunu aç', 'Open menu', 'Открыть меню')}
           tone="dark"
           className="topbar__burger"
           onClick={onOpenNav}
@@ -71,16 +72,16 @@ export function TopBar({
         <NavLink
           to="/admin/stores"
           className="topbar__home"
-          aria-label="HPS ana səhifə"
+          aria-label={tr(locale, 'HPS ana səhifə', 'HPS home', 'Главная HPS')}
         >
           <Logo tone="dark" />
         </NavLink>
         <span className="topbar__divider" aria-hidden />
-        <span className="topbar__product">Admin Studiyası</span>
+        <span className="topbar__product">{tr(locale, 'Admin Studiyası', 'Admin Studio', 'Админ-студия')}</span>
       </div>
 
       <div className="topbar__main">
-        <nav className="topnav" aria-label="Bölmələr">
+        <nav className="topnav" aria-label={tr(locale, 'Bölmələr', 'Sections', 'Разделы')}>
           {navItems.map((item) => {
             const active = item.matchFn
               ? item.matchFn(location.pathname)
@@ -91,7 +92,7 @@ export function TopBar({
                   : location.pathname.startsWith(item.to.split('?')[0]!);
             return (
               <NavLink
-                key={item.label}
+                key={item.id}
                 to={item.to}
                 className={cn('topnav__item', active && 'is-active')}
                 aria-current={active ? 'page' : undefined}
@@ -116,12 +117,12 @@ export function TopBar({
           >
             <Search size={18} aria-hidden />
             <label htmlFor="global-search" className="sr-only">
-              Mağazalarda axtar
+              {tr(locale, 'Mağazalarda axtar', 'Search stores', 'Поиск по магазинам')}
             </label>
             <input
               id="global-search"
               type="search"
-              placeholder="Mağazalarda axtar"
+              placeholder={tr(locale, 'Mağazalarda axtar', 'Search stores', 'Поиск по магазинам')}
               value={searchValue}
               onChange={(e) => onSearchChange(e.target.value)}
             />
@@ -129,7 +130,7 @@ export function TopBar({
 
           {rightExtras}
 
-          <div className="lang-switch" role="group" aria-label="İnterfeys dili">
+          <div className="lang-switch" role="group" aria-label={tr(locale, 'İnterfeys dili', 'Interface language', 'Язык интерфейса')}>
             {(['az', 'en', 'ru'] as const).map((code) => (
               <button
                 key={code}
@@ -148,19 +149,19 @@ export function TopBar({
             items={[
               {
                 id: 'profile',
-                label: 'Hesab və təhlükəsizlik',
+                label: tr(locale, 'Hesab və təhlükəsizlik', 'Account & Security', 'Аккаунт и безопасность'),
                 icon: <ShieldCheck />,
                 onSelect: onNavigateSecurity,
               },
               {
                 id: 'stores',
-                label: 'Mağazalarım',
+                label: tr(locale, 'Mağazalarım', 'My Stores', 'Мои магазины'),
                 icon: <User />,
                 onSelect: () => navigate('/admin/stores'),
               },
               {
                 id: 'logout',
-                label: 'Çıxış',
+                label: tr(locale, 'Çıxış', 'Sign out', 'Выйти'),
                 icon: <LogOut />,
                 onSelect: onLogout,
               },

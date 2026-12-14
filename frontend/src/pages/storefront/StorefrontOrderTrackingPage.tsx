@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Lightbulb, Search, ShieldAlert } from 'lucide-react';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import { getErrorHelpLabels } from '@/i18n/errorHelp';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
@@ -57,16 +57,8 @@ function formatSnapshotAttributes(
           valStr = String(item.valueNumber);
         } else if (item.valueBoolean !== null && item.valueBoolean !== undefined) {
           valStr = item.valueBoolean
-            ? locale === 'en'
-              ? 'Yes'
-              : locale === 'ru'
-                ? 'Да'
-                : 'Bəli'
-            : locale === 'en'
-              ? 'No'
-              : locale === 'ru'
-                ? 'Нет'
-                : 'Xeyr';
+            ? tr(locale, 'Bəli', 'Yes', 'Да')
+            : tr(locale, 'Xeyr', 'No', 'Нет');
         }
 
         if (!valStr) return null;
@@ -185,18 +177,20 @@ export function StorefrontOrderTrackingPage() {
           <div className="sf-empty bg-[var(--sf-surface)]">
             <ShieldAlert aria-hidden="true" />
             <h3>
-              {locale === 'en'
-                ? 'Order Tracking Disabled'
-                : locale === 'ru'
-                  ? 'Отслеживание заказов отключено'
-                  : 'Sifariş İzləmə Modulu Söndürülüb'}
+              {tr(
+                locale,
+                'Sifariş İzləmə Modulu Söndürülüb',
+                'Order Tracking Disabled',
+                'Отслеживание заказов отключено',
+              )}
             </h3>
             <p className="max-w-md text-[14px]">
-              {locale === 'en'
-                ? 'This storefront currently has the orders module turned off.'
-                : locale === 'ru'
-                  ? 'На этой витрине модуль заказов сейчас отключен.'
-                  : 'Bu mağaza hazırda sifarişlər modulunu söndürüb.'}
+              {tr(
+                locale,
+                'Bu mağaza hazırda sifarişlər modulunu söndürüb.',
+                'This storefront currently has the orders module turned off.',
+                'На этой витрине модуль заказов сейчас отключен.',
+              )}
             </p>
             <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
               {t.storefront.backToCatalog}
@@ -396,7 +390,7 @@ export function StorefrontOrderTrackingPage() {
                       {order.subtotalAmount !== undefined ? (
                         <div className="flex items-center justify-between text-[13px]">
                           <span className="text-[var(--sf-text-muted)]">
-                            {locale === 'en' ? 'Subtotal' : locale === 'ru' ? 'Подытог' : 'Ara cəm'}
+                            {tr(locale, 'Ara cəm', 'Subtotal', 'Подытог')}
                           </span>
                           <span className="font-mono text-[var(--sf-text)] tabular-nums">
                             {formatCurrency(order.subtotalAmount, order.currency)}
@@ -406,11 +400,7 @@ export function StorefrontOrderTrackingPage() {
                       {(order.discountAmount ?? 0) > 0 ? (
                         <div className="flex items-center justify-between text-[13px]">
                           <span className="text-[var(--sf-text-muted)]">
-                            {locale === 'en'
-                              ? 'Discount'
-                              : locale === 'ru'
-                                ? 'Скидка по купону'
-                                : 'Kupon endirimi'}
+                            {tr(locale, 'Kupon endirimi', 'Discount', 'Скидка по купону')}
                             {order.couponCode ? (
                               <span className="sf-chip ml-1.5 font-mono text-[11px] text-[var(--sf-text)]">
                                 {order.couponCode}
@@ -428,16 +418,12 @@ export function StorefrontOrderTrackingPage() {
                       {order.shippingMethodName || (order.shippingFee ?? 0) > 0 ? (
                         <div className="flex items-center justify-between text-[13px]">
                           <span className="text-[var(--sf-text-muted)]">
-                            {locale === 'en' ? 'Shipping' : locale === 'ru' ? 'Доставка' : 'Çatdırılma'}
+                            {tr(locale, 'Çatdırılma', 'Shipping', 'Доставка')}
                             {order.shippingMethodName ? ` (${order.shippingMethodName})` : ''}
                           </span>
                           <span className="font-mono text-[var(--sf-text)] tabular-nums">
                             {(order.shippingFee ?? 0) === 0
-                              ? locale === 'en'
-                                ? 'Free'
-                                : locale === 'ru'
-                                  ? 'Бесплатно'
-                                  : 'Pulsuz'
+                              ? tr(locale, 'Pulsuz', 'Free', 'Бесплатно')
                               : formatCurrency(order.shippingFee ?? 0, order.currency)}
                           </span>
                         </div>

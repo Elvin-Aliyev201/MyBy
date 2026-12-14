@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { TopBar, type TopBarProps } from './TopBar';
 import { Sidebar, type SidebarProps } from './Sidebar';
 
@@ -22,6 +23,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const location = useLocation();
+  const { locale } = useTranslation();
   const [navOpen, setNavOpen] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -41,7 +43,7 @@ export function AppShell({
   return (
     <div className="shell">
       <a href="#main" className="skip-link">
-        Əsas məzmuna keç
+        {tr(locale, 'Əsas məzmuna keç', 'Skip to main content', 'Перейти к основному содержанию')}
       </a>
       <TopBar
         {...topBar}
@@ -63,12 +65,12 @@ export function AppShell({
           className="drawer"
           role="dialog"
           aria-modal="true"
-          aria-label="Naviqasiya"
+          aria-label={tr(locale, 'Naviqasiya', 'Navigation', 'Навигация')}
         >
           <button
             type="button"
             className="drawer__scrim"
-            aria-label="Menyunu bağla"
+            aria-label={tr(locale, 'Menyunu bağla', 'Close menu', 'Закрыть меню')}
             onClick={() => setNavOpen(false)}
           />
           <div className="drawer__panel">
@@ -76,7 +78,7 @@ export function AppShell({
               type="button"
               className="drawer__close"
               onClick={() => setNavOpen(false)}
-              aria-label="Menyunu bağla"
+              aria-label={tr(locale, 'Menyunu bağla', 'Close menu', 'Закрыть меню')}
             >
               <X size={20} />
             </button>

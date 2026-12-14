@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { Button } from './Button';
 
 interface ErrorStateProps {
@@ -13,20 +14,40 @@ interface ErrorStateProps {
 }
 
 export function ErrorState({
-  title = 'Məlumatı yükləmək mümkün olmadı',
-  description = 'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+  title,
+  description,
   onRetry,
-  retryLabel = 'Yenidən yoxla',
+  retryLabel,
   actions,
   className,
 }: ErrorStateProps) {
+  const { locale } = useTranslation();
+  const resolvedTitle =
+    title ??
+    tr(
+      locale,
+      'Məlumatı yükləmək mümkün olmadı',
+      'Failed to load data',
+      'Не удалось загрузить данные',
+    );
+  const resolvedDescription =
+    description ??
+    tr(
+      locale,
+      'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+      'An error occurred while communicating with the server. Please try again.',
+      'Произошла ошибка при обращении к серверу. Пожалуйста, попробуйте ещё раз.',
+    );
+  const resolvedRetryLabel =
+    retryLabel ?? tr(locale, 'Yenidən yoxla', 'Try again', 'Повторить');
+
   return (
     <div className={cn('panel empty error-state', className)} role="alert">
       <span className="empty__icon" aria-hidden>
         <AlertTriangle size={22} />
       </span>
-      <h2 className="empty__title">{title}</h2>
-      <p className="empty__text">{description}</p>
+      <h2 className="empty__title">{resolvedTitle}</h2>
+      <p className="empty__text">{resolvedDescription}</p>
       {(onRetry || actions) && (
         <div className="empty__actions">
           {onRetry && (
@@ -35,7 +56,7 @@ export function ErrorState({
               leadingIcon={<RefreshCw size={16} />}
               onClick={onRetry}
             >
-              {retryLabel}
+              {resolvedRetryLabel}
             </Button>
           )}
           {actions}

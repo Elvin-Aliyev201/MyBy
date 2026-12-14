@@ -6,6 +6,10 @@ import type { Dictionary, Locale } from '@/i18n/types';
 
 const DICTIONARIES: Record<Locale, Dictionary> = { az, en, ru };
 
+export function tr<T>(locale: Locale, azValue: T, enValue: T, ruValue: T): T {
+  return locale === 'en' ? enValue : locale === 'ru' ? ruValue : azValue;
+}
+
 export function getDictionary(locale?: Locale): Dictionary {
   const active = locale ?? useLocaleStore.getState().locale;
   return DICTIONARIES[active] ?? az;

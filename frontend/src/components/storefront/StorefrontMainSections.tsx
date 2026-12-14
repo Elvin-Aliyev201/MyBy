@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import { sanitizeHref } from '@/lib/safeUrl';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { StorefrontBannerSlot } from '@/components/storefront/StorefrontBannerSlot';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
 import type {
@@ -150,10 +150,9 @@ export function StorefrontMainSection({
   onSelectCategory,
   onSelectBrand,
   onAddToCart,
-  tr = identityTranslate,
+  tr: trDyn = identityTranslate,
 }: StorefrontMainSectionProps) {
   const { locale, t } = useTranslation();
-  const isEn = locale === 'en';
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
@@ -170,10 +169,10 @@ export function StorefrontMainSection({
       if (hasTopBarBanners) {
         const translatedBanners = banners.map((b) => ({
           ...b,
-          title: tr(b.title),
-          subtitle: b.subtitle ? tr(b.subtitle) : b.subtitle,
-          badgeText: b.badgeText ? tr(b.badgeText) : b.badgeText,
-          ctaLabel: b.ctaLabel ? tr(b.ctaLabel) : b.ctaLabel,
+          title: trDyn(b.title),
+          subtitle: b.subtitle ? trDyn(b.subtitle) : b.subtitle,
+          badgeText: b.badgeText ? trDyn(b.badgeText) : b.badgeText,
+          ctaLabel: b.ctaLabel ? trDyn(b.ctaLabel) : b.ctaLabel,
         }));
         return (
           <div className={cn('sf-section', vis)}>
@@ -183,21 +182,21 @@ export function StorefrontMainSection({
       }
 
       const imageSrc = resolveMediaUrl(block.imageUrl);
-      const heroTitle = tr(block.title);
+      const heroTitle = trDyn(block.title);
       return (
         <section className={cn('sf-hero', vis)}>
           <div className="sf-hero__copy">
             {block.badgeText?.trim() ? (
               <span className="sf-chip sf-hero__badge">
                 <Sparkles size={12} aria-hidden="true" />
-                <span>{tr(block.badgeText)}</span>
+                <span>{trDyn(block.badgeText)}</span>
               </span>
             ) : null}
             {block.title?.trim() ? <h1 className="sf-hero__title">{heroTitle}</h1> : null}
-            {block.subtitle?.trim() ? <p className="sf-hero__text">{tr(block.subtitle)}</p> : null}
-            {block.bodyText?.trim() ? <p className="sf-hero__text">{tr(block.bodyText)}</p> : null}
+            {block.subtitle?.trim() ? <p className="sf-hero__text">{trDyn(block.subtitle)}</p> : null}
+            {block.bodyText?.trim() ? <p className="sf-hero__text">{trDyn(block.bodyText)}</p> : null}
             <CtaButton
-              label={block.ctaLabel?.trim() ? tr(block.ctaLabel) : block.ctaLabel}
+              label={block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : block.ctaLabel}
               url={block.ctaUrl}
             />
           </div>
@@ -231,28 +230,28 @@ export function StorefrontMainSection({
 
     case 'promo_split': {
       const imageSrc = resolveMediaUrl(block.imageUrl);
-      const promoTitle = tr(block.title);
+      const promoTitle = trDyn(block.title);
       return (
         <section className={cn('sf-section sf-promo-split', vis)}>
           <div className="sf-promo-split__copy">
             {block.badgeText?.trim() ? (
               <span className="sf-chip sf-promo-split__badge">
                 <Sparkles size={12} aria-hidden="true" />
-                <span>{tr(block.badgeText)}</span>
+                <span>{trDyn(block.badgeText)}</span>
               </span>
             ) : null}
             {block.title?.trim() ? (
               <h2 className="sf-section__title">{promoTitle}</h2>
             ) : null}
             {block.subtitle?.trim() ? (
-              <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
+              <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
             ) : null}
             {block.bodyText?.trim() ? (
-              <p className="sf-section__subtitle">{tr(block.bodyText)}</p>
+              <p className="sf-section__subtitle">{trDyn(block.bodyText)}</p>
             ) : null}
             <div className="sf-promo-split__cta">
               <CtaButton
-                label={block.ctaLabel?.trim() ? tr(block.ctaLabel) : block.ctaLabel}
+                label={block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : block.ctaLabel}
                 url={block.ctaUrl}
               />
             </div>
@@ -282,9 +281,9 @@ export function StorefrontMainSection({
         <section className={cn('sf-section', vis)}>
           {block.title?.trim() || block.subtitle?.trim() ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
+              {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
               {block.subtitle?.trim() ? (
-                <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
+                <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
@@ -302,7 +301,7 @@ export function StorefrontMainSection({
                 <span className="sf-bento-card__icon" aria-hidden="true">
                   <Layers size={18} />
                 </span>
-                <span className="sf-bento-card__label">{tr(cat.displayName)}</span>
+                <span className="sf-bento-card__label">{trDyn(cat.displayName)}</span>
                 <ArrowRight size={15} className="sf-bento-card__arrow" aria-hidden="true" />
               </button>
             ))}
@@ -317,7 +316,11 @@ export function StorefrontMainSection({
         <section className={cn('sf-card sf-brand-strip', vis)}>
           <div className="sf-brand-strip__label">
             <Award size={14} aria-hidden="true" />
-            <span>{block.title?.trim() ? tr(block.title) : isEn ? 'Brands' : 'Brendlər'}</span>
+            <span>
+              {block.title?.trim()
+                ? trDyn(block.title)
+                : tr(locale, 'Brendlər', 'Brands', 'Бренды')}
+            </span>
           </div>
           <div className="sf-brand-strip__items">
             {activeBrands.map((brand) => {
@@ -353,59 +356,56 @@ export function StorefrontMainSection({
     }
 
     case 'trust_badges': {
-      const items = isEn
-        ? [
-            {
-              icon: Truck,
-              title: 'Fast Delivery',
-              desc: 'Same-day or next-day courier across the city.',
-            },
-            {
-              icon: ShieldCheck,
-              title: 'Official Warranty',
-              desc: 'Verified products with manufacturer guarantee.',
-            },
-            {
-              icon: RotateCcw,
-              title: 'Easy Returns',
-              desc: '14-day hassle-free exchange and return support.',
-            },
-            {
-              icon: CheckCircle2,
-              title: 'Transparent Pricing',
-              desc: 'Pay cash on delivery or direct bank transfer.',
-            },
-          ]
-        : [
-            {
-              icon: Truck,
-              title: 'Sürətli Çatdırılma',
-              desc: 'Şəhərdaxili eyni gün və ya növbəti gün kuryer.',
-            },
-            {
-              icon: ShieldCheck,
-              title: 'Rəsmi Zəmanət',
-              desc: 'Orijinal məhsullar və tam istehsalçı zəmanəti.',
-            },
-            {
-              icon: RotateCcw,
-              title: 'Asan Qaytarma',
-              desc: '14 gün ərzində rahat dəyişdirmə və geri qaytarma.',
-            },
-            {
-              icon: CheckCircle2,
-              title: 'Şəffaf Ödəniş',
-              desc: 'Qapıda nağd ödəniş və ya kartla köçürmə imkanı.',
-            },
-          ];
+      const items = [
+        {
+          icon: Truck,
+          title: tr(locale, 'Sürətli Çatdırılma', 'Fast Delivery', 'Быстрая доставка'),
+          desc: tr(
+            locale,
+            'Şəhərdaxili eyni gün və ya növbəti gün kuryer.',
+            'Same-day or next-day courier across the city.',
+            'Курьерская доставка по городу в тот же или на следующий день.',
+          ),
+        },
+        {
+          icon: ShieldCheck,
+          title: tr(locale, 'Rəsmi Zəmanət', 'Official Warranty', 'Официальная гарантия'),
+          desc: tr(
+            locale,
+            'Orijinal məhsullar və tam istehsalçı zəmanəti.',
+            'Verified products with manufacturer guarantee.',
+            'Оригинальные товары с полной гарантией производителя.',
+          ),
+        },
+        {
+          icon: RotateCcw,
+          title: tr(locale, 'Asan Qaytarma', 'Easy Returns', 'Лёгкий возврат'),
+          desc: tr(
+            locale,
+            '14 gün ərzində rahat dəyişdirmə və geri qaytarma.',
+            '14-day hassle-free exchange and return support.',
+            'Удобный обмен и возврат в течение 14 дней.',
+          ),
+        },
+        {
+          icon: CheckCircle2,
+          title: tr(locale, 'Şəffaf Ödəniş', 'Transparent Pricing', 'Прозрачная оплата'),
+          desc: tr(
+            locale,
+            'Qapıda nağd ödəniş və ya kartla köçürmə imkanı.',
+            'Pay cash on delivery or direct bank transfer.',
+            'Оплата наличными при получении или банковским переводом.',
+          ),
+        },
+      ];
 
       return (
         <section className={cn('sf-section', vis)}>
           {block.title?.trim() || block.subtitle?.trim() ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
+              {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
               {block.subtitle?.trim() ? (
-                <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
+                <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
@@ -434,15 +434,15 @@ export function StorefrontMainSection({
       return (
         <section className={cn('sf-section', vis)}>
           <header className="sf-section__head">
-            {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
+            {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
             {block.subtitle?.trim() ? (
-              <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
+              <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
             ) : null}
           </header>
           <div className="sf-semantic-grid" style={gridColsVars(block)}>
             {visibleProducts.map((product) => {
               const thumb = resolveMediaUrl(product.imageUrls[0]);
-              const productTitle = tr(product.title);
+              const productTitle = trDyn(product.title);
               const hasDiscount = Boolean(
                 product.compareAtPrice && product.compareAtPrice > product.price,
               );
@@ -519,55 +519,61 @@ export function StorefrontMainSection({
       const faqs =
         configuredFaqs.length > 0
           ? configuredFaqs
-          : isEn
-            ? [
-                {
-                  id: 'faq-delivery',
-                  question: 'How long does delivery take?',
-                  answer:
-                    'City orders are typically delivered within 24 hours; regional shipments arrive within 2-4 business days.',
-                },
-                {
-                  id: 'faq-payment',
-                  question: 'Which payment methods are accepted?',
-                  answer:
-                    'You can pay cash on delivery or via bank card transfer at checkout.',
-                },
-                {
-                  id: 'faq-tracking',
-                  question: 'How can I track my order?',
-                  answer:
-                    'Use your order number on the Track Order page in the top navigation to see real-time status updates.',
-                },
-              ]
-            : [
-                {
-                  id: 'faq-delivery',
-                  question: 'Çatdırılma nə qədər vaxt aparır?',
-                  answer:
-                    'Şəhərdaxili sifarişlər adətən 24 saat ərzində, regionlara isə 2-4 iş günü müddətində çatdırılır.',
-                },
-                {
-                  id: 'faq-payment',
-                  question: 'Hansı ödəniş üsulları mövcuddur?',
-                  answer:
-                    'Sifariş zamanı qapıda nağd ödəniş və ya kartla köçürmə üsulunu seçə bilərsiniz.',
-                },
-                {
-                  id: 'faq-tracking',
-                  question: 'Sifarişimi necə izləyə bilərəm?',
-                  answer:
-                    'Yuxarı menyudakı Sifarişi İzlə bölməsinə sifariş nömrənizi daxil edərək canlı statusu görə bilərsiniz.',
-                },
-              ];
+          : [
+              {
+                id: 'faq-delivery',
+                question: tr(
+                  locale,
+                  'Çatdırılma nə qədər vaxt aparır?',
+                  'How long does delivery take?',
+                  'Сколько времени занимает доставка?',
+                ),
+                answer: tr(
+                  locale,
+                  'Şəhərdaxili sifarişlər adətən 24 saat ərzində, regionlara isə 2-4 iş günü müddətində çatdırılır.',
+                  'City orders are typically delivered within 24 hours; regional shipments arrive within 2-4 business days.',
+                  'Заказы по городу обычно доставляются в течение 24 часов, в регионы — за 2–4 рабочих дня.',
+                ),
+              },
+              {
+                id: 'faq-payment',
+                question: tr(
+                  locale,
+                  'Hansı ödəniş üsulları mövcuddur?',
+                  'Which payment methods are accepted?',
+                  'Какие способы оплаты доступны?',
+                ),
+                answer: tr(
+                  locale,
+                  'Sifariş zamanı qapıda nağd ödəniş və ya kartla köçürmə üsulunu seçə bilərsiniz.',
+                  'You can pay cash on delivery or via bank card transfer at checkout.',
+                  'Вы можете оплатить наличными при получении или переводом на банковскую карту при оформлении заказа.',
+                ),
+              },
+              {
+                id: 'faq-tracking',
+                question: tr(
+                  locale,
+                  'Sifarişimi necə izləyə bilərəm?',
+                  'How can I track my order?',
+                  'Как я могу отследить свой заказ?',
+                ),
+                answer: tr(
+                  locale,
+                  'Yuxarı menyudakı Sifarişi İzlə bölməsinə sifariş nömrənizi daxil edərək canlı statusu görə bilərsiniz.',
+                  'Use your order number on the Track Order page in the top navigation to see real-time status updates.',
+                  'Введите номер заказа на странице отслеживания в верхнем меню, чтобы увидеть актуальный статус.',
+                ),
+              },
+            ];
 
       return (
         <section className={cn('sf-section', vis)}>
           {block.title?.trim() || block.subtitle?.trim() ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
+              {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
               {block.subtitle?.trim() ? (
-                <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
+                <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
@@ -575,10 +581,12 @@ export function StorefrontMainSection({
             {faqs.map((faq) => (
               <details key={faq.id} className="sf-faq-item">
                 <summary className="sf-faq-item__q">
-                  <span>{tr(faq.question)}</span>
+                  <span>{configuredFaqs.length > 0 ? trDyn(faq.question) : faq.question}</span>
                   <ChevronDown size={16} aria-hidden="true" className="sf-faq-item__chev" />
                 </summary>
-                <div className="sf-faq-item__a">{tr(faq.answer)}</div>
+                <div className="sf-faq-item__a">
+                  {configuredFaqs.length > 0 ? trDyn(faq.answer) : faq.answer}
+                </div>
               </details>
             ))}
           </div>
@@ -594,9 +602,12 @@ export function StorefrontMainSection({
         setSubscribed(true);
         setNewsletterEmail('');
         toast.success(
-          isEn
-            ? 'Subscribed! We will notify you about new drops and offers.'
-            : 'Abunəlik qeydə alındı! Yeni məhsul və kampaniyalar barədə məlumat alacaqsınız.',
+          tr(
+            locale,
+            'Abunəlik qeydə alındı! Yeni məhsul və kampaniyalar barədə məlumat alacaqsınız.',
+            'Subscribed! We will notify you about new drops and offers.',
+            'Подписка оформлена! Мы сообщим вам о новинках и акциях.',
+          ),
         );
       }
 
@@ -606,12 +617,12 @@ export function StorefrontMainSection({
             {block.badgeText?.trim() ? (
               <span className="sf-chip sf-newsletter__badge">
                 <Mail size={12} aria-hidden="true" />
-                <span>{tr(block.badgeText)}</span>
+                <span>{trDyn(block.badgeText)}</span>
               </span>
             ) : null}
-            {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
+            {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
             {block.subtitle?.trim() ? (
-              <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
+              <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
             ) : null}
           </div>
           <form className="sf-newsletter__form" onSubmit={handleSubscribe}>
@@ -623,18 +634,22 @@ export function StorefrontMainSection({
                 setSubscribed(false);
                 setNewsletterEmail(e.target.value);
               }}
-              placeholder={isEn ? 'Enter your email address' : 'E-poçt ünvanınızı daxil edin'}
-              aria-label={isEn ? 'Email address' : 'E-poçt ünvanı'}
+              placeholder={tr(locale, 'E-poçt ünvanınızı daxil edin', 'Enter your email address', 'Введите ваш эл. адрес')}
+              aria-label={tr(locale, 'E-poçt ünvanı', 'Email address', 'Эл. адрес')}
               className="sf-newsletter__input"
             />
             <button type="submit" className="sf-btn sf-btn--primary">
-              <span>{block.ctaLabel?.trim() ? tr(block.ctaLabel) : isEn ? 'Subscribe' : 'Abunə Ol'}</span>
+              <span>
+                {block.ctaLabel?.trim()
+                  ? trDyn(block.ctaLabel)
+                  : tr(locale, 'Abunə Ol', 'Subscribe', 'Подписаться')}
+              </span>
               <ArrowRight size={15} aria-hidden="true" />
             </button>
             {subscribed ? (
               <span className="sf-newsletter__ok" role="status">
                 <CheckCircle2 size={14} aria-hidden="true" />
-                <span>{isEn ? 'Confirmed' : 'Təsdiqləndi'}</span>
+                <span>{tr(locale, 'Təsdiqləndi', 'Confirmed', 'Подтверждено')}</span>
               </span>
             ) : null}
           </form>

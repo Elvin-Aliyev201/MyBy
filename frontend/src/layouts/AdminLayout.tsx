@@ -13,7 +13,7 @@ import { tenantsApi } from '@/api/tenantsApi';
 import { authApi } from '@/api/authApi';
 import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { AppShell } from '@/components/shell/AppShell';
 import {
   buildPlatformSidebarNav,
@@ -170,16 +170,19 @@ export function AdminLayout() {
 
   const sidebarItems = useMemo(() => {
     if (mode === 'studio' && resolvedTenantId) {
-      return buildStudioSidebarNav(resolvedTenantId);
+      return buildStudioSidebarNav(resolvedTenantId, locale);
     }
     if (mode === 'storeAdmin' && resolvedTenantId) {
-      return buildStoreAdminSidebarNav(resolvedTenantId, activeModules);
+      return buildStoreAdminSidebarNav(resolvedTenantId, activeModules, locale);
     }
-    return buildPlatformSidebarNav(resolvedTenantId);
-  }, [mode, resolvedTenantId, activeModules]);
+    return buildPlatformSidebarNav(resolvedTenantId, locale);
+  }, [mode, resolvedTenantId, activeModules, locale]);
 
   const displayFullName = meQuery.data?.fullName ?? user?.fullName;
-  const userName = displayFullName || user?.email || 'HPS İstifadəçi';
+  const userName =
+    displayFullName ||
+    user?.email ||
+    tr(locale, 'HPS İstifadəçi', 'HPS User', 'Пользователь HPS');
   const userEmail = meQuery.data?.email || user?.email || '';
   const userAvatarUrl = meQuery.data?.avatarUrl ?? user?.avatarUrl ?? null;
   const userInitials = useMemo(
@@ -202,16 +205,19 @@ export function AdminLayout() {
     ) : mode === 'storeAdmin' && activeTenant && hiddenModuleCount > 0 ? (
       <div className="plan-card glass glass--dark" data-glass-pointer>
         <div className="plan-card__plan">
-          {locale === 'en'
-            ? `${hiddenModuleCount} module${hiddenModuleCount > 1 ? 's' : ''} disabled in Studio.`
-            : `${hiddenModuleCount} modul Studio-da deaktivdir.`}
+          {tr(
+            locale,
+            `${hiddenModuleCount} modul Studio-da deaktivdir.`,
+            `${hiddenModuleCount} module${hiddenModuleCount > 1 ? 's' : ''} disabled in Studio.`,
+            `Отключено модулей в Studio: ${hiddenModuleCount}.`,
+          )}
         </div>
         <Link
           to={`/admin/stores/${activeTenant.id}/studio?section=modules`}
           className="sidebar__back"
           style={{ marginTop: 8, marginLeft: 0 }}
         >
-          <span>{locale === 'en' ? 'Enable modules' : 'Modulları aktiv et'}</span>
+          <span>{tr(locale, 'Modulları aktiv et', 'Enable modules', 'Включить модули')}</span>
           <ArrowRight size={15} aria-hidden />
         </Link>
       </div>
@@ -220,7 +226,7 @@ export function AdminLayout() {
   return (
     <AppShell
       topBar={{
-        navItems: buildPlatformTopNav(resolvedTenantId),
+        navItems: buildPlatformTopNav(resolvedTenantId, locale),
         locale,
         onChangeLocale: setLocale,
         userName,
@@ -266,12 +272,12 @@ export function AdminLayout() {
         stores: storeSummaries,
         activeStore: activeStoreSummary,
         onSelectStore: handleStoreSwitch,
-        backLabel: locale === 'en' ? 'All Stores' : 'Bütün mağazalar',
+        backLabel: tr(locale, 'Bütün mağazalar', 'All Stores', 'Все магазины'),
         footerCard,
       }}
       mobilePlatformNav={{
         variant: 'platform',
-        items: buildPlatformSidebarNav(resolvedTenantId),
+        items: buildPlatformSidebarNav(resolvedTenantId, locale),
         stores: storeSummaries,
         activeStore: activeStoreSummary,
         onSelectStore: handleStoreSwitch,

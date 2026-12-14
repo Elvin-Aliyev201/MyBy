@@ -24,6 +24,7 @@ import {
   pickReadableTextColor,
 } from '@/lib/themeTokens';
 import { cn } from '@/lib/cn';
+import { tr } from '@/i18n/useTranslation';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ColorField, Switch } from '@/components/ui/Controls';
@@ -45,12 +46,6 @@ interface ThemeEditorSectionProps {
   theme?: ThemeConfig | null;
   onChange: (next: ThemeConfig) => void;
   locale: Locale;
-}
-
-function l(locale: Locale, az: string, en: string, ru: string): string {
-  if (locale === 'az') return az;
-  if (locale === 'ru') return ru;
-  return en;
 }
 
 const PREVIEW_FONT_LINK_ID = 'hps-studio-theme-preview-fonts';
@@ -184,14 +179,18 @@ const ASPECT_RATIO_MAP: Record<ThemeImageRatio, string> = {
   '4:3': '4 / 3',
 };
 
-const AZ_SAMPLE_LINE = 'Əla keyfiyyətli məhsullar — Ödənişsiz çatdırılma';
-
 export function ThemeEditorSection({
   theme,
   onChange,
   locale,
 }: ThemeEditorSectionProps) {
   const resolved = useMemo(() => mergeThemeWithDefaults(theme), [theme]);
+  const sampleLine = tr(
+    locale,
+    'Əla keyfiyyətli məhsullar — Ödənişsiz çatdırılma',
+    'High-quality products — Free delivery',
+    'Товары высокого качества — Бесплатная доставка',
+  );
 
   useEffect(() => {
     const families = ALLOWED_THEME_FONTS.map(
@@ -226,7 +225,7 @@ export function ThemeEditorSection({
     return [
       {
         id: 'primary',
-        label: l(locale, 'Düymə Mətni / Əsas Rəng', 'Button Text / Primary', 'Текст кнопки / Основной'),
+        label: tr(locale, 'Düymə Mətni / Əsas Rəng', 'Button Text / Primary', 'Текст кнопки / Основной'),
         tokens: 'onPrimary / primary',
         fg: resolved.colors.onPrimary,
         bg: resolved.colors.primary,
@@ -235,7 +234,7 @@ export function ThemeEditorSection({
       },
       {
         id: 'background',
-        label: l(locale, 'Əsas Mətn / Səhifə Fonu', 'Primary Text / Background', 'Основной текст / Фон'),
+        label: tr(locale, 'Əsas Mətn / Səhifə Fonu', 'Primary Text / Background', 'Основной текст / Фон'),
         tokens: 'textPrimary / background',
         fg: resolved.colors.textPrimary,
         bg: resolved.colors.background,
@@ -244,7 +243,7 @@ export function ThemeEditorSection({
       },
       {
         id: 'surface',
-        label: l(locale, 'Əsas Mətn / Kart Səthi', 'Primary Text / Surface', 'Основной текст / Карточка'),
+        label: tr(locale, 'Əsas Mətn / Kart Səthi', 'Primary Text / Surface', 'Основной текст / Карточка'),
         tokens: 'textPrimary / surface',
         fg: resolved.colors.textPrimary,
         bg: resolved.colors.surface,
@@ -409,10 +408,10 @@ export function ThemeEditorSection({
           title={
             <span className="inline-flex items-center gap-2">
               <Palette size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
-              <span>{l(locale, 'Hazır Tema Şablonları', 'Curated Theme Presets', 'Готовые шаблоны тем')}</span>
+              <span>{tr(locale, 'Hazır Tema Şablonları', 'Curated Theme Presets', 'Готовые шаблоны тем')}</span>
             </span>
           }
-          description={l(
+          description={tr(
             locale,
             '1 kliklə WCAG kontrast yoxlamasından keçmiş rəng palitrası, şrift və komponent üslubunu tətbiq edin.',
             'Apply a complete WCAG-verified palette, font stack, and component style in one click.',
@@ -448,7 +447,7 @@ export function ThemeEditorSection({
                         className="preset__sample-title"
                         style={{ fontFamily: `"${preset.theme.typography.headingFont}", sans-serif` }}
                       >
-                        Aa Əə
+                        {tr(locale, 'Aa Əə', 'Aa Bb', 'Аа Бб')}
                       </span>
                       <span
                         className="preset__sample-btn"
@@ -458,15 +457,15 @@ export function ThemeEditorSection({
                           fontFamily: `"${preset.theme.typography.bodyFont}", sans-serif`,
                         }}
                       >
-                        {l(locale, 'Səbətə at', 'Add', 'В корзину')}
+                        {tr(locale, 'Səbətə at', 'Add', 'В корзину')}
                       </span>
                     </div>
                     <div className="preset__body">
                       <h3 className="preset__name">
-                        {locale === 'az' ? preset.nameAz : preset.nameEn}
+                        {tr(locale, preset.nameAz, preset.nameEn, preset.nameRu)}
                       </h3>
                       <p className="preset__desc">
-                        {locale === 'az' ? preset.descriptionAz : preset.descriptionEn}
+                        {tr(locale, preset.descriptionAz, preset.descriptionEn, preset.descriptionRu)}
                       </p>
                       <p className="preset__font">
                         {preset.theme.typography.headingFont}
@@ -474,7 +473,7 @@ export function ThemeEditorSection({
                           ? ` + ${preset.theme.typography.bodyFont}`
                           : ''}
                       </p>
-                      <div className="preset__swatches" aria-label={l(locale, 'Palitra', 'Palette', 'Палитра')}>
+                      <div className="preset__swatches" aria-label={tr(locale, 'Palitra', 'Palette', 'Палитра')}>
                         {paletteDots.map((hex, idx) => (
                           <span
                             key={`${preset.id}-${idx}`}
@@ -494,8 +493,8 @@ export function ThemeEditorSection({
                         onClick={() => handleApplyPreset(preset.theme)}
                       >
                         {active
-                          ? l(locale, 'Seçilib', 'Selected', 'Выбрано')
-                          : l(locale, 'İstifadə et', 'Use Preset', 'Применить')}
+                          ? tr(locale, 'Seçilib', 'Selected', 'Выбрано')
+                          : tr(locale, 'İstifadə et', 'Use Preset', 'Применить')}
                       </Button>
                     </div>
                   </div>
@@ -504,7 +503,7 @@ export function ThemeEditorSection({
             </div>
             {resolved.presetId === 'custom' && (
               <p className="custom-note">
-                {l(
+                {tr(
                   locale,
                   'Hazır temaya əsaslanan fərdi dəyişiklikləriniz var.',
                   'You have custom overrides layered on top of the preset.',
@@ -519,10 +518,10 @@ export function ThemeEditorSection({
           title={
             <span className="inline-flex items-center gap-2">
               <ShieldCheck size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
-              <span>{l(locale, 'Rəng Palitrası & WCAG Kontrast', 'Color Palette & WCAG Contrast', 'Цветовая палитра и контраст WCAG')}</span>
+              <span>{tr(locale, 'Rəng Palitrası & WCAG Kontrast', 'Color Palette & WCAG Contrast', 'Цветовая палитра и контраст WCAG')}</span>
             </span>
           }
-          description={l(
+          description={tr(
             locale,
             'Dərc etməzdən əvvəl bütün əsas mətn/fon cütlükləri WCAG AA (≥ 4.5:1) tələbinə cavab verməlidir.',
             'Every foreground/background pair must meet WCAG AA (≥ 4.5:1) to pass publication.',
@@ -535,11 +534,11 @@ export function ThemeEditorSection({
               leadingIcon={<Wand2 size={15} />}
               onClick={handleAutoFixContrast}
             >
-              {l(locale, 'Avtomatik Kontrast Düzəlt', 'Auto-fix Contrast', 'Исправить контраст')}
+              {tr(locale, 'Avtomatik Kontrast Düzəlt', 'Auto-fix Contrast', 'Исправить контраст')}
             </Button>
           }
         >
-          <PanelSection title={l(locale, 'WCAG AA Kontrast Yoxlaması', 'WCAG AA Contrast Readout', 'Проверка контраста WCAG AA')}>
+          <PanelSection title={tr(locale, 'WCAG AA Kontrast Yoxlaması', 'WCAG AA Contrast Readout', 'Проверка контраста WCAG AA')}>
             <div className="contrast-grid" style={{ padding: 0 }}>
               {contrastChecks.map((check) => (
                 <div
@@ -577,12 +576,12 @@ export function ThemeEditorSection({
             </div>
           </PanelSection>
 
-          <PanelSection title={l(locale, 'Tema Rəngləri', 'Theme Colors', 'Цвета темы')}>
+          <PanelSection title={tr(locale, 'Tema Rəngləri', 'Theme Colors', 'Цвета темы')}>
             <div className="color-grid">
               {COLOR_FIELDS.map((field) => (
                 <ColorField
                   key={field.key}
-                  label={l(locale, field.labelAz, field.labelEn, field.labelRu)}
+                  label={tr(locale, field.labelAz, field.labelEn, field.labelRu)}
                   value={resolved.colors[field.key]}
                   onChange={(hex) => updateColors({ [field.key]: hex })}
                 />
@@ -595,21 +594,21 @@ export function ThemeEditorSection({
           title={
             <span className="inline-flex items-center gap-2">
               <Type size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
-              <span>{l(locale, 'Tipoqrafiya & Şrift Cütlükləri', 'Typography & Font Pairings', 'Типографика и пары шрифтов')}</span>
+              <span>{tr(locale, 'Tipoqrafiya & Şrift Cütlükləri', 'Typography & Font Pairings', 'Типографика и пары шрифтов')}</span>
             </span>
           }
-          description={l(
+          description={tr(
             locale,
-            'Azərbaycan əlifbasını (Ə, Ğ, İ, Ö, Ş, Ü, Ç) tam dəstəkləyən şrift cütlüyü seçin.',
-            'Choose a curated Latin + Azerbaijani (Ə, Ğ, İ, Ö, Ş, Ü, Ç) safe font pairing.',
+            'Azərbaycan əlifbasını tam dəstəkləyən seçilmiş şrift cütlüyü seçin.',
+            'Choose a curated font pairing with full Latin, Cyrillic, and Azerbaijani glyph support.',
             'Выберите пару шрифтов с полной поддержкой латиницы, кириллицы и азербайджанского алфавита.',
           )}
         >
-          <PanelSection title={l(locale, 'Şrift Cütlükləri', 'Curated Pairings', 'Шрифтовые пары')}>
+          <PanelSection title={tr(locale, 'Şrift Cütlükləri', 'Curated Pairings', 'Шрифтовые пары')}>
             <div
               className="font-list"
               role="radiogroup"
-              aria-label={l(locale, 'Şrift cütlüyü', 'Typography & Font Pairings', 'Шрифтовые пары')}
+              aria-label={tr(locale, 'Şrift cütlüyü', 'Typography & Font Pairings', 'Шрифтовые пары')}
             >
               {CURATED_FONT_PAIRINGS.map((pairing) => {
                 const active =
@@ -634,17 +633,17 @@ export function ThemeEditorSection({
                       className="font-option__sample"
                       style={{ fontFamily: `"${pairing.headingFont}", sans-serif` }}
                     >
-                      Əa
+                      {tr(locale, 'Əa', 'Aa', 'Аа')}
                     </span>
                     <span className="font-option__text">
                       <span className="font-option__name">
-                        {locale === 'az' ? pairing.labelAz : pairing.labelEn}
+                        {tr(locale, pairing.labelAz, pairing.labelEn, pairing.labelRu)}
                       </span>
                       <span
                         className="font-option__glyphs"
                         style={{ fontFamily: `"${pairing.bodyFont}", sans-serif` }}
                       >
-                        {AZ_SAMPLE_LINE}
+                        {sampleLine}
                       </span>
                       <span className="font-option__note">
                         {pairing.headingFont} + {pairing.bodyFont}
@@ -657,21 +656,21 @@ export function ThemeEditorSection({
             </div>
           </PanelSection>
 
-          <PanelSection title={l(locale, 'Fərdi Şrift Seçimi', 'Custom Font Overrides', 'Свой выбор шрифтов')}>
+          <PanelSection title={tr(locale, 'Fərdi Şrift Seçimi', 'Custom Font Overrides', 'Свой выбор шрифтов')}>
             <div className="form-section__grid form-section__grid--3">
               {(
                 [
                   {
                     key: 'headingFont',
-                    label: l(locale, 'Başlıq Şrifti', 'Heading Font', 'Шрифт заголовков'),
+                    label: tr(locale, 'Başlıq Şrifti', 'Heading Font', 'Шрифт заголовков'),
                   },
                   {
                     key: 'bodyFont',
-                    label: l(locale, 'Əsas Mətn Şrifti', 'Body Font', 'Основной шрифт'),
+                    label: tr(locale, 'Əsas Mətn Şrifti', 'Body Font', 'Основной шрифт'),
                   },
                   {
                     key: 'monoFont',
-                    label: l(locale, 'Mono / Qiymət Şrifti', 'Mono / Price Font', 'Моно / шрифт цен'),
+                    label: tr(locale, 'Mono / Qiymət Şrifti', 'Mono / Price Font', 'Моно / шрифт цен'),
                   },
                 ] as const
               ).map((fontField) => (
@@ -705,22 +704,22 @@ export function ThemeEditorSection({
           title={
             <span className="inline-flex items-center gap-2">
               <SlidersHorizontal size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
-              <span>{l(locale, 'Qlobal Komponent İdarəetməsi', 'Global Component Controls', 'Глобальные стили компонентов')}</span>
+              <span>{tr(locale, 'Qlobal Komponent İdarəetməsi', 'Global Component Controls', 'Глобальные стили компонентов')}</span>
             </span>
           }
-          description={l(
+          description={tr(
             locale,
             'Kart səthini, küncləri, şəkil nisbətini, düymə formasını, nişanları və şüşə effektini tənzimləyin.',
             'Control card surfaces, corner radii, aspect ratios, buttons, badges, and glass effects.',
             'Настройте поверхность карточек, скругление углов, пропорции фото, кнопки, бейджи и эффект стекла.',
           )}
         >
-          <PanelSection title={l(locale, 'Kart Üslubu', 'Card Surface Style', 'Стиль карточек')}>
+          <PanelSection title={tr(locale, 'Kart Üslubu', 'Card Surface Style', 'Стиль карточек')}>
             <div
               className="style-options"
               style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
               role="radiogroup"
-              aria-label={l(locale, 'Kart Üslubu', 'Card Surface Style', 'Стиль карточек')}
+              aria-label={tr(locale, 'Kart Üslubu', 'Card Surface Style', 'Стиль карточек')}
             >
               {ALLOWED_CARD_STYLES.map((style) => {
                 const active = resolved.components.cardStyle === style;
@@ -757,11 +756,11 @@ export function ThemeEditorSection({
             <div className="flex flex-col gap-4">
               <div className="field">
                 <span className="field__label">
-                  {l(locale, 'Kart Künc Radiusu', 'Card Corner Radius', 'Скругление карточек')}
+                  {tr(locale, 'Kart Künc Radiusu', 'Card Corner Radius', 'Скругление карточек')}
                 </span>
                 <Segmented<ThemeCardRadius>
                   size="sm"
-                  label={l(locale, 'Kart Künc Radiusu', 'Card Corner Radius', 'Скругление карточек')}
+                  label={tr(locale, 'Kart Künc Radiusu', 'Card Corner Radius', 'Скругление карточек')}
                   value={resolved.components.cardRadius}
                   onChange={(radius) =>
                     onChange({
@@ -779,11 +778,11 @@ export function ThemeEditorSection({
 
               <div className="field">
                 <span className="field__label">
-                  {l(locale, 'Məhsul Şəkli Nisbəti', 'Product Image Ratio', 'Пропорции фото товара')}
+                  {tr(locale, 'Məhsul Şəkli Nisbəti', 'Product Image Ratio', 'Пропорции фото товара')}
                 </span>
                 <Segmented<ThemeImageRatio>
                   size="sm"
-                  label={l(locale, 'Məhsul Şəkli Nisbəti', 'Product Image Ratio', 'Пропорции фото товара')}
+                  label={tr(locale, 'Məhsul Şəkli Nisbəti', 'Product Image Ratio', 'Пропорции фото товара')}
                   value={resolved.components.cardImageRatio}
                   onChange={(ratio) =>
                     onChange({
@@ -801,12 +800,12 @@ export function ThemeEditorSection({
             </div>
           </PanelSection>
 
-          <PanelSection title={l(locale, 'Düymə Forması', 'Primary Button Variant', 'Стиль основной кнопки')}>
+          <PanelSection title={tr(locale, 'Düymə Forması', 'Primary Button Variant', 'Стиль основной кнопки')}>
             <div
               className="button-options"
               style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
               role="radiogroup"
-              aria-label={l(locale, 'Düymə Forması', 'Primary Button Variant', 'Стиль основной кнопки')}
+              aria-label={tr(locale, 'Düymə Forması', 'Primary Button Variant', 'Стиль основной кнопки')}
             >
               {ALLOWED_BUTTON_VARIANTS.map((variant) => {
                 const active = resolved.components.buttonVariant === variant;
@@ -835,10 +834,10 @@ export function ThemeEditorSection({
             </div>
           </PanelSection>
 
-          <PanelSection title={l(locale, 'Nişan (Badge) Üslubu', 'Badge Style', 'Стиль бейджей')}>
+          <PanelSection title={tr(locale, 'Nişan (Badge) Üslubu', 'Badge Style', 'Стиль бейджей')}>
             <Segmented<ThemeBadgeStyle>
               size="sm"
-              label={l(locale, 'Nişan (Badge) Üslubu', 'Badge Style', 'Стиль бейджей')}
+              label={tr(locale, 'Nişan (Badge) Üslubu', 'Badge Style', 'Стиль бейджей')}
               value={resolved.components.badgeStyle}
               onChange={(badge) =>
                 onChange({
@@ -866,13 +865,13 @@ export function ThemeEditorSection({
                   },
                 })
               }
-              label={l(
+              label={tr(
                 locale,
                 'Şüşə Effektini (Glassmorphism) Aktiv Et',
                 'Enable Glassmorphism',
                 'Включить эффект стекла (Glassmorphism)',
               )}
-              description={l(
+              description={tr(
                 locale,
                 'Vitrin başlıqlarına, panellərə və buzlu kartlara arxa plan bulanıqlığı əlavə edir.',
                 'Applies backdrop blur on frosted storefront headers, drawers, and cards.',
@@ -885,7 +884,7 @@ export function ThemeEditorSection({
 
       <aside className="studio-preview studio-preview--sticky">
         <Panel
-          title={l(locale, 'Canlı Mini Vitrin Önizləməsi', 'Live Mini Storefront Preview', 'Мини-предпросмотр витрины')}
+          title={tr(locale, 'Canlı Mini Vitrin Önizləməsi', 'Live Mini Storefront Preview', 'Мини-предпросмотр витрины')}
           actions={
             <Badge tone="neutral">
               {resolved.components.cardStyle} · {resolved.components.cardRadius}
@@ -919,13 +918,13 @@ export function ThemeEditorSection({
                     color: resolved.colors.textPrimary,
                   }}
                 >
-                  {l(locale, 'ATELYE VİTRİN', 'ATELIER STORE', 'ВИТРИНА ATELIER')}
+                  {tr(locale, 'ATELYE VİTRİN', 'ATELIER STORE', 'ВИТРИНА ATELIER')}
                 </span>
                 <span
                   className="text-[10px] font-medium px-2 py-0.5"
                   style={previewBadgeStyle}
                 >
-                  {l(locale, 'YENİ SEÇİM', 'NEW DROP', 'НОВИНКА')}
+                  {tr(locale, 'YENİ SEÇİM', 'NEW DROP', 'НОВИНКА')}
                 </span>
               </div>
 
@@ -964,7 +963,7 @@ export function ThemeEditorSection({
                     className="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-semibold"
                     style={previewBadgeStyle}
                   >
-                    {l(locale, 'ƏN ÇOX SATILAN', 'BESTSELLER', 'ХИТ ПРОДАЖ')}
+                    {tr(locale, 'ƏN ÇOX SATILAN', 'BESTSELLER', 'ХИТ ПРОДАЖ')}
                   </span>
                 </div>
 
@@ -977,7 +976,7 @@ export function ThemeEditorSection({
                         color: resolved.colors.textPrimary,
                       }}
                     >
-                      {l(locale, 'Premium Baxım Dəsti', 'Signature Grooming Set', 'Премиум набор для ухода')}
+                      {tr(locale, 'Premium Baxım Dəsti', 'Signature Grooming Set', 'Премиум набор для ухода')}
                     </h3>
                     <span
                       className="text-[13px] font-semibold shrink-0 tabular"
@@ -993,7 +992,7 @@ export function ThemeEditorSection({
                     className="text-[11px] leading-snug"
                     style={{ color: resolved.colors.textSecondary }}
                   >
-                    {AZ_SAMPLE_LINE}
+                    {sampleLine}
                   </p>
                 </div>
 
@@ -1003,7 +1002,7 @@ export function ThemeEditorSection({
                     className="flex-1 px-3 py-1.5 text-[12px] font-semibold transition-opacity hover:opacity-90"
                     style={previewButtonStyle}
                   >
-                    {l(locale, 'Səbətə Əlavə Et', 'Add to Cart', 'В корзину')}
+                    {tr(locale, 'Səbətə Əlavə Et', 'Add to Cart', 'В корзину')}
                   </button>
                   <span
                     className="px-2 py-1.5 text-[11px] font-medium border"
@@ -1025,7 +1024,7 @@ export function ThemeEditorSection({
                 </span>
                 <Badge tone={hasContrastIssue ? 'danger' : 'success'} dot>
                   {hasContrastIssue
-                    ? l(locale, 'KONTRAST DÜZƏLDİN', 'WCAG CHECK NEEDED', 'ПРОВЕРЬТЕ КОНТРАСТ')
+                    ? tr(locale, 'KONTRAST DÜZƏLDİN', 'WCAG CHECK NEEDED', 'ПРОВЕРЬТЕ КОНТРАСТ')
                     : 'WCAG AA PASS'}
                 </Badge>
               </div>

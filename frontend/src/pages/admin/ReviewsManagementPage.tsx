@@ -13,7 +13,7 @@ import { Segmented, type SegmentOption } from '@/components/ui/Segmented';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, formatDateTime } from '@/lib/format';
 import type { ProductReviewResponse } from '@/types/api';
 
@@ -23,43 +23,56 @@ export function ReviewsManagementPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { locale } = useTranslation();
-  const isAz = locale === 'az';
 
   const [filter, setFilter] = useState<ApprovalFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedReview, setSelectedReview] = useState<ProductReviewResponse | null>(null);
 
   const copy = {
-    title: isAz ? 'Müştəri rəyləri' : 'Product Reviews',
-    subtitle: isAz
-      ? 'Məhsul rəylərini nəzərdən keçirin, təsdiqləyin və ya silin'
-      : 'Moderate customer product reviews, approve visibility, or remove entries',
-    searchPlaceholder: isAz
-      ? 'Məhsul, müəllif və ya rəy mətni üzrə axtar...'
-      : 'Search by product, author, or comment...',
-    tabAll: isAz ? 'Hamısı' : 'All',
-    tabPending: isAz ? 'Gözləyən' : 'Pending',
-    tabApproved: isAz ? 'Təsdiqlənmiş' : 'Approved',
-    emptyTitle: isAz ? 'Rəy tapılmadı' : 'No reviews found',
-    emptyDesc: isAz
-      ? 'Bu filtr üzrə hələ heç bir müştəri rəyi mövcud deyil.'
-      : 'There are no customer reviews matching the selected filter yet.',
-    colProduct: isAz ? 'Məhsul' : 'Product',
-    colAuthor: isAz ? 'Müəllif' : 'Author',
-    colRating: isAz ? 'Reytinq' : 'Rating',
-    colReview: isAz ? 'Rəy' : 'Review',
-    colStatus: isAz ? 'Status' : 'Status',
-    colCreated: isAz ? 'Tarix' : 'Created',
-    colActions: isAz ? 'Əməliyyatlar' : 'Actions',
-    approvedStatus: isAz ? 'Təsdiqlənib' : 'Approved',
-    pendingStatus: isAz ? 'Gözləmədə' : 'Pending',
-    approve: isAz ? 'Təsdiqlə' : 'Approve',
-    unapprove: isAz ? 'Gizlət' : 'Unapprove',
-    deleteLabel: isAz ? 'Sil' : 'Delete',
-    approvedToast: isAz ? 'Rəy təsdiqləndi' : 'Review approved',
-    unapprovedToast: isAz ? 'Rəy gizlədildi' : 'Review unapproved',
-    deletedToast: isAz ? 'Rəy silindi' : 'Review deleted',
-    modalSubtitle: isAz ? 'Rəy təfərrüatları və moderasiya' : 'Review details and moderation',
+    title: tr(locale, 'Müştəri rəyləri', 'Product Reviews', 'Отзывы покупателей'),
+    subtitle: tr(
+      locale,
+      'Məhsul rəylərini nəzərdən keçirin, təsdiqləyin və ya silin',
+      'Moderate customer product reviews, approve visibility, or remove entries',
+      'Проверяйте отзывы о товарах, подтверждайте публикацию или удаляйте записи',
+    ),
+    searchPlaceholder: tr(
+      locale,
+      'Məhsul, müəllif və ya rəy mətni üzrə axtar...',
+      'Search by product, author, or comment...',
+      'Поиск по товару, автору или тексту отзыва...',
+    ),
+    tabAll: tr(locale, 'Hamısı', 'All', 'Все'),
+    tabPending: tr(locale, 'Gözləyən', 'Pending', 'Ожидают'),
+    tabApproved: tr(locale, 'Təsdiqlənmiş', 'Approved', 'Одобренные'),
+    emptyTitle: tr(locale, 'Rəy tapılmadı', 'No reviews found', 'Отзывы не найдены'),
+    emptyDesc: tr(
+      locale,
+      'Bu filtr üzrə hələ heç bir müştəri rəyi mövcud deyil.',
+      'There are no customer reviews matching the selected filter yet.',
+      'По выбранному фильтру пока нет отзывов покупателей.',
+    ),
+    colProduct: tr(locale, 'Məhsul', 'Product', 'Товар'),
+    colAuthor: tr(locale, 'Müəllif', 'Author', 'Автор'),
+    colRating: tr(locale, 'Reytinq', 'Rating', 'Рейтинг'),
+    colReview: tr(locale, 'Rəy', 'Review', 'Отзыв'),
+    colStatus: tr(locale, 'Status', 'Status', 'Статус'),
+    colCreated: tr(locale, 'Tarix', 'Created', 'Дата'),
+    colActions: tr(locale, 'Əməliyyatlar', 'Actions', 'Действия'),
+    approvedStatus: tr(locale, 'Təsdiqlənib', 'Approved', 'Одобрен'),
+    pendingStatus: tr(locale, 'Gözləmədə', 'Pending', 'На проверке'),
+    approve: tr(locale, 'Təsdiqlə', 'Approve', 'Одобрить'),
+    unapprove: tr(locale, 'Gizlət', 'Unapprove', 'Скрыть'),
+    deleteLabel: tr(locale, 'Sil', 'Delete', 'Удалить'),
+    approvedToast: tr(locale, 'Rəy təsdiqləndi', 'Review approved', 'Отзыв одобрен'),
+    unapprovedToast: tr(locale, 'Rəy gizlədildi', 'Review unapproved', 'Отзыв скрыт'),
+    deletedToast: tr(locale, 'Rəy silindi', 'Review deleted', 'Отзыв удалён'),
+    modalSubtitle: tr(
+      locale,
+      'Rəy təfərrüatları və moderasiya',
+      'Review details and moderation',
+      'Детали отзыва и модерация',
+    ),
   };
 
   const reviewsQuery = useQuery({
@@ -306,9 +319,19 @@ export function ReviewsManagementPage() {
         </Panel>
       ) : reviewsQuery.isError ? (
         <ErrorState
-          title={isAz ? undefined : 'Failed to load reviews'}
-          description={isAz ? undefined : 'Could not fetch product reviews. Please try again.'}
-          retryLabel={isAz ? undefined : 'Retry'}
+          title={tr(
+            locale,
+            'Rəyləri yükləmək mümkün olmadı',
+            'Failed to load reviews',
+            'Не удалось загрузить отзывы',
+          )}
+          description={tr(
+            locale,
+            'Məhsul rəylərini almaq mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not fetch product reviews. Please try again.',
+            'Не удалось получить отзывы о товарах. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
           onRetry={() => void reviewsQuery.refetch()}
         />
       ) : (
@@ -330,7 +353,7 @@ export function ReviewsManagementPage() {
                     setSearchTerm('');
                   }}
                 >
-                  {isAz ? 'Filtrləri sıfırla' : 'Reset filters'}
+                  {tr(locale, 'Filtrləri sıfırla', 'Reset filters', 'Сбросить фильтры')}
                 </Button>
               ) : undefined
             }

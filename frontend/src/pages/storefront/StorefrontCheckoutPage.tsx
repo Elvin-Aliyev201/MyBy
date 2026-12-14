@@ -10,7 +10,7 @@ import { couponsApi } from '@/api/couponsApi';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import {
   themeConfigToTokens,
@@ -29,7 +29,6 @@ export function StorefrontCheckoutPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
-  const isAz = locale === 'az';
 
   const [selectedShippingId, setSelectedShippingId] = useState<string | null>(null);
   const [promoCodeInput, setPromoCodeInput] = useState('');
@@ -149,12 +148,15 @@ export function StorefrontCheckoutPage() {
       setAppliedCoupon(null);
       setAppliedSubtotal(null);
       toast.info(
-        isAz
-          ? 'Səbət məbləği dəyişdiyi üçün promo kod sıfırlandı. Zəhmət olmasa yenidən tətbiq edin.'
-          : 'Your cart subtotal changed. Please re-apply your promo code.',
+        tr(
+          locale,
+          'Səbət məbləği dəyişdiyi üçün promo kod sıfırlandı. Zəhmət olmasa yenidən tətbiq edin.',
+          'Your cart subtotal changed. Please re-apply your promo code.',
+          'Сумма корзины изменилась. Пожалуйста, примените промокод повторно.',
+        ),
       );
     }
-  }, [subtotal, appliedCoupon, appliedSubtotal, isAz]);
+  }, [subtotal, appliedCoupon, appliedSubtotal, locale]);
 
   const validateCouponMutation = useMutation({
     mutationFn: ({ code, subtotal: currentSubtotal }: { code: string; subtotal: number }) =>
@@ -164,9 +166,12 @@ export function StorefrontCheckoutPage() {
       setAppliedSubtotal(variables.subtotal);
       setPromoError(null);
       toast.success(
-        isAz
-          ? `${res.code} promo kodu tətbiq edildi`
-          : `Promo code ${res.code} applied`,
+        tr(
+          locale,
+          `${res.code} promo kodu tətbiq edildi`,
+          `Promo code ${res.code} applied`,
+          `Промокод ${res.code} применён`,
+        ),
       );
     },
     onError: (err) => {
@@ -246,11 +251,21 @@ export function StorefrontCheckoutPage() {
         ) : configQuery.data && (!cartEnabled || !ordersEnabled) ? (
           <div className="sf-empty">
             <ShoppingBag aria-hidden />
-            <h3>{isAz ? 'Sifariş və ya Səbət Söndürülüb' : 'Checkout Unavailable'}</h3>
+            <h3>
+              {tr(
+                locale,
+                'Sifariş və ya Səbət Söndürülüb',
+                'Checkout Unavailable',
+                'Оформление заказа недоступно',
+              )}
+            </h3>
             <p>
-              {isAz
-                ? 'Bu mağaza hazırda səbət və ya sifariş modulunu söndürüb.'
-                : 'This storefront currently has cart or order checkout turned off.'}
+              {tr(
+                locale,
+                'Bu mağaza hazırda səbət və ya sifariş modulunu söndürüb.',
+                'This storefront currently has cart or order checkout turned off.',
+                'На этой витрине корзина или оформление заказов сейчас отключены.',
+              )}
             </p>
             <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
               {t.cart.browseStorefront}
@@ -286,7 +301,7 @@ export function StorefrontCheckoutPage() {
                     </span>
                     <input
                       type="text"
-                      placeholder="Rəşad Məmmədov"
+                      placeholder={tr(locale, 'Rəşad Məmmədov', 'John Smith', 'Иван Петров')}
                       {...register('customerName')}
                       className={inputClass}
                     />
@@ -338,7 +353,12 @@ export function StorefrontCheckoutPage() {
                   </span>
                   <input
                     type="text"
-                    placeholder="28 May küç., mən. 14, Bakı"
+                    placeholder={tr(
+                      locale,
+                      '28 May küç., mən. 14, Bakı',
+                      '123 Main St, Apt 4, Baku',
+                      'ул. 28 Мая, д. 14, Баку',
+                    )}
                     {...register('shippingAddress')}
                     className={inputClass}
                   />
@@ -366,7 +386,7 @@ export function StorefrontCheckoutPage() {
                   <div className="flex items-center gap-2">
                     <Truck className="w-4 h-4 text-[var(--sf-text-muted)]" />
                     <h2 className="text-[16px] font-semibold">
-                      {isAz ? 'Çatdırılma Üsulu' : 'Shipping Method'}
+                      {tr(locale, 'Çatdırılma Üsulu', 'Shipping Method', 'Способ доставки')}
                     </h2>
                   </div>
                   <div className="flex flex-col gap-2">
@@ -405,9 +425,7 @@ export function StorefrontCheckoutPage() {
                           </div>
                           <span className="text-[14px] font-semibold text-[var(--sf-text)] tabular-nums shrink-0">
                             {isFree
-                              ? isAz
-                                ? 'Pulsuz'
-                                : 'Free'
+                              ? tr(locale, 'Pulsuz', 'Free', 'Бесплатно')
                               : formatCurrency(method.price, currency)}
                           </span>
                         </button>
@@ -487,7 +505,7 @@ export function StorefrontCheckoutPage() {
                 <div className="pt-3 border-t border-[var(--sf-border)] flex flex-col gap-2">
                   <label className="text-[12px] font-semibold flex items-center gap-1.5 text-[var(--sf-text)]">
                     <TicketPercent className="w-3.5 h-3.5 text-[var(--sf-text-muted)]" />
-                    <span>{isAz ? 'Promo Kod' : 'Promo Code'}</span>
+                    <span>{tr(locale, 'Promo Kod', 'Promo Code', 'Промокод')}</span>
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -497,7 +515,7 @@ export function StorefrontCheckoutPage() {
                         setPromoCodeInput(e.target.value.toUpperCase());
                         if (promoError) setPromoError(null);
                       }}
-                      placeholder={isAz ? 'Məs: WELCOME15' : 'e.g. WELCOME15'}
+                      placeholder={tr(locale, 'Məs: WELCOME15', 'e.g. WELCOME15', 'Напр.: WELCOME15')}
                       className="flex-1 min-w-0 h-[42px] px-3 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[13px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)] uppercase tracking-wider focus:border-[var(--sf-primary)] focus:outline-none"
                     />
                     <button
@@ -513,9 +531,7 @@ export function StorefrontCheckoutPage() {
                     >
                       {validateCouponMutation.isPending
                         ? '...'
-                        : isAz
-                          ? 'Tətbiq Et'
-                          : 'Apply'}
+                        : tr(locale, 'Tətbiq Et', 'Apply', 'Применить')}
                     </button>
                   </div>
                   {appliedCoupon ? (
@@ -534,7 +550,7 @@ export function StorefrontCheckoutPage() {
                           setPromoCodeInput('');
                           setPromoError(null);
                         }}
-                        aria-label={isAz ? 'Kuponu sil' : 'Remove coupon'}
+                        aria-label={tr(locale, 'Kuponu sil', 'Remove coupon', 'Удалить купон')}
                         className="p-0.5 text-[var(--sf-text-muted)] hover:text-[var(--sf-text)]"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -552,7 +568,7 @@ export function StorefrontCheckoutPage() {
               <div className="pt-3 border-t border-[var(--sf-border)] flex flex-col gap-2">
                 <div className="flex items-center justify-between text-[13px]">
                   <span className="text-[var(--sf-text-muted)]">
-                    {isAz ? 'Ara cəm' : 'Subtotal'}
+                    {tr(locale, 'Ara cəm', 'Subtotal', 'Подытог')}
                   </span>
                   <span className="text-[var(--sf-text)] tabular-nums">
                     {formatCurrency(subtotal, currency)}
@@ -561,7 +577,12 @@ export function StorefrontCheckoutPage() {
                 {appliedCoupon ? (
                   <div className="flex items-center justify-between text-[13px]">
                     <span className="text-[var(--sf-text-muted)]">
-                      {isAz ? `Kupon endirimi (${appliedCoupon.code})` : `Promo discount (${appliedCoupon.code})`}
+                      {tr(
+                        locale,
+                        `Kupon endirimi (${appliedCoupon.code})`,
+                        `Promo discount (${appliedCoupon.code})`,
+                        `Скидка по купону (${appliedCoupon.code})`,
+                      )}
                     </span>
                     <span className="text-[var(--sf-primary)] font-semibold tabular-nums">
                       -{formatCurrency(discountAmount, currency)}
@@ -571,20 +592,18 @@ export function StorefrontCheckoutPage() {
                 {shippingEnabled && selectedShipping ? (
                   <div className="flex items-center justify-between text-[13px]">
                     <span className="text-[var(--sf-text-muted)] truncate pr-2">
-                      {isAz ? 'Çatdırılma' : 'Shipping'} ({selectedShipping.name})
+                      {tr(locale, 'Çatdırılma', 'Shipping', 'Доставка')} ({selectedShipping.name})
                     </span>
                     <span className="text-[var(--sf-text)] tabular-nums shrink-0">
                       {shippingFee === 0
-                        ? isAz
-                          ? 'Pulsuz'
-                          : 'Free'
+                        ? tr(locale, 'Pulsuz', 'Free', 'Бесплатно')
                         : formatCurrency(shippingFee, currency)}
                     </span>
                   </div>
                 ) : null}
                 <div className="pt-2.5 border-t border-[var(--sf-border)] flex items-center justify-between">
                   <span className="text-[15px] font-semibold">
-                    {isAz ? 'Yekun Məbləğ' : t.cart.total}
+                    {tr(locale, 'Yekun Məbləğ', t.cart.total, 'Итого')}
                   </span>
                   <span className="text-[20px] font-bold tabular-nums">
                     {formatCurrency(finalTotal, currency)}
@@ -611,7 +630,7 @@ export function StorefrontCheckoutPage() {
 
       <footer className="sf-footer w-full">
         <span>{storeName}</span>
-        <span>{locale === 'az' ? 'HPS Ticarət Platforması' : 'Powered by HPS'}</span>
+        <span>{tr(locale, 'HPS Ticarət Platforması', 'Powered by HPS', 'На платформе HPS')}</span>
       </footer>
     </div>
   );

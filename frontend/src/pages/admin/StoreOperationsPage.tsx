@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { DEFAULT_THEME } from '@/lib/themeTokens';
 import { extractProblemMessage, formatCurrency, safeParseJson } from '@/lib/format';
 import { Badge } from '@/components/ui/Badge';
@@ -220,7 +220,7 @@ export function StoreOperationsPage() {
       description: '',
       price: '5',
       freeOverAmount: '',
-      estimatedDays: locale === 'en' ? '1-2 days' : '1-2 gün',
+      estimatedDays: tr(locale, '1-2 gün', '1-2 days', '1-2 дня'),
       enabled: true,
     };
     setMethods((prev) => [...prev, nextItem]);
@@ -290,9 +290,12 @@ export function StoreOperationsPage() {
       const trimmedName = item.name.trim();
       if (!trimmedName) {
         toast.error(
-          locale === 'en'
-            ? 'Each shipping method must have a name.'
-            : 'Hər çatdırılma üsulunun adı doldurulmalıdır.',
+          tr(
+            locale,
+            'Hər çatdırılma üsulunun adı doldurulmalıdır.',
+            'Each shipping method must have a name.',
+            'У каждого способа доставки должно быть заполнено название.',
+          ),
         );
         return;
       }
@@ -300,9 +303,12 @@ export function StoreOperationsPage() {
       const parsedPrice = Number(item.price.trim() === '' ? '0' : item.price);
       if (!isValidNonNegativeMoney(parsedPrice)) {
         toast.error(
-          locale === 'en'
-            ? `Invalid price for "${trimmedName}". Use a non-negative number with at most 2 decimals.`
-            : `"${trimmedName}" üçün qiymət düzgün deyil. 0 və ya müsbət (ən çoxu 2 ondalıq) rəqəm daxil edin.`,
+          tr(
+            locale,
+            `"${trimmedName}" üçün qiymət düzgün deyil. 0 və ya müsbət (ən çoxu 2 ondalıq) rəqəm daxil edin.`,
+            `Invalid price for "${trimmedName}". Use a non-negative number with at most 2 decimals.`,
+            `Некорректная цена для «${trimmedName}». Введите неотрицательное число с максимум 2 знаками после запятой.`,
+          ),
         );
         return;
       }
@@ -312,9 +318,12 @@ export function StoreOperationsPage() {
         const freeOver = Number(item.freeOverAmount);
         if (!isValidNonNegativeMoney(freeOver)) {
           toast.error(
-            locale === 'en'
-              ? `Invalid free-shipping threshold for "${trimmedName}".`
-              : `"${trimmedName}" üçün pulsuz çatdırılma limiti düzgün deyil.`,
+            tr(
+              locale,
+              `"${trimmedName}" üçün pulsuz çatdırılma limiti düzgün deyil.`,
+              `Invalid free-shipping threshold for "${trimmedName}".`,
+              `Некорректный порог бесплатной доставки для «${trimmedName}».`,
+            ),
           );
           return;
         }
@@ -350,9 +359,12 @@ export function StoreOperationsPage() {
       const answer = faq.answer.trim();
       if (!question || !answer) {
         toast.error(
-          locale === 'en'
-            ? 'Every FAQ entry requires both a question and an answer.'
-            : 'Hər FAQ bəndi üçün həm sual, həm də cavab doldurulmalıdır.',
+          tr(
+            locale,
+            'Hər FAQ bəndi üçün həm sual, həm də cavab doldurulmalıdır.',
+            'Every FAQ entry requires both a question and an answer.',
+            'Для каждого пункта FAQ необходимо заполнить и вопрос, и ответ.',
+          ),
         );
         return;
       }
@@ -385,9 +397,12 @@ export function StoreOperationsPage() {
 
       if (validated.status !== ConfigVersionStatus.Validated) {
         toast.error(
-          locale === 'en'
-            ? `Draft v${validated.versionNumber} saved, but validation failed. Check details in Visual Studio.`
-            : `Qaralama v${validated.versionNumber} saxlanıldı, lakin yoxlama uğursuz oldu. Detalları Visual Studio-da yoxlayın.`,
+          tr(
+            locale,
+            `Qaralama v${validated.versionNumber} saxlanıldı, lakin yoxlama uğursuz oldu. Detalları Visual Studio-da yoxlayın.`,
+            `Draft v${validated.versionNumber} saved, but validation failed. Check details in Visual Studio.`,
+            `Черновик v${validated.versionNumber} сохранён, но проверка не пройдена. Проверьте детали в Visual Studio.`,
+          ),
         );
         await queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
         return;
@@ -396,15 +411,21 @@ export function StoreOperationsPage() {
       if (hasPublishedVersion) {
         const published = await configApi.publishVersion(tenantId, validated.id);
         toast.success(
-          locale === 'en'
-            ? `Shipping & support settings applied live (v${published.versionNumber}).`
-            : `Çatdırılma və dəstək ayarları canlı mağazada tətbiq edildi (v${published.versionNumber}).`,
+          tr(
+            locale,
+            `Çatdırılma və dəstək ayarları canlı mağazada tətbiq edildi (v${published.versionNumber}).`,
+            `Shipping & support settings applied live (v${published.versionNumber}).`,
+            `Настройки доставки и поддержки применены в магазине (v${published.versionNumber}).`,
+          ),
         );
       } else {
         toast.success(
-          locale === 'en'
-            ? `Saved & validated as draft v${validated.versionNumber}. Publish from Visual Studio when ready to go live.`
-            : `Qaralama v${validated.versionNumber} kimi saxlanıldı və təsdiqləndi. Mağazanı canlı etmək üçün Visual Studio-dan yayımlayın.`,
+          tr(
+            locale,
+            `Qaralama v${validated.versionNumber} kimi saxlanıldı və təsdiqləndi. Mağazanı canlı etmək üçün Visual Studio-dan yayımlayın.`,
+            `Saved & validated as draft v${validated.versionNumber}. Publish from Visual Studio when ready to go live.`,
+            `Сохранено и проверено как черновик v${validated.versionNumber}. Опубликуйте из Visual Studio, когда будете готовы к запуску.`,
+          ),
         );
       }
 
@@ -462,7 +483,22 @@ export function StoreOperationsPage() {
   if (versionsQuery.isError) {
     return (
       <div className="page">
-        <ErrorState onRetry={() => void versionsQuery.refetch()} />
+        <ErrorState
+          title={tr(
+            locale,
+            'Məlumatı yükləmək mümkün olmadı',
+            'Failed to load store operations',
+            'Не удалось загрузить настройки доставки и поддержки',
+          )}
+          description={tr(
+            locale,
+            'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not load shipping and support settings. Please try again.',
+            'Произошла ошибка при загрузке настроек. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
+          onRetry={() => void versionsQuery.refetch()}
+        />
       </div>
     );
   }
@@ -472,12 +508,15 @@ export function StoreOperationsPage() {
       <div className="page-head">
         <div>
           <h1 className="page-head__title">
-            {locale === 'en' ? 'Shipping & Support' : 'Çatdırılma və Dəstək'}
+            {tr(locale, 'Çatdırılma və Dəstək', 'Shipping & Support', 'Доставка и поддержка')}
           </h1>
           <p className="page-head__desc">
-            {locale === 'en'
-              ? 'Manage courier tariffs, free-shipping thresholds, customer support contacts, and storefront FAQs.'
-              : 'Kuryer tariflərini, pulsuz çatdırılma limitlərini, müştəri dəstəyi əlaqələrini və mağaza FAQ suallarını idarə edin.'}
+            {tr(
+              locale,
+              'Kuryer tariflərini, pulsuz çatdırılma limitlərini, müştəri dəstəyi əlaqələrini və mağaza FAQ suallarını idarə edin.',
+              'Manage courier tariffs, free-shipping thresholds, customer support contacts, and storefront FAQs.',
+              'Управляйте тарифами доставки, порогами бесплатной доставки, контактами поддержки и FAQ витрины.',
+            )}
           </p>
         </div>
 
@@ -491,7 +530,12 @@ export function StoreOperationsPage() {
           ) : null}
           {isDirty ? (
             <Badge tone="warning" dot>
-              {locale === 'en' ? 'Unsaved changes' : 'Saxlanmamış dəyişikliklər'}
+              {tr(
+                locale,
+                'Saxlanmamış dəyişikliklər',
+                'Unsaved changes',
+                'Несохранённые изменения',
+              )}
             </Badge>
           ) : null}
           <Button
@@ -501,12 +545,8 @@ export function StoreOperationsPage() {
             onClick={() => void handleSaveAndApply()}
           >
             {isSaving
-              ? locale === 'en'
-                ? 'Saving...'
-                : 'Saxlanılır...'
-              : locale === 'en'
-                ? 'Save & Apply'
-                : 'Yadda Saxla və Tətbiq Et'}
+              ? tr(locale, 'Saxlanılır...', 'Saving...', 'Сохранение...')
+              : tr(locale, 'Yadda Saxla və Tətbiq Et', 'Save & Apply', 'Сохранить и применить')}
           </Button>
         </div>
       </div>
@@ -526,22 +566,34 @@ export function StoreOperationsPage() {
                 <AlertTriangle size={18} className="shrink-0 mt-0.5" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] font-semibold">
-                    {locale === 'en'
-                      ? 'Storefront module visibility notice'
-                      : 'Mağaza modulu aktivlik bildirişi'}
+                    {tr(
+                      locale,
+                      'Mağaza modulu aktivlik bildirişi',
+                      'Storefront module visibility notice',
+                      'Уведомление о видимости модулей витрины',
+                    )}
                   </p>
                   <p className="text-[13px] mt-1 leading-relaxed">
                     {shippingModuleOff && supportModuleOff
-                      ? locale === 'en'
-                        ? 'Both Shipping and Support & FAQ modules are currently disabled in Studio. You can configure them here now and enable them whenever ready.'
-                        : 'Hazırda həm Çatdırılma, həm də Dəstək & FAQ modulları Studio-da deaktivdir. Ayarları burada saxlayıb hazır olduqda aktivləşdirə bilərsiniz.'
+                      ? tr(
+                          locale,
+                          'Hazırda həm Çatdırılma, həm də Dəstək & FAQ modulları Studio-da deaktivdir. Ayarları burada saxlayıb hazır olduqda aktivləşdirə bilərsiniz.',
+                          'Both Shipping and Support & FAQ modules are currently disabled in Studio. You can configure them here now and enable them whenever ready.',
+                          'Модули «Доставка» и «Поддержка и FAQ» сейчас отключены в Studio. Вы можете настроить их здесь сейчас и включить, когда будете готовы.',
+                        )
                       : shippingModuleOff
-                        ? locale === 'en'
-                          ? 'The Shipping module is currently disabled in Studio, so delivery options are hidden at checkout.'
-                          : 'Hazırda Çatdırılma modulu Studio-da deaktivdir, buna görə sifariş zamanı çatdırılma üsulları göstərilmir.'
-                        : locale === 'en'
-                          ? 'The Support & FAQ module is currently disabled in Studio, so the support widget is hidden on the storefront.'
-                          : 'Hazırda Dəstək & FAQ modulu Studio-da deaktivdir, buna görə vitrində dəstək vidjeti göstərilmir.'}
+                        ? tr(
+                            locale,
+                            'Hazırda Çatdırılma modulu Studio-da deaktivdir, buna görə sifariş zamanı çatdırılma üsulları göstərilmir.',
+                            'The Shipping module is currently disabled in Studio, so delivery options are hidden at checkout.',
+                            'Модуль «Доставка» сейчас отключён в Studio, поэтому способы доставки скрыты при оформлении заказа.',
+                          )
+                        : tr(
+                            locale,
+                            'Hazırda Dəstək & FAQ modulu Studio-da deaktivdir, buna görə vitrində dəstək vidjeti göstərilmir.',
+                            'The Support & FAQ module is currently disabled in Studio, so the support widget is hidden on the storefront.',
+                            'Модуль «Поддержка и FAQ» сейчас отключён в Studio, поэтому виджет поддержки скрыт на витрине.',
+                          )}
                   </p>
                 </div>
               </div>
@@ -551,7 +603,12 @@ export function StoreOperationsPage() {
                 className="btn btn--secondary btn--sm shrink-0"
               >
                 <span>
-                  {locale === 'en' ? 'Open Modules in Studio' : 'Studio-da Modulları Aç'}
+                  {tr(
+                    locale,
+                    'Studio-da Modulları Aç',
+                    'Open Modules in Studio',
+                    'Открыть модули в Studio',
+                  )}
                 </span>
                 <ArrowRight size={14} aria-hidden />
               </Link>
@@ -564,20 +621,21 @@ export function StoreOperationsPage() {
         title={
           <span className="inline-flex items-center gap-2">
             <Truck size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
-            <span>{locale === 'en' ? 'Shipping Methods' : 'Çatdırılma Üsulları'}</span>
+            <span>{tr(locale, 'Çatdırılma Üsulları', 'Shipping Methods', 'Способы доставки')}</span>
           </span>
         }
-        description={
-          locale === 'en'
-            ? 'Customers choose among enabled delivery options during checkout.'
-            : 'Müştərilər sifariş rəsmiləşdirərkən aktiv çatdırılma üsullarından birini seçirlər.'
-        }
+        description={tr(
+          locale,
+          'Müştərilər sifariş rəsmiləşdirərkən aktiv çatdırılma üsullarından birini seçirlər.',
+          'Customers choose among enabled delivery options during checkout.',
+          'Покупатели выбирают один из активных способов доставки при оформлении заказа.',
+        )}
         actions={
           <div className="flex items-center gap-2">
             <Badge tone="neutral">
               <span className="tabular">
                 {activeShippingCount}/{methods.length}{' '}
-                {locale === 'en' ? 'active' : 'aktiv'}
+                {tr(locale, 'aktiv', 'active', 'активно')}
               </span>
             </Badge>
             <Button
@@ -586,7 +644,12 @@ export function StoreOperationsPage() {
               leadingIcon={<Plus size={16} />}
               onClick={handleAddMethod}
             >
-              {locale === 'en' ? 'Add Shipping Method' : 'Yeni Çatdırılma Üsulu'}
+              {tr(
+                locale,
+                'Yeni Çatdırılma Üsulu',
+                'Add Shipping Method',
+                'Добавить способ доставки',
+              )}
             </Button>
           </div>
         }
@@ -604,9 +667,12 @@ export function StoreOperationsPage() {
               >
                 <AlertTriangle size={18} className="shrink-0 mt-0.5" aria-hidden />
                 <p className="text-[13px] leading-relaxed">
-                  {locale === 'en'
-                    ? 'Shipping is enabled, but no active shipping methods are configured. Storefront checkout requires at least one enabled method.'
-                    : 'Çatdırılma modulu aktivdir, lakin heç bir aktiv çatdırılma üsulu yoxdur. Vitrin sifarişi üçün ən azı bir aktiv üsul olmalıdır.'}
+                  {tr(
+                    locale,
+                    'Çatdırılma modulu aktivdir, lakin heç bir aktiv çatdırılma üsulu yoxdur. Vitrin sifarişi üçün ən azı bir aktiv üsul olmalıdır.',
+                    'Shipping is enabled, but no active shipping methods are configured. Storefront checkout requires at least one enabled method.',
+                    'Модуль доставки включён, но не настроено ни одного активного способа доставки. Для оформления заказа требуется хотя бы один активный способ.',
+                  )}
                 </p>
               </div>
             ) : null}
@@ -617,9 +683,12 @@ export function StoreOperationsPage() {
                 style={{ borderColor: 'var(--border-strong)', color: 'var(--text-3)' }}
               >
                 <p className="text-[14px]">
-                  {locale === 'en'
-                    ? 'No shipping methods configured yet. Add courier delivery or store pickup options.'
-                    : 'Hələ çatdırılma üsulu əlavə edilməyib. Kuryer və ya mağazadan təhvil tarifləri yaradın.'}
+                  {tr(
+                    locale,
+                    'Hələ çatdırılma üsulu əlavə edilməyib. Kuryer və ya mağazadan təhvil tarifləri yaradın.',
+                    'No shipping methods configured yet. Add courier delivery or store pickup options.',
+                    'Способы доставки ещё не настроены. Добавьте курьерскую доставку или самовывоз.',
+                  )}
                 </p>
                 <Button
                   variant="secondary"
@@ -627,7 +696,12 @@ export function StoreOperationsPage() {
                   leadingIcon={<Plus size={16} />}
                   onClick={handleAddMethod}
                 >
-                  {locale === 'en' ? 'Add Shipping Method' : 'Yeni Çatdırılma Üsulu'}
+                  {tr(
+                    locale,
+                    'Yeni Çatdırılma Üsulu',
+                    'Add Shipping Method',
+                    'Добавить способ доставки',
+                  )}
                 </Button>
               </div>
             ) : (
@@ -636,9 +710,7 @@ export function StoreOperationsPage() {
                   const numericPrice = Number(method.price);
                   const previewPrice =
                     Number.isFinite(numericPrice) && numericPrice === 0
-                      ? locale === 'en'
-                        ? 'Free'
-                        : 'Pulsuz'
+                      ? tr(locale, 'Pulsuz', 'Free', 'Бесплатно')
                       : Number.isFinite(numericPrice)
                         ? formatCurrency(numericPrice)
                         : '—';
@@ -662,9 +734,12 @@ export function StoreOperationsPage() {
                             style={{ color: 'var(--text)' }}
                           >
                             {method.name.trim() ||
-                              (locale === 'en'
-                                ? 'Untitled shipping method'
-                                : 'Adsız çatdırılma üsulu')}
+                              tr(
+                                locale,
+                                'Adsız çatdırılma üsulu',
+                                'Untitled shipping method',
+                                'Способ доставки без названия',
+                              )}
                           </span>
                           <Badge tone={numericPrice === 0 ? 'success' : 'neutral'}>
                             <span className="tabular">{previewPrice}</span>
@@ -677,17 +752,18 @@ export function StoreOperationsPage() {
                             onChange={(checked) =>
                               handleUpdateMethod(method.id, { enabled: checked })
                             }
-                            label={locale === 'en' ? 'Active' : 'Aktiv'}
+                            label={tr(locale, 'Aktiv', 'Active', 'Активен')}
                           />
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => handleRemoveMethod(method.id)}
-                            aria-label={
-                              locale === 'en'
-                                ? `Delete ${method.name || 'shipping method'}`
-                                : `${method.name || 'çatdırılma üsulu'} sil`
-                            }
+                            aria-label={tr(
+                              locale,
+                              `${method.name || 'çatdırılma üsulu'} sil`,
+                              `Delete ${method.name || 'shipping method'}`,
+                              `Удалить ${method.name || 'способ доставки'}`,
+                            )}
                           >
                             <Trash2 size={16} />
                           </Button>
@@ -695,7 +771,7 @@ export function StoreOperationsPage() {
                       </div>
 
                       <div className="form-section__grid form-section__grid--3">
-                        <Field label={locale === 'en' ? 'Method Name' : 'Üsul Adı'}>
+                        <Field label={tr(locale, 'Üsul Adı', 'Method Name', 'Название способа')}>
                           {(id) => (
                             <TextInput
                               id={id}
@@ -704,14 +780,17 @@ export function StoreOperationsPage() {
                               onChange={(e) =>
                                 handleUpdateMethod(method.id, { name: e.target.value })
                               }
-                              placeholder={
-                                locale === 'en' ? 'Baku Courier' : 'Bakı Kuryer'
-                              }
+                              placeholder={tr(
+                                locale,
+                                'Bakı Kuryer',
+                                'Baku Courier',
+                                'Курьер по Баку',
+                              )}
                             />
                           )}
                         </Field>
 
-                        <Field label={locale === 'en' ? 'Price (AZN)' : 'Qiymət (AZN)'}>
+                        <Field label={tr(locale, 'Qiymət (AZN)', 'Price (AZN)', 'Цена (AZN)')}>
                           {(id) => (
                             <TextInput
                               id={id}
@@ -727,11 +806,12 @@ export function StoreOperationsPage() {
                         </Field>
 
                         <Field
-                          label={
-                            locale === 'en'
-                              ? 'Free Over Amount (AZN)'
-                              : 'Pulsuz Çatdırılma Limiti (AZN)'
-                          }
+                          label={tr(
+                            locale,
+                            'Pulsuz Çatdırılma Limiti (AZN)',
+                            'Free Over Amount (AZN)',
+                            'Бесплатно от суммы (AZN)',
+                          )}
                         >
                           {(id) => (
                             <TextInput
@@ -745,7 +825,12 @@ export function StoreOperationsPage() {
                                   freeOverAmount: e.target.value,
                                 })
                               }
-                              placeholder={locale === 'en' ? 'Optional (e.g. 150)' : 'Məs. 150'}
+                              placeholder={tr(
+                                locale,
+                                'Məs. 150',
+                                'Optional (e.g. 150)',
+                                'Необяз. (напр. 150)',
+                              )}
                             />
                           )}
                         </Field>
@@ -753,7 +838,12 @@ export function StoreOperationsPage() {
 
                       <div className="form-section__grid">
                         <Field
-                          label={locale === 'en' ? 'Estimated Delivery Time' : 'Təxmini Müddət'}
+                          label={tr(
+                            locale,
+                            'Təxmini Müddət',
+                            'Estimated Delivery Time',
+                            'Ориентировочный срок',
+                          )}
                         >
                           {(id) => (
                             <TextInput
@@ -765,12 +855,17 @@ export function StoreOperationsPage() {
                                   estimatedDays: e.target.value,
                                 })
                               }
-                              placeholder={locale === 'en' ? '1-2 business days' : '1-2 iş günü'}
+                              placeholder={tr(
+                                locale,
+                                '1-2 iş günü',
+                                '1-2 business days',
+                                '1-2 рабочих дня',
+                              )}
                             />
                           )}
                         </Field>
 
-                        <Field label={locale === 'en' ? 'Description' : 'Təsvir'}>
+                        <Field label={tr(locale, 'Təsvir', 'Description', 'Описание')}>
                           {(id) => (
                             <TextInput
                               id={id}
@@ -781,11 +876,12 @@ export function StoreOperationsPage() {
                                   description: e.target.value,
                                 })
                               }
-                              placeholder={
-                                locale === 'en'
-                                  ? 'Doorstep courier delivery within city limits'
-                                  : 'Şəhərdaxili qapıya kuryer çatdırılması'
-                              }
+                              placeholder={tr(
+                                locale,
+                                'Şəhərdaxili qapıya kuryer çatdırılması',
+                                'Doorstep courier delivery within city limits',
+                                'Курьерская доставка до двери по городу',
+                              )}
                             />
                           )}
                         </Field>
@@ -805,20 +901,24 @@ export function StoreOperationsPage() {
             <span className="inline-flex items-center gap-2">
               <MessageCircle size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
               <span>
-                {locale === 'en'
-                  ? 'Customer Support & FAQ'
-                  : 'Müştəri Dəstəyi & FAQ'}
+                {tr(
+                  locale,
+                  'Müştəri Dəstəyi & FAQ',
+                  'Customer Support & FAQ',
+                  'Поддержка клиентов и FAQ',
+                )}
               </span>
             </span>
           }
-          description={
-            locale === 'en'
-              ? 'Contact channels and frequently asked questions displayed in the storefront support widget.'
-              : 'Vitrin dəstək vidjetində görünən əlaqə kanalları və tez-tez verilən suallar.'
-          }
+          description={tr(
+            locale,
+            'Vitrin dəstək vidjetində görünən əlaqə kanalları və tez-tez verilən suallar.',
+            'Contact channels and frequently asked questions displayed in the storefront support widget.',
+            'Каналы связи и частые вопросы, отображаемые в виджете поддержки витрины.',
+          )}
           columns={2}
         >
-          <Field label={locale === 'en' ? 'WhatsApp Phone' : 'WhatsApp Nömrəsi'}>
+          <Field label={tr(locale, 'WhatsApp Nömrəsi', 'WhatsApp Phone', 'Номер WhatsApp')}>
             {(id) => (
               <TextInput
                 id={id}
@@ -832,7 +932,7 @@ export function StoreOperationsPage() {
             )}
           </Field>
 
-          <Field label={locale === 'en' ? 'Support Phone' : 'Dəstək Telefonu'}>
+          <Field label={tr(locale, 'Dəstək Telefonu', 'Support Phone', 'Телефон поддержки')}>
             {(id) => (
               <TextInput
                 id={id}
@@ -846,7 +946,7 @@ export function StoreOperationsPage() {
             )}
           </Field>
 
-          <Field label={locale === 'en' ? 'Support Email' : 'Dəstək E-poçtu'}>
+          <Field label={tr(locale, 'Dəstək E-poçtu', 'Support Email', 'Email поддержки')}>
             {(id) => (
               <TextInput
                 id={id}
@@ -860,7 +960,7 @@ export function StoreOperationsPage() {
             )}
           </Field>
 
-          <Field label={locale === 'en' ? 'Working Hours' : 'İş Saatları'}>
+          <Field label={tr(locale, 'İş Saatları', 'Working Hours', 'Часы работы')}>
             {(id) => (
               <TextInput
                 id={id}
@@ -869,9 +969,12 @@ export function StoreOperationsPage() {
                 onChange={(e) =>
                   handleUpdateSupportField({ workingHours: e.target.value })
                 }
-                placeholder={
-                  locale === 'en' ? 'Daily 09:00 – 21:00' : 'Hər gün 09:00 – 21:00'
-                }
+                placeholder={tr(
+                  locale,
+                  'Hər gün 09:00 – 21:00',
+                  'Daily 09:00 – 21:00',
+                  'Ежедневно 09:00 – 21:00',
+                )}
               />
             )}
           </Field>
@@ -882,9 +985,12 @@ export function StoreOperationsPage() {
             <div className="flex items-center gap-2">
               <HelpCircle size={17} style={{ color: 'var(--blue-600)' }} aria-hidden />
               <h3 className="panel__subtitle" style={{ margin: 0 }}>
-                {locale === 'en'
-                  ? 'Frequently Asked Questions (FAQ)'
-                  : 'Tez-tez Verilən Suallar (FAQ)'}
+                {tr(
+                  locale,
+                  'Tez-tez Verilən Suallar (FAQ)',
+                  'Frequently Asked Questions (FAQ)',
+                  'Часто задаваемые вопросы (FAQ)',
+                )}
               </h3>
               <Badge tone="neutral">
                 <span className="tabular">{support.faqs.length}</span>
@@ -896,7 +1002,7 @@ export function StoreOperationsPage() {
               leadingIcon={<Plus size={16} />}
               onClick={handleAddFaq}
             >
-              {locale === 'en' ? 'Add Question' : 'Sual Əlavə Et'}
+              {tr(locale, 'Sual Əlavə Et', 'Add Question', 'Добавить вопрос')}
             </Button>
           </div>
 
@@ -906,9 +1012,12 @@ export function StoreOperationsPage() {
               style={{ borderColor: 'var(--border-strong)', color: 'var(--text-3)' }}
             >
               <p className="text-[13px]">
-                {locale === 'en'
-                  ? 'No FAQ entries yet. Add common shopper questions and answers.'
-                  : 'Hələ FAQ əlavə edilməyib. Müştərilərin tez-tez verdiyi sualları daxil edin.'}
+                {tr(
+                  locale,
+                  'Hələ FAQ əlavə edilməyib. Müştərilərin tez-tez verdiyi sualları daxil edin.',
+                  'No FAQ entries yet. Add common shopper questions and answers.',
+                  'Записей FAQ пока нет. Добавьте частые вопросы покупателей и ответы на них.',
+                )}
               </p>
               <Button
                 variant="secondary"
@@ -916,7 +1025,7 @@ export function StoreOperationsPage() {
                 leadingIcon={<Plus size={16} />}
                 onClick={handleAddFaq}
               >
-                {locale === 'en' ? 'Add Question' : 'Sual Əlavə Et'}
+                {tr(locale, 'Sual Əlavə Et', 'Add Question', 'Добавить вопрос')}
               </Button>
             </div>
           ) : (
@@ -936,17 +1045,18 @@ export function StoreOperationsPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleRemoveFaq(faq.id)}
-                      aria-label={
-                        locale === 'en'
-                          ? `Delete FAQ ${idx + 1}`
-                          : `FAQ #${idx + 1} sil`
-                      }
+                      aria-label={tr(
+                        locale,
+                        `FAQ #${idx + 1} sil`,
+                        `Delete FAQ ${idx + 1}`,
+                        `Удалить FAQ #${idx + 1}`,
+                      )}
                     >
                       <Trash2 size={16} />
                     </Button>
                   </div>
 
-                  <Field label={locale === 'en' ? 'Question' : 'Sual'}>
+                  <Field label={tr(locale, 'Sual', 'Question', 'Вопрос')}>
                     {(id) => (
                       <TextInput
                         id={id}
@@ -955,16 +1065,17 @@ export function StoreOperationsPage() {
                         onChange={(e) =>
                           handleUpdateFaq(faq.id, { question: e.target.value })
                         }
-                        placeholder={
-                          locale === 'en'
-                            ? 'How long does delivery take?'
-                            : 'Çatdırılma neçə günə həyata keçirilir?'
-                        }
+                        placeholder={tr(
+                          locale,
+                          'Çatdırılma neçə günə həyata keçirilir?',
+                          'How long does delivery take?',
+                          'Сколько времени занимает доставка?',
+                        )}
                       />
                     )}
                   </Field>
 
-                  <Field label={locale === 'en' ? 'Answer' : 'Cavab'}>
+                  <Field label={tr(locale, 'Cavab', 'Answer', 'Ответ')}>
                     {(id) => (
                       <textarea
                         id={id}
@@ -973,11 +1084,12 @@ export function StoreOperationsPage() {
                         onChange={(e) =>
                           handleUpdateFaq(faq.id, { answer: e.target.value })
                         }
-                        placeholder={
-                          locale === 'en'
-                            ? 'Baku orders arrive within 1–2 business days.'
-                            : 'Bakı daxilində sifarişlər 1–2 iş günü ərzində çatdırılır.'
-                        }
+                        placeholder={tr(
+                          locale,
+                          'Bakı daxilində sifarişlər 1–2 iş günü ərzində çatdırılır.',
+                          'Baku orders arrive within 1–2 business days.',
+                          'Заказы по Баку доставляются в течение 1–2 рабочих дней.',
+                        )}
                         className="builder-textarea"
                       />
                     )}
@@ -996,12 +1108,8 @@ export function StoreOperationsPage() {
             onClick={() => void handleSaveAndApply()}
           >
             {isSaving
-              ? locale === 'en'
-                ? 'Saving...'
-                : 'Saxlanılır...'
-              : locale === 'en'
-                ? 'Save & Apply'
-                : 'Yadda Saxla və Tətbiq Et'}
+              ? tr(locale, 'Saxlanılır...', 'Saving...', 'Сохранение...')
+              : tr(locale, 'Yadda Saxla və Tətbiq Et', 'Save & Apply', 'Сохранить и применить')}
           </Button>
         </div>
       </Panel>

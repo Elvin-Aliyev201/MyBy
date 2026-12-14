@@ -12,12 +12,12 @@ import { Field, TextInput } from '@/components/ui/Field';
 import { Panel } from '@/components/ui/Panel';
 import { authApi } from '@/api/authApi';
 import { useAuthStore } from '@/stores/authStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage } from '@/lib/format';
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const setSession = useAuthStore((s) => s.setSession);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -110,7 +110,7 @@ export function RegisterPage() {
                 id={id}
                 aria-describedby={describedBy}
                 type="text"
-                placeholder="Leyla Əliyeva"
+                placeholder={tr(locale, 'Leyla Əliyeva', 'Leyla Aliyeva', 'Лейла Алиева')}
                 leading={<User size={18} aria-hidden />}
                 {...register('fullName')}
               />
@@ -146,7 +146,12 @@ export function RegisterPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label="Toggle password visibility"
+                    aria-label={tr(
+                      locale,
+                      'Şifrənin görünüşünü dəyiş',
+                      'Toggle password visibility',
+                      'Показать или скрыть пароль',
+                    )}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',

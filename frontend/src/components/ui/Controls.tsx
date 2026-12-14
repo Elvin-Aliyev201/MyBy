@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { cn } from '@/lib/cn';
 import { isValidHex, normalizeHex } from '@/lib/color';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 
 interface SliderProps {
   label: string;
@@ -74,6 +75,7 @@ interface ColorFieldProps {
 
 export function ColorField({ label, value, onChange, compact }: ColorFieldProps) {
   const id = useId();
+  const { locale } = useTranslation();
   const [text, setText] = useState(value);
 
   useEffect(() => setText(value), [value]);
@@ -93,10 +95,12 @@ export function ColorField({ label, value, onChange, compact }: ColorFieldProps)
           className="color-field__picker"
           value={isValidHex(value) ? normalizeHex(value).toLowerCase() : '#000000'}
           onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.value.toUpperCase())}
-          aria-label={`${label} rəngini seç`}
+          aria-label={tr(locale, `${label} rəngini seç`, `Pick ${label} color`, `Выбрать цвет: ${label}`)}
         />
       </label>
-      <label htmlFor={id} className="sr-only">{label} HEX dəyəri</label>
+      <label htmlFor={id} className="sr-only">
+        {tr(locale, `${label} HEX dəyəri`, `${label} HEX value`, `HEX-значение: ${label}`)}
+      </label>
       <input
         id={id}
         className="color-field__hex tabular"

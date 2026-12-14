@@ -4,7 +4,7 @@ import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import {
   themeConfigToTokens,
@@ -112,11 +112,14 @@ export function StorefrontCartPage() {
         ) : configQuery.data && !cartEnabled ? (
           <div className="sf-empty">
             <ShoppingBag aria-hidden />
-            <h3>{locale === 'en' ? 'Cart Disabled' : 'Səbət Modulu Söndürülüb'}</h3>
+            <h3>{tr(locale, 'Səbət Modulu Söndürülüb', 'Cart Disabled', 'Корзина отключена')}</h3>
             <p>
-              {locale === 'en'
-                ? 'This storefront currently has the shopping cart module turned off.'
-                : 'Bu mağaza hazırda səbət modulunu söndürüb.'}
+              {tr(
+                locale,
+                'Bu mağaza hazırda səbət modulunu söndürüb.',
+                'This storefront currently has the shopping cart module turned off.',
+                'На этой витрине модуль корзины сейчас отключён.',
+              )}
             </p>
             <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
               {t.cart.browseStorefront}
@@ -244,7 +247,7 @@ export function StorefrontCartPage() {
 
       <footer className="sf-footer w-full">
         <span>{storeName}</span>
-        <span>{locale === 'az' ? 'HPS Ticarət Platforması' : 'Powered by HPS'}</span>
+        <span>{tr(locale, 'HPS Ticarət Platforması', 'Powered by HPS', 'На платформе HPS')}</span>
       </footer>
     </div>
   );
