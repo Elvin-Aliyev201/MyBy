@@ -18,7 +18,7 @@ import { ordersApi } from '@/api/ordersApi';
 import { variantsApi } from '@/api/variantsApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
@@ -254,13 +254,13 @@ export function StorefrontProductDetailPage() {
     relatedProducts,
   ]);
 
-  const { tr } = useDynamicTranslations(dynamicTexts, Boolean(configQuery.data));
+  const { tr: trDyn } = useDynamicTranslations(dynamicTexts, Boolean(configQuery.data));
 
   function renderGallery() {
     if (!product) return null;
     const galleryLayout = semantic.pdp.galleryLayout;
     const images = product.imageUrls;
-    const productTitle = tr(product.title);
+    const productTitle = trDyn(product.title);
 
     if (galleryLayout === 'stack') {
       const displayImages = images.length > 0 ? images : [null];
@@ -408,7 +408,7 @@ export function StorefrontProductDetailPage() {
               </span>
             </div>
             <h1 className="text-[28px] font-bold tracking-[-0.025em] leading-[1.15]">
-              {tr(product.title)}
+              {trDyn(product.title)}
             </h1>
             <div className="sf-price pt-1">
               <span className="sf-price__now text-[24px] tabular-nums">
@@ -427,7 +427,7 @@ export function StorefrontProductDetailPage() {
             </div>
             {product.description ? (
               <p className="text-[14px] text-[var(--sf-text-muted)] leading-relaxed pt-1">
-                {tr(product.description)}
+                {trDyn(product.description)}
               </p>
             ) : null}
           </section>
@@ -443,10 +443,8 @@ export function StorefrontProductDetailPage() {
           >
             <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sf-text-muted)]">
               {block.title?.trim()
-                ? tr(block.title)
-                : locale === 'en'
-                  ? 'Select Variant'
-                  : 'Variant Seçimi'}
+                ? trDyn(block.title)
+                : tr(locale, 'Variant Seçimi', 'Select Variant', 'Выбор варианта')}
             </span>
             <div className="flex flex-wrap gap-2">
               {activeVariants.map((variant) => {
@@ -466,7 +464,7 @@ export function StorefrontProductDetailPage() {
                       isSelected ? 'is-active' : ''
                     } ${outOfStock ? 'opacity-55' : ''}`}
                   >
-                    <span>{tr(variant.name)}</span>
+                    <span>{trDyn(variant.name)}</span>
                     <span className="opacity-80 tabular-nums">
                       {formatCurrency(variant.price, product.currency)}
                     </span>
@@ -523,7 +521,7 @@ export function StorefrontProductDetailPage() {
                     {addMutation.isPending
                       ? t.storefront.adding
                       : block.ctaLabel?.trim()
-                        ? tr(block.ctaLabel)
+                        ? trDyn(block.ctaLabel)
                         : t.storefront.addToCart}
                   </button>
                 </>
@@ -550,13 +548,9 @@ export function StorefrontProductDetailPage() {
                 >
                   <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
                   <span>
-                    {locale === 'en'
-                      ? isWishlisted
-                        ? 'Remove'
-                        : 'Wishlist'
-                      : isWishlisted
-                        ? 'Çıxar'
-                        : 'Sevimlilərə at'}
+                    {isWishlisted
+                      ? tr(locale, 'Çıxar', 'Remove', 'Удалить')
+                      : tr(locale, 'Sevimlilərə at', 'Wishlist', 'В избранное')}
                   </span>
                 </button>
               ) : null}
@@ -567,10 +561,13 @@ export function StorefrontProductDetailPage() {
 
       case 'trust_strip': {
         const headline = block.title?.trim()
-          ? tr(block.title)
-          : locale === 'en'
-            ? 'Fast delivery · Official warranty · Easy returns'
-            : 'Sürətli çatdırılma · Rəsmi zəmanət · Asan geri qaytarma';
+          ? trDyn(block.title)
+          : tr(
+              locale,
+              'Sürətli çatdırılma · Rəsmi zəmanət · Asan geri qaytarma',
+              'Fast delivery · Official warranty · Easy returns',
+              'Быстрая доставка · Официальная гарантия · Лёгкий возврат',
+            );
         return (
           <section
             key={block.id}
@@ -589,16 +586,14 @@ export function StorefrontProductDetailPage() {
                   >
                     <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
                       <Truck className="w-3.5 h-3.5 shrink-0 text-[var(--sf-text-muted)]" />
-                      <span className="truncate">{tr(method.name)}</span>
+                      <span className="truncate">{trDyn(method.name)}</span>
                       {method.estimatedDays ? (
-                        <span className="opacity-80">({tr(method.estimatedDays)})</span>
+                        <span className="opacity-80">({trDyn(method.estimatedDays)})</span>
                       ) : null}
                     </span>
                     <span className="font-medium text-[var(--sf-text)] tabular-nums shrink-0">
                       {method.price === 0
-                        ? locale === 'en'
-                          ? 'Free'
-                          : 'Pulsuz'
+                        ? tr(locale, 'Pulsuz', 'Free', 'Бесплатно')
                         : formatCurrency(method.price, product.currency)}
                     </span>
                   </div>
@@ -606,7 +601,7 @@ export function StorefrontProductDetailPage() {
               </div>
             ) : block.subtitle?.trim() ? (
               <p className="text-[12px] text-[var(--sf-text-muted)] pl-6">
-                {tr(block.subtitle.trim())}
+                {trDyn(block.subtitle.trim())}
               </p>
             ) : null}
           </section>
@@ -621,7 +616,7 @@ export function StorefrontProductDetailPage() {
             className={`sf-card p-6 gap-3 ${visClass}`.trim()}
           >
             <h2 className="text-[16px] font-bold">
-              {block.title?.trim() ? tr(block.title) : t.storefront.specifications}
+              {block.title?.trim() ? trDyn(block.title) : t.storefront.specifications}
             </h2>
             <div className="border-t border-[var(--sf-border)] divide-y divide-[var(--sf-border)]">
               {product.attributes.map((attr) => (
@@ -630,7 +625,7 @@ export function StorefrontProductDetailPage() {
                   className="py-2.5 flex items-center justify-between gap-4"
                 >
                   <span className="text-[13px] text-[var(--sf-text-muted)]">
-                    {tr(attr.displayName)}
+                    {trDyn(attr.displayName)}
                   </span>
                   <span className="text-[13px] font-medium text-[var(--sf-text)] text-right tabular-nums">
                     {formatAttributeValue(attr)}
@@ -644,12 +639,15 @@ export function StorefrontProductDetailPage() {
 
       case 'usage_guide': {
         const body = block.bodyText?.trim()
-          ? tr(block.bodyText)
+          ? trDyn(block.bodyText)
           : block.subtitle?.trim()
-            ? tr(block.subtitle)
-            : locale === 'en'
-              ? 'Follow packaging care guidelines and store in a dry place.'
-              : 'Məhsulun uzunömürlü olması üçün qablaşdırmadakı tövsiyələrə əməl edin.';
+            ? trDyn(block.subtitle)
+            : tr(
+                locale,
+                'Məhsulun uzunömürlü olması üçün qablaşdırmadakı tövsiyələrə əməl edin.',
+                'Follow packaging care guidelines and store in a dry place.',
+                'Следуйте рекомендациям по уходу на упаковке и храните в сухом месте.',
+              );
         return (
           <details
             key={block.id}
@@ -658,10 +656,13 @@ export function StorefrontProductDetailPage() {
             <summary className="flex items-center justify-between gap-3 cursor-pointer list-none text-[15px] font-semibold text-[var(--sf-text)]">
               <span>
                 {block.title?.trim()
-                  ? tr(block.title)
-                  : locale === 'en'
-                    ? 'Usage & Care Guide'
-                    : 'İstifadə və Qulluq Bələdçisi'}
+                  ? trDyn(block.title)
+                  : tr(
+                      locale,
+                      'İstifadə və Qulluq Bələdçisi',
+                      'Usage & Care Guide',
+                      'Инструкция по уходу и использованию',
+                    )}
               </span>
               <ChevronDown className="w-4 h-4 text-[var(--sf-text-muted)] transition-transform group-open:rotate-180" />
             </summary>
@@ -702,14 +703,12 @@ export function StorefrontProductDetailPage() {
         >
           <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--sf-text)]">
             {block.title?.trim()
-              ? tr(block.title)
-              : locale === 'en'
-                ? 'Related Products'
-                : 'Oxşar Məhsullar'}
+              ? trDyn(block.title)
+              : tr(locale, 'Oxşar Məhsullar', 'Related Products', 'Похожие товары')}
           </h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {relatedProducts.map((item) => {
-              const itemTitle = tr(item.title);
+              const itemTitle = trDyn(item.title);
               const itemDiscount = Boolean(
                 item.compareAtPrice && item.compareAtPrice > item.price,
               );
@@ -802,7 +801,7 @@ export function StorefrontProductDetailPage() {
               className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--sf-text-muted)] hover:text-[var(--sf-text)] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>{block.title?.trim() ? tr(block.title) : t.storefront.backToCatalog}</span>
+              <span>{block.title?.trim() ? trDyn(block.title) : t.storefront.backToCatalog}</span>
             </Link>
           </nav>
         ))}
@@ -815,11 +814,21 @@ export function StorefrontProductDetailPage() {
         ) : configQuery.data && modules?.products === false ? (
           <div className="sf-empty">
             <Package aria-hidden />
-            <h3>{locale === 'en' ? 'Products Module Disabled' : 'Məhsullar Modulu Söndürülüb'}</h3>
+            <h3>
+              {tr(
+                locale,
+                'Məhsullar Modulu Söndürülüb',
+                'Products Module Disabled',
+                'Модуль товаров отключён',
+              )}
+            </h3>
             <p>
-              {locale === 'en'
-                ? 'This storefront currently has the products catalog turned off.'
-                : 'Bu mağaza hazırda məhsullar kataloqunu söndürüb.'}
+              {tr(
+                locale,
+                'Bu mağaza hazırda məhsullar kataloqunu söndürüb.',
+                'This storefront currently has the products catalog turned off.',
+                'На этой витрине каталог товаров сейчас отключён.',
+              )}
             </p>
             <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
               {t.storefront.backToCatalog}
@@ -854,7 +863,7 @@ export function StorefrontProductDetailPage() {
         footer={semantic.footer}
         navigation={configQuery.data?.config.navigation}
         support={configQuery.data?.config.support}
-        tr={tr}
+        tr={trDyn}
       />
 
       {slug && cartEnabled ? <CartDrawer slug={slug} storeName={storeName} /> : null}

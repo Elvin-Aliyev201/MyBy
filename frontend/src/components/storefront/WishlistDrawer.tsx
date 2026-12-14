@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Heart, ShoppingCart, Trash2, X } from 'lucide-react';
 import { useWishlistStore } from '@/stores/wishlistStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 
 interface WishlistDrawerProps {
@@ -11,7 +11,6 @@ interface WishlistDrawerProps {
 
 export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
   const { locale, t } = useTranslation();
-  const isAz = locale === 'az';
   const isDrawerOpen = useWishlistStore((s) => s.isDrawerOpen);
   const closeDrawer = useWishlistStore((s) => s.closeDrawer);
   const bySlug = useWishlistStore((s) => s.bySlug);
@@ -23,16 +22,24 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
   const items = bySlug[slug] ?? [];
 
   const copy = {
-    title: isAz ? 'Seçilmişlər' : 'Wishlist',
-    emptyTitle: isAz ? 'Seçilmişlər siyahısı boşdur' : 'Your wishlist is empty',
-    emptyDesc: isAz
-      ? 'Bəyəndiyiniz məhsulları ürək işarəsi ilə bura əlavə edə bilərsiniz.'
-      : 'Save products you love using the heart icon for quick access later.',
-    addToCart: isAz ? 'Səbətə əlavə et' : 'Add to cart',
-    remove: isAz ? 'Sil' : 'Remove',
-    clearAll: isAz ? 'Hamısını təmizlə' : 'Clear all',
-    itemSingular: isAz ? 'məhsul' : 'item',
-    itemPlural: isAz ? 'məhsul' : 'items',
+    title: tr(locale, 'Seçilmişlər', 'Wishlist', 'Избранное'),
+    emptyTitle: tr(
+      locale,
+      'Seçilmişlər siyahısı boşdur',
+      'Your wishlist is empty',
+      'Список избранного пуст',
+    ),
+    emptyDesc: tr(
+      locale,
+      'Bəyəndiyiniz məhsulları ürək işarəsi ilə bura əlavə edə bilərsiniz.',
+      'Save products you love using the heart icon for quick access later.',
+      'Сохраняйте понравившиеся товары с помощью значка сердца для быстрого доступа.',
+    ),
+    addToCart: tr(locale, 'Səbətə əlavə et', 'Add to cart', 'В корзину'),
+    remove: tr(locale, 'Sil', 'Remove', 'Удалить'),
+    clearAll: tr(locale, 'Hamısını təmizlə', 'Clear all', 'Очистить всё'),
+    itemSingular: tr(locale, 'məhsul', 'item', 'товар'),
+    itemPlural: tr(locale, 'məhsul', 'items', 'товаров'),
   };
 
   return (

@@ -13,7 +13,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Panel } from '@/components/ui/Panel';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, slugify } from '@/lib/format';
 import type { CategoryResponse } from '@/types/api';
 
@@ -209,7 +209,22 @@ export function CategoriesManagerPage() {
       </div>
 
       {categoriesQuery.isError ? (
-        <ErrorState onRetry={() => void categoriesQuery.refetch()} />
+        <ErrorState
+          title={tr(
+            locale,
+            'Məlumatı yükləmək mümkün olmadı',
+            'Failed to load categories',
+            'Не удалось загрузить категории',
+          )}
+          description={tr(
+            locale,
+            'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not fetch categories. Please try again.',
+            'Не удалось получить список категорий. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
+          onRetry={() => void categoriesQuery.refetch()}
+        />
       ) : (
         <Panel flush>
           <Table
@@ -252,7 +267,12 @@ export function CategoriesManagerPage() {
         }
       >
         <FormSection
-          title={locale === 'en' ? 'Category Details' : 'Kateqoriya Məlumatları'}
+          title={tr(
+            locale,
+            'Kateqoriya Məlumatları',
+            'Category Details',
+            'Данные категории',
+          )}
           columns={2}
         >
           <div style={{ gridColumn: '1 / -1' }}>
@@ -267,7 +287,7 @@ export function CategoriesManagerPage() {
                     setDisplayName(e.target.value);
                     if (!editing) setSlug(slugify(e.target.value));
                   }}
-                  placeholder="Noutbuklar"
+                  placeholder={tr(locale, 'Noutbuklar', 'Laptops', 'Ноутбуки')}
                 />
               )}
             </Field>
@@ -280,7 +300,7 @@ export function CategoriesManagerPage() {
                 type="text"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                placeholder="noutbuklar"
+                placeholder={tr(locale, 'noutbuklar', 'laptops', 'laptops')}
               />
             )}
           </Field>

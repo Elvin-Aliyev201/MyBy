@@ -1,3 +1,4 @@
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { Modal } from './Modal';
 import { Button } from './Button';
 
@@ -17,13 +18,19 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = 'Təsdiqlə',
-  cancelLabel = 'Ləğv et',
+  confirmLabel,
+  cancelLabel,
   tone = 'danger',
   loading = false,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
+  const { locale } = useTranslation();
+  const resolvedConfirmLabel =
+    confirmLabel ?? tr(locale, 'Təsdiqlə', 'Confirm', 'Подтвердить');
+  const resolvedCancelLabel =
+    cancelLabel ?? tr(locale, 'Ləğv et', 'Cancel', 'Отмена');
+
   return (
     <Modal
       open={open}
@@ -34,10 +41,10 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={loading}>
-            {cancelLabel}
+            {resolvedCancelLabel}
           </Button>
           <Button variant={tone} onClick={onConfirm} disabled={loading}>
-            {confirmLabel}
+            {resolvedConfirmLabel}
           </Button>
         </>
       }

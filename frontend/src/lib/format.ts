@@ -1,5 +1,5 @@
 import { AxiosError } from 'axios';
-import { getDictionary } from '@/i18n/useTranslation';
+import { getDictionary, tr } from '@/i18n/useTranslation';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
 import { useLocaleStore } from '@/i18n/localeStore';
 import { sanitizeMediaUrl } from '@/lib/safeUrl';
@@ -123,10 +123,17 @@ export function extractProblemValidationErrors(error: unknown): ProblemValidatio
   if (!data || typeof data !== 'object' || !Array.isArray(data.errors)) {
     return [];
   }
+  const locale = useLocaleStore.getState().locale;
+  const fallbackDesc = tr(
+    locale,
+    'Yoxlama qaydası uğursuz oldu',
+    'Validation rule failed',
+    'Правило проверки не выполнено',
+  );
   return data.errors
     .map((item) => ({
       code: item.code ?? item.Code ?? 'VAL-ERR',
-      description: item.description ?? item.Description ?? 'Validation rule failed',
+      description: item.description ?? item.Description ?? fallbackDesc,
     }))
     .filter((item) => item.description.length > 0);
 }
@@ -138,11 +145,7 @@ export function extractProblemDetails(
   const locale = useLocaleStore.getState().locale;
   const defaultFallback =
     fallback ??
-    (locale === 'en'
-      ? 'Operation failed'
-      : locale === 'ru'
-        ? 'Операция не выполнена'
-        : 'Əməliyyat uğursuz oldu');
+    tr(locale, 'Əməliyyat uğursuz oldu', 'Operation failed', 'Операция не выполнена');
 
   if (error instanceof AxiosError) {
     if (!error.response) {

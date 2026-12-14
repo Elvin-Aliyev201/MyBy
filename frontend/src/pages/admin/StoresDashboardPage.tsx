@@ -14,7 +14,7 @@ import {
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
 import { useAuthStore } from '@/stores/authStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { StoreOnboardingWizardModal } from '@/components/admin/StoreOnboardingWizardModal';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -64,13 +64,21 @@ export function StoresDashboardPage() {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}${path}`);
       toast.success(
-        locale === 'en' ? `Storefront URL copied: ${path}` : `Vitrin linki kopyalandı: ${path}`,
+        tr(
+          locale,
+          `Vitrin linki kopyalandı: ${path}`,
+          `Storefront URL copied: ${path}`,
+          `Ссылка на витрину скопирована: ${path}`,
+        ),
       );
     } catch {
       toast.error(
-        locale === 'en'
-          ? 'Could not copy storefront URL.'
-          : 'Link kopyalanmadı. Brauzer mübadilə buferinə icazə vermir.',
+        tr(
+          locale,
+          'Link kopyalanmadı. Brauzer mübadilə buferinə icazə vermir.',
+          'Could not copy storefront URL.',
+          'Не удалось скопировать ссылку. Браузер не разрешает доступ к буферу обмена.',
+        ),
       );
     }
   };
@@ -102,12 +110,13 @@ export function StoresDashboardPage() {
               leading={<Search size={16} />}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={
-                locale === 'en'
-                  ? 'Search by store name or slug...'
-                  : 'Mağaza adı və ya slug üzrə axtar...'
-              }
-              aria-label={locale === 'en' ? 'Search stores' : 'Mağaza axtarışı'}
+              placeholder={tr(
+                locale,
+                'Mağaza adı və ya slug üzrə axtar...',
+                'Search by store name or slug...',
+                'Поиск по названию магазина или slug...',
+              )}
+              aria-label={tr(locale, 'Mağaza axtarışı', 'Search stores', 'Поиск магазинов')}
             />
           </div>
           <Segmented
@@ -144,7 +153,22 @@ export function StoresDashboardPage() {
           ))}
         </div>
       ) : tenantsQuery.isError ? (
-        <ErrorState onRetry={() => void tenantsQuery.refetch()} />
+        <ErrorState
+          title={tr(
+            locale,
+            'Məlumatı yükləmək mümkün olmadı',
+            'Failed to load stores',
+            'Не удалось загрузить магазины',
+          )}
+          description={tr(
+            locale,
+            'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not fetch stores. Please try again.',
+            'Произошла ошибка при загрузке магазинов. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
+          onRetry={() => void tenantsQuery.refetch()}
+        />
       ) : tenants.length === 0 ? (
         <div className="panel empty">
           <span className="empty__icon">
@@ -168,12 +192,20 @@ export function StoresDashboardPage() {
             <Store size={24} aria-hidden />
           </span>
           <h2 className="empty__title">
-            {locale === 'en' ? 'No matching stores found' : 'Axtarışa uyğun mağaza yoxdur'}
+            {tr(
+              locale,
+              'Axtarışa uyğun mağaza yoxdur',
+              'No matching stores found',
+              'Подходящие магазины не найдены',
+            )}
           </h2>
           <p className="empty__text">
-            {locale === 'en'
-              ? 'Check the store name or slug, or reset the status filter.'
-              : 'Adı və ya vitrin linkini yoxlayın, ya da filtrləri sıfırlayın.'}
+            {tr(
+              locale,
+              'Adı və ya vitrin linkini yoxlayın, ya da filtrləri sıfırlayın.',
+              'Check the store name or slug, or reset the status filter.',
+              'Проверьте название или ссылку витрины либо сбросьте фильтр статуса.',
+            )}
           </p>
           <div className="empty__actions">
             <Button
@@ -183,7 +215,7 @@ export function StoresDashboardPage() {
                 setStatusFilter('all');
               }}
             >
-              {locale === 'en' ? 'Reset filters' : 'Filtrləri sıfırla'}
+              {tr(locale, 'Filtrləri sıfırla', 'Reset filters', 'Сбросить фильтры')}
             </Button>
           </div>
         </div>
@@ -270,7 +302,7 @@ export function StoresDashboardPage() {
                       <ExternalLink size={16} />
                     </span>
                     <span className="btn__label">
-                      {locale === 'en' ? 'Storefront' : 'Vitrin'}
+                      {tr(locale, 'Vitrin', 'Storefront', 'Витрина')}
                     </span>
                   </Link>
                   <Link
@@ -281,7 +313,9 @@ export function StoresDashboardPage() {
                     <span className="btn__icon" aria-hidden>
                       <LayoutDashboard size={16} />
                     </span>
-                    <span className="btn__label">Admin Panel</span>
+                    <span className="btn__label">
+                      {tr(locale, 'Admin Panel', 'Admin Panel', 'Админ-панель')}
+                    </span>
                   </Link>
                   <Link
                     to={`/admin/stores/${tenant.id}/studio?section=layout`}
@@ -293,7 +327,7 @@ export function StoresDashboardPage() {
                       <PenSquare size={16} />
                     </span>
                     <span className="btn__label">
-                      {locale === 'en' ? 'Visual Studio' : 'Vizual Studio'}
+                      {tr(locale, 'Vizual Studio', 'Visual Studio', 'Визуальная студия')}
                     </span>
                   </Link>
                   <Link
@@ -321,9 +355,12 @@ export function StoresDashboardPage() {
               </span>
               <span className="store-add__title">{t.stores.createStore}</span>
               <span className="store-add__text">
-                {locale === 'en'
-                  ? 'Launch a new storefront with isolated catalog and Visual Studio.'
-                  : 'Öz kataloqu və Visual Studio-su olan yeni vitrin yaradın.'}
+                {tr(
+                  locale,
+                  'Öz kataloqu və Visual Studio-su olan yeni vitrin yaradın.',
+                  'Launch a new storefront with isolated catalog and Visual Studio.',
+                  'Создайте новую витрину с отдельным каталогом и Визуальной студией.',
+                )}
               </span>
             </button>
           )}

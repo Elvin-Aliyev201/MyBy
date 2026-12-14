@@ -10,35 +10,48 @@ import { TextInput } from '@/components/ui/Field';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { formatDateTime } from '@/lib/format';
 import type { AdminCustomerSummaryResponse } from '@/types/api';
 
 export function CustomersManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const { locale } = useTranslation();
-  const isAz = locale === 'az';
   const [searchTerm, setSearchTerm] = useState('');
 
   const copy = {
-    title: isAz ? 'Müştərilər (CRM)' : 'Customers (CRM)',
-    subtitle: isAz
-      ? 'Mağazada qeydiyyatdan keçmiş alıcıların profillərinə və sifariş sayına baxın.'
-      : 'Browse registered storefront shoppers, contact metadata, and order counts.',
-    searchPlaceholder: isAz
-      ? 'Ad, e-poçt və ya telefon ilə axtar...'
-      : 'Search by name, email, or phone...',
-    totalSuffix: isAz ? 'müştəri' : 'customers',
-    emptyTitle: isAz ? 'Hələ qeydiyyatlı müştəri yoxdur' : 'No registered customers yet',
-    emptyDesc: isAz
-      ? 'Alıcılar vitrində hesab yaratdıqda burada görünəcəklər.'
-      : 'Shoppers who register on the public storefront will appear here.',
-    colName: isAz ? 'Müştəri' : 'Customer',
-    colEmail: isAz ? 'E-poçt' : 'Email',
-    colPhone: isAz ? 'Telefon' : 'Phone',
-    colAddress: isAz ? 'Ünvan' : 'Default Address',
-    colOrders: isAz ? 'Sifarişlər' : 'Orders',
-    colCreated: isAz ? 'Qeydiyyat' : 'Registered',
+    title: tr(locale, 'Müştərilər (CRM)', 'Customers (CRM)', 'Клиенты (CRM)'),
+    subtitle: tr(
+      locale,
+      'Mağazada qeydiyyatdan keçmiş alıcıların profillərinə və sifariş sayına baxın.',
+      'Browse registered storefront shoppers, contact metadata, and order counts.',
+      'Просматривайте профили зарегистрированных покупателей, контакты и количество заказов.',
+    ),
+    searchPlaceholder: tr(
+      locale,
+      'Ad, e-poçt və ya telefon ilə axtar...',
+      'Search by name, email, or phone...',
+      'Поиск по имени, email или телефону...',
+    ),
+    totalSuffix: tr(locale, 'müştəri', 'customers', 'клиентов'),
+    emptyTitle: tr(
+      locale,
+      'Hələ qeydiyyatlı müştəri yoxdur',
+      'No registered customers yet',
+      'Зарегистрированных клиентов пока нет',
+    ),
+    emptyDesc: tr(
+      locale,
+      'Alıcılar vitrində hesab yaratdıqda burada görünəcəklər.',
+      'Shoppers who register on the public storefront will appear here.',
+      'Покупатели, зарегистрировавшиеся на витрине, появятся здесь.',
+    ),
+    colName: tr(locale, 'Müştəri', 'Customer', 'Клиент'),
+    colEmail: tr(locale, 'E-poçt', 'Email', 'Email'),
+    colPhone: tr(locale, 'Telefon', 'Phone', 'Телефон'),
+    colAddress: tr(locale, 'Ünvan', 'Default Address', 'Адрес'),
+    colOrders: tr(locale, 'Sifarişlər', 'Orders', 'Заказы'),
+    colCreated: tr(locale, 'Qeydiyyat', 'Registered', 'Регистрация'),
   };
 
   const customersQuery = useQuery({
@@ -173,11 +186,19 @@ export function CustomersManagerPage() {
         </Panel>
       ) : customersQuery.isError ? (
         <ErrorState
-          title={isAz ? undefined : 'Failed to load customers'}
-          description={
-            isAz ? undefined : 'Could not fetch registered customers. Please try again.'
-          }
-          retryLabel={isAz ? undefined : 'Retry'}
+          title={tr(
+            locale,
+            'Müştəriləri yükləmək mümkün olmadı',
+            'Failed to load customers',
+            'Не удалось загрузить клиентов',
+          )}
+          description={tr(
+            locale,
+            'Qeydiyyatlı müştəriləri almaq mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not fetch registered customers. Please try again.',
+            'Не удалось получить список зарегистрированных клиентов. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
           onRetry={() => void customersQuery.refetch()}
         />
       ) : (
@@ -191,7 +212,7 @@ export function CustomersManagerPage() {
             emptyActions={
               q ? (
                 <Button variant="secondary" size="sm" onClick={() => setSearchTerm('')}>
-                  {isAz ? 'Axtarışı sıfırla' : 'Clear search'}
+                  {tr(locale, 'Axtarışı sıfırla', 'Clear search', 'Сбросить поиск')}
                 </Button>
               ) : undefined
             }

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { resolveSemanticLayout } from '@/lib/semanticLayout';
 import { extractProblemMessage, formatCurrency, resolveMediaUrl } from '@/lib/format';
 import type { SemanticBlockConfig } from '@/types/api';
@@ -158,12 +158,18 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
 
         const statusText =
           remaining <= 0
-            ? locale === 'en'
-              ? 'You have unlocked free shipping!'
-              : 'Pulsuz çatdırılma qazandınız!'
-            : locale === 'en'
-              ? `${formatCurrency(remaining, currency)} away from free shipping`
-              : `Pulsuz çatdırılma üçün ${formatCurrency(remaining, currency)} qaldı`;
+            ? tr(
+                locale,
+                'Pulsuz çatdırılma qazandınız!',
+                'You have unlocked free shipping!',
+                'Вы получили бесплатную доставку!',
+              )
+            : tr(
+                locale,
+                `Pulsuz çatdırılma üçün ${formatCurrency(remaining, currency)} qaldı`,
+                `${formatCurrency(remaining, currency)} away from free shipping`,
+                `До бесплатной доставки осталось ${formatCurrency(remaining, currency)}`,
+              );
 
         return (
           <div
@@ -289,7 +295,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                                 })
                           }
                           className="w-7 h-7 flex items-center justify-center hover:opacity-75 disabled:opacity-40"
-                          aria-label="Decrease quantity"
+                          aria-label={tr(locale, 'Miqdarı azalt', 'Decrease quantity', 'Уменьшить количество')}
                         >
                           <Minus className="w-3 h-3" />
                         </button>
@@ -307,7 +313,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                             })
                           }
                           className="w-7 h-7 flex items-center justify-center hover:opacity-75 disabled:opacity-40"
-                          aria-label="Increase quantity"
+                          aria-label={tr(locale, 'Miqdarı artır', 'Increase quantity', 'Увеличить количество')}
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -331,7 +337,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                           }
                           className="p-1.5 rounded-[var(--sf-radius-control,var(--r-small))] hover:opacity-75 disabled:opacity-40 transition-opacity"
                           style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
-                          aria-label="Remove item"
+                          aria-label={tr(locale, 'Məhsulu sil', 'Remove item', 'Удалить товар')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -348,12 +354,15 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
       case 'cart_coupon_hint': {
         const title =
           block.title?.trim() ||
-          (locale === 'en' ? 'Have a promo code?' : 'Promo kodunuz var?');
+          tr(locale, 'Promo kodunuz var?', 'Have a promo code?', 'Есть промокод?');
         const subtitle =
           block.subtitle?.trim() ||
-          (locale === 'en'
-            ? 'Apply your discount code during checkout.'
-            : 'Sifariş rəsmiləşdirmə mərhələsində endirim kodunu tətbiq edə bilərsiniz.');
+          tr(
+            locale,
+            'Sifariş rəsmiləşdirmə mərhələsində endirim kodunu tətbiq edə bilərsiniz.',
+            'Apply your discount code during checkout.',
+            'Вы сможете применить промокод при оформлении заказа.',
+          );
 
         return (
           <div
@@ -391,7 +400,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
         if (!upsellBlockEnabled || upsellItems.length === 0) return null;
         const heading =
           block.title?.trim() ||
-          (locale === 'en' ? 'Add to your order' : 'Səbətinizə uyğun əlavələr');
+          tr(locale, 'Səbətinizə uyğun əlavələr', 'Add to your order', 'Добавьте к заказу');
 
         return (
           <div
@@ -458,9 +467,12 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                     type="button"
                     disabled={isMutating}
                     onClick={() => upsellAddMutation.mutate(item.id)}
-                    aria-label={
-                      locale === 'en' ? `Add ${item.title}` : `${item.title} əlavə et`
-                    }
+                    aria-label={tr(
+                      locale,
+                      `${item.title} əlavə et`,
+                      `Add ${item.title}`,
+                      `Добавить ${item.title}`,
+                    )}
                     className="sf-btn sf-btn--outline w-8 h-8 p-0 shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />

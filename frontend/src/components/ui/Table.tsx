@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Inbox } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { Skeleton } from './Skeleton';
 
 export interface TableColumn<T> {
@@ -30,12 +31,16 @@ export function Table<T>({
   rowKey,
   loading,
   loadingRows = 5,
-  emptyTitle = 'Məlumat tapılmadı',
+  emptyTitle,
   emptyDescription,
   emptyActions,
   onRowClick,
   className,
 }: TableProps<T>) {
+  const { locale } = useTranslation();
+  const resolvedEmptyTitle =
+    emptyTitle ?? tr(locale, 'Məlumat tapılmadı', 'No data found', 'Данные не найдены');
+
   if (loading) {
     return (
       <div className={cn('skeleton-stack', className)} aria-busy="true">
@@ -52,7 +57,7 @@ export function Table<T>({
         <span className="empty__icon" aria-hidden>
           <Inbox size={22} />
         </span>
-        <h3 className="empty__title">{emptyTitle}</h3>
+        <h3 className="empty__title">{resolvedEmptyTitle}</h3>
         {emptyDescription && <p className="empty__text">{emptyDescription}</p>}
         {emptyActions && <div className="empty__actions">{emptyActions}</div>}
       </div>

@@ -15,7 +15,7 @@ import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
@@ -38,7 +38,6 @@ export function StorefrontAccountPage() {
   const { slug } = useParams<{ slug: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
-  const isAz = locale === 'az';
   const openDrawer = useCartUiStore((s) => s.openDrawer);
 
   const session = useCustomerAuthStore((s) => (slug ? s.bySlug[slug] : undefined));
@@ -60,46 +59,76 @@ export function StorefrontAccountPage() {
   const [profileAddress, setProfileAddress] = useState('');
 
   const copy = {
-    pageTitle: isAz ? 'Müştəri Kabineti' : 'Customer Account',
-    pageSubtitle: isAz
-      ? 'Sifarişlərinizə baxın və çatdırılma məlumatlarınızı yeniləyin.'
-      : 'Manage your profile details and inspect past orders.',
-    signInTab: isAz ? 'Daxil Ol' : 'Sign In',
-    registerTab: isAz ? 'Qeydiyyat' : 'Register',
-    email: isAz ? 'E-poçt' : 'Email',
-    password: isAz ? 'Şifrə' : 'Password',
-    fullName: isAz ? 'Ad və Soyad' : 'Full Name',
-    phone: isAz ? 'Telefon Nömrəsi' : 'Phone Number',
-    address: isAz ? 'Çatdırılma Ünvanı' : 'Default Delivery Address',
-    signInBtn: isAz ? 'Hesaba Daxil Ol' : 'Sign In',
-    registerBtn: isAz ? 'Qeydiyyatı Tamamla' : 'Create Account',
-    signOut: isAz ? 'Çıxış' : 'Sign Out',
-    profileTitle: isAz ? 'Profil Məlumatları' : 'Profile Details',
-    saveProfile: isAz ? 'Məlumatları Yenilə' : 'Save Profile',
-    ordersTitle: isAz ? 'Sifariş Tarixçəsi' : 'Order History',
-    ordersEmptyTitle: isAz ? 'Hələ sifarişiniz yoxdur' : 'No orders yet',
-    ordersEmptyDesc: isAz
-      ? 'Mağazadan verdiyiniz sifarişlər burada görünəcək.'
-      : 'Orders placed with this storefront will appear here.',
-    colOrderNo: isAz ? 'Sifariş №' : 'Order #',
-    colDate: isAz ? 'Tarix' : 'Date',
-    colTotal: isAz ? 'Məbləğ' : 'Total',
-    colStatus: isAz ? 'Status' : 'Status',
-    viewOrder: isAz ? 'Detallara bax' : 'View',
-    signedInToast: isAz ? 'Hesaba daxil oldunuz' : 'Signed in',
-    registeredToast: isAz ? 'Qeydiyyat uğurla tamamlandı' : 'Account created',
-    profileSavedToast: isAz ? 'Profil məlumatları yeniləndi' : 'Profile updated',
-    signedOutToast: isAz ? 'Hesabdan çıxış edildi' : 'Signed out',
-    sessionExpiredNotice: isAz
-      ? 'Sessiya etibarsızdır və ya vaxtı bitib. Yenidən daxil olun.'
-      : 'Your session expired or is invalid. Please sign in again.',
-    requiredFieldsErr: isAz
-      ? 'Zəhmət olmasa bütün tələb olunan sahələri doldurun'
-      : 'Please fill in all required fields',
-    disabledTitle: isAz ? 'Müştəri Hesabları Söndürülüb' : 'Customer Accounts Disabled',
-    disabledDesc: isAz
-      ? 'Bu mağaza hazırda müştəri kabineti modulunu aktiv etməyib.'
-      : 'This storefront currently has the customer accounts module turned off.',
+    pageTitle: tr(locale, 'Müştəri Kabineti', 'Customer Account', 'Личный кабинет'),
+    pageSubtitle: tr(
+      locale,
+      'Sifarişlərinizə baxın və çatdırılma məlumatlarınızı yeniləyin.',
+      'Manage your profile details and inspect past orders.',
+      'Управляйте данными профиля и просматривайте историю заказов.',
+    ),
+    signInTab: tr(locale, 'Daxil Ol', 'Sign In', 'Вход'),
+    registerTab: tr(locale, 'Qeydiyyat', 'Register', 'Регистрация'),
+    email: tr(locale, 'E-poçt', 'Email', 'Эл. почта'),
+    password: tr(locale, 'Şifrə', 'Password', 'Пароль'),
+    fullName: tr(locale, 'Ad və Soyad', 'Full Name', 'Имя и фамилия'),
+    phone: tr(locale, 'Telefon Nömrəsi', 'Phone Number', 'Номер телефона'),
+    address: tr(locale, 'Çatdırılma Ünvanı', 'Default Delivery Address', 'Адрес доставки'),
+    signInBtn: tr(locale, 'Hesaba Daxil Ol', 'Sign In', 'Войти'),
+    registerBtn: tr(locale, 'Qeydiyyatı Tamamla', 'Create Account', 'Создать аккаунт'),
+    signOut: tr(locale, 'Çıxış', 'Sign Out', 'Выйти'),
+    profileTitle: tr(locale, 'Profil Məlumatları', 'Profile Details', 'Данные профиля'),
+    saveProfile: tr(locale, 'Məlumatları Yenilə', 'Save Profile', 'Сохранить'),
+    ordersTitle: tr(locale, 'Sifariş Tarixçəsi', 'Order History', 'История заказов'),
+    ordersEmptyTitle: tr(locale, 'Hələ sifarişiniz yoxdur', 'No orders yet', 'Заказов пока нет'),
+    ordersEmptyDesc: tr(
+      locale,
+      'Mağazadan verdiyiniz sifarişlər burada görünəcək.',
+      'Orders placed with this storefront will appear here.',
+      'Заказы, оформленные в этом магазине, появятся здесь.',
+    ),
+    colOrderNo: tr(locale, 'Sifariş №', 'Order #', 'Заказ №'),
+    colDate: tr(locale, 'Tarix', 'Date', 'Дата'),
+    colTotal: tr(locale, 'Məbləğ', 'Total', 'Сумма'),
+    colStatus: tr(locale, 'Status', 'Status', 'Статус'),
+    viewOrder: tr(locale, 'Detallara bax', 'View', 'Подробнее'),
+    signedInToast: tr(locale, 'Hesaba daxil oldunuz', 'Signed in', 'Вы вошли в аккаунт'),
+    registeredToast: tr(
+      locale,
+      'Qeydiyyat uğurla tamamlandı',
+      'Account created',
+      'Аккаунт успешно создан',
+    ),
+    profileSavedToast: tr(
+      locale,
+      'Profil məlumatları yeniləndi',
+      'Profile updated',
+      'Профиль обновлён',
+    ),
+    signedOutToast: tr(locale, 'Hesabdan çıxış edildi', 'Signed out', 'Вы вышли из аккаунта'),
+    sessionExpiredNotice: tr(
+      locale,
+      'Sessiya etibarsızdır və ya vaxtı bitib. Yenidən daxil olun.',
+      'Your session expired or is invalid. Please sign in again.',
+      'Сессия недействительна или истекла. Пожалуйста, войдите снова.',
+    ),
+    requiredFieldsErr: tr(
+      locale,
+      'Zəhmət olmasa bütün tələb olunan sahələri doldurun',
+      'Please fill in all required fields',
+      'Пожалуйста, заполните все обязательные поля',
+    ),
+    disabledTitle: tr(
+      locale,
+      'Müştəri Hesabları Söndürülüb',
+      'Customer Accounts Disabled',
+      'Личный кабинет отключён',
+    ),
+    disabledDesc: tr(
+      locale,
+      'Bu mağaza hazırda müştəri kabineti modulunu aktiv etməyib.',
+      'This storefront currently has the customer accounts module turned off.',
+      'На этой витрине модуль личного кабинета сейчас отключён.',
+    ),
   };
 
   const configQuery = useQuery({
@@ -375,7 +404,7 @@ export function StorefrontAccountPage() {
                     required
                     value={regFullName}
                     onChange={(e) => setRegFullName(e.target.value)}
-                    placeholder="Leyla Əliyeva"
+                    placeholder={tr(locale, 'Leyla Əliyeva', 'Jane Doe', 'Анна Смирнова')}
                     className="w-full h-[42px] px-3.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>
@@ -430,7 +459,7 @@ export function StorefrontAccountPage() {
                     type="text"
                     value={regAddress}
                     onChange={(e) => setRegAddress(e.target.value)}
-                    placeholder="28 May küç., Bakı"
+                    placeholder={tr(locale, '28 May küç., Bakı', '28 May St, Baku', 'ул. 28 Мая, Баку')}
                     className="w-full h-[42px] px-3.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)]"
                   />
                 </label>

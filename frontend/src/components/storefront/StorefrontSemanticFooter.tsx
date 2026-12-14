@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, CreditCard, Mail, MessageCircle, Phone, ShieldCheck, Truck } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
 import type {
@@ -34,10 +34,9 @@ export function StorefrontSemanticFooter({
   footer,
   navigation,
   support,
-  tr = identityTranslate,
+  tr: trDyn = identityTranslate,
 }: StorefrontSemanticFooterProps) {
   const { t, locale } = useTranslation();
-  const isEn = locale === 'en';
 
   const enabledBlocks = footer.blocks.filter(
     (block) => block.enabled && (block.visibleDesktop || block.visibleMobile),
@@ -55,17 +54,20 @@ export function StorefrontSemanticFooter({
         return (
           <div key={block.id} className={cn('sf-footer-col', vis)}>
             <h3 className="sf-footer-col__title">
-              {block.title?.trim() ? tr(block.title) : storeTitle}
+              {block.title?.trim() ? trDyn(block.title) : storeTitle}
             </h3>
             {block.subtitle?.trim() ? (
-              <p className="sf-footer-col__subtitle">{tr(block.subtitle)}</p>
+              <p className="sf-footer-col__subtitle">{trDyn(block.subtitle)}</p>
             ) : null}
             <p className="sf-footer-col__body">
               {block.bodyText?.trim()
-                ? tr(block.bodyText)
-                : isEn
-                  ? 'Curated catalog, transparent pricing, and reliable delivery.'
-                  : 'Keyfiyyətli məhsullar, şəffaf qiymətlər və sürətli müştəri dəstəyi.'}
+                ? trDyn(block.bodyText)
+                : tr(
+                    locale,
+                    'Keyfiyyətli məhsullar, şəffaf qiymətlər və sürətli müştəri dəstəyi.',
+                    'Curated catalog, transparent pricing, and reliable delivery.',
+                    'Отобранные товары, прозрачные цены и надёжная доставка.',
+                  )}
             </p>
           </div>
         );
@@ -74,7 +76,9 @@ export function StorefrontSemanticFooter({
         return (
           <div key={block.id} className={cn('sf-footer-col', vis)}>
             <h3 className="sf-footer-col__title">
-              {block.title?.trim() ? tr(block.title) : isEn ? 'Quick Links' : 'Faydalı Keçidlər'}
+              {block.title?.trim()
+                ? trDyn(block.title)
+                : tr(locale, 'Faydalı Keçidlər', 'Quick Links', 'Полезные ссылки')}
             </h3>
             <ul className="sf-footer-links">
               {slug ? (
@@ -100,7 +104,7 @@ export function StorefrontSemanticFooter({
                 <li className="sf-footer-links__custom">
                   <StorefrontNavItems
                     slug={slug}
-                    items={footerNavs.map((item) => ({ ...item, label: tr(item.label) }))}
+                    items={footerNavs.map((item) => ({ ...item, label: trDyn(item.label) }))}
                     className="sf-footer-link"
                   />
                 </li>
@@ -119,7 +123,9 @@ export function StorefrontSemanticFooter({
         return (
           <div key={block.id} className={cn('sf-footer-col', vis)}>
             <h3 className="sf-footer-col__title">
-              {block.title?.trim() ? tr(block.title) : isEn ? 'Contact & Hours' : 'Əlaqə və Dəstək'}
+              {block.title?.trim()
+                ? trDyn(block.title)
+                : tr(locale, 'Əlaqə və Dəstək', 'Contact & Hours', 'Контакты и график')}
             </h3>
             {hasSupportData ? (
               <ul className="sf-footer-contact">
@@ -144,17 +150,20 @@ export function StorefrontSemanticFooter({
                 {support?.workingHours ? (
                   <li>
                     <Clock size={14} aria-hidden="true" />
-                    <span>{tr(support.workingHours)}</span>
+                    <span>{trDyn(support.workingHours)}</span>
                   </li>
                 ) : null}
               </ul>
             ) : (
               <p className="sf-footer-col__body">
                 {block.bodyText?.trim()
-                  ? tr(block.bodyText)
-                  : isEn
-                    ? 'Support available Monday – Saturday, 09:00 – 19:00.'
-                    : 'Müştəri xidməti: Bazar ertəsi – Şənbə, 09:00 – 19:00.'}
+                  ? trDyn(block.bodyText)
+                  : tr(
+                      locale,
+                      'Müştəri xidməti: Bazar ertəsi – Şənbə, 09:00 – 19:00.',
+                      'Support available Monday – Saturday, 09:00 – 19:00.',
+                      'Поддержка: понедельник – суббота, 09:00 – 19:00.',
+                    )}
               </p>
             )}
           </div>
@@ -165,23 +174,25 @@ export function StorefrontSemanticFooter({
         return (
           <div key={block.id} className={cn('sf-footer-col', vis)}>
             <h3 className="sf-footer-col__title">
-              {block.title?.trim() ? tr(block.title) : isEn ? 'Payment & Trust' : 'Ödəniş və Zəmanət'}
+              {block.title?.trim()
+                ? trDyn(block.title)
+                : tr(locale, 'Ödəniş və Zəmanət', 'Payment & Trust', 'Оплата и гарантия')}
             </h3>
             {block.bodyText?.trim() ? (
-              <p className="sf-footer-col__body">{tr(block.bodyText)}</p>
+              <p className="sf-footer-col__body">{trDyn(block.bodyText)}</p>
             ) : null}
             <div className="sf-footer-badges">
               <span className="sf-footer-badge">
                 <CreditCard size={13} aria-hidden="true" />
-                <span>{isEn ? 'Cash / Transfer' : 'Nağd / Köçürmə'}</span>
+                <span>{tr(locale, 'Nağd / Köçürmə', 'Cash / Transfer', 'Наличные / Перевод')}</span>
               </span>
               <span className="sf-footer-badge">
                 <Truck size={13} aria-hidden="true" />
-                <span>{isEn ? 'Tracked Delivery' : 'İzlənilən Çatdırılma'}</span>
+                <span>{tr(locale, 'İzlənilən Çatdırılma', 'Tracked Delivery', 'Отслеживаемая доставка')}</span>
               </span>
               <span className="sf-footer-badge">
                 <ShieldCheck size={13} aria-hidden="true" />
-                <span>{isEn ? 'Verified Store' : 'Rəsmi Zəmanət'}</span>
+                <span>{tr(locale, 'Rəsmi Zəmanət', 'Verified Store', 'Официальная гарантия')}</span>
               </span>
             </div>
           </div>
@@ -190,8 +201,8 @@ export function StorefrontSemanticFooter({
       default:
         return (
           <div key={block.id} className={cn('sf-footer-col', vis)}>
-            {block.title ? <h3 className="sf-footer-col__title">{tr(block.title)}</h3> : null}
-            {block.bodyText ? <p className="sf-footer-col__body">{tr(block.bodyText)}</p> : null}
+            {block.title ? <h3 className="sf-footer-col__title">{trDyn(block.title)}</h3> : null}
+            {block.bodyText ? <p className="sf-footer-col__body">{trDyn(block.bodyText)}</p> : null}
           </div>
         );
     }
@@ -214,7 +225,7 @@ export function StorefrontSemanticFooter({
       <div className="sf-footer">
         <span>
           {footer.copyrightText?.trim()
-            ? tr(footer.copyrightText)
+            ? trDyn(footer.copyrightText)
             : `© ${new Date().getFullYear()} ${storeTitle}`}
         </span>
         {footer.showPoweredBy ? <span>HPS</span> : null}

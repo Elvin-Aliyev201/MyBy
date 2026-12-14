@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageSquare, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { reviewsApi } from '@/api/reviewsApi';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, formatDateTime } from '@/lib/format';
 
 interface ProductReviewsSectionProps {
@@ -37,7 +37,6 @@ function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }
 export function ProductReviewsSection({ slug, productSlug }: ProductReviewsSectionProps) {
   const queryClient = useQueryClient();
   const { locale } = useTranslation();
-  const isAz = locale === 'az';
 
   const [authorName, setAuthorName] = useState('');
   const [rating, setRating] = useState(5);
@@ -52,33 +51,50 @@ export function ProductReviewsSection({ slug, productSlug }: ProductReviewsSecti
   });
 
   const copy = {
-    heading: isAz ? 'Müştəri rəyləri' : 'Customer Reviews',
-    reviewCountSingular: isAz ? 'rəy' : 'review',
-    reviewCountPlural: isAz ? 'rəy' : 'reviews',
-    averageLabel: isAz ? 'Orta reytinq' : 'Average rating',
-    writeReview: isAz ? 'Rəy yazın' : 'Write a review',
-    authorLabel: isAz ? 'Adınız' : 'Your name',
-    authorPlaceholder: isAz ? 'Məsələn: Aysel M.' : 'e.g. Alex M.',
-    ratingLabel: isAz ? 'Qiymətləndirmə' : 'Rating',
-    titleLabel: isAz ? 'Başlıq' : 'Title',
-    titlePlaceholder: isAz ? 'Qısa təəssüratınız' : 'Summary of your experience',
-    commentLabel: isAz ? 'Şərh' : 'Review',
-    commentPlaceholder: isAz
-      ? 'Məhsul haqqında fikirlərinizi paylaşın...'
-      : 'Share what you liked or disliked...',
-    submit: isAz ? 'Rəyi göndər' : 'Submit review',
-    submitting: isAz ? 'Göndərilir...' : 'Submitting...',
-    submitSuccess: isAz
-      ? 'Rəyiniz göndərildi və təsdiq gözləyir.'
-      : 'Your review was submitted and is awaiting moderation.',
-    validationRequired: isAz
-      ? 'Zəhmət olmasa ad, başlıq və şərh sahələrini doldurun.'
-      : 'Please fill in your name, title, and review comment.',
-    emptyTitle: isAz ? 'Hələ rəy yoxdur' : 'No reviews yet',
-    emptyDesc: isAz
-      ? 'Bu məhsul haqqında ilk rəyi siz yazın.'
-      : 'Be the first to share your thoughts about this product.',
-    loading: isAz ? 'Rəylər yüklənir...' : 'Loading reviews...',
+    heading: tr(locale, 'Müştəri rəyləri', 'Customer Reviews', 'Отзывы покупателей'),
+    reviewCountSingular: tr(locale, 'rəy', 'review', 'отзыв'),
+    reviewCountPlural: tr(locale, 'rəy', 'reviews', 'отзывов'),
+    averageLabel: tr(locale, 'Orta reytinq', 'Average rating', 'Средняя оценка'),
+    writeReview: tr(locale, 'Rəy yazın', 'Write a review', 'Написать отзыв'),
+    authorLabel: tr(locale, 'Adınız', 'Your name', 'Ваше имя'),
+    authorPlaceholder: tr(locale, 'Məsələn: Aysel M.', 'e.g. Alex M.', 'Напр.: Анна М.'),
+    ratingLabel: tr(locale, 'Qiymətləndirmə', 'Rating', 'Оценка'),
+    titleLabel: tr(locale, 'Başlıq', 'Title', 'Заголовок'),
+    titlePlaceholder: tr(
+      locale,
+      'Qısa təəssüratınız',
+      'Summary of your experience',
+      'Краткое впечатление',
+    ),
+    commentLabel: tr(locale, 'Şərh', 'Review', 'Отзыв'),
+    commentPlaceholder: tr(
+      locale,
+      'Məhsul haqqında fikirlərinizi paylaşın...',
+      'Share what you liked or disliked...',
+      'Поделитесь впечатлениями о товаре...',
+    ),
+    submit: tr(locale, 'Rəyi göndər', 'Submit review', 'Отправить отзыв'),
+    submitting: tr(locale, 'Göndərilir...', 'Submitting...', 'Отправка...'),
+    submitSuccess: tr(
+      locale,
+      'Rəyiniz göndərildi və təsdiq gözləyir.',
+      'Your review was submitted and is awaiting moderation.',
+      'Ваш отзыв отправлен и ожидает модерации.',
+    ),
+    validationRequired: tr(
+      locale,
+      'Zəhmət olmasa ad, başlıq və şərh sahələrini doldurun.',
+      'Please fill in your name, title, and review comment.',
+      'Пожалуйста, заполните имя, заголовок и текст отзыва.',
+    ),
+    emptyTitle: tr(locale, 'Hələ rəy yoxdur', 'No reviews yet', 'Отзывов пока нет'),
+    emptyDesc: tr(
+      locale,
+      'Bu məhsul haqqında ilk rəyi siz yazın.',
+      'Be the first to share your thoughts about this product.',
+      'Станьте первым, кто оставит отзыв об этом товаре.',
+    ),
+    loading: tr(locale, 'Rəylər yüklənir...', 'Loading reviews...', 'Загрузка отзывов...'),
   };
 
   const submitMutation = useMutation({

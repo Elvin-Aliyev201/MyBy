@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import type { FilterDefinition } from '@/types/catalog';
 import { cn } from '@/lib/cn';
 import { formatPrice } from '@/lib/format';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 
 export type FilterSelections = Record<string, string[]>;
 export type PriceRange = [number, number];
@@ -19,10 +20,12 @@ interface FilterPanelProps {
 }
 
 export function FilterPanel({ filters, selections, onToggle, price, onPriceChange, onReset, activeCount, facetCounts }: FilterPanelProps) {
+  const { locale } = useTranslation();
+  const filtersLabel = tr(locale, 'Filtrlər', 'Filters', 'Фильтры');
   return (
-    <aside className="sf-filters" aria-label="Filtrlər">
+    <aside className="sf-filters" aria-label={filtersLabel}>
       <div className="sf-filters__head">
-        <h2 className="sf-filters__title">Filtrlər</h2>
+        <h2 className="sf-filters__title">{filtersLabel}</h2>
         {activeCount > 0 && <span className="sf-filters__badge tabular">{activeCount}</span>}
       </div>
 
@@ -49,7 +52,7 @@ export function FilterPanel({ filters, selections, onToggle, price, onPriceChang
                   max={max}
                   step={step}
                   value={price[0]}
-                  aria-label="Minimum qiymət"
+                  aria-label={tr(locale, 'Minimum qiymət', 'Minimum price', 'Минимальная цена')}
                   onChange={(e) => onPriceChange([Math.min(Number(e.target.value), price[1] - step), price[1]])}
                 />
                 <input
@@ -58,7 +61,7 @@ export function FilterPanel({ filters, selections, onToggle, price, onPriceChang
                   max={max}
                   step={step}
                   value={price[1]}
-                  aria-label="Maksimum qiymət"
+                  aria-label={tr(locale, 'Maksimum qiymət', 'Maximum price', 'Максимальная цена')}
                   onChange={(e) => onPriceChange([price[0], Math.max(Number(e.target.value), price[0] + step)])}
                 />
               </div>
@@ -119,7 +122,7 @@ export function FilterPanel({ filters, selections, onToggle, price, onPriceChang
       })}
 
       <button type="button" className="sf-btn sf-btn--outline sf-btn--block" onClick={onReset} disabled={activeCount === 0}>
-        Filtrləri təmizlə
+        {tr(locale, 'Filtrləri təmizlə', 'Clear filters', 'Сбросить фильтры')}
       </button>
     </aside>
   );

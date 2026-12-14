@@ -15,7 +15,7 @@ import { Panel } from '@/components/ui/Panel';
 import { Segmented } from '@/components/ui/Segmented';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/cn';
 import { extractProblemMessage, formatCurrency, formatDateTime } from '@/lib/format';
 import {
@@ -30,50 +30,111 @@ export function CouponsManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
-  const isAz = locale === 'az';
 
   const copy = {
-    title: isAz ? 'Kuponlar & Promo Kodlar' : 'Coupons & Promo Codes',
-    subtitle: isAz
-      ? 'Faiz və ya sabit məbləğli endirim kodları yaradın, limitləri və aktivlik statusunu idarə edin.'
-      : 'Create percentage or fixed-amount promo codes, configure limits, and toggle availability.',
-    newCoupon: isAz ? 'Yeni Kupon' : 'New Coupon',
-    searchPlaceholder: isAz ? 'Kupon kodu ilə axtar...' : 'Search by coupon code...',
-    emptyTitle: isAz ? 'Hələ kupon yoxdur' : 'No coupons yet',
-    emptyDesc: isAz
-      ? 'Müştərilərin checkout zamanı endirim əldə etməsi üçün ilk promo kodunuzu yaradın.'
-      : 'Create your first promo code so shoppers can apply discounts during checkout.',
-    createCoupon: isAz ? 'Kupon Yarat' : 'Create Coupon',
-    colCode: isAz ? 'Kod' : 'Code',
-    colDiscount: isAz ? 'Endirim' : 'Discount',
-    colMinOrder: isAz ? 'Min. Sifariş' : 'Min. Order',
-    colUsage: isAz ? 'İstifadə' : 'Usage',
-    colExpires: isAz ? 'Son Tarix' : 'Expires',
-    modalTitle: isAz ? 'Yeni Endirim Kuponu' : 'Create Discount Coupon',
-    modalSubtitle: isAz
-      ? 'Kupon kodunu və endirim şərtlərini təyin edin.'
-      : 'Configure the promo code, discount rule, and optional usage limits.',
-    sectionRule: isAz ? 'Endirim qaydası' : 'Discount rule',
-    sectionLimits: isAz ? 'Limitlər və aktivlik' : 'Limits & availability',
-    codeLabel: isAz ? 'Promo Kod' : 'Promo Code',
-    typeLabel: isAz ? 'Endirim Növü' : 'Discount Type',
-    percentageLabel: isAz ? 'Faiz (%)' : 'Percentage (%)',
-    fixedLabel: isAz ? 'Sabit Məbləğ (AZN)' : 'Fixed Amount (AZN)',
-    valueLabel: isAz ? 'Endirim Dəyəri' : 'Discount Value',
-    minOrderLabel: isAz ? 'Minimum Sifariş (İstəyə bağlı)' : 'Minimum Order Amount (Optional)',
-    maxUsageLabel: isAz ? 'Maksimum İstifadə Sayı (İstəyə bağlı)' : 'Max Usage Count (Optional)',
-    expiresLabel: isAz ? 'Bitmə Tarixi (İstəyə bağlı)' : 'Expiration Date (Optional)',
-    activeLabel: isAz ? 'Dərhal aktivləşdir' : 'Activate immediately',
-    saveCoupon: isAz ? 'Kuponu Yarat' : 'Create Coupon',
-    createdToast: isAz ? 'Kupon yaradıldı' : 'Coupon created',
-    activatedToast: isAz ? 'Kupon aktivləşdirildi' : 'Coupon activated',
-    deactivatedToast: isAz ? 'Kupon deaktiv edildi' : 'Coupon deactivated',
-    deletedToast: isAz ? 'Kupon silindi' : 'Coupon deleted',
-    validationErr: isAz
-      ? 'Kupon kodu və müsbət endirim dəyəri daxil edin'
-      : 'Enter a promo code and positive discount value',
-    deleteAria: isAz ? 'Kuponu sil' : 'Delete coupon',
-    toggleAria: isAz ? 'Kupon statusunu dəyiş' : 'Toggle coupon active state',
+    title: tr(locale, 'Kuponlar & Promo Kodlar', 'Coupons & Promo Codes', 'Купоны и промокоды'),
+    subtitle: tr(
+      locale,
+      'Faiz və ya sabit məbləğli endirim kodları yaradın, limitləri və aktivlik statusunu idarə edin.',
+      'Create percentage or fixed-amount promo codes, configure limits, and toggle availability.',
+      'Создавайте процентные или фиксированные промокоды, настраивайте лимиты и управляйте активностью.',
+    ),
+    newCoupon: tr(locale, 'Yeni Kupon', 'New Coupon', 'Новый купон'),
+    searchPlaceholder: tr(
+      locale,
+      'Kupon kodu ilə axtar...',
+      'Search by coupon code...',
+      'Поиск по коду купона...',
+    ),
+    emptyTitle: tr(locale, 'Hələ kupon yoxdur', 'No coupons yet', 'Купонов пока нет'),
+    emptyDesc: tr(
+      locale,
+      'Müştərilərin checkout zamanı endirim əldə etməsi üçün ilk promo kodunuzu yaradın.',
+      'Create your first promo code so shoppers can apply discounts during checkout.',
+      'Создайте первый промокод, чтобы покупатели могли применять скидки при оформлении заказа.',
+    ),
+    createCoupon: tr(locale, 'Kupon Yarat', 'Create Coupon', 'Создать купон'),
+    colCode: tr(locale, 'Kod', 'Code', 'Код'),
+    colDiscount: tr(locale, 'Endirim', 'Discount', 'Скидка'),
+    colMinOrder: tr(locale, 'Min. Sifariş', 'Min. Order', 'Мин. заказ'),
+    colUsage: tr(locale, 'İstifadə', 'Usage', 'Использования'),
+    colExpires: tr(locale, 'Son Tarix', 'Expires', 'Истекает'),
+    modalTitle: tr(
+      locale,
+      'Yeni Endirim Kuponu',
+      'Create Discount Coupon',
+      'Новый купон на скидку',
+    ),
+    modalSubtitle: tr(
+      locale,
+      'Kupon kodunu və endirim şərtlərini təyin edin.',
+      'Configure the promo code, discount rule, and optional usage limits.',
+      'Настройте промокод, условие скидки и необязательные лимиты использования.',
+    ),
+    sectionRule: tr(locale, 'Endirim qaydası', 'Discount rule', 'Правило скидки'),
+    sectionLimits: tr(
+      locale,
+      'Limitlər və aktivlik',
+      'Limits & availability',
+      'Лимиты и активность',
+    ),
+    codeLabel: tr(locale, 'Promo Kod', 'Promo Code', 'Промокод'),
+    typeLabel: tr(locale, 'Endirim Növü', 'Discount Type', 'Тип скидки'),
+    percentageLabel: tr(locale, 'Faiz (%)', 'Percentage (%)', 'Процент (%)'),
+    fixedLabel: tr(
+      locale,
+      'Sabit Məbləğ (AZN)',
+      'Fixed Amount (AZN)',
+      'Фиксированная сумма (AZN)',
+    ),
+    valueLabel: tr(locale, 'Endirim Dəyəri', 'Discount Value', 'Размер скидки'),
+    minOrderLabel: tr(
+      locale,
+      'Minimum Sifariş (İstəyə bağlı)',
+      'Minimum Order Amount (Optional)',
+      'Минимальный заказ (необязательно)',
+    ),
+    maxUsageLabel: tr(
+      locale,
+      'Maksimum İstifadə Sayı (İstəyə bağlı)',
+      'Max Usage Count (Optional)',
+      'Макс. количество использований (необязательно)',
+    ),
+    expiresLabel: tr(
+      locale,
+      'Bitmə Tarixi (İstəyə bağlı)',
+      'Expiration Date (Optional)',
+      'Дата истечения (необязательно)',
+    ),
+    activeLabel: tr(
+      locale,
+      'Dərhal aktivləşdir',
+      'Activate immediately',
+      'Активировать сразу',
+    ),
+    saveCoupon: tr(locale, 'Kuponu Yarat', 'Create Coupon', 'Создать купон'),
+    createdToast: tr(locale, 'Kupon yaradıldı', 'Coupon created', 'Купон создан'),
+    activatedToast: tr(locale, 'Kupon aktivləşdirildi', 'Coupon activated', 'Купон активирован'),
+    deactivatedToast: tr(
+      locale,
+      'Kupon deaktiv edildi',
+      'Coupon deactivated',
+      'Купон деактивирован',
+    ),
+    deletedToast: tr(locale, 'Kupon silindi', 'Coupon deleted', 'Купон удалён'),
+    validationErr: tr(
+      locale,
+      'Kupon kodu və müsbət endirim dəyəri daxil edin',
+      'Enter a promo code and positive discount value',
+      'Введите промокод и положительное значение скидки',
+    ),
+    deleteAria: tr(locale, 'Kuponu sil', 'Delete coupon', 'Удалить купон'),
+    toggleAria: tr(
+      locale,
+      'Kupon statusunu dəyiş',
+      'Toggle coupon active state',
+      'Переключить статус купона',
+    ),
   };
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -156,17 +217,23 @@ export function CouponsManagerPage() {
     }
     if (discountType === CouponDiscountType.Percentage && parsedVal > 100) {
       toast.error(
-        isAz
-          ? 'Faiz endirimi 100-dən böyük ola bilməz'
-          : 'Percentage discount cannot exceed 100%',
+        tr(
+          locale,
+          'Faiz endirimi 100-dən böyük ola bilməz',
+          'Percentage discount cannot exceed 100%',
+          'Процентная скидка не может превышать 100%',
+        ),
       );
       return;
     }
     if (Math.round(parsedVal * 100) / 100 !== parsedVal) {
       toast.error(
-        isAz
-          ? 'Endirim dəyəri ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır'
-          : 'Discount value must have at most 2 decimal places',
+        tr(
+          locale,
+          'Endirim dəyəri ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+          'Discount value must have at most 2 decimal places',
+          'Размер скидки должен содержать не более 2 знаков после запятой',
+        ),
       );
       return;
     }
@@ -178,9 +245,12 @@ export function CouponsManagerPage() {
         Math.round(parsedMin * 100) / 100 !== parsedMin
       ) {
         toast.error(
-          isAz
-            ? 'Minimum sifariş məbləği 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır'
-            : 'Minimum order amount must be non-negative with at most 2 decimal places',
+          tr(
+            locale,
+            'Minimum sifariş məbləği 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+            'Minimum order amount must be non-negative with at most 2 decimal places',
+            'Минимальная сумма заказа должна быть неотрицательной и содержать не более 2 знаков после запятой',
+          ),
         );
         return;
       }
@@ -356,9 +426,19 @@ export function CouponsManagerPage() {
 
       {couponsQuery.isError ? (
         <ErrorState
-          title={isAz ? undefined : 'Failed to load coupons'}
-          description={isAz ? undefined : 'Could not fetch promo codes. Please try again.'}
-          retryLabel={isAz ? undefined : 'Retry'}
+          title={tr(
+            locale,
+            'Kuponları yükləmək mümkün olmadı',
+            'Failed to load coupons',
+            'Не удалось загрузить купоны',
+          )}
+          description={tr(
+            locale,
+            'Promo kodları almaq mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not fetch promo codes. Please try again.',
+            'Не удалось получить промокоды. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
           onRetry={() => void couponsQuery.refetch()}
         />
       ) : (
@@ -388,7 +468,7 @@ export function CouponsManagerPage() {
                     setStatusFilter('all');
                   }}
                 >
-                  {isAz ? 'Filtrləri sıfırla' : 'Reset filters'}
+                  {tr(locale, 'Filtrləri sıfırla', 'Reset filters', 'Сбросить фильтры')}
                 </Button>
               )
             }

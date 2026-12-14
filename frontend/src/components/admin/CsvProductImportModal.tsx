@@ -14,7 +14,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Panel, PanelSection } from '@/components/ui/Panel';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemDetails, slugify } from '@/lib/format';
 import {
   CatalogAttributeDataType,
@@ -246,7 +246,6 @@ export function CsvProductImportModal({
   onImported,
 }: CsvProductImportModalProps) {
   const { locale } = useTranslation();
-  const isEn = locale === 'en';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [defaultCategoryId, setDefaultCategoryId] = useState<string>(categories[0]?.id ?? '');
@@ -307,27 +306,37 @@ export function CsvProductImportModal({
     const categorySlug = categories[0]?.slug ?? 'umumi';
     const row1 = [
       'SKU-1001',
-      isEn ? 'Classic Sample Product' : 'Klassik Məhsul Nümunəsi',
+      tr(locale, 'Klassik Məhsul Nümunəsi', 'Classic Sample Product', 'Классический образец товара'),
       'klassik-mehsul-numunesi',
       categorySlug,
       '49.90',
       'AZN',
       '25',
       'active',
-      isEn ? 'High quality sample description' : 'Yüksək keyfiyyətli nümunə təsvir',
+      tr(
+        locale,
+        'Yüksək keyfiyyətli nümunə təsvir',
+        'High quality sample description',
+        'Качественное описание образца товара',
+      ),
       '',
       ...attributes.map((attr) => sampleAttributeValue(attr, 0)),
     ];
     const row2 = [
       'SKU-1002',
-      isEn ? 'Premium Model Sample' : 'Premium Model Nümunəsi',
+      tr(locale, 'Premium Model Nümunəsi', 'Premium Model Sample', 'Премиум образец модели'),
       'premium-model-numunesi',
       categorySlug,
       '129.00',
       'AZN',
       '10',
       'draft',
-      isEn ? 'Second sample product entry' : 'İkinci nümunə məhsul qeydi',
+      tr(
+        locale,
+        'İkinci nümunə məhsul qeydi',
+        'Second sample product entry',
+        'Второй пример записи товара',
+      ),
       '',
       ...attributes.map((attr) => sampleAttributeValue(attr, 1)),
     ];
@@ -362,9 +371,12 @@ export function CsvProductImportModal({
         setFileName(file.name);
         setRawRows([]);
         setParseError(
-          isEn
-            ? 'The CSV file has no data rows.'
-            : 'CSV faylında məlumat sətri tapılmadı.',
+          tr(
+            locale,
+            'CSV faylında məlumat sətri tapılmadı.',
+            'The CSV file has no data rows.',
+            'В CSV-файле не найдено строк с данными.',
+          ),
         );
         return;
       }
@@ -375,9 +387,12 @@ export function CsvProductImportModal({
       setFileName(file.name);
       setRawRows([]);
       setParseError(
-        isEn
-          ? 'Could not read the selected CSV file.'
-          : 'Seçilmiş CSV faylını oxumaq mümkün olmadı.',
+        tr(
+          locale,
+          'Seçilmiş CSV faylını oxumaq mümkün olmadı.',
+          'Could not read the selected CSV file.',
+          'Не удалось прочитать выбранный CSV-файл.',
+        ),
       );
     }
   }
@@ -410,24 +425,31 @@ export function CsvProductImportModal({
 
       const errors: string[] = [];
       if (!sku) {
-        errors.push(isEn ? 'SKU is required' : 'SKU tələb olunur');
+        errors.push(tr(locale, 'SKU tələb olunur', 'SKU is required', 'Требуется SKU'));
       }
       if (!title) {
-        errors.push(isEn ? 'Title is required' : 'Başlıq tələb olunur');
+        errors.push(
+          tr(locale, 'Başlıq tələb olunur', 'Title is required', 'Требуется название'),
+        );
       }
       if (!slug) {
-        errors.push(isEn ? 'Slug is required' : 'Slug tələb olunur');
+        errors.push(tr(locale, 'Slug tələb olunur', 'Slug is required', 'Требуется slug'));
       }
       if (!resolvedCategory) {
-        errors.push(isEn ? 'Category not resolved' : 'Kateqoriya tapılmadı');
+        errors.push(
+          tr(locale, 'Kateqoriya tapılmadı', 'Category not resolved', 'Категория не найдена'),
+        );
       }
       if (Number.isNaN(price) || !Number.isFinite(price) || price < 0) {
-        errors.push(isEn ? 'Invalid price' : 'Yanlış qiymət');
+        errors.push(tr(locale, 'Yanlış qiymət', 'Invalid price', 'Некорректная цена'));
       } else if (Math.round(price * 100) / 100 !== price) {
         errors.push(
-          isEn
-            ? 'Price must have at most 2 decimals'
-            : 'Qiymət ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+          tr(
+            locale,
+            'Qiymət ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+            'Price must have at most 2 decimals',
+            'Цена должна содержать не более 2 знаков после запятой',
+          ),
         );
       }
       if (compareAtPrice !== null) {
@@ -436,12 +458,17 @@ export function CsvProductImportModal({
           !Number.isFinite(compareAtPrice) ||
           compareAtPrice < 0
         ) {
-          errors.push(isEn ? 'Invalid compare-at price' : 'Yanlış köhnə qiymət');
+          errors.push(
+            tr(locale, 'Yanlış köhnə qiymət', 'Invalid compare-at price', 'Некорректная старая цена'),
+          );
         } else if (Math.round(compareAtPrice * 100) / 100 !== compareAtPrice) {
           errors.push(
-            isEn
-              ? 'Compare-at price must have at most 2 decimals'
-              : 'Köhnə qiymət ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+            tr(
+              locale,
+              'Köhnə qiymət ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+              'Compare-at price must have at most 2 decimals',
+              'Старая цена должна содержать не более 2 знаков после запятой',
+            ),
           );
         }
       }
@@ -451,7 +478,7 @@ export function CsvProductImportModal({
         stockQuantity < 0 ||
         !Number.isInteger(stockQuantity)
       ) {
-        errors.push(isEn ? 'Invalid stock' : 'Yanlış stok sayı');
+        errors.push(tr(locale, 'Yanlış stok sayı', 'Invalid stock', 'Некорректный остаток'));
       }
 
       const coercedAttributes: ProductAttributeInput[] = [];
@@ -521,7 +548,7 @@ export function CsvProductImportModal({
             : null,
       };
     });
-  }, [rawRows, categories, defaultCategoryId, attributes, isEn]);
+  }, [rawRows, categories, defaultCategoryId, attributes, locale]);
 
   const validRows = useMemo(
     () => parsedRows.filter((row) => row.isValid && row.payload !== null),
@@ -579,7 +606,17 @@ export function CsvProductImportModal({
 
   const categoryOptions =
     categories.length === 0
-      ? [{ value: '', label: isEn ? 'No categories available' : 'Kateqoriya mövcud deyil' }]
+      ? [
+          {
+            value: '',
+            label: tr(
+              locale,
+              'Kateqoriya mövcud deyil',
+              'No categories available',
+              'Нет доступных категорий',
+            ),
+          },
+        ]
       : categories.map((cat) => ({
           value: cat.id,
           label: `${cat.displayName} (${cat.slug})`,
@@ -606,7 +643,7 @@ export function CsvProductImportModal({
     },
     {
       key: 'title',
-      header: isEn ? 'Title' : 'Başlıq',
+      header: tr(locale, 'Başlıq', 'Title', 'Название'),
       render: (row) => (
         <span
           className="block truncate"
@@ -618,7 +655,7 @@ export function CsvProductImportModal({
     },
     {
       key: 'price',
-      header: isEn ? 'Price' : 'Qiymət',
+      header: tr(locale, 'Qiymət', 'Price', 'Цена'),
       render: (row) => (
         <span className="tabular" style={{ fontSize: 'var(--fs-12)', color: 'var(--text)' }}>
           {row.priceDisplay}
@@ -627,7 +664,7 @@ export function CsvProductImportModal({
     },
     {
       key: 'stock',
-      header: isEn ? 'Stock' : 'Stok',
+      header: tr(locale, 'Stok', 'Stock', 'Остаток'),
       render: (row) => (
         <span className="tabular" style={{ fontSize: 'var(--fs-12)', color: 'var(--text)' }}>
           {row.stockDisplay}
@@ -636,7 +673,7 @@ export function CsvProductImportModal({
     },
     {
       key: 'category',
-      header: isEn ? 'Category' : 'Kateqoriya',
+      header: tr(locale, 'Kateqoriya', 'Category', 'Категория'),
       render: (row) => (
         <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
           {row.categoryLabel}
@@ -645,14 +682,18 @@ export function CsvProductImportModal({
     },
     {
       key: 'check',
-      header: isEn ? 'Check' : 'Yoxlama',
+      header: tr(locale, 'Yoxlama', 'Check', 'Проверка'),
       render: (row) =>
         row.isValid ? (
-          <StatusBadge kind="boolean" value={true} label={isEn ? 'Ready' : 'Hazır'} />
+          <StatusBadge
+            kind="boolean"
+            value={true}
+            label={tr(locale, 'Hazır', 'Ready', 'Готово')}
+          />
         ) : (
           <div className="flex flex-col items-start gap-1">
             <Badge tone="danger" icon={<AlertCircle size={14} />}>
-              {isEn ? 'Error' : 'Xəta'}
+              {tr(locale, 'Xəta', 'Error', 'Ошибка')}
             </Badge>
             {row.error ? (
               <span style={{ fontSize: 'var(--fs-11)', color: 'var(--red-700)' }}>
@@ -669,16 +710,22 @@ export function CsvProductImportModal({
       open={open}
       onClose={handleClose}
       size="lg"
-      title={isEn ? 'Bulk CSV Product Import' : 'CSV ilə Toplu Məhsul Yükləmə'}
-      description={
-        isEn
-          ? 'Download a store-specific CSV template, upload your rows, and import sequentially.'
-          : 'Mağazanızın atributlarına uyğun nümunə CSV şablonunu yükləyin və məhsulları toplu əlavə edin.'
-      }
+      title={tr(
+        locale,
+        'CSV ilə Toplu Məhsul Yükləmə',
+        'Bulk CSV Product Import',
+        'Массовый импорт товаров из CSV',
+      )}
+      description={tr(
+        locale,
+        'Mağazanızın atributlarına uyğun nümunə CSV şablonunu yükləyin və məhsulları toplu əlavə edin.',
+        'Download a store-specific CSV template, upload your rows, and import sequentially.',
+        'Скачайте шаблон CSV под атрибуты вашего магазина, загрузите строки и импортируйте товары.',
+      )}
       footer={
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 10 }}>
           <Button variant="secondary" disabled={importing} onClick={handleClose}>
-            {isEn ? 'Close' : 'Bağla'}
+            {tr(locale, 'Bağla', 'Close', 'Закрыть')}
           </Button>
           <Button
             variant="primary"
@@ -688,12 +735,18 @@ export function CsvProductImportModal({
             }}
           >
             {importing
-              ? isEn
-                ? `Importing (${progress.processed}/${progress.total})...`
-                : `Yüklənir (${progress.processed}/${progress.total})...`
-              : isEn
-                ? `Import ${validRows.length} Valid Rows`
-                : `${validRows.length} Keçərli Sətri Yüklə`}
+              ? tr(
+                  locale,
+                  `Yüklənir (${progress.processed}/${progress.total})...`,
+                  `Importing (${progress.processed}/${progress.total})...`,
+                  `Импорт (${progress.processed}/${progress.total})...`,
+                )
+              : tr(
+                  locale,
+                  `${validRows.length} Keçərli Sətri Yüklə`,
+                  `Import ${validRows.length} Valid Rows`,
+                  `Импортировать ${validRows.length} строк`,
+                )}
           </Button>
         </div>
       }
@@ -701,12 +754,18 @@ export function CsvProductImportModal({
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
           <Field
-            label={isEn ? 'Default Fallback Category' : 'Susmaya görə kateqoriya'}
-            hint={
-              isEn
-                ? 'Used when categorySlug in CSV is empty or unrecognized.'
-                : 'CSV-də categorySlug boş və ya tanınmayan olduqda istifadə olunur.'
-            }
+            label={tr(
+              locale,
+              'Susmaya görə kateqoriya',
+              'Default Fallback Category',
+              'Категория по умолчанию',
+            )}
+            hint={tr(
+              locale,
+              'CSV-də categorySlug boş və ya tanınmayan olduqda istifadə olunur.',
+              'Used when categorySlug in CSV is empty or unrecognized.',
+              'Используется, если categorySlug в CSV пустой или не распознан.',
+            )}
           >
             {(id, describedBy) => (
               <Select
@@ -727,7 +786,7 @@ export function CsvProductImportModal({
               onClick={handleDownloadTemplate}
               leadingIcon={<Download size={16} />}
             >
-              {isEn ? 'Download Sample CSV' : 'Nümunə CSV Yüklə'}
+              {tr(locale, 'Nümunə CSV Yüklə', 'Download Sample CSV', 'Скачать шаблон CSV')}
             </Button>
 
             <Button
@@ -736,7 +795,7 @@ export function CsvProductImportModal({
               onClick={() => fileInputRef.current?.click()}
               leadingIcon={<Upload size={16} />}
             >
-              {isEn ? 'Select CSV File' : 'CSV Faylı Seç'}
+              {tr(locale, 'CSV Faylı Seç', 'Select CSV File', 'Выбрать CSV-файл')}
             </Button>
             <input
               ref={fileInputRef}
@@ -777,13 +836,13 @@ export function CsvProductImportModal({
                   <div className="flex items-center gap-2">
                     <Badge tone="success" dot>
                       <span className="tabular">
-                        {validRows.length} {isEn ? 'valid' : 'keçərli'}
+                        {validRows.length} {tr(locale, 'keçərli', 'valid', 'корректных')}
                       </span>
                     </Badge>
                     {invalidCount > 0 ? (
                       <Badge tone="danger" dot>
                         <span className="tabular">
-                          {invalidCount} {isEn ? 'invalid' : 'xətalı'}
+                          {invalidCount} {tr(locale, 'xətalı', 'invalid', 'с ошибками')}
                         </span>
                       </Badge>
                     ) : null}
@@ -808,9 +867,12 @@ export function CsvProductImportModal({
           >
             <FileSpreadsheet size={20} style={{ color: 'var(--text-3)' }} aria-hidden />
             <p style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)' }}>
-              {isEn
-                ? 'Choose a .csv file (comma or semicolon delimited, UTF-8) to preview and import products.'
-                : 'Önizləmə və idxal üçün .csv faylı (vergül və ya nöqtəli vergül ayırıcılı, UTF-8) seçin.'}
+              {tr(
+                locale,
+                'Önizləmə və idxal üçün .csv faylı (vergül və ya nöqtəli vergül ayırıcılı, UTF-8) seçin.',
+                'Choose a .csv file (comma or semicolon delimited, UTF-8) to preview and import products.',
+                'Выберите файл .csv (с разделителем запятая или точка с запятой, UTF-8) для предпросмотра и импорта.',
+              )}
             </p>
           </div>
         )}
@@ -841,9 +903,12 @@ export function CsvProductImportModal({
             }}
             title={
               <span style={{ fontSize: 'var(--fs-14)' }}>
-                {isEn
-                  ? `Preview (${previewRows.length} of ${parsedRows.length} rows)`
-                  : `Önizləmə (${parsedRows.length} sətirdən ilk ${previewRows.length})`}
+                {tr(
+                  locale,
+                  `Önizləmə (${parsedRows.length} sətirdən ilk ${previewRows.length})`,
+                  `Preview (${previewRows.length} of ${parsedRows.length} rows)`,
+                  `Предпросмотр (${previewRows.length} из ${parsedRows.length} строк)`,
+                )}
               </span>
             }
           >
@@ -863,12 +928,13 @@ export function CsvProductImportModal({
             >
               <span>
                 {importing
-                  ? isEn
-                    ? 'Importing products...'
-                    : 'Məhsullar yüklənir...'
-                  : isEn
-                    ? 'Import finished'
-                    : 'Yükləmə tamamlandı'}
+                  ? tr(
+                      locale,
+                      'Məhsullar yüklənir...',
+                      'Importing products...',
+                      'Импорт товаров...',
+                    )
+                  : tr(locale, 'Yükləmə tamamlandı', 'Import finished', 'Импорт завершён')}
               </span>
               <span>
                 {progress.processed} / {progress.total} ({progressPercent}%)
@@ -910,13 +976,19 @@ export function CsvProductImportModal({
                   <Badge tone="success" icon={<CheckCircle2 size={15} />}>
                     <span className="tabular">
                       {summary.importedCount}{' '}
-                      {isEn ? 'products imported' : 'məhsul uğurla yükləndi'}
+                      {tr(
+                        locale,
+                        'məhsul uğurla yükləndi',
+                        'products imported',
+                        'товаров импортировано',
+                      )}
                     </span>
                   </Badge>
                   {summary.failedRows.length > 0 ? (
                     <Badge tone="danger" icon={<AlertCircle size={15} />}>
                       <span className="tabular">
-                        {summary.failedRows.length} {isEn ? 'failed' : 'uğursuz sətir'}
+                        {summary.failedRows.length}{' '}
+                        {tr(locale, 'uğursuz sətir', 'failed', 'с ошибками')}
                       </span>
                     </Badge>
                   ) : null}
@@ -936,12 +1008,12 @@ export function CsvProductImportModal({
                         }}
                       >
                         <div className="tabular" style={{ color: 'var(--red-700)', fontWeight: 600 }}>
-                          {isEn ? 'Row' : 'Sətir'} #{failed.rowNumber} · {failed.sku}
+                          {tr(locale, 'Sətir', 'Row', 'Строка')} #{failed.rowNumber} · {failed.sku}
                         </div>
                         <div style={{ color: 'var(--text)', marginTop: 2 }}>{failed.reason}</div>
                         {failed.fix ? (
                           <div style={{ color: 'var(--text-2)', marginTop: 2 }}>
-                            {isEn ? 'Fix' : 'Həll'}: {failed.fix}
+                            {tr(locale, 'Həll', 'Fix', 'Решение')}: {failed.fix}
                           </div>
                         ) : null}
                       </div>

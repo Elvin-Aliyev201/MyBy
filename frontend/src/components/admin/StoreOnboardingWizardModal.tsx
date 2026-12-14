@@ -27,8 +27,14 @@ import { Switch } from '@/components/ui/Controls';
 import { Field, TextInput } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Panel, PanelSection } from '@/components/ui/Panel';
-import { VERTICAL_PRESETS, type VerticalPresetId } from '@/data/verticalPresets';
-import { useTranslation } from '@/i18n/useTranslation';
+import {
+  VERTICAL_PRESETS,
+  type VerticalPresetId,
+  type VerticalPresetLocaleMeta,
+  type VerticalPresetMeta,
+} from '@/data/verticalPresets';
+import type { Locale } from '@/i18n/types';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/cn';
 import { extractProblemMessage, slugify } from '@/lib/format';
 import { useAuthStore } from '@/stores/authStore';
@@ -63,6 +69,47 @@ const PRESET_ICONS: Record<TemplateSelection, typeof Cpu> = {
   furniture: Sofa,
   blank: Layers,
 };
+
+const RU_PRESET_META: Record<VerticalPresetId, VerticalPresetLocaleMeta> = {
+  electronics: {
+    name: 'Электроника и техника',
+    description:
+      'Технический каталог со слайдером ОЗУ, вариантами SSD, цветами корпуса и быстрой доставкой.',
+    strategyLabel: 'Левая панель + верхняя панель',
+  },
+  fashion: {
+    name: 'Одежда и мода',
+    description:
+      'Витрина моды и одежды с размерами, палитрой цветов, материалами, сезонами и экспресс-доставкой.',
+    strategyLabel: 'Верхняя панель + заголовок категории + правая панель',
+  },
+  barber: {
+    name: 'Барбершоп и уход',
+    description:
+      'Каталог для барбершопа и мужского ухода с типом волос, степенью фиксации, финишем, ароматом и объёмом.',
+    strategyLabel: 'Левая панель + верхняя панель',
+  },
+  cosmetics: {
+    name: 'Косметика и парфюмерия',
+    description:
+      'Витрина красоты и ухода с типом кожи, объёмом (мл), уровнем защиты SPF и органическими фильтрами.',
+    strategyLabel: 'Верхняя панель + левая панель',
+  },
+  furniture: {
+    name: 'Мебель и интерьер',
+    description:
+      'Каталог товаров для дома с шириной (см), выбором материала, палитрой цветов и опцией сборки.',
+    strategyLabel: 'Правая панель + верхняя панель',
+  },
+};
+
+function getPresetMeta(
+  preset: VerticalPresetMeta,
+  locale: Locale,
+): VerticalPresetLocaleMeta {
+  if (locale === 'ru') return RU_PRESET_META[preset.id];
+  return preset[locale];
+}
 
 const WIZARD_COPY = {
   az: {
@@ -159,6 +206,55 @@ const WIZARD_COPY = {
     openCreatedStudio: 'Open Store Studio',
     successToast: 'created and launching Studio.',
   },
+  ru: {
+    modalTitle: 'Создание нового магазина',
+    modalSubtitle: 'Настройте профиль магазина, вертикальный шаблон и стартовый каталог за 3 шага.',
+    steps: [
+      { num: 1 as const, label: 'Данные магазина' },
+      { num: 2 as const, label: 'Шаблон ниши' },
+      { num: 3 as const, label: 'Быстрый запуск' },
+    ],
+    nameLabel: 'Название магазина',
+    slugLabel: 'URL витрины (Slug)',
+    slugHint: 'Только строчные латинские буквы, цифры и дефисы (-).',
+    errNameMin: 'Название магазина должно содержать не менее 2 символов.',
+    errSlugInvalid: 'Slug должен содержать не менее 2 символов и только a-z, 0-9, -.',
+    templateTitle: 'Выберите вертикальный шаблон',
+    templatePrompt:
+      'Выберите стартовую схему для вашей витрины. Позже вы сможете изменить всё в Студии.',
+    attributesLabel: 'атрибутов',
+    filtersLabel: 'фильтров',
+    blankName: 'Пустой магазин',
+    blankBadge: 'custom',
+    blankStrategy: 'Свободная настройка',
+    blankDescription:
+      'Начните с нуля без готовой схемы. Настройте атрибуты, фильтры и слоты вручную в Студии.',
+    summaryTitle: 'Сводка',
+    summaryStore: 'Магазин',
+    summaryTemplate: 'Шаблон',
+    optionsTitle: 'Параметры запуска',
+    optAutoPublish: 'Автоматически проверить и опубликовать конфигурацию',
+    optAutoPublishBlankHint:
+      'Недоступно для пустого магазина, пока черновик конфигурации не создан в Студии.',
+    optStarterCategory: 'Создать стартовую категорию (Общий каталог)',
+    back: 'Назад',
+    next: 'Далее',
+    launch: 'Создать и открыть магазин',
+    launching: 'Запуск...',
+    stepCreatingTenant: 'Создание магазина...',
+    stepSavingConfig: 'Сохранение черновика шаблона...',
+    stepValidatingConfig: 'Проверка конфигурации магазина...',
+    stepPublishingConfig: 'Публикация конфигурации...',
+    stepCreatingCategory: 'Создание стартовой категории (Общий каталог)...',
+    stepLabelTenant: 'Создание учётной записи магазина',
+    stepLabelConfig: 'Сохранение черновика конфигурации',
+    stepLabelPublish: 'Проверка и публикация конфигурации',
+    stepLabelCategory: 'Создание стартовой категории',
+    partialFailureHint:
+      'Магазин создан, но один из следующих шагов не удался. Вы можете открыть Студию и завершить настройку.',
+    openCreatedStudio: 'Открыть Студию',
+    successToast: 'создан, открывается Студия.',
+  },
 } as const;
 
 export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWizardModalProps) {
@@ -167,8 +263,7 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
   const { locale, t } = useTranslation();
   const setActiveTenantId = useAuthStore((s) => s.setActiveTenantId);
 
-  const lang = locale === 'en' ? 'en' : 'az';
-  const copy = WIZARD_COPY[lang];
+  const copy = WIZARD_COPY[locale];
 
   const [step, setStep] = useState<WizardStep>(1);
   const [name, setName] = useState('');
@@ -346,7 +441,7 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
         await catalogApi.createCategory(createdTenant.id, {
           parentId: null,
           slug: 'umumi-kataloq',
-          displayName: locale === 'en' ? 'General Catalog' : 'Ümumi Kataloq',
+          displayName: tr(locale, 'Ümumi Kataloq', 'General Catalog', 'Общий каталог'),
           sortOrder: 1,
           isActive: true,
         });
@@ -449,7 +544,10 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
         </>
       }
     >
-      <ol className="stepper" aria-label="Onboarding steps">
+      <ol
+        className="stepper"
+        aria-label={tr(locale, 'Qurulum addımları', 'Onboarding steps', 'Этапы настройки')}
+      >
         {copy.steps.map((item) => {
           const isCurrent = step === item.num;
           const isDone = step > item.num;
@@ -555,7 +653,7 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
           <div className="sector-grid" role="radiogroup" aria-label={copy.steps[1].label}>
             {presetSummaries.map(({ preset, attributeCount, filterCount }) => {
               const isSelected = selectedPreset === preset.id;
-              const meta = preset[lang];
+              const meta = getPresetMeta(preset, locale);
               const Icon = PRESET_ICONS[preset.id];
               return (
                 <button
@@ -643,7 +741,7 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
                   </dt>
                   <dd>
                     {selectedPresetSummary
-                      ? selectedPresetSummary.preset[lang].name
+                      ? getPresetMeta(selectedPresetSummary.preset, locale).name
                       : copy.blankName}
                   </dd>
                 </div>

@@ -7,7 +7,7 @@ import {
   Phone,
   X,
 } from 'lucide-react';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { SupportConfig } from '@/types/api';
 
 const DEFAULT_SUPPORT_PHONE = '+994 55 892 32 81';
@@ -28,7 +28,6 @@ interface StorefrontSupportWidgetProps {
 
 export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProps) {
   const { locale } = useTranslation();
-  const isAz = locale === 'az';
 
   const [open, setOpen] = useState(false);
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
@@ -50,22 +49,33 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
     support?.supportPhone?.trim() || whatsAppDisplay || DEFAULT_SUPPORT_PHONE;
   const workingHours =
     support?.workingHours?.trim() ||
-    (isAz ? 'Hər gün 09:00 – 21:00' : 'Daily 09:00 – 21:00');
+    tr(locale, 'Hər gün 09:00 – 21:00', 'Daily 09:00 – 21:00', 'Ежедневно 09:00 – 21:00');
   const faqs = support?.faqs ?? [];
 
   const copy = {
-    buttonLabel: isAz ? 'Dəstək & WhatsApp' : 'Support & FAQ',
-    title: isAz ? 'Müştəri Dəstəyi' : 'Customer Support',
-    subtitle: isAz
-      ? 'Sürətli WhatsApp əlaqəsi və tez-tez verilən suallar'
-      : 'Instant WhatsApp assistance & frequently asked questions',
-    whatsappCta: isAz ? 'WhatsApp ilə Yaz' : 'Chat on WhatsApp',
-    callLabel: isAz ? 'Zəng et' : 'Call Support',
-    hoursLabel: isAz ? 'İş saatları' : 'Working hours',
-    faqTitle: isAz ? 'Tez-tez Verilən Suallar' : 'Frequently Asked Questions',
-    noFaqs: isAz
-      ? 'Sualınız varsa WhatsApp və ya telefon vasitəsilə bizimlə əlaqə saxlayın.'
-      : 'Reach out anytime via WhatsApp or phone for quick assistance.',
+    buttonLabel: tr(locale, 'Dəstək & WhatsApp', 'Support & FAQ', 'Поддержка и FAQ'),
+    title: tr(locale, 'Müştəri Dəstəyi', 'Customer Support', 'Служба поддержки'),
+    subtitle: tr(
+      locale,
+      'Sürətli WhatsApp əlaqəsi və tez-tez verilən suallar',
+      'Instant WhatsApp assistance & frequently asked questions',
+      'Быстрая связь в WhatsApp и ответы на частые вопросы',
+    ),
+    whatsappCta: tr(locale, 'WhatsApp ilə Yaz', 'Chat on WhatsApp', 'Написать в WhatsApp'),
+    callLabel: tr(locale, 'Zəng et', 'Call Support', 'Позвонить'),
+    hoursLabel: tr(locale, 'İş saatları', 'Working hours', 'Часы работы'),
+    faqTitle: tr(
+      locale,
+      'Tez-tez Verilən Suallar',
+      'Frequently Asked Questions',
+      'Часто задаваемые вопросы',
+    ),
+    noFaqs: tr(
+      locale,
+      'Sualınız varsa WhatsApp və ya telefon vasitəsilə bizimlə əlaqə saxlayın.',
+      'Reach out anytime via WhatsApp or phone for quick assistance.',
+      'Свяжитесь с нами в любое время через WhatsApp или по телефону.',
+    ),
   };
 
   return (
@@ -112,7 +122,7 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label={isAz ? 'Bağla' : 'Close'}
+              aria-label={tr(locale, 'Bağla', 'Close', 'Закрыть')}
               className="w-7 h-7 rounded-full flex items-center justify-center transition-opacity hover:opacity-80 shrink-0"
               style={{
                 background: 'color-mix(in srgb, var(--sf-on-primary, var(--surface)) 16%, transparent)',

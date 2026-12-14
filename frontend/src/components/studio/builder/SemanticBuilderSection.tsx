@@ -48,6 +48,7 @@ import {
   type SemanticBlockCatalogItem,
 } from '@/lib/semanticLayout';
 import { themeConfigToTokens, themeDataAttributes, themeToCssVars } from '@/lib/themeVars';
+import { tr } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import type {
   FooterToneOption,
@@ -66,16 +67,6 @@ interface SemanticBuilderSectionProps {
   storeSlug: string;
   locale: Locale;
   onChangeDoc: (next: StoreConfigDocument) => void;
-}
-
-function l(locale: Locale, az: string, en: string, ru: string): string {
-  if (locale === 'az') return az;
-  if (locale === 'ru') return ru;
-  return en;
-}
-
-function catalogLoc(locale: Locale): 'az' | 'en' {
-  return locale === 'az' ? 'az' : 'en';
 }
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
@@ -194,7 +185,7 @@ function SortableLayerCard({
   });
 
   const catalogItem = getCatalogMeta(block.type);
-  const label = block.title?.trim() || (catalogItem ? catalogItem[catalogLoc(locale)].title : block.type);
+  const label = block.title?.trim() || (catalogItem ? catalogItem[locale].title : block.type);
   const isRequired = Boolean(catalogItem?.required);
 
   const style: CSSProperties = {
@@ -217,7 +208,7 @@ function SortableLayerCard({
         <button
           type="button"
           className="builder-layer__handle"
-          aria-label={l(locale, `${label} sürüklə`, `Drag ${label}`, `Перетащить ${label}`)}
+          aria-label={tr(locale, `${label} sürüklə`, `Drag ${label}`, `Перетащить ${label}`)}
           {...attributes}
           {...listeners}
         >
@@ -233,7 +224,7 @@ function SortableLayerCard({
           <span className="builder-layer__meta">
             <span className="font-mono">{block.type}</span>
             {isRequired ? (
-              <Badge tone="info">{l(locale, 'Əsas', 'Core', 'Базовый')}</Badge>
+              <Badge tone="info">{tr(locale, 'Əsas', 'Core', 'Базовый')}</Badge>
             ) : null}
           </span>
         </button>
@@ -244,13 +235,13 @@ function SortableLayerCard({
             className="builder-layer__icon-btn"
             aria-label={
               block.enabled
-                ? l(locale, 'Bloku gizlət', 'Disable block', 'Отключить блок')
-                : l(locale, 'Bloku aktiv et', 'Enable block', 'Включить блок')
+                ? tr(locale, 'Bloku gizlət', 'Disable block', 'Отключить блок')
+                : tr(locale, 'Bloku aktiv et', 'Enable block', 'Включить блок')
             }
             title={
               block.enabled
-                ? l(locale, 'Bloku gizlət', 'Hide block', 'Скрыть блок')
-                : l(locale, 'Bloku göstər', 'Show block', 'Показать блок')
+                ? tr(locale, 'Bloku gizlət', 'Hide block', 'Скрыть блок')
+                : tr(locale, 'Bloku göstər', 'Show block', 'Показать блок')
             }
             onClick={onToggleEnabled}
           >
@@ -263,13 +254,13 @@ function SortableLayerCard({
             disabled={isRequired}
             aria-label={
               isRequired
-                ? l(locale, 'Əsas blok silinə bilməz', 'Required core block cannot be removed', 'Обязательный базовый блок нельзя удалить')
-                : l(locale, 'Bloku sil', 'Remove block', 'Удалить блок')
+                ? tr(locale, 'Əsas blok silinə bilməz', 'Required core block cannot be removed', 'Обязательный базовый блок нельзя удалить')
+                : tr(locale, 'Bloku sil', 'Remove block', 'Удалить блок')
             }
             title={
               isRequired
-                ? l(locale, 'Əsas blok silinə bilməz', 'Core required block', 'Обязательный блок')
-                : l(locale, 'Bloku sil', 'Remove block', 'Удалить блок')
+                ? tr(locale, 'Əsas blok silinə bilməz', 'Core required block', 'Обязательный блок')
+                : tr(locale, 'Bloku sil', 'Remove block', 'Удалить блок')
             }
             onClick={onRemove}
           >
@@ -279,7 +270,11 @@ function SortableLayerCard({
       </div>
 
       {headerSubZone && onMoveHeaderSubZone ? (
-        <div className="builder-layer__move-row" role="group" aria-label="Header zone position">
+        <div
+          className="builder-layer__move-row"
+          role="group"
+          aria-label={tr(locale, 'Header zona mövqeyi', 'Header zone position', 'Позиция в шапке')}
+        >
           {HEADER_SUBZONES.map((sz) => (
             <button
               key={sz.key}
@@ -287,7 +282,7 @@ function SortableLayerCard({
               className={cn('builder-slot-chip', headerSubZone === sz.key && 'is-current')}
               onClick={() => onMoveHeaderSubZone(sz.key)}
             >
-              {sz[locale === 'az' ? 'shortAz' : locale === 'ru' ? 'shortRu' : 'shortEn']}
+              {tr(locale, sz.shortAz, sz.shortEn, sz.shortRu)}
             </button>
           ))}
         </div>
@@ -308,7 +303,10 @@ export function SemanticBuilderSection({
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [targetHeaderSubZone, setTargetHeaderSubZone] = useState<HeaderSubZone>('centerBlocks');
 
-  const semantic = useMemo(() => resolveSemanticLayout(doc, storeName), [doc, storeName]);
+  const semantic = useMemo(
+    () => resolveSemanticLayout(doc, storeName, locale),
+    [doc, storeName, locale],
+  );
   const history = useBuilderHistory(doc, onChangeDoc);
   const prevStoreIdRef = useRef(doc.storeId);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -579,7 +577,7 @@ export function SemanticBuilderSection({
       return;
     }
 
-    const newBlock = createSemanticBlock(type);
+    const newBlock = createSemanticBlock(type, undefined, locale);
     if (activeZone === 'header') {
       updateZoneBlocks(
         'header',
@@ -653,7 +651,7 @@ export function SemanticBuilderSection({
   );
 
   const renderHeaderPillContent = (block: SemanticBlockConfig) => {
-    const label = block.title?.trim() || getCatalogMeta(block.type)?.[catalogLoc(locale)].title || block.type;
+    const label = block.title?.trim() || getCatalogMeta(block.type)?.[locale].title || block.type;
     if (block.type === 'logo') {
       return (
         <span className="inline-flex items-center gap-2 font-bold">
@@ -667,7 +665,7 @@ export function SemanticBuilderSection({
     if (block.type === 'search_bar') {
       return (
         <span className="builder-sf-pill">
-          {block.subtitle?.trim() || l(locale, 'Məhsul axtar...', 'Search catalog...', 'Поиск в каталоге...')}
+          {block.subtitle?.trim() || tr(locale, 'Məhsul axtar...', 'Search catalog...', 'Поиск в каталоге...')}
         </span>
       );
     }
@@ -689,7 +687,7 @@ export function SemanticBuilderSection({
   };
 
   const renderMainBlockPreview = (block: SemanticBlockConfig) => {
-    const title = block.title?.trim() || getCatalogMeta(block.type)?.[catalogLoc(locale)].title || block.type;
+    const title = block.title?.trim() || getCatalogMeta(block.type)?.[locale].title || block.type;
     if (block.type === 'hero_banner' || block.type === 'promo_split') {
       return (
         <div className="builder-sf-section-card builder-sf-section-card--hero">
@@ -724,7 +722,7 @@ export function SemanticBuilderSection({
           <div className="flex items-center justify-between gap-2">
             <strong className="text-[14px]">{title}</strong>
             <span className="text-[11px] opacity-75">
-              {safeCols} {l(locale, 'sütun', 'cols', 'кол.')}
+              {safeCols} {tr(locale, 'sütun', 'cols', 'кол.')}
             </span>
           </div>
           {block.subtitle ? <p className="text-[12px] opacity-75">{block.subtitle}</p> : null}
@@ -737,8 +735,8 @@ export function SemanticBuilderSection({
                 <div className="builder-sf-mini-thumb" />
                 <span className="text-[11px] font-semibold">
                   {block.type === 'category_bento'
-                    ? `${l(locale, 'Kateqoriya', 'Category', 'Категория')} ${idx + 1}`
-                    : `${l(locale, 'Məhsul', 'Product', 'Товар')} #${idx + 1}`}
+                    ? `${tr(locale, 'Kateqoriya', 'Category', 'Категория')} ${idx + 1}`
+                    : `${tr(locale, 'Məhsul', 'Product', 'Товар')} #${idx + 1}`}
                 </span>
               </div>
             ))}
@@ -760,7 +758,7 @@ export function SemanticBuilderSection({
   const renderSidebarBlocks = () => (
     <aside
       data-canvas-zone="sidebar"
-      aria-label={l(locale, 'Vitrin Yan Paneli', 'Storefront Sidebar', 'Боковая панель витрины')}
+      aria-label={tr(locale, 'Vitrin Yan Paneli', 'Storefront Sidebar', 'Боковая панель витрины')}
       className={cn(
         'builder-sf-aside builder-zone-box',
         activeZone === 'sidebar' && 'is-zone-active',
@@ -770,9 +768,11 @@ export function SemanticBuilderSection({
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-bold uppercase tracking-wide opacity-75">
-          {l(locale, 'Yan Panel', 'Sidebar', 'Боковая панель')}
+          {tr(locale, 'Yan Panel', 'Sidebar', 'Боковая панель')}
         </span>
-        {activeZone === 'sidebar' ? <span className="builder-zone-badge">Active</span> : null}
+        {activeZone === 'sidebar' ? (
+          <span className="builder-zone-badge">{tr(locale, 'Aktiv', 'Active', 'Активно')}</span>
+        ) : null}
       </div>
       {semantic.aside.sidebarBlocks.map((block) =>
         renderCanvasBlock(
@@ -781,12 +781,12 @@ export function SemanticBuilderSection({
           <div className="builder-sf-mini-card">
             {block.badgeText ? <Badge tone="info">{block.badgeText}</Badge> : null}
             <strong className="text-[12px]">
-              {block.title?.trim() || getCatalogMeta(block.type)?.[catalogLoc(locale)].title || block.type}
+              {block.title?.trim() || getCatalogMeta(block.type)?.[locale].title || block.type}
             </strong>
             <span className="text-[11px] opacity-75">
               {block.subtitle?.trim() ||
                 (block.type === 'filter_group'
-                  ? `${doc.filters.filter((f) => f.enabled).length} ${l(locale, 'aktiv filtr', 'active filters', 'активных фильтров')}`
+                  ? `${doc.filters.filter((f) => f.enabled).length} ${tr(locale, 'aktiv filtr', 'active filters', 'активных фильтров')}`
                   : block.type)}
             </span>
           </div>,
@@ -798,7 +798,11 @@ export function SemanticBuilderSection({
   return (
     <div className="builder-shell">
       <div className="builder-bar">
-        <div className="builder-zone-tabs" role="tablist" aria-label="Semantic Zones">
+        <div
+          className="builder-zone-tabs"
+          role="tablist"
+          aria-label={tr(locale, 'Semantik Zonalar', 'Semantic Zones', 'Семантические зоны')}
+        >
           {ZONE_TABS.map((zone) => {
             const count = getZoneBlockList(semantic, zone.key).length;
             const isActive = activeZone === zone.key;
@@ -819,14 +823,18 @@ export function SemanticBuilderSection({
         </div>
 
         <div className="builder-bar__tools">
-          <div className="segmented segmented--sm" role="group" aria-label="Viewport size">
+          <div
+            className="segmented segmented--sm"
+            role="group"
+            aria-label={tr(locale, 'Ekran ölçüsü', 'Viewport size', 'Размер экрана')}
+          >
             <button
               type="button"
               className={cn('segmented__item', viewport === 'desktop' && 'is-selected')}
               onClick={() => setViewport('desktop')}
             >
               <Monitor size={14} aria-hidden />
-              <span>Desktop</span>
+              <span>{tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}</span>
             </button>
             <button
               type="button"
@@ -834,7 +842,7 @@ export function SemanticBuilderSection({
               onClick={() => setViewport('tablet')}
             >
               <Tablet size={14} aria-hidden />
-              <span>Tablet 768px</span>
+              <span>{tr(locale, 'Planşet 768px', 'Tablet 768px', 'Планшет 768px')}</span>
             </button>
             <button
               type="button"
@@ -842,7 +850,7 @@ export function SemanticBuilderSection({
               onClick={() => setViewport('mobile')}
             >
               <Smartphone size={14} aria-hidden />
-              <span>Mobil 390px</span>
+              <span>{tr(locale, 'Mobil 390px', 'Mobile 390px', 'Моб. 390px')}</span>
             </button>
           </div>
 
@@ -855,7 +863,7 @@ export function SemanticBuilderSection({
               onClick={history.undo}
               title="Ctrl+Z / Cmd+Z"
             >
-              {l(locale, 'Geri', 'Undo', 'Назад')}
+              {tr(locale, 'Geri', 'Undo', 'Назад')}
             </Button>
             <Button
               variant="secondary"
@@ -865,7 +873,7 @@ export function SemanticBuilderSection({
               onClick={history.redo}
               title="Ctrl+Y / Cmd+Shift+Z"
             >
-              {l(locale, 'İrəli', 'Redo', 'Повтор')}
+              {tr(locale, 'İrəli', 'Redo', 'Повтор')}
             </Button>
             <span className="builder-history-meta">
               {history.historyIndex + 1}/{history.historyLength}
@@ -877,7 +885,7 @@ export function SemanticBuilderSection({
       <div className="builder-layout">
         <div className="builder-left">
           <Panel
-            title={l(
+            title={tr(
               locale,
               `${ZONE_TABS.find((z) => z.key === activeZone)?.az} Ayarları`,
               `${ZONE_TABS.find((z) => z.key === activeZone)?.en} Settings`,
@@ -896,11 +904,11 @@ export function SemanticBuilderSection({
                       });
                       scrollCanvasToTarget({ zone: 'header' });
                     }}
-                    label={l(locale, 'Elan Zolağı (Topbar)', 'Announcement Bar', 'Полоса объявления')}
+                    label={tr(locale, 'Elan Zolağı (Topbar)', 'Announcement Bar', 'Полоса объявления')}
                   />
                   {semantic.header.announcementEnabled ? (
                     <>
-                      <Field label={l(locale, 'Elan Mətni', 'Announcement Text', 'Текст объявления')}>
+                      <Field label={tr(locale, 'Elan Mətni', 'Announcement Text', 'Текст объявления')}>
                         {(id) => (
                           <TextInput
                             id={id}
@@ -919,7 +927,7 @@ export function SemanticBuilderSection({
                         )}
                       </Field>
                       <div className="grid grid-cols-2 gap-2">
-                        <Field label={l(locale, 'CTA Mətni', 'CTA Label', 'Текст кнопки CTA')}>
+                        <Field label={tr(locale, 'CTA Mətni', 'CTA Label', 'Текст кнопки CTA')}>
                           {(id) => (
                             <TextInput
                               id={id}
@@ -937,7 +945,7 @@ export function SemanticBuilderSection({
                             />
                           )}
                         </Field>
-                        <Field label={l(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
+                        <Field label={tr(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
                           {(id) => (
                             <TextInput
                               id={id}
@@ -959,12 +967,20 @@ export function SemanticBuilderSection({
                     </>
                   ) : null}
 
-                  <Field label={l(locale, 'Başlıq Hündürlüyü', 'Header Height', 'Высота шапки')}>
+                  <Field label={tr(locale, 'Başlıq Hündürlüyü', 'Header Height', 'Высота шапки')}>
                     {(id) => (
                       <Select
                         id={id}
                         value={semantic.header.height}
-                        options={ALLOWED_HEADER_HEIGHTS.map((h) => ({ value: h, label: h }))}
+                        options={ALLOWED_HEADER_HEIGHTS.map((h) => ({
+                          value: h,
+                          label:
+                            h === 'compact'
+                              ? tr(locale, 'Kompakt', 'Compact', 'Компактная')
+                              : h === 'tall'
+                                ? tr(locale, 'Hündür', 'Tall', 'Высокая')
+                                : tr(locale, 'Standart', 'Standard', 'Стандартная'),
+                        }))}
                         onChange={(e) => {
                           commitSemantic({
                             ...semantic,
@@ -988,7 +1004,7 @@ export function SemanticBuilderSection({
                       });
                       scrollCanvasToTarget({ zone: 'header' });
                     }}
-                    label={l(locale, 'Sabit Başlıq (Sticky)', 'Sticky Header', 'Фиксированная шапка (Sticky)')}
+                    label={tr(locale, 'Sabit Başlıq (Sticky)', 'Sticky Header', 'Фиксированная шапка (Sticky)')}
                   />
                   <Switch
                     checked={semantic.header.glass}
@@ -999,7 +1015,7 @@ export function SemanticBuilderSection({
                       });
                       scrollCanvasToTarget({ zone: 'header' });
                     }}
-                    label={l(locale, 'Şüşə (Glass) Başlıq', 'Glass Header Surface', 'Стеклянная шапка (Glass)')}
+                    label={tr(locale, 'Şüşə (Glass) Başlıq', 'Glass Header Surface', 'Стеклянная шапка (Glass)')}
                   />
                   <Switch
                     checked={semantic.header.showCategoryRibbon}
@@ -1010,14 +1026,14 @@ export function SemanticBuilderSection({
                       });
                       scrollCanvasToTarget({ zone: 'header' });
                     }}
-                    label={l(locale, 'Kateqoriya Zolağı', 'Category Ribbon', 'Лента категорий')}
+                    label={tr(locale, 'Kateqoriya Zolağı', 'Category Ribbon', 'Лента категорий')}
                   />
                 </div>
               ) : null}
 
               {activeZone === 'main' ? (
                 <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
-                  {l(
+                  {tr(
                     locale,
                     'Ana səhifə bölmələrinin ardıcıllığını sürükləyərək dəyişin.',
                     'Drag sections to reorder your storefront home layout.',
@@ -1027,14 +1043,19 @@ export function SemanticBuilderSection({
               ) : null}
 
               {activeZone === 'pdp' ? (
-                <Field label={l(locale, 'Qalereya Düzülüşü', 'Gallery Layout', 'Макет галереи')}>
+                <Field label={tr(locale, 'Qalereya Düzülüşü', 'Gallery Layout', 'Макет галереи')}>
                   {(id) => (
                     <Select
                       id={id}
                       value={semantic.pdp.galleryLayout}
                       options={ALLOWED_PDP_GALLERY_LAYOUTS.map((opt) => ({
                         value: opt,
-                        label: opt,
+                        label:
+                          opt === 'thumbnails_left'
+                            ? tr(locale, 'Miniatürlər solda', 'Thumbnails left', 'Миниатюры слева')
+                            : opt === 'stack'
+                              ? tr(locale, 'Şaquli sıra (Stack)', 'Vertical stack', 'Вертикальный стек')
+                              : tr(locale, 'Miniatürlər aşağıda', 'Thumbnails bottom', 'Миниатюры снизу'),
                       }))}
                       onChange={(e) => {
                         commitSemantic({
@@ -1053,8 +1074,8 @@ export function SemanticBuilderSection({
 
               {activeZone === 'sidebar' ? (
                 <Field
-                  label={l(locale, 'Yan Panel Mövqeyi', 'Sidebar Position', 'Положение боковой панели')}
-                  hint={l(
+                  label={tr(locale, 'Yan Panel Mövqeyi', 'Sidebar Position', 'Положение боковой панели')}
+                  hint={tr(
                     locale,
                     'Uyğun sidebar slotlarını avtomatik aktivləşdirir.',
                     'Automatically syncs active sidebar layout slots.',
@@ -1067,7 +1088,14 @@ export function SemanticBuilderSection({
                       value={semantic.aside.sidebarPosition}
                       options={ALLOWED_SIDEBAR_POSITIONS.map((opt) => ({
                         value: opt,
-                        label: opt,
+                        label:
+                          opt === 'left'
+                            ? tr(locale, 'Sol', 'Left', 'Слева')
+                            : opt === 'right'
+                              ? tr(locale, 'Sağ', 'Right', 'Справа')
+                              : opt === 'both'
+                                ? tr(locale, 'Hər iki tərəf', 'Both sides', 'С обеих сторон')
+                                : tr(locale, 'Yoxdur', 'None', 'Нет'),
                       }))}
                       onChange={(e) => {
                         const pos = e.target.value as SidebarPositionOption;
@@ -1087,7 +1115,7 @@ export function SemanticBuilderSection({
 
               {activeZone === 'cart_drawer' ? (
                 <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
-                  {l(
+                  {tr(
                     locale,
                     'Səbət drawer bloklarını və pulsuz çatdırılma limitini tənzimləyin.',
                     'Configure slide-over cart drawer blocks and free-shipping threshold.',
@@ -1099,7 +1127,7 @@ export function SemanticBuilderSection({
               {activeZone === 'footer' ? (
                 <div className="builder-options-stack">
                   <div className="grid grid-cols-2 gap-2">
-                    <Field label={l(locale, 'Desktop Sütunlar', 'Desktop Columns', 'Колонки (Desktop)')}>
+                    <Field label={tr(locale, 'Desktop Sütunlar', 'Desktop Columns', 'Колонки (Desktop)')}>
                       {(id) => (
                         <Select
                           id={id}
@@ -1121,12 +1149,20 @@ export function SemanticBuilderSection({
                         />
                       )}
                     </Field>
-                    <Field label={l(locale, 'Footer Tonu', 'Footer Tone', 'Тон подвала')}>
+                    <Field label={tr(locale, 'Footer Tonu', 'Footer Tone', 'Тон подвала')}>
                       {(id) => (
                         <Select
                           id={id}
                           value={semantic.footer.tone}
-                          options={ALLOWED_FOOTER_TONES.map((t) => ({ value: t, label: t }))}
+                          options={ALLOWED_FOOTER_TONES.map((tone) => ({
+                            value: tone,
+                            label:
+                              tone === 'dark'
+                                ? tr(locale, 'Tünd (Dark)', 'Dark', 'Тёмная')
+                                : tone === 'glass'
+                                  ? tr(locale, 'Şüşə (Glass)', 'Glass', 'Стекло')
+                                  : tr(locale, 'Açıq səth (Surface)', 'Light surface', 'Светлая поверхность'),
+                          }))}
                           onChange={(e) => {
                             commitSemantic({
                               ...semantic,
@@ -1141,7 +1177,7 @@ export function SemanticBuilderSection({
                       )}
                     </Field>
                   </div>
-                  <Field label={l(locale, 'Müəllif Hüququ Mətni', 'Copyright Text', 'Текст копирайта')}>
+                  <Field label={tr(locale, 'Müəllif Hüququ Mətni', 'Copyright Text', 'Текст копирайта')}>
                     {(id) => (
                       <TextInput
                         id={id}
@@ -1169,7 +1205,7 @@ export function SemanticBuilderSection({
                       });
                       scrollCanvasToTarget({ zone: 'footer' });
                     }}
-                    label={l(locale, 'Powered by HPS nişanı', 'Show Powered by HPS', 'Показать Powered by HPS')}
+                    label={tr(locale, 'Powered by HPS nişanı', 'Show Powered by HPS', 'Показать Powered by HPS')}
                   />
                 </div>
               ) : null}
@@ -1177,7 +1213,7 @@ export function SemanticBuilderSection({
           </Panel>
 
           <Panel
-            title={l(locale, 'Zona Qatları (Drag & Drop)', 'Zone Layers (Drag & Drop)', 'Слои зоны (Drag & Drop)')}
+            title={tr(locale, 'Zona Qatları (Drag & Drop)', 'Zone Layers (Drag & Drop)', 'Слои зоны (Drag & Drop)')}
             actions={<Badge tone="neutral">{activeZoneBlocks.length}</Badge>}
           >
             <PanelSection>
@@ -1203,7 +1239,7 @@ export function SemanticBuilderSection({
                             <div className="builder-layers">
                               {list.length === 0 ? (
                                 <div className="builder-empty-zone">
-                                  {l(locale, 'Bu zonada blok yoxdur', 'No blocks in this slot', 'В этом слоте нет блоков')}
+                                  {tr(locale, 'Bu zonada blok yoxdur', 'No blocks in this slot', 'В этом слоте нет блоков')}
                                 </div>
                               ) : (
                                 list.map((block) => (
@@ -1244,7 +1280,7 @@ export function SemanticBuilderSection({
                     <div className="builder-layers">
                       {activeZoneBlocks.length === 0 ? (
                         <div className="builder-empty-zone">
-                          {l(locale, 'Hələ blok əlavə edilməyib', 'No blocks yet', 'Блоков пока нет')}
+                          {tr(locale, 'Hələ blok əlavə edilməyib', 'No blocks yet', 'Блоков пока нет')}
                         </div>
                       ) : (
                         activeZoneBlocks.map((block) => (
@@ -1266,11 +1302,11 @@ export function SemanticBuilderSection({
             </PanelSection>
 
             <PanelSection
-              title={l(locale, '+ Blok Əlavə Et', '+ Add Block', '+ Добавить блок')}
+              title={tr(locale, '+ Blok Əlavə Et', '+ Add Block', '+ Добавить блок')}
             >
               {activeZone === 'header' ? (
                 <div className="mb-3">
-                  <Field label={l(locale, 'Hədəf Header Zonası', 'Target Header Slot', 'Целевая зона шапки')}>
+                  <Field label={tr(locale, 'Hədəf Header Zonası', 'Target Header Slot', 'Целевая зона шапки')}>
                     {(id) => (
                       <Select
                         id={id}
@@ -1298,11 +1334,11 @@ export function SemanticBuilderSection({
                       type="button"
                       className="builder-palette__chip"
                       disabled={isDisabled}
-                      title={meta ? meta[catalogLoc(locale)].description : type}
+                      title={meta ? meta[locale].description : type}
                       onClick={() => handleAddBlock(type)}
                     >
                       <Plus size={13} aria-hidden />
-                      <span>{meta ? meta[catalogLoc(locale)].title : type}</span>
+                      <span>{meta ? meta[locale].title : type}</span>
                     </button>
                   );
                 })}
@@ -1315,12 +1351,12 @@ export function SemanticBuilderSection({
           <div className="builder-canvas-panel">
             <div className="builder-canvas-head">
               <div className="builder-canvas-head__info">
-                <span>{l(locale, 'İnteraktiv Canlı Vitrin', 'Interactive Live Canvas', 'Интерактивный холст')}</span>
+                <span>{tr(locale, 'İnteraktiv Canlı Vitrin', 'Interactive Live Canvas', 'Интерактивный холст')}</span>
                 <Badge tone="info">{storeSlug || doc.storeId}</Badge>
                 <Badge tone="neutral">v2.0</Badge>
               </div>
               <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>
-                {l(
+                {tr(
                   locale,
                   'Redaktə etmək üçün kanvasdakı istənilən bloka klikləyin',
                   'Click any block on the canvas to inspect & edit',
@@ -1343,7 +1379,10 @@ export function SemanticBuilderSection({
                 >
                   {semantic.header.announcementEnabled ? (
                     <div className="builder-sf-announcement">
-                      <span>{semantic.header.announcementText || 'Store Announcement'}</span>
+                      <span>
+                        {semantic.header.announcementText ||
+                          tr(locale, 'Mağaza Elanı', 'Store Announcement', 'Объявление магазина')}
+                      </span>
                       {semantic.header.announcementCtaLabel ? (
                         <span className="underline">{semantic.header.announcementCtaLabel}</span>
                       ) : null}
@@ -1385,15 +1424,18 @@ export function SemanticBuilderSection({
                     </div>
 
                     {semantic.header.showCategoryRibbon ? (
-                      <nav className="builder-sf-ribbon" aria-label="Category Ribbon">
+                      <nav
+                        className="builder-sf-ribbon"
+                        aria-label={tr(locale, 'Kateqoriya Zolağı', 'Category Ribbon', 'Лента категорий')}
+                      >
                         <span className="builder-sf-pill">
-                          {l(locale, 'Bütün Kateqoriyalar', 'All Categories', 'Все категории')}
+                          {tr(locale, 'Bütün Kateqoriyalar', 'All Categories', 'Все категории')}
                         </span>
                         <span className="builder-sf-pill">
-                          {l(locale, 'Seçilmişlər', 'Featured', 'Избранное')}
+                          {tr(locale, 'Seçilmişlər', 'Featured', 'Избранное')}
                         </span>
                         <span className="builder-sf-pill">
-                          {l(locale, 'Yeni Gələnlər', 'New Arrivals', 'Новинки')}
+                          {tr(locale, 'Yeni Gələnlər', 'New Arrivals', 'Новинки')}
                         </span>
                       </nav>
                     ) : null}
@@ -1416,7 +1458,7 @@ export function SemanticBuilderSection({
                         )}
                       >
                         <div className="builder-sf-gallery-main">
-                          {l(locale, 'Məhsul Qalereyası', 'Product Gallery', 'Галерея товара')} (
+                          {tr(locale, 'Məhsul Qalereyası', 'Product Gallery', 'Галерея товара')} (
                           {semantic.pdp.galleryLayout})
                         </div>
                         {semantic.pdp.galleryLayout !== 'stack' ? (
@@ -1436,7 +1478,7 @@ export function SemanticBuilderSection({
                             <div className="builder-sf-section-card">
                               <strong className="text-[13px]">
                                 {block.title?.trim() ||
-                                  getCatalogMeta(block.type)?.[catalogLoc(locale)].title ||
+                                  getCatalogMeta(block.type)?.[locale].title ||
                                   block.type}
                               </strong>
                               {block.subtitle || block.bodyText ? (
@@ -1453,7 +1495,7 @@ export function SemanticBuilderSection({
                     <main className="p-4">
                       <aside
                         data-canvas-zone="cart_drawer"
-                        aria-label={l(locale, 'Səbət Drawer', 'Cart Drawer', 'Выдвижная корзина')}
+                        aria-label={tr(locale, 'Səbət Drawer', 'Cart Drawer', 'Выдвижная корзина')}
                         className={cn(
                           'builder-sf-drawer-shell builder-zone-box is-zone-active',
                           pulsedKey === 'zone:cart_drawer' && 'is-focus-pulsed',
@@ -1461,9 +1503,11 @@ export function SemanticBuilderSection({
                       >
                         <div className="flex items-center justify-between">
                           <strong className="text-[14px]">
-                            {l(locale, 'Səbətiniz', 'Shopping Cart', 'Корзина')}
+                            {tr(locale, 'Səbətiniz', 'Shopping Cart', 'Корзина')}
                           </strong>
-                          <span className="builder-zone-badge">Drawer</span>
+                          <span className="builder-zone-badge">
+                            {tr(locale, 'Drawer', 'Drawer', 'Панель')}
+                          </span>
                         </div>
                         {semantic.aside.cartDrawerBlocks.map((block) =>
                           renderCanvasBlock(
@@ -1472,13 +1516,13 @@ export function SemanticBuilderSection({
                             <div className="builder-sf-mini-card">
                               <strong className="text-[12px]">
                                 {block.title?.trim() ||
-                                  getCatalogMeta(block.type)?.[catalogLoc(locale)].title ||
+                                  getCatalogMeta(block.type)?.[locale].title ||
                                   block.type}
                               </strong>
                               {block.type === 'cart_free_shipping_bar' ? (
                                 <>
                                   <span className="text-[11px] opacity-75">
-                                    {l(locale, 'Hədəf', 'Threshold', 'Порог')}:{' '}
+                                    {tr(locale, 'Hədəf', 'Threshold', 'Порог')}:{' '}
                                     {block.thresholdAmount ?? 150} AZN
                                   </span>
                                   <div className="builder-sf-progress">
@@ -1549,7 +1593,7 @@ export function SemanticBuilderSection({
                           <div className="p-2 flex flex-col gap-1">
                             <strong className="text-[12px]">
                               {block.title?.trim() ||
-                                getCatalogMeta(block.type)?.[catalogLoc(locale)].title ||
+                                getCatalogMeta(block.type)?.[locale].title ||
                                 block.type}
                             </strong>
                             {block.bodyText ? (
@@ -1575,7 +1619,7 @@ export function SemanticBuilderSection({
 
         <div className="builder-inspector">
           <Panel
-            title={l(locale, 'Blok Xüsusiyyətləri', 'Block Inspector', 'Свойства блока')}
+            title={tr(locale, 'Blok Xüsusiyyətləri', 'Block Inspector', 'Свойства блока')}
             actions={
               selectedEntry ? (
                 <Badge tone="info">{selectedEntry.block.type}</Badge>
@@ -1589,7 +1633,7 @@ export function SemanticBuilderSection({
                     <div className="builder-required-note">
                       <Lock size={14} aria-hidden />
                       <span>
-                        {l(
+                        {tr(
                           locale,
                           'Əsas məcburi blok (silinə bilməz)',
                           'Core required block (cannot be deleted)',
@@ -1602,10 +1646,10 @@ export function SemanticBuilderSection({
                   <Switch
                     checked={selectedEntry.block.enabled}
                     onChange={(checked) => handleUpdateSelectedBlock({ enabled: checked })}
-                    label={l(locale, 'Blok Aktivdir', 'Block Enabled', 'Блок включен')}
+                    label={tr(locale, 'Blok Aktivdir', 'Block Enabled', 'Блок включен')}
                   />
 
-                  <Field label={l(locale, 'Başlıq', 'Title', 'Заголовок')}>
+                  <Field label={tr(locale, 'Başlıq', 'Title', 'Заголовок')}>
                     {(id) => (
                       <TextInput
                         id={id}
@@ -1617,7 +1661,7 @@ export function SemanticBuilderSection({
                     )}
                   </Field>
 
-                  <Field label={l(locale, 'Alt Başlıq', 'Subtitle', 'Подзаголовок')}>
+                  <Field label={tr(locale, 'Alt Başlıq', 'Subtitle', 'Подзаголовок')}>
                     {(id) => (
                       <TextInput
                         id={id}
@@ -1629,7 +1673,7 @@ export function SemanticBuilderSection({
                     )}
                   </Field>
 
-                  <Field label={l(locale, 'Nişan (Badge)', 'Badge Text', 'Текст бейджа')}>
+                  <Field label={tr(locale, 'Nişan (Badge)', 'Badge Text', 'Текст бейджа')}>
                     {(id) => (
                       <TextInput
                         id={id}
@@ -1641,7 +1685,7 @@ export function SemanticBuilderSection({
                     )}
                   </Field>
 
-                  <Field label={l(locale, 'Mətn', 'Body Text', 'Текст')}>
+                  <Field label={tr(locale, 'Mətn', 'Body Text', 'Текст')}>
                     {(id) => (
                       <textarea
                         id={id}
@@ -1655,7 +1699,7 @@ export function SemanticBuilderSection({
                   </Field>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <Field label={l(locale, 'CTA Düymə', 'CTA Label', 'Кнопка CTA')}>
+                    <Field label={tr(locale, 'CTA Düymə', 'CTA Label', 'Кнопка CTA')}>
                       {(id) => (
                         <TextInput
                           id={id}
@@ -1666,7 +1710,7 @@ export function SemanticBuilderSection({
                         />
                       )}
                     </Field>
-                    <Field label={l(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
+                    <Field label={tr(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
                       {(id) => (
                         <TextInput
                           id={id}
@@ -1679,7 +1723,7 @@ export function SemanticBuilderSection({
                     </Field>
                   </div>
 
-                  <Field label={l(locale, 'Şəkil URL', 'Image URL', 'URL изображения')}>
+                  <Field label={tr(locale, 'Şəkil URL', 'Image URL', 'URL изображения')}>
                     {(id) => (
                       <TextInput
                         id={id}
@@ -1693,7 +1737,7 @@ export function SemanticBuilderSection({
 
                   {selectedEntry.block.type === 'cart_free_shipping_bar' ? (
                     <Field
-                      label={l(
+                      label={tr(
                         locale,
                         'Pulsuz Çatdırılma Hədəfi (AZN)',
                         'Free Shipping Threshold (AZN)',
@@ -1723,7 +1767,7 @@ export function SemanticBuilderSection({
                     </Field>
                   ) : null}
 
-                  <Field label={l(locale, 'Stil Variantı', 'Variant Style', 'Вариант стиля')}>
+                  <Field label={tr(locale, 'Stil Variantı', 'Variant Style', 'Вариант стиля')}>
                     {(id) => (
                       <TextInput
                         id={id}
@@ -1737,14 +1781,14 @@ export function SemanticBuilderSection({
                   </Field>
 
                   <div className="builder-inspector__grid">
-                    <Field label="Desktop">
+                    <Field label={tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}>
                       {(id) => (
                         <Select
                           id={id}
                           value={String(selectedEntry.block.columnsDesktop)}
                           options={[1, 2, 3, 4].map((n) => ({
                             value: String(n),
-                            label: `${n} col`,
+                            label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
                           }))}
                           onChange={(e) =>
                             handleUpdateSelectedBlock({
@@ -1754,14 +1798,14 @@ export function SemanticBuilderSection({
                         />
                       )}
                     </Field>
-                    <Field label="Tablet">
+                    <Field label={tr(locale, 'Planşet', 'Tablet', 'Планшет')}>
                       {(id) => (
                         <Select
                           id={id}
                           value={String(selectedEntry.block.columnsTablet)}
                           options={[1, 2].map((n) => ({
                             value: String(n),
-                            label: `${n} col`,
+                            label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
                           }))}
                           onChange={(e) =>
                             handleUpdateSelectedBlock({
@@ -1771,14 +1815,14 @@ export function SemanticBuilderSection({
                         />
                       )}
                     </Field>
-                    <Field label="Mobile">
+                    <Field label={tr(locale, 'Mobil', 'Mobile', 'Моб.')}>
                       {(id) => (
                         <Select
                           id={id}
                           value={String(selectedEntry.block.columnsMobile)}
                           options={[1, 2].map((n) => ({
                             value: String(n),
-                            label: `${n} col`,
+                            label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
                           }))}
                           onChange={(e) =>
                             handleUpdateSelectedBlock({
@@ -1795,14 +1839,14 @@ export function SemanticBuilderSection({
                     onChange={(checked) =>
                       handleUpdateSelectedBlock({ visibleDesktop: checked })
                     }
-                    label={l(locale, 'Desktop-da Göstər', 'Visible on Desktop', 'Показывать на Desktop')}
+                    label={tr(locale, 'Desktop-da Göstər', 'Visible on Desktop', 'Показывать на Desktop')}
                   />
                   <Switch
                     checked={selectedEntry.block.visibleMobile}
                     onChange={(checked) =>
                       handleUpdateSelectedBlock({ visibleMobile: checked })
                     }
-                    label={l(locale, 'Mobildə Göstər', 'Visible on Mobile', 'Показывать на мобильных')}
+                    label={tr(locale, 'Mobildə Göstər', 'Visible on Mobile', 'Показывать на мобильных')}
                   />
 
                   <Button
@@ -1820,15 +1864,15 @@ export function SemanticBuilderSection({
                     }
                   >
                     {selectedCatalog?.required
-                      ? l(locale, 'Əsas Blok Kilidlidir', 'Required Block Locked', 'Обязательный блок')
-                      : l(locale, 'Bloku Sil', 'Remove Block', 'Удалить блок')}
+                      ? tr(locale, 'Əsas Blok Kilidlidir', 'Required Block Locked', 'Обязательный блок')
+                      : tr(locale, 'Bloku Sil', 'Remove Block', 'Удалить блок')}
                   </Button>
                 </div>
               </PanelSection>
             ) : (
               <PanelSection>
                 <p className="text-[13px]" style={{ color: 'var(--text-2)' }}>
-                  {l(
+                  {tr(
                     locale,
                     'Sol qat ağacından və ya kanvasdan bir blok seçin.',
                     'Select a block from the left layer tree or click a block on the canvas.',

@@ -30,7 +30,7 @@ import { Panel } from '@/components/ui/Panel';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { Tabs } from '@/components/ui/Tabs';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import {
   catalogDataTypeLabel,
   extractProblemMessage,
@@ -224,13 +224,12 @@ export function ProductsAttributesManagerPage() {
     },
     onSuccess: () => {
       toast.success(
-        locale === 'en'
-          ? editingVariantId
-            ? 'Variant updated'
-            : 'Variant added'
-          : editingVariantId
-            ? 'Variant yeniləndi'
-            : 'Variant əlavə edildi',
+        tr(
+          locale,
+          editingVariantId ? 'Variant yeniləndi' : 'Variant əlavə edildi',
+          editingVariantId ? 'Variant updated' : 'Variant added',
+          editingVariantId ? 'Вариант обновлён' : 'Вариант добавлен',
+        ),
       );
       resetVariantForm();
       queryClient.invalidateQueries({ queryKey: ['product-variants', tenantId, draft?.id] });
@@ -242,7 +241,7 @@ export function ProductsAttributesManagerPage() {
     mutationFn: (variantId: string) =>
       variantsApi.deleteVariant(tenantId!, draft!.id!, variantId),
     onSuccess: () => {
-      toast.success(locale === 'en' ? 'Variant deleted' : 'Variant silindi');
+      toast.success(tr(locale, 'Variant silindi', 'Variant deleted', 'Вариант удалён'));
       queryClient.invalidateQueries({ queryKey: ['product-variants', tenantId, draft?.id] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
@@ -297,9 +296,12 @@ export function ProductsAttributesManagerPage() {
     const price = Number(draft.price);
     if (!hasAtMostTwoDecimals(price) || price < 0) {
       toast.error(
-        locale === 'en'
-          ? 'Product price must be non-negative with at most 2 decimal places'
-          : 'Məhsul qiyməti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+        tr(
+          locale,
+          'Məhsul qiyməti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+          'Product price must be non-negative with at most 2 decimal places',
+          'Цена товара должна быть неотрицательной и содержать не более 2 знаков после запятой',
+        ),
       );
       return;
     }
@@ -307,9 +309,12 @@ export function ProductsAttributesManagerPage() {
       const compareAt = Number(draft.compareAtPrice);
       if (!hasAtMostTwoDecimals(compareAt) || compareAt < 0) {
         toast.error(
-          locale === 'en'
-            ? 'Compare-at price must be non-negative with at most 2 decimal places'
-            : 'Köhnə qiymət 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+          tr(
+            locale,
+            'Köhnə qiymət 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+            'Compare-at price must be non-negative with at most 2 decimal places',
+            'Старая цена должна быть неотрицательной и содержать не более 2 знаков после запятой',
+          ),
         );
         return;
       }
@@ -321,9 +326,12 @@ export function ProductsAttributesManagerPage() {
     const parsedPrice = Number(variantPrice);
     if (!hasAtMostTwoDecimals(parsedPrice) || parsedPrice < 0) {
       toast.error(
-        locale === 'en'
-          ? 'Variant price must be non-negative with at most 2 decimal places'
-          : 'Variant qiyməti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+        tr(
+          locale,
+          'Variant qiyməti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+          'Variant price must be non-negative with at most 2 decimal places',
+          'Цена варианта должна быть неотрицательной и содержать не более 2 знаков после запятой',
+        ),
       );
       return;
     }
@@ -331,9 +339,12 @@ export function ProductsAttributesManagerPage() {
       const parsedCompareAt = Number(variantCompareAt);
       if (!hasAtMostTwoDecimals(parsedCompareAt) || parsedCompareAt < 0) {
         toast.error(
-          locale === 'en'
-            ? 'Variant compare-at price must be non-negative with at most 2 decimal places'
-            : 'Variantın köhnə qiyməti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+          tr(
+            locale,
+            'Variantın köhnə qiyməti 0 və ya müsbət olmalı və ən çoxu 2 ondalıq rəqəmdən ibarət olmalıdır',
+            'Variant compare-at price must be non-negative with at most 2 decimal places',
+            'Старая цена варианта должна быть неотрицательной и содержать не более 2 знаков после запятой',
+          ),
         );
         return;
       }
@@ -638,7 +649,12 @@ export function ProductsAttributesManagerPage() {
             statusMutation.mutate({ productId: product.id, status: next });
           }}
           style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer' }}
-          title={locale === 'en' ? 'Toggle Active / Draft' : 'Aktiv / Qaralama dəyiş'}
+          title={tr(
+            locale,
+            'Aktiv / Qaralama dəyiş',
+            'Toggle Active / Draft',
+            'Переключить Активен / Черновик',
+          )}
         >
           <StatusBadge
             kind="product"
@@ -672,7 +688,7 @@ export function ProductsAttributesManagerPage() {
   const attributeColumns: TableColumn<AttributeDefinitionResponse>[] = [
     {
       key: 'name',
-      header: locale === 'en' ? 'Attribute' : 'Atribut',
+      header: tr(locale, 'Atribut', 'Attribute', 'Атрибут'),
       render: (attr) => (
         <div>
           <div style={{ fontWeight: 600, color: 'var(--text)' }}>{attr.displayName}</div>
@@ -690,12 +706,12 @@ export function ProductsAttributesManagerPage() {
     },
     {
       key: 'dataType',
-      header: locale === 'en' ? 'Data Type' : 'Tip',
+      header: tr(locale, 'Tip', 'Data Type', 'Тип данных'),
       render: (attr) => <Badge tone="info">{catalogDataTypeLabel(attr.dataType)}</Badge>,
     },
     {
       key: 'unit',
-      header: locale === 'en' ? 'Unit' : 'Ölçü vahidi',
+      header: tr(locale, 'Ölçü vahidi', 'Unit', 'Ед. изм.'),
       render: (attr) => (
         <span style={{ color: 'var(--text-2)', fontFamily: 'monospace' }}>
           {attr.unit || '—'}
@@ -704,14 +720,18 @@ export function ProductsAttributesManagerPage() {
     },
     {
       key: 'flags',
-      header: locale === 'en' ? 'Capabilities' : 'Xüsusiyyətlər',
+      header: tr(locale, 'Xüsusiyyətlər', 'Capabilities', 'Свойства'),
       render: (attr) => (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {attr.isFilterable ? (
-            <Badge tone="neutral">{locale === 'en' ? 'Filterable' : 'Filtrlənən'}</Badge>
+            <Badge tone="neutral">
+              {tr(locale, 'Filtrlənən', 'Filterable', 'Фильтруемый')}
+            </Badge>
           ) : null}
           {attr.isSearchable ? (
-            <Badge tone="neutral">{locale === 'en' ? 'Searchable' : 'Axtarılan'}</Badge>
+            <Badge tone="neutral">
+              {tr(locale, 'Axtarılan', 'Searchable', 'Индексируемый')}
+            </Badge>
           ) : null}
           {attr.isRequired ? (
             <Badge tone="warning">{t.common.required}</Badge>
@@ -755,7 +775,7 @@ export function ProductsAttributesManagerPage() {
             leadingIcon={<FileSpreadsheet size={18} />}
             onClick={() => setCsvOpen(true)}
           >
-            {locale === 'en' ? 'Import CSV' : 'CSV Yüklə'}
+            {tr(locale, 'CSV Yüklə', 'Import CSV', 'Импорт CSV')}
           </Button>
           <Button
             variant="primary"
@@ -775,12 +795,12 @@ export function ProductsAttributesManagerPage() {
         options={[
           {
             value: 'products',
-            label: locale === 'en' ? 'Products' : 'Məhsullar',
+            label: tr(locale, 'Məhsullar', 'Products', 'Товары'),
             badge: products.length,
           },
           {
             value: 'attributes',
-            label: locale === 'en' ? 'Attributes' : 'Atributlar',
+            label: tr(locale, 'Atributlar', 'Attributes', 'Атрибуты'),
             badge: attributes.length,
           },
         ]}
@@ -797,12 +817,13 @@ export function ProductsAttributesManagerPage() {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder={
-                  locale === 'en'
-                    ? 'Search by title, SKU, or slug...'
-                    : 'Ad, SKU və ya slug üzrə axtar...'
-                }
-                aria-label={locale === 'en' ? 'Search products' : 'Məhsul axtarışı'}
+                placeholder={tr(
+                  locale,
+                  'Ad, SKU və ya slug üzrə axtar...',
+                  'Search by title, SKU, or slug...',
+                  'Поиск по названию, SKU или slug...',
+                )}
+                aria-label={tr(locale, 'Məhsul axtarışı', 'Search products', 'Поиск товаров')}
               />
             </div>
             <div style={{ minWidth: 200 }}>
@@ -838,7 +859,22 @@ export function ProductsAttributesManagerPage() {
           </div>
 
           {productsQuery.isError ? (
-            <ErrorState onRetry={() => void productsQuery.refetch()} />
+            <ErrorState
+              title={tr(
+                locale,
+                'Məlumatı yükləmək mümkün olmadı',
+                'Failed to load products',
+                'Не удалось загрузить товары',
+              )}
+              description={tr(
+                locale,
+                'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+                'Could not fetch products. Please try again.',
+                'Не удалось получить список товаров. Пожалуйста, попробуйте ещё раз.',
+              )}
+              retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
+              onRetry={() => void productsQuery.refetch()}
+            />
           ) : (
             <Panel flush>
               <Table
@@ -886,18 +922,34 @@ export function ProductsAttributesManagerPage() {
                   totalPages={totalPages}
                   totalCount={filteredProducts.length}
                   onPageChange={setPage}
-                  label={
-                    locale === 'en'
-                      ? `Page ${safePage} / ${totalPages} · Total ${filteredProducts.length}`
-                      : undefined
-                  }
+                  label={tr(
+                    locale,
+                    `Səhifə ${safePage} / ${totalPages} · Cəmi ${filteredProducts.length}`,
+                    `Page ${safePage} / ${totalPages} · Total ${filteredProducts.length}`,
+                    `Страница ${safePage} / ${totalPages} · Всего ${filteredProducts.length}`,
+                  )}
                 />
               ) : null}
             </Panel>
           )}
         </>
       ) : attributesQuery.isError ? (
-        <ErrorState onRetry={() => void attributesQuery.refetch()} />
+        <ErrorState
+          title={tr(
+            locale,
+            'Məlumatı yükləmək mümkün olmadı',
+            'Failed to load attributes',
+            'Не удалось загрузить атрибуты',
+          )}
+          description={tr(
+            locale,
+            'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not fetch attributes. Please try again.',
+            'Не удалось получить список атрибутов. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
+          onRetry={() => void attributesQuery.refetch()}
+        />
       ) : (
         <Panel flush>
           <Table
@@ -906,9 +958,12 @@ export function ProductsAttributesManagerPage() {
             rowKey={(attr) => attr.id}
             loading={attributesQuery.isLoading}
             onRowClick={(attr) => setSelectedAttribute(attr)}
-            emptyTitle={
-              locale === 'en' ? 'No dynamic attributes yet' : 'Hələ dinamik atribut yoxdur'
-            }
+            emptyTitle={tr(
+              locale,
+              'Hələ dinamik atribut yoxdur',
+              'No dynamic attributes yet',
+              'Динамических атрибутов пока нет',
+            )}
             emptyDescription={t.products.noDynamicAttrsHint}
           />
         </Panel>
@@ -965,7 +1020,12 @@ export function ProductsAttributesManagerPage() {
         {draft ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <FormSection
-              title={locale === 'en' ? 'Core Product Details' : 'Əsas Məhsul Məlumatları'}
+              title={tr(
+                locale,
+                'Əsas Məhsul Məlumatları',
+                'Core Product Details',
+                'Основные данные товара',
+              )}
               columns={2}
             >
               <div style={{ gridColumn: '1 / -1' }}>
@@ -1038,14 +1098,21 @@ export function ProductsAttributesManagerPage() {
                 )}
               </Field>
 
-              <Field label={locale === 'en' ? 'Compare-At Price' : 'Köhnə Qiymət (Endirim)'}>
+              <Field
+                label={tr(
+                  locale,
+                  'Köhnə Qiymət (Endirim)',
+                  'Compare-At Price',
+                  'Старая цена',
+                )}
+              >
                 {(id) => (
                   <TextInput
                     id={id}
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder={locale === 'en' ? 'Optional' : 'İstəyə bağlı'}
+                    placeholder={tr(locale, 'İstəyə bağlı', 'Optional', 'Необязательно')}
                     value={draft.compareAtPrice}
                     onChange={(e) => setDraft({ ...draft, compareAtPrice: e.target.value })}
                   />
@@ -1175,7 +1242,7 @@ export function ProductsAttributesManagerPage() {
                               imageUrls: draft.imageUrls.filter((_, i) => i !== idx),
                             })
                           }
-                          aria-label={locale === 'en' ? 'Remove image' : 'Şəkli sil'}
+                          aria-label={tr(locale, 'Şəkli sil', 'Remove image', 'Удалить изображение')}
                           style={{
                             position: 'absolute',
                             top: -6,
@@ -1240,9 +1307,12 @@ export function ProductsAttributesManagerPage() {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                     <Layers size={16} style={{ color: 'var(--text-2)' }} />
                     <span>
-                      {locale === 'en'
-                        ? `Product Variants (${(variantsQuery.data ?? []).length})`
-                        : `Məhsul Variantları (${(variantsQuery.data ?? []).length})`}
+                      {tr(
+                        locale,
+                        `Məhsul Variantları (${(variantsQuery.data ?? []).length})`,
+                        `Product Variants (${(variantsQuery.data ?? []).length})`,
+                        `Варианты товара (${(variantsQuery.data ?? []).length})`,
+                      )}
                     </span>
                   </span>
                 }
@@ -1271,9 +1341,12 @@ export function ProductsAttributesManagerPage() {
                       fontSize: 'var(--fs-12)',
                     }}
                   >
-                    {locale === 'en'
-                      ? 'Product Variants module is currently disabled in the active store configuration. Enable it in Configuration Studio and publish live so shoppers can select variants.'
-                      : 'Məhsul Variantları modulu hazırda aktiv mağaza konfiqurasiyasında söndürülüb. Alıcıların vitrində variant seçə bilməsi üçün Konfiqurasiya Studiyasında onu aktivləşdirib yayımlayın.'}
+                    {tr(
+                      locale,
+                      'Məhsul Variantları modulu hazırda aktiv mağaza konfiqurasiyasında söndürülüb. Alıcıların vitrində variant seçə bilməsi üçün Konfiqurasiya Studiyasında onu aktivləşdirib yayımlayın.',
+                      'Product Variants module is currently disabled in the active store configuration. Enable it in Configuration Studio and publish live so shoppers can select variants.',
+                      'Модуль «Варианты товаров» сейчас отключён в активной конфигурации магазина. Включите его в Студии конфигурации и опубликуйте, чтобы покупатели могли выбирать варианты.',
+                    )}
                   </div>
                 ) : null}
 
@@ -1282,12 +1355,13 @@ export function ProductsAttributesManagerPage() {
                     <FormSection
                       title={
                         editingVariantId
-                          ? locale === 'en'
-                            ? 'Edit Variant'
-                            : 'Variantı Redaktə Et'
-                          : locale === 'en'
-                            ? 'New Variant'
-                            : 'Yeni Variant'
+                          ? tr(
+                              locale,
+                              'Variantı Redaktə Et',
+                              'Edit Variant',
+                              'Редактировать вариант',
+                            )
+                          : tr(locale, 'Yeni Variant', 'New Variant', 'Новый вариант')
                       }
                       columns={3}
                       footer={
@@ -1310,7 +1384,7 @@ export function ProductsAttributesManagerPage() {
                         </>
                       }
                     >
-                      <Field label={locale === 'en' ? 'Variant Name' : 'Variant Adı'}>
+                      <Field label={tr(locale, 'Variant Adı', 'Variant Name', 'Название варианта')}>
                         {(id) => (
                           <TextInput
                             id={id}
@@ -1355,7 +1429,7 @@ export function ProductsAttributesManagerPage() {
                           />
                         )}
                       </Field>
-                      <Field label={locale === 'en' ? 'Compare At' : 'Köhnə Qiymət'}>
+                      <Field label={tr(locale, 'Köhnə Qiymət', 'Compare At', 'Старая цена')}>
                         {(id) => (
                           <TextInput
                             id={id}
@@ -1374,9 +1448,12 @@ export function ProductsAttributesManagerPage() {
 
                 {(variantsQuery.data ?? []).length === 0 ? (
                   <p style={{ fontSize: 'var(--fs-13)', color: 'var(--text-2)' }}>
-                    {locale === 'en'
-                      ? 'No variants yet. Add size, storage, or color variants with separate price & stock.'
-                      : 'Hələ variant yoxdur. Ayrı qiymət və stok ilə ölçü, yaddaş və ya rəng variantı əlavə edin.'}
+                    {tr(
+                      locale,
+                      'Hələ variant yoxdur. Ayrı qiymət və stok ilə ölçü, yaddaş və ya rəng variantı əlavə edin.',
+                      'No variants yet. Add size, storage, or color variants with separate price & stock.',
+                      'Вариантов пока нет. Добавьте варианты размера, памяти или цвета с отдельной ценой и остатком.',
+                    )}
                   </p>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1443,7 +1520,7 @@ export function ProductsAttributesManagerPage() {
                             ) : null}
                             <span>·</span>
                             <span>
-                              {locale === 'en' ? 'Stock' : 'Stok'}: {v.stockQuantity}
+                              {tr(locale, 'Stok', 'Stock', 'Остаток')}: {v.stockQuantity}
                             </span>
                           </div>
                         </div>
@@ -1460,7 +1537,7 @@ export function ProductsAttributesManagerPage() {
                             variant="ghost"
                             disabled={deleteVariantMutation.isPending}
                             onClick={() => deleteVariantMutation.mutate(v.id)}
-                            aria-label="Delete variant"
+                            aria-label={tr(locale, 'Variantı sil', 'Delete variant', 'Удалить вариант')}
                             leadingIcon={<Trash2 size={16} />}
                           />
                         </div>
@@ -1490,17 +1567,17 @@ export function ProductsAttributesManagerPage() {
       >
         {selectedAttribute ? (
           <FormSection
-            title={locale === 'en' ? 'Attribute Definition' : 'Atribut Tərifi'}
+            title={tr(locale, 'Atribut Tərifi', 'Attribute Definition', 'Описание атрибута')}
             columns={2}
           >
-            <Field label={locale === 'en' ? 'Data Type' : 'Tip'}>
+            <Field label={tr(locale, 'Tip', 'Data Type', 'Тип данных')}>
               {() => (
                 <div>
                   <Badge tone="info">{catalogDataTypeLabel(selectedAttribute.dataType)}</Badge>
                 </div>
               )}
             </Field>
-            <Field label={locale === 'en' ? 'Unit' : 'Ölçü vahidi'}>
+            <Field label={tr(locale, 'Ölçü vahidi', 'Unit', 'Ед. изм.')}>
               {() => (
                 <span style={{ fontFamily: 'monospace', color: 'var(--text-2)' }}>
                   {selectedAttribute.unit || '—'}
@@ -1508,15 +1585,15 @@ export function ProductsAttributesManagerPage() {
               )}
             </Field>
             <div style={{ gridColumn: '1 / -1' }}>
-              <Field label={locale === 'en' ? 'Capabilities' : 'Xüsusiyyətlər'}>
+              <Field label={tr(locale, 'Xüsusiyyətlər', 'Capabilities', 'Свойства')}>
                 {() => (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     <Badge tone={selectedAttribute.isFilterable ? 'success' : 'neutral'}>
-                      {locale === 'en' ? 'Filterable' : 'Filtrlənən'}:{' '}
+                      {tr(locale, 'Filtrlənən', 'Filterable', 'Фильтруемый')}:{' '}
                       {selectedAttribute.isFilterable ? t.common.yes : t.common.no}
                     </Badge>
                     <Badge tone={selectedAttribute.isSearchable ? 'success' : 'neutral'}>
-                      {locale === 'en' ? 'Searchable' : 'Axtarılan'}:{' '}
+                      {tr(locale, 'Axtarılan', 'Searchable', 'Индексируемый')}:{' '}
                       {selectedAttribute.isSearchable ? t.common.yes : t.common.no}
                     </Badge>
                     <Badge tone={selectedAttribute.isRequired ? 'warning' : 'neutral'}>
@@ -1529,7 +1606,7 @@ export function ProductsAttributesManagerPage() {
             </div>
             {selectedAttribute.options && selectedAttribute.options.length > 0 ? (
               <div style={{ gridColumn: '1 / -1' }}>
-                <Field label={locale === 'en' ? 'Options' : 'Seçimlər'}>
+                <Field label={tr(locale, 'Seçimlər', 'Options', 'Варианты')}>
                   {() => (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {selectedAttribute.options!.map((opt) => (
@@ -1544,11 +1621,11 @@ export function ProductsAttributesManagerPage() {
             ) : null}
             {selectedAttribute.rangeBounds ? (
               <div style={{ gridColumn: '1 / -1' }}>
-                <Field label={locale === 'en' ? 'Range Bounds' : 'Aralıq'}>
+                <Field label={tr(locale, 'Aralıq', 'Range Bounds', 'Диапазон')}>
                   {() => (
                     <span className="tabular" style={{ fontFamily: 'monospace' }}>
                       {selectedAttribute.rangeBounds!.min} – {selectedAttribute.rangeBounds!.max}{' '}
-                      (step {selectedAttribute.rangeBounds!.step})
+                      ({tr(locale, 'addım', 'step', 'шаг')} {selectedAttribute.rangeBounds!.step})
                     </span>
                   )}
                 </Field>

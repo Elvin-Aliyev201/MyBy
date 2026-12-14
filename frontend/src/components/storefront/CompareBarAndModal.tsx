@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { GitCompareArrows, Package, X } from 'lucide-react';
 import { useCompareStore } from '@/stores/compareStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { formatAttributeValue, formatCurrency, resolveMediaUrl } from '@/lib/format';
 import type { DiscoveryProductAttributeSnapshot, DiscoveryProductResponse } from '@/types/api';
 
@@ -48,8 +48,7 @@ function buildAttributeRows(products: DiscoveryProductResponse[]): AttributeRowD
 }
 
 export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
-  const { locale } = useTranslation();
-  const isAz = locale === 'az';
+  const { locale, t } = useTranslation();
   const bySlug = useCompareStore((s) => s.bySlug);
   const isModalOpen = useCompareStore((s) => s.isModalOpen);
   const openModal = useCompareStore((s) => s.openModal);
@@ -78,21 +77,32 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
   const stockDiffers = new Set(stocks).size > 1;
 
   const copy = {
-    compareAction: isAz ? `Müqayisə Et (${items.length}/4)` : `Compare (${items.length}/4)`,
-    clear: isAz ? 'Təmizlə' : 'Clear',
-    modalTitle: isAz ? 'Məhsul Müqayisəsi' : 'Product Comparison',
-    modalSubtitle: isAz
-      ? 'Xüsusiyyətlər arasındakı fərqlər avtomatik olaraq vurğulanır'
-      : 'Differences across product specifications are automatically highlighted',
-    priceRow: isAz ? 'Qiymət' : 'Price',
-    stockRow: isAz ? 'Stok vəziyyəti' : 'Availability',
-    inStock: isAz ? 'Mövcuddur' : 'In stock',
-    outOfStock: isAz ? 'Bitib' : 'Out of stock',
+    compareAction: tr(
+      locale,
+      `Müqayisə Et (${items.length}/4)`,
+      `Compare (${items.length}/4)`,
+      `Сравнить (${items.length}/4)`,
+    ),
+    clear: tr(locale, 'Təmizlə', 'Clear', 'Очистить'),
+    modalTitle: tr(locale, 'Məhsul Müqayisəsi', 'Product Comparison', 'Сравнение товаров'),
+    modalSubtitle: tr(
+      locale,
+      'Xüsusiyyətlər arasındakı fərqlər avtomatik olaraq vurğulanır',
+      'Differences across product specifications are automatically highlighted',
+      'Различия в характеристиках товаров выделяются автоматически',
+    ),
+    priceRow: tr(locale, 'Qiymət', 'Price', 'Цена'),
+    stockRow: tr(locale, 'Stok vəziyyəti', 'Availability', 'Наличие'),
+    inStock: tr(locale, 'Mövcuddur', 'In stock', 'В наличии'),
+    outOfStock: tr(locale, 'Bitib', 'Out of stock', 'Нет в наличии'),
     skuRow: 'SKU',
-    noAttributes: isAz
-      ? 'Müqayisə ediləcək əlavə atribut yoxdur.'
-      : 'No additional product attributes to compare.',
-    remove: isAz ? 'Çıxar' : 'Remove',
+    noAttributes: tr(
+      locale,
+      'Müqayisə ediləcək əlavə atribut yoxdur.',
+      'No additional product attributes to compare.',
+      'Нет дополнительных характеристик для сравнения.',
+    ),
+    remove: tr(locale, 'Çıxar', 'Remove', 'Удалить'),
   };
 
   return (
@@ -199,7 +209,7 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
               <button
                 type="button"
                 onClick={closeModal}
-                aria-label="Close modal"
+                aria-label={t.common.close}
                 className="sf-btn sf-btn--outline w-9 h-9 p-0"
               >
                 <X className="w-4 h-4" />

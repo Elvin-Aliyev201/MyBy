@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 
 interface ModalProps {
   open: boolean;
@@ -16,6 +17,7 @@ interface ModalProps {
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function Modal({ open, onClose, title, description, children, footer, size = 'md' }: ModalProps) {
+  const { locale } = useTranslation();
   const titleId = useId();
   const descId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -75,7 +77,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             <h2 id={titleId} className="modal__title">{title}</h2>
             {description && <p id={descId} className="modal__desc">{description}</p>}
           </div>
-          <button type="button" className="modal__close" onClick={onClose} aria-label="Bağla">
+          <button type="button" className="modal__close" onClick={onClose} aria-label={tr(locale, 'Bağla', 'Close', 'Закрыть')}>
             <X size={20} />
           </button>
         </header>

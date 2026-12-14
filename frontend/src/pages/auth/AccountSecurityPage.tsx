@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { authApi } from '@/api/authApi';
 import { useAuthStore } from '@/stores/authStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -125,12 +125,14 @@ export function AccountSecurityPage() {
       queryClient.setQueryData(['auth', 'me'], updated);
       await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
       setAvatarError(false);
-      toast.success(locale === 'en' ? 'Profile photo updated' : 'Profil şəkli yeniləndi');
+      toast.success(
+        tr(locale, 'Profil şəkli yeniləndi', 'Profile photo updated', 'Фото профиля обновлено'),
+      );
     } catch (error) {
       toast.error(
         extractProblemMessage(
           error,
-          locale === 'en' ? 'Could not upload photo' : 'Şəkil yüklənə bilmədi',
+          tr(locale, 'Şəkil yüklənə bilmədi', 'Could not upload photo', 'Не удалось загрузить фото'),
         ),
       );
     } finally {
@@ -152,12 +154,14 @@ export function AccountSecurityPage() {
       });
       queryClient.setQueryData(['auth', 'me'], updated);
       await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
-      toast.success(locale === 'en' ? 'Profile photo removed' : 'Profil şəkli silindi');
+      toast.success(
+        tr(locale, 'Profil şəkli silindi', 'Profile photo removed', 'Фото профиля удалено'),
+      );
     } catch (error) {
       toast.error(
         extractProblemMessage(
           error,
-          locale === 'en' ? 'Could not remove photo' : 'Şəkil silinə bilmədi',
+          tr(locale, 'Şəkil silinə bilmədi', 'Could not remove photo', 'Не удалось удалить фото'),
         ),
       );
     } finally {
@@ -185,12 +189,17 @@ export function AccountSecurityPage() {
       });
       queryClient.setQueryData(['auth', 'me'], updated);
       await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
-      toast.success(locale === 'en' ? 'Profile updated' : 'Profil yeniləndi');
+      toast.success(tr(locale, 'Profil yeniləndi', 'Profile updated', 'Профиль обновлён'));
     } catch (error) {
       toast.error(
         extractProblemMessage(
           error,
-          locale === 'en' ? 'Could not update profile' : 'Profil yenilənə bilmədi',
+          tr(
+            locale,
+            'Profil yenilənə bilmədi',
+            'Could not update profile',
+            'Не удалось обновить профиль',
+          ),
         ),
       );
     } finally {
@@ -255,7 +264,22 @@ export function AccountSecurityPage() {
                 <Skeleton height={42} />
               </div>
             ) : meQuery.isError ? (
-              <ErrorState onRetry={() => void meQuery.refetch()} />
+              <ErrorState
+                title={tr(
+                  locale,
+                  'Məlumatı yükləmək mümkün olmadı',
+                  'Failed to load profile',
+                  'Не удалось загрузить профиль',
+                )}
+                description={tr(
+                  locale,
+                  'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+                  'Could not fetch account profile. Please try again.',
+                  'Не удалось загрузить данные аккаунта. Пожалуйста, попробуйте ещё раз.',
+                )}
+                retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
+                onRetry={() => void meQuery.refetch()}
+              />
             ) : meQuery.data ? (
               <>
                 <div
@@ -321,7 +345,7 @@ export function AccountSecurityPage() {
                           color: 'var(--text)',
                         }}
                       >
-                        {locale === 'en' ? 'Profile Avatar' : 'Profil Şəkli'}
+                        {tr(locale, 'Profil Şəkli', 'Profile Avatar', 'Фото профиля')}
                       </div>
                       <div
                         style={{
@@ -351,12 +375,8 @@ export function AccountSecurityPage() {
                         onClick={() => fileInputRef.current?.click()}
                       >
                         {isUploadingAvatar
-                          ? locale === 'en'
-                            ? 'Uploading...'
-                            : 'Yüklənir...'
-                          : locale === 'en'
-                            ? 'Upload Photo'
-                            : 'Şəkil Yüklə'}
+                          ? tr(locale, 'Yüklənir...', 'Uploading...', 'Загрузка...')
+                          : tr(locale, 'Şəkil Yüklə', 'Upload Photo', 'Загрузить фото')}
                       </Button>
 
                       {avatarUrl ? (
@@ -369,12 +389,8 @@ export function AccountSecurityPage() {
                           onClick={handleRemoveAvatar}
                         >
                           {isRemovingAvatar
-                            ? locale === 'en'
-                              ? 'Removing...'
-                              : 'Silinir...'
-                            : locale === 'en'
-                              ? 'Remove Photo'
-                              : 'Şəkli Sil'}
+                            ? tr(locale, 'Silinir...', 'Removing...', 'Удаление...')
+                            : tr(locale, 'Şəkli Sil', 'Remove Photo', 'Удалить фото')}
                         </Button>
                       ) : null}
                     </div>
@@ -405,9 +421,12 @@ export function AccountSecurityPage() {
                         >
                           {isSavingProfile
                             ? t.common.saving
-                            : locale === 'en'
-                              ? 'Save Profile'
-                              : 'Profili Yadda Saxla'}
+                            : tr(
+                                locale,
+                                'Profili Yadda Saxla',
+                                'Save Profile',
+                                'Сохранить профиль',
+                              )}
                         </Button>
                       </div>
                     </div>

@@ -2,6 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Menu } from '@/components/ui/Menu';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { ShellNavItem } from './nav';
 
 export interface ShellStoreSummary {
@@ -80,11 +81,13 @@ function StoreSwitcher({
   activeStore: ShellStoreSummary;
   onSelectStore: (tenantId: string) => void;
 }) {
+  const { locale } = useTranslation();
+
   return (
     <Menu
       align="start"
       className="studio-switcher"
-      heading="Mağaza seç"
+      heading={tr(locale, 'Mağaza seç', 'Select store', 'Выберите магазин')}
       items={stores.map((store) => ({
         id: store.id,
         label: store.name,
@@ -125,24 +128,27 @@ export function Sidebar({
   onSelectStore,
   onNavigate,
   backTo = '/admin/stores',
-  backLabel = 'Bütün mağazalar',
+  backLabel,
   footerCard,
 }: SidebarProps) {
+  const { locale } = useTranslation();
+  const resolvedBackLabel = backLabel ?? tr(locale, 'Bütün mağazalar', 'All stores', 'Все магазины');
+
   return (
     <nav
       className="sidebar"
       aria-label={
         variant === 'studio'
-          ? 'Visual Studio bölmələri'
+          ? tr(locale, 'Visual Studio bölmələri', 'Visual Studio sections', 'Разделы Visual Studio')
           : variant === 'storeAdmin'
-            ? 'Mağaza idarəetməsi'
-            : 'Əsas naviqasiya'
+            ? tr(locale, 'Mağaza idarəetməsi', 'Store administration', 'Управление магазином')
+            : tr(locale, 'Əsas naviqasiya', 'Main navigation', 'Основная навигация')
       }
     >
       {variant !== 'platform' && activeStore && (
         <div className="sidebar__studio-head">
           <NavLink to={backTo} className="sidebar__back" onClick={onNavigate}>
-            <ArrowLeft size={15} aria-hidden /> {backLabel}
+            <ArrowLeft size={15} aria-hidden /> {resolvedBackLabel}
           </NavLink>
           <StoreSwitcher
             stores={stores}
@@ -154,7 +160,7 @@ export function Sidebar({
 
       <div className="sidebar__group">
         {items.map((item) => (
-          <SideLink key={item.to} item={item} onNavigate={onNavigate} />
+          <SideLink key={item.id} item={item} onNavigate={onNavigate} />
         ))}
       </div>
 

@@ -53,6 +53,7 @@ export interface FontPairingOption {
   id: string;
   labelAz: string;
   labelEn: string;
+  labelRu: string;
   headingFont: string;
   bodyFont: string;
   monoFont: string;
@@ -63,6 +64,7 @@ export const CURATED_FONT_PAIRINGS: FontPairingOption[] = [
     id: 'modern-glass',
     labelAz: 'Müasir Şüşə (Standart)',
     labelEn: 'Modern Glass (Default)',
+    labelRu: 'Современное стекло (Стандарт)',
     headingFont: 'Plus Jakarta Sans',
     bodyFont: 'Inter',
     monoFont: 'JetBrains Mono',
@@ -71,6 +73,7 @@ export const CURATED_FONT_PAIRINGS: FontPairingOption[] = [
     id: 'editorial-luxury',
     labelAz: 'Lüks & Moda (Editorial)',
     labelEn: 'Editorial Luxury',
+    labelRu: 'Эдиториал Люкс',
     headingFont: 'Playfair Display',
     bodyFont: 'DM Sans',
     monoFont: 'JetBrains Mono',
@@ -79,6 +82,7 @@ export const CURATED_FONT_PAIRINGS: FontPairingOption[] = [
     id: 'tech-geometric',
     labelAz: 'Texnologiya & Geometrik',
     labelEn: 'Tech Geometric',
+    labelRu: 'Технологичная геометрия',
     headingFont: 'Space Grotesk',
     bodyFont: 'IBM Plex Sans',
     monoFont: 'JetBrains Mono',
@@ -87,6 +91,7 @@ export const CURATED_FONT_PAIRINGS: FontPairingOption[] = [
     id: 'clean-commerce',
     labelAz: 'Təmiz & Minimalist Ticarət',
     labelEn: 'Clean Commerce',
+    labelRu: 'Чистый минимализм',
     headingFont: 'Outfit',
     bodyFont: 'Manrope',
     monoFont: 'JetBrains Mono',
@@ -95,6 +100,7 @@ export const CURATED_FONT_PAIRINGS: FontPairingOption[] = [
     id: 'classic-universal',
     labelAz: 'Klassik Universal',
     labelEn: 'Classic Universal',
+    labelRu: 'Классический универсальный',
     headingFont: 'Manrope',
     bodyFont: 'Noto Sans',
     monoFont: 'JetBrains Mono',
@@ -105,8 +111,10 @@ export interface ThemePresetMeta {
   id: string;
   nameAz: string;
   nameEn: string;
+  nameRu: string;
   descriptionAz: string;
   descriptionEn: string;
+  descriptionRu: string;
   theme: ThemeConfig;
 }
 
@@ -115,8 +123,10 @@ export const THEME_PRESETS: ThemePresetMeta[] = [
     id: 'obsidian-glass',
     nameAz: 'Obsidian Şüşə',
     nameEn: 'Obsidian Glass',
+    nameRu: 'Обсидиановое стекло',
     descriptionAz: 'Yüksək kontrastlı tünd vurğular və buzlu şüşə səthlər.',
     descriptionEn: 'Crisp obsidian ink accents over frosted glass surfaces.',
+    descriptionRu: 'Контрастные тёмные акценты на матовых стеклянных поверхностях.',
     theme: {
       presetId: 'obsidian-glass',
       colors: {
@@ -150,8 +160,10 @@ export const THEME_PRESETS: ThemePresetMeta[] = [
     id: 'minimal-ivory',
     nameAz: 'Minimal Fil Dişi',
     nameEn: 'Minimal Ivory',
+    nameRu: 'Минимал Слоновая кость',
     descriptionAz: 'Moda və mebel vitrinləri üçün isti neytral palitra.',
     descriptionEn: 'Warm neutral ivory palette tailored for fashion and living.',
+    descriptionRu: 'Тёплая нейтральная палитра для витрин моды и интерьера.',
     theme: {
       presetId: 'minimal-ivory',
       colors: {
@@ -185,8 +197,10 @@ export const THEME_PRESETS: ThemePresetMeta[] = [
     id: 'barber-noir-gold',
     nameAz: 'Barber Noir & Bürünc',
     nameEn: 'Barber Noir & Bronze',
+    nameRu: 'Барбер Нуар и Бронза',
     descriptionAz: 'Kişi baxımı və barber dükanları üçün xarakterik tünd qrafit.',
     descriptionEn: 'Bold charcoal and warm bronze tones for grooming stores.',
+    descriptionRu: 'Выразительный графит и тёплая бронза для барбершопов и мужского ухода.',
     theme: {
       presetId: 'barber-noir-gold',
       colors: {
@@ -220,8 +234,10 @@ export const THEME_PRESETS: ThemePresetMeta[] = [
     id: 'editorial-rose',
     nameAz: 'Editorial Qızılgül',
     nameEn: 'Editorial Rose',
+    nameRu: 'Эдиториал Роза',
     descriptionAz: 'Kosmetika və parfümeriya üçün zərif bordo və çiçək tonları.',
     descriptionEn: 'Refined plum and rose palette designed for beauty & cosmetics.',
+    descriptionRu: 'Изысканные сливовые и розовые оттенки для косметики и парфюмерии.',
     theme: {
       presetId: 'editorial-rose',
       colors: {
@@ -255,8 +271,10 @@ export const THEME_PRESETS: ThemePresetMeta[] = [
     id: 'tech-cobalt',
     nameAz: 'Texno Kobalt',
     nameEn: 'Tech Cobalt',
+    nameRu: 'Техно Кобальт',
     descriptionAz: 'Elektronika kataloqları üçün dəqiq kobalt mavi aksentlər.',
     descriptionEn: 'High-clarity cobalt blue accents built for electronics stores.',
+    descriptionRu: 'Чёткие кобальтово-синие акценты для каталогов электроники.',
     theme: {
       presetId: 'tech-cobalt',
       colors: {
