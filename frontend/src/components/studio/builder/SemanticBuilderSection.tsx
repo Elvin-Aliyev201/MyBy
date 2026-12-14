@@ -1,4 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { catalogApi } from '@/api/catalogApi';
+import { brandsApi } from '@/api/brandsApi';
+import { BuilderImageUploadField } from '@/components/studio/builder/BuilderImageUploadField';
+import { BuilderInlineWidgets } from '@/components/studio/builder/BuilderInlineWidgets';
+import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import {
   DndContext,
   KeyboardSensor,
@@ -39,7 +45,6 @@ import { Panel, PanelSection } from '@/components/ui/Panel';
 import { toast } from 'sonner';
 import { useBuilderHistory } from '@/hooks/useBuilderHistory';
 import { cn } from '@/lib/cn';
-import { resolveMediaUrl } from '@/lib/format';
 import {
   ALLOWED_FOOTER_TONES,
   ALLOWED_HEADER_HEIGHTS,
@@ -67,6 +72,7 @@ import type {
 } from '@/types/api';
 
 interface SemanticBuilderSectionProps {
+  tenantId?: string;
   doc: StoreConfigDocument;
   storeName: string;
   storeSlug: string;
@@ -411,18 +417,54 @@ function SortableLayerCard({
 }
 
 export function SemanticBuilderSection({
+  tenantId,
   doc,
   storeName,
   storeSlug,
   locale,
   onChangeDoc,
 }: SemanticBuilderSectionProps) {
+  const effectiveTenantId = tenantId || doc.storeId;
   const [activeZone, setActiveZone] = useState<SemanticZoneKey>('main');
   const [canvasMode, setCanvasMode] = useState<'focus' | 'full'>('focus');
   const [viewport, setViewport] = useState<ViewportSize>('desktop');
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [targetHeaderSubZone, setTargetHeaderSubZone] = useState<HeaderSubZone>('centerBlocks');
+
+  const productsQuery = useQuery({
+    queryKey: ['builder-preview-products', effectiveTenantId],
+    queryFn: () => catalogApi.getProducts(effectiveTenantId, { page: 1, pageSize: 4 }),
+    enabled: Boolean(effectiveTenantId),
+    staleTime: 60_000,
+  });
+
+  const categoriesQuery = useQuery({
+    queryKey: ['builder-preview-categories', effectiveTenantId],
+    queryFn: () => catalogApi.getCategories(effectiveTenantId),
+    enabled: Boolean(effectiveTenantId),
+    staleTime: 60_000,
+  });
+
+  const brandsQuery = useQuery({
+    queryKey: ['builder-preview-brands', effectiveTenantId],
+    queryFn: () => brandsApi.getAdminBrands(effectiveTenantId),
+    enabled: Boolean(effectiveTenantId),
+    staleTime: 60_000,
+  });
+
+  const realProducts = useMemo(
+    () => (productsQuery.data?.items ?? []).slice(0, 4),
+    [productsQuery.data],
+  );
+  const realCategories = useMemo(
+    () => (categoriesQuery.data ?? []).filter((c) => c.isActive).slice(0, 6),
+    [categoriesQuery.data],
+  );
+  const realBrands = useMemo(
+    () => (brandsQuery.data ?? []).filter((b) => b.isActive).slice(0, 6),
+    [brandsQuery.data],
+  );
 
   useEffect(() => {
     setActiveSlideIndex(0);
@@ -792,6 +834,25 @@ export function SemanticBuilderSection({
     setSelectedBlockId(blockId);
   }
 
+  function handleMoveBlockOrder(
+    zone: SemanticZoneKey,
+    blockId: string,
+    delta: -1 | 1,
+    headerSubZone?: HeaderSubZone,
+  ) {
+    updateZoneBlocks(
+      zone,
+      (blocks) => {
+        const idx = blocks.findIndex((b) => b.id === blockId);
+        const targetIdx = idx + delta;
+        if (idx < 0 || targetIdx < 0 || targetIdx >= blocks.length) return blocks;
+        return arrayMove(blocks, idx, targetIdx);
+      },
+      headerSubZone,
+    );
+    scrollCanvasToTarget({ blockId, zone });
+  }
+
   const themeTokens = useMemo(() => themeConfigToTokens(doc.theme), [doc.theme]);
   const themeVars = useMemo(() => themeToCssVars(themeTokens), [themeTokens]);
   const themeAttrs = useMemo(() => themeDataAttributes(themeTokens), [themeTokens]);
@@ -806,36 +867,113 @@ export function SemanticBuilderSection({
     block: SemanticBlockConfig,
     zone: SemanticZoneKey,
     content: React.ReactNode,
-  ) => (
-    <div
-      key={block.id}
-      data-canvas-block-id={block.id}
-      role="button"
-      tabIndex={0}
-      onClick={(e) => {
-        e.stopPropagation();
-        handleSelectFromCanvas(zone, block.id);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
+    subZone?: HeaderSubZone,
+  ) => {
+    const list =
+      zone === 'header' && subZone
+        ? semantic.header[subZone]
+        : zone === 'main'
+          ? semantic.main.sections
+          : zone === 'pdp'
+            ? semantic.pdp.blocks
+            : zone === 'sidebar'
+              ? semantic.aside.sidebarBlocks
+              : zone === 'cart_drawer'
+                ? semantic.aside.cartDrawerBlocks
+                : semantic.footer.blocks;
+    const blockIdx = list.findIndex((b) => b.id === block.id);
+    const isFirst = blockIdx <= 0;
+    const isLast = blockIdx < 0 || blockIdx >= list.length - 1;
+    const isRequired = Boolean(getCatalogMeta(block.type)?.required);
+    const isSelected = selectedBlockId === block.id;
+
+    return (
+      <div
+        key={block.id}
+        data-canvas-block-id={block.id}
+        role="button"
+        tabIndex={0}
+        onClick={(e) => {
           e.stopPropagation();
           handleSelectFromCanvas(zone, block.id);
-        }
-      }}
-      className={cn(
-        'builder-sf-block',
-        selectedBlockId === block.id && 'is-selected',
-        pulsedKey === block.id && 'is-focus-pulsed',
-        !block.enabled && 'is-muted',
-      )}
-    >
-      <span className="builder-sf-block__tag">
-        {getCatalogMeta(block.type)?.[locale].title ?? block.type}
-      </span>
-      {content}
-    </div>
-  );
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            handleSelectFromCanvas(zone, block.id);
+          }
+        }}
+        className={cn(
+          'builder-sf-block',
+          isSelected && 'is-selected',
+          pulsedKey === block.id && 'is-focus-pulsed',
+          !block.enabled && 'is-muted',
+        )}
+      >
+        {isSelected ? (
+          <div
+            className="builder-sf-block__toolbar"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="builder-sf-block__tool-btn"
+              disabled={isFirst}
+              aria-label={tr(locale, 'Yuxarı', 'Move up', 'Вверх')}
+              title={tr(locale, 'Yuxarı daşı', 'Move up', 'Переместить вверх')}
+              onClick={() => handleMoveBlockOrder(zone, block.id, -1, subZone)}
+            >
+              <ArrowUp size={13} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="builder-sf-block__tool-btn"
+              disabled={isLast}
+              aria-label={tr(locale, 'Aşağı', 'Move down', 'Вниз')}
+              title={tr(locale, 'Aşağı daşı', 'Move down', 'Переместить вниз')}
+              onClick={() => handleMoveBlockOrder(zone, block.id, 1, subZone)}
+            >
+              <ArrowDown size={13} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="builder-sf-block__tool-btn"
+              aria-label={
+                block.enabled
+                  ? tr(locale, 'Gizlət', 'Hide', 'Скрыть')
+                  : tr(locale, 'Göstər', 'Show', 'Показать')
+              }
+              title={
+                block.enabled
+                  ? tr(locale, 'Bloku gizlət', 'Hide block', 'Скрыть блок')
+                  : tr(locale, 'Bloku göstər', 'Show block', 'Показать блок')
+              }
+              onClick={() => handleToggleBlock(zone, block.id, subZone)}
+            >
+              {block.enabled ? <Eye size={13} aria-hidden /> : <EyeOff size={13} aria-hidden />}
+            </button>
+            {!isRequired ? (
+              <button
+                type="button"
+                className="builder-sf-block__tool-btn builder-sf-block__tool-btn--danger"
+                aria-label={tr(locale, 'Bloku sil', 'Remove block', 'Удалить блок')}
+                title={tr(locale, 'Bloku sil', 'Remove block', 'Удалить блок')}
+                onClick={() => handleRemoveBlock(zone, block, subZone)}
+              >
+                <Trash2 size={13} aria-hidden />
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <span className="builder-sf-block__tag">
+            {getCatalogMeta(block.type)?.[locale].title ?? block.type}
+          </span>
+        )}
+        {content}
+      </div>
+    );
+  };
 
   const renderHeaderPillContent = (block: SemanticBlockConfig) => {
     const label = block.title?.trim() || getCatalogMeta(block.type)?.[locale].title || block.type;
@@ -1024,15 +1162,58 @@ export function SemanticBuilderSection({
             className="builder-sf-mini-grid"
             style={{ gridTemplateColumns: `repeat(${safeCols}, minmax(0, 1fr))` }}
           >
-            {Array.from({ length: itemsCount }).map((_, idx) => (
-              <div key={idx} className="builder-sf-mini-card">
-                <div className="builder-sf-mini-thumb" />
-                <span className="text-[11px] font-semibold">
-                  {block.type === 'category_bento'
-                    ? `${tr(locale, 'Kateqoriya', 'Category', 'Категория')} ${idx + 1}`
-                    : `${tr(locale, 'Məhsul', 'Product', 'Товар')} #${idx + 1}`}
-                </span>
-              </div>
+            {block.type === 'category_bento' && realCategories.length > 0
+              ? realCategories.slice(0, Math.max(safeCols, 4)).map((cat) => (
+                  <div key={cat.id} className="builder-sf-mini-card">
+                    <span className="text-[11px] font-semibold truncate">{cat.displayName}</span>
+                    <span className="text-[10px] opacity-65 truncate">/{cat.slug}</span>
+                  </div>
+                ))
+              : block.type !== 'category_bento' && realProducts.length > 0
+                ? realProducts.slice(0, Math.min(realProducts.length, Math.max(safeCols, 4))).map((prod) => {
+                    const img = resolveMediaUrl(prod.imageUrls[0]);
+                    return (
+                      <div key={prod.id} className="builder-sf-mini-card">
+                        {img ? (
+                          <img
+                            src={img}
+                            alt={prod.title}
+                            className="builder-sf-mini-thumb-img"
+                          />
+                        ) : (
+                          <div className="builder-sf-mini-thumb" />
+                        )}
+                        <span className="text-[11px] font-semibold truncate">{prod.title}</span>
+                        <span className="font-mono text-[10px] opacity-80 tabular">
+                          {formatCurrency(prod.price, prod.currency)}
+                        </span>
+                      </div>
+                    );
+                  })
+                : Array.from({ length: itemsCount }).map((_, idx) => (
+                    <div key={idx} className="builder-sf-mini-card">
+                      <div className="builder-sf-mini-thumb" />
+                      <span className="text-[11px] font-semibold">
+                        {block.type === 'category_bento'
+                          ? `${tr(locale, 'Kateqoriya', 'Category', 'Категория')} ${idx + 1}`
+                          : `${tr(locale, 'Məhsul', 'Product', 'Товар')} #${idx + 1}`}
+                      </span>
+                    </div>
+                  ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (block.type === 'brand_marquee' && realBrands.length > 0) {
+      return (
+        <div className="builder-sf-section-card">
+          <strong className="text-[13px]">{title}</strong>
+          <div className="flex flex-wrap gap-1.5">
+            {realBrands.map((b) => (
+              <span key={b.id} className="builder-sf-pill">
+                {b.name}
+              </span>
             ))}
           </div>
         </div>
@@ -1815,7 +1996,7 @@ export function SemanticBuilderSection({
                                   </span>
                                 ) : null}
                                 {slotBlocks.map((b) =>
-                                  renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
+                                  renderCanvasBlock(b, 'header', renderHeaderPillContent(b), sz.key),
                                 )}
                               </div>
                             );
@@ -1827,15 +2008,25 @@ export function SemanticBuilderSection({
                             className="builder-sf-ribbon"
                             aria-label={tr(locale, 'Kateqoriya Zolağı', 'Category Ribbon', 'Лента категорий')}
                           >
-                            <span className="builder-sf-pill">
-                              {tr(locale, 'Bütün Kateqoriyalar', 'All Categories', 'Все категории')}
-                            </span>
-                            <span className="builder-sf-pill">
-                              {tr(locale, 'Seçilmişlər', 'Featured', 'Избранное')}
-                            </span>
-                            <span className="builder-sf-pill">
-                              {tr(locale, 'Yeni Gələnlər', 'New Arrivals', 'Новинки')}
-                            </span>
+                            {realCategories.length > 0 ? (
+                              realCategories.slice(0, 5).map((cat) => (
+                                <span key={cat.id} className="builder-sf-pill">
+                                  {cat.displayName}
+                                </span>
+                              ))
+                            ) : (
+                              <>
+                                <span className="builder-sf-pill">
+                                  {tr(locale, 'Bütün Kateqoriyalar', 'All Categories', 'Все категории')}
+                                </span>
+                                <span className="builder-sf-pill">
+                                  {tr(locale, 'Seçilmişlər', 'Featured', 'Избранное')}
+                                </span>
+                                <span className="builder-sf-pill">
+                                  {tr(locale, 'Yeni Gələnlər', 'New Arrivals', 'Новинки')}
+                                </span>
+                              </>
+                            )}
                           </nav>
                         ) : null}
 
@@ -2329,17 +2520,13 @@ export function SemanticBuilderSection({
                                     />
                                   )}
                                 </Field>
-                                <Field label={tr(locale, 'Şəkil URL', 'Image URL', 'URL картинки')}>
-                                  {(id) => (
-                                    <TextInput
-                                      id={id}
-                                      value={activeSlide.imageUrl ?? ''}
-                                      onChange={(e) =>
-                                        updateSlide(activeSlide.id, { imageUrl: e.target.value || null })
-                                      }
-                                    />
-                                  )}
-                                </Field>
+                                <BuilderImageUploadField
+                                  tenantId={effectiveTenantId}
+                                  label={tr(locale, 'Slayd Şəkli', 'Slide Image', 'Изображение слайда')}
+                                  value={activeSlide.imageUrl}
+                                  locale={locale}
+                                  onChange={(url) => updateSlide(activeSlide.id, { imageUrl: url })}
+                                />
                                 <div className="grid grid-cols-2 gap-2">
                                   <Field label={tr(locale, 'CTA Mətn', 'CTA Label', 'Текст CTA')}>
                                     {(id) => (
@@ -2458,17 +2645,13 @@ export function SemanticBuilderSection({
                         ) : null}
 
                         {fieldVis.imageUrl ? (
-                          <Field label={tr(locale, 'Şəkil URL', 'Image URL', 'URL изображения')}>
-                            {(id) => (
-                              <TextInput
-                                id={id}
-                                value={selectedEntry.block.imageUrl ?? ''}
-                                onChange={(e) =>
-                                  handleUpdateSelectedBlock({ imageUrl: e.target.value || null })
-                                }
-                              />
-                            )}
-                          </Field>
+                          <BuilderImageUploadField
+                            tenantId={effectiveTenantId}
+                            label={tr(locale, 'Şəkil', 'Image', 'Изображение')}
+                            value={selectedEntry.block.imageUrl}
+                            locale={locale}
+                            onChange={(url) => handleUpdateSelectedBlock({ imageUrl: url })}
+                          />
                         ) : null}
 
                         {fieldVis.variantStyle ? (
@@ -2587,6 +2770,16 @@ export function SemanticBuilderSection({
                       </>
                     );
                   })()}
+
+                  <BuilderInlineWidgets
+                    doc={doc}
+                    blockType={selectedEntry.block.type}
+                    locale={locale}
+                    onChangeDoc={(next) => {
+                      history.pushSnapshot(doc, next);
+                      onChangeDoc(next);
+                    }}
+                  />
 
                   <Switch
                     checked={selectedEntry.block.visibleDesktop}
