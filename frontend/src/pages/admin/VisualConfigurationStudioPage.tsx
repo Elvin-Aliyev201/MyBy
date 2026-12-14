@@ -36,6 +36,7 @@ import { DEFAULT_THEME } from '@/lib/themeTokens';
 import { cn } from '@/lib/cn';
 import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
 import { ThemeEditorSection } from '@/components/studio/ThemeEditorSection';
+import { SemanticBuilderSection } from '@/components/studio/builder/SemanticBuilderSection';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Controls';
@@ -175,7 +176,7 @@ const MODULE_ITEMS: { key: keyof ModulesConfig; label: string }[] = [
   { key: 'support', label: 'Support & FAQ' },
 ];
 
-type StudioSection = 'layout' | 'theme' | 'modules' | 'attributes' | 'engine' | 'versions';
+type StudioSection = 'builder' | 'layout' | 'theme' | 'modules' | 'attributes' | 'engine' | 'versions';
 
 const MODULE_GROUPS: {
   id: string;
@@ -303,6 +304,7 @@ export function VisualConfigurationStudioPage() {
 
   const rawSectionParam = searchParams.get('section');
   const activeSection: StudioSection =
+    rawSectionParam === 'builder' ||
     rawSectionParam === 'theme' ||
     rawSectionParam === 'modules' ||
     rawSectionParam === 'attributes' ||
@@ -1341,6 +1343,14 @@ export function VisualConfigurationStudioPage() {
         <div className="studio-grid">
           <ErrorState onRetry={() => void versionsQuery.refetch()} />
         </div>
+      ) : activeSection === 'builder' ? (
+        <SemanticBuilderSection
+          doc={doc}
+          storeName={activeTenant?.name ?? doc.storeId}
+          storeSlug={activeTenant?.slug ?? ''}
+          locale={locale}
+          onChangeDoc={syncDoc}
+        />
       ) : activeSection === 'layout' ? (
         <div className="studio-grid studio-grid--config">
           <div className="studio-col studio-col--sticky">
@@ -1375,11 +1385,24 @@ export function VisualConfigurationStudioPage() {
             className="studio-preview"
             title={t.studio.mapTitle}
             actions={
-              <Badge tone="info">
-                <span className="tabular">
-                  {doc.layout.activeSlots.length} {t.studio.slotsActiveSuffix}
-                </span>
-              </Badge>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  variant="soft"
+                  size="sm"
+                  leadingIcon={<Blocks size={15} />}
+                  trailingIcon={<ArrowRight size={14} />}
+                  onClick={() => navigateSection('builder')}
+                >
+                  {locale === 'en'
+                    ? 'Open Semantic Drag & Drop Builder'
+                    : 'Tam Semantik Drag & Drop Builder-i Aç'}
+                </Button>
+                <Badge tone="info">
+                  <span className="tabular">
+                    {doc.layout.activeSlots.length} {t.studio.slotsActiveSuffix}
+                  </span>
+                </Badge>
+              </div>
             }
           >
             <PanelSection>

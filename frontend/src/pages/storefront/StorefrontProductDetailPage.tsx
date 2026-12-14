@@ -1,7 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Heart, Minus, Package, Plus, ShoppingBag } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  Heart,
+  Minus,
+  Package,
+  Plus,
+  ShieldCheck,
+  ShoppingBag,
+  Truck,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
@@ -11,8 +21,10 @@ import { useWishlistStore } from '@/stores/wishlistStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
+import { StorefrontSemanticFooter } from '@/components/storefront/StorefrontSemanticFooter';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { resolveSemanticLayout } from '@/lib/semanticLayout';
 import {
   themeConfigToTokens,
   themeDataAttributes,
@@ -24,6 +36,31 @@ import {
   formatCurrency,
   resolveMediaUrl,
 } from '@/lib/format';
+import type { SemanticBlockConfig } from '@/types/api';
+
+function isBlockVisible(block: SemanticBlockConfig): boolean {
+  return Boolean(block.enabled && (block.visibleDesktop || block.visibleMobile));
+}
+
+function blockVisibilityClass(block: SemanticBlockConfig): string {
+  return [
+    !block.visibleDesktop ? 'sf-hide-desktop' : '',
+    !block.visibleMobile ? 'sf-hide-mobile' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+const RIGHT_COLUMN_BLOCK_TYPES = new Set([
+  'product_summary',
+  'variant_selector',
+  'buy_actions',
+  'trust_strip',
+  'spec_table',
+  'usage_guide',
+]);
+
+const BELOW_GRID_BLOCK_TYPES = new Set(['reviews_section', 'related_products']);
 
 export function StorefrontProductDetailPage() {
   const { slug, productSlug } = useParams<{ slug: string; productSlug: string }>();
@@ -130,6 +167,533 @@ export function StorefrontProductDetailPage() {
   const storeName = configQuery.data?.storeName ?? slug ?? '';
   const storeInitial = storeName.trim().charAt(0).toUpperCase() || 'M';
 
+  const semantic = useMemo(
+    () => resolveSemanticLayout(configQuery.data?.config, storeName),
+    [configQuery.data?.config, storeName],
+  );
+
+  const hasRelatedBlock = semantic.pdp.blocks.some(
+    (b) => isBlockVisible(b) && b.type === 'related_products',
+  );
+
+  const relatedQuery = useQuery({
+    queryKey: ['storefront', 'related', slug, product?.id],
+    queryFn: () => storefrontApi.searchDiscovery(slug!, { page: 1, pageSize: 5 }),
+    enabled: Boolean(slug && product && productsEnabled && hasRelatedBlock),
+    retry: false,
+  });
+
+  const relatedProducts = useMemo(() => {
+    if (!product) return [];
+    return (relatedQuery.data?.products ?? [])
+      .filter((item) => item.id !== product.id)
+      .slice(0, 4);
+  }, [relatedQuery.data?.products, product]);
+
+  const breadcrumbBlocks = semantic.pdp.blocks.filter(
+    (b) => b.type === 'breadcrumb_trail' && isBlockVisible(b),
+  );
+  const rightColumnBlocks = semantic.pdp.blocks.filter(
+    (b) => RIGHT_COLUMN_BLOCK_TYPES.has(b.type) && isBlockVisible(b),
+  );
+  const belowGridBlocks = semantic.pdp.blocks.filter(
+    (b) => BELOW_GRID_BLOCK_TYPES.has(b.type) && isBlockVisible(b),
+  );
+
+  const activeShippingMethods = (configQuery.data?.config.shippingMethods ?? []).filter(
+    (m) => m.enabled,
+  );
+
+  function renderGallery() {
+    if (!product) return null;
+    const galleryLayout = semantic.pdp.galleryLayout;
+    const images = product.imageUrls;
+
+    if (galleryLayout === 'stack') {
+      const displayImages = images.length > 0 ? images : [null];
+      return (
+        <div className="lg:col-span-7 flex flex-col gap-4">
+          {displayImages.map((url, idx) => (
+            <div key={url ?? `empty-${idx}`} className="sf-card">
+              <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
+                {url ? (
+                  <img
+                    src={resolveMediaUrl(url)}
+                    alt={idx === 0 ? product.title : `${product.title} ${idx + 1}`}
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <div className="sf-visual">
+                    <Package className="sf-visual__icon" aria-hidden />
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (galleryLayout === 'thumbnails_left') {
+      return (
+        <div className="lg:col-span-7 flex flex-col sm:flex-row gap-3 items-start">
+          {images.length > 1 ? (
+            <div className="flex sm:flex-col gap-2.5 overflow-x-auto sm:overflow-visible order-2 sm:order-1 sm:w-20 shrink-0 w-full">
+              {images.map((url, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setSelectedImage(idx)}
+                  className={`w-16 h-16 sm:w-20 sm:h-20 p-1.5 border rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)] transition-colors shrink-0 ${
+                    selectedImage === idx
+                      ? 'border-[var(--sf-primary)] ring-2 ring-[var(--sf-primary-soft)]'
+                      : 'border-[var(--sf-border)] hover:border-[var(--sf-text-muted)]'
+                  }`}
+                >
+                  <img
+                    src={resolveMediaUrl(url)}
+                    alt=""
+                    className="w-full h-full object-contain"
+                  />
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="sf-card flex-1 min-w-0 w-full order-1 sm:order-2">
+            <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
+              {images[selectedImage] ? (
+                <img
+                  src={resolveMediaUrl(images[selectedImage])}
+                  alt={product.title}
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="sf-visual">
+                  <Package className="sf-visual__icon" aria-hidden />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="lg:col-span-7 flex flex-col gap-3">
+        <div className="sf-card">
+          <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
+            {images[selectedImage] ? (
+              <img
+                src={resolveMediaUrl(images[selectedImage])}
+                alt={product.title}
+                className="w-full h-full object-contain"
+              />
+            ) : (
+              <div className="sf-visual">
+                <Package className="sf-visual__icon" aria-hidden />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {images.length > 1 ? (
+          <div className="flex flex-wrap gap-2.5">
+            {images.map((url, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setSelectedImage(idx)}
+                className={`w-16 h-16 p-1.5 border rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)] transition-colors ${
+                  selectedImage === idx
+                    ? 'border-[var(--sf-primary)] ring-2 ring-[var(--sf-primary-soft)]'
+                    : 'border-[var(--sf-border)] hover:border-[var(--sf-text-muted)]'
+                }`}
+              >
+                <img
+                  src={resolveMediaUrl(url)}
+                  alt=""
+                  className="w-full h-full object-contain"
+                />
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderRightColumnBlock(block: SemanticBlockConfig) {
+    if (!product) return null;
+    const visClass = blockVisibilityClass(block);
+
+    switch (block.type) {
+      case 'product_summary': {
+        const hasDiscount = Boolean(
+          displayCompareAtPrice && displayCompareAtPrice > displayPrice,
+        );
+        const discountPct =
+          hasDiscount && displayCompareAtPrice
+            ? Math.round(
+                ((displayCompareAtPrice - displayPrice) / displayCompareAtPrice) * 100,
+              )
+            : 0;
+
+        return (
+          <section
+            key={block.id}
+            className={`sf-card p-6 gap-2.5 ${visClass}`.trim()}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[12px] text-[var(--sf-text-muted)] tabular-nums">
+                {displaySku}
+              </span>
+              <span className={`sf-flag ${displayStock > 0 ? '' : 'sf-flag--sale'}`}>
+                {displayStock > 0
+                  ? `${t.statuses.inStock} (${displayStock})`
+                  : t.statuses.outOfStock}
+              </span>
+            </div>
+            <h1 className="text-[28px] font-bold tracking-[-0.025em] leading-[1.15]">
+              {product.title}
+            </h1>
+            <div className="sf-price pt-1">
+              <span className="sf-price__now text-[24px] tabular-nums">
+                {formatCurrency(displayPrice, product.currency)}
+              </span>
+              {hasDiscount && displayCompareAtPrice ? (
+                <>
+                  <span className="sf-price__was line-through tabular-nums">
+                    {formatCurrency(displayCompareAtPrice, product.currency)}
+                  </span>
+                  {discountPct > 0 ? (
+                    <span className="sf-flag sf-flag--sale">-{discountPct}%</span>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+            {product.description ? (
+              <p className="text-[14px] text-[var(--sf-text-muted)] leading-relaxed pt-1">
+                {product.description}
+              </p>
+            ) : null}
+          </section>
+        );
+      }
+
+      case 'variant_selector': {
+        if (!variantsEnabled || activeVariants.length === 0) return null;
+        return (
+          <section
+            key={block.id}
+            className={`sf-card p-5 gap-2.5 ${visClass}`.trim()}
+          >
+            <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sf-text-muted)]">
+              {block.title?.trim() ||
+                (locale === 'en' ? 'Select Variant' : 'Variant Seçimi')}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {activeVariants.map((variant) => {
+                const isSelected = selectedVariant?.id === variant.id;
+                const outOfStock = variant.stockQuantity <= 0;
+                return (
+                  <button
+                    key={variant.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedVariantId(variant.id);
+                      setQuantity((q) =>
+                        Math.min(q, Math.max(1, variant.stockQuantity)),
+                      );
+                    }}
+                    className={`sf-pill inline-flex items-center gap-2 ${
+                      isSelected ? 'is-active' : ''
+                    } ${outOfStock ? 'opacity-55' : ''}`}
+                  >
+                    <span>{variant.name}</span>
+                    <span className="opacity-80 tabular-nums">
+                      {formatCurrency(variant.price, product.currency)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      }
+
+      case 'buy_actions': {
+        if (!cartEnabled && !wishlistEnabled) return null;
+        return (
+          <section
+            key={block.id}
+            className={`sf-card p-5 gap-3 ${visClass}`.trim()}
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              {cartEnabled ? (
+                <>
+                  <div className="inline-flex items-center h-12 border border-[var(--sf-border)] rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)]">
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      className="w-10 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] transition-colors"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="w-10 text-center text-[14px] font-semibold tabular-nums text-[var(--sf-text)]">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuantity((q) => Math.min(Math.max(1, displayStock), q + 1))
+                      }
+                      className="w-10 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={
+                      displayStock <= 0 ||
+                      addMutation.isPending ||
+                      (variantsEnabled && variantsQuery.isLoading)
+                    }
+                    onClick={() => addMutation.mutate()}
+                    className="sf-btn sf-btn--primary sf-btn--lg flex-1"
+                  >
+                    {addMutation.isPending
+                      ? t.storefront.adding
+                      : block.ctaLabel?.trim() || t.storefront.addToCart}
+                  </button>
+                </>
+              ) : null}
+
+              {wishlistEnabled && slug ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    toggleWishlist(slug, {
+                      id: product.id,
+                      slug: product.slug,
+                      title: product.title,
+                      price: displayPrice,
+                      currency: product.currency,
+                      imageUrl: product.imageUrls[0] ?? null,
+                    })
+                  }
+                  className={`sf-btn sf-btn--outline sf-btn--lg ${
+                    isWishlisted
+                      ? 'border-[var(--sf-primary)] bg-[var(--sf-primary-soft)] text-[var(--sf-primary)]'
+                      : ''
+                  }`}
+                >
+                  <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
+                  <span>
+                    {locale === 'en'
+                      ? isWishlisted
+                        ? 'Remove'
+                        : 'Wishlist'
+                      : isWishlisted
+                        ? 'Çıxar'
+                        : 'Sevimlilərə at'}
+                  </span>
+                </button>
+              ) : null}
+            </div>
+          </section>
+        );
+      }
+
+      case 'trust_strip': {
+        const headline =
+          block.title?.trim() ||
+          (locale === 'en'
+            ? 'Fast delivery · Official warranty · Easy returns'
+            : 'Sürətli çatdırılma · Rəsmi zəmanət · Asan geri qaytarma');
+        return (
+          <section
+            key={block.id}
+            className={`border border-[var(--sf-border)] rounded-[var(--sf-radius-card)] bg-[var(--sf-surface-muted)] p-4 flex flex-col gap-2 ${visClass}`.trim()}
+          >
+            <div className="flex items-start gap-2.5 text-[13px] font-medium text-[var(--sf-text)]">
+              <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-[var(--sf-primary)]" />
+              <span>{headline}</span>
+            </div>
+            {activeShippingMethods.length > 0 ? (
+              <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--sf-border)]">
+                {activeShippingMethods.slice(0, 3).map((method) => (
+                  <div
+                    key={method.id}
+                    className="flex items-center justify-between gap-2 text-[12px] text-[var(--sf-text-muted)]"
+                  >
+                    <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                      <Truck className="w-3.5 h-3.5 shrink-0 text-[var(--sf-text-muted)]" />
+                      <span className="truncate">{method.name}</span>
+                      {method.estimatedDays ? (
+                        <span className="opacity-80">({method.estimatedDays})</span>
+                      ) : null}
+                    </span>
+                    <span className="font-medium text-[var(--sf-text)] tabular-nums shrink-0">
+                      {method.price === 0
+                        ? locale === 'en'
+                          ? 'Free'
+                          : 'Pulsuz'
+                        : formatCurrency(method.price, product.currency)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : block.subtitle?.trim() ? (
+              <p className="text-[12px] text-[var(--sf-text-muted)] pl-6">
+                {block.subtitle.trim()}
+              </p>
+            ) : null}
+          </section>
+        );
+      }
+
+      case 'spec_table': {
+        if (product.attributes.length === 0) return null;
+        return (
+          <section
+            key={block.id}
+            className={`sf-card p-6 gap-3 ${visClass}`.trim()}
+          >
+            <h2 className="text-[16px] font-bold">
+              {block.title?.trim() || t.storefront.specifications}
+            </h2>
+            <div className="border-t border-[var(--sf-border)] divide-y divide-[var(--sf-border)]">
+              {product.attributes.map((attr) => (
+                <div
+                  key={attr.key}
+                  className="py-2.5 flex items-center justify-between gap-4"
+                >
+                  <span className="text-[13px] text-[var(--sf-text-muted)]">
+                    {attr.displayName}
+                  </span>
+                  <span className="text-[13px] font-medium text-[var(--sf-text)] text-right tabular-nums">
+                    {formatAttributeValue(attr)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      }
+
+      case 'usage_guide': {
+        const body =
+          block.bodyText?.trim() ||
+          block.subtitle?.trim() ||
+          (locale === 'en'
+            ? 'Follow packaging care guidelines and store in a dry place.'
+            : 'Məhsulun uzunömürlü olması üçün qablaşdırmadakı tövsiyələrə əməl edin.');
+        return (
+          <details
+            key={block.id}
+            className={`sf-card p-5 group ${visClass}`.trim()}
+          >
+            <summary className="flex items-center justify-between gap-3 cursor-pointer list-none text-[15px] font-semibold text-[var(--sf-text)]">
+              <span>
+                {block.title?.trim() ||
+                  (locale === 'en'
+                    ? 'Usage & Care Guide'
+                    : 'İstifadə və Qulluq Bələdçisi')}
+              </span>
+              <ChevronDown className="w-4 h-4 text-[var(--sf-text-muted)] transition-transform group-open:rotate-180" />
+            </summary>
+            <p className="text-[13px] text-[var(--sf-text-muted)] leading-relaxed pt-3 mt-3 border-t border-[var(--sf-border)] whitespace-pre-line">
+              {body}
+            </p>
+          </details>
+        );
+      }
+
+      default:
+        return null;
+    }
+  }
+
+  function renderBelowGridBlock(block: SemanticBlockConfig) {
+    if (!product || !slug || !productSlug) return null;
+    const visClass = blockVisibilityClass(block);
+
+    if (block.type === 'reviews_section') {
+      if (!reviewsEnabled) return null;
+      return (
+        <div
+          key={block.id}
+          className={`pt-4 border-t border-[var(--sf-border)] ${visClass}`.trim()}
+        >
+          <ProductReviewsSection slug={slug} productSlug={productSlug} />
+        </div>
+      );
+    }
+
+    if (block.type === 'related_products') {
+      if (!productsEnabled || relatedProducts.length === 0) return null;
+      return (
+        <section
+          key={block.id}
+          className={`pt-6 border-t border-[var(--sf-border)] flex flex-col gap-4 ${visClass}`.trim()}
+        >
+          <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--sf-text)]">
+            {block.title?.trim() ||
+              (locale === 'en' ? 'Related Products' : 'Oxşar Məhsullar')}
+          </h2>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {relatedProducts.map((item) => {
+              const itemDiscount = Boolean(
+                item.compareAtPrice && item.compareAtPrice > item.price,
+              );
+              return (
+                <Link
+                  key={item.id}
+                  to={`/s/${slug}/p/${item.slug}`}
+                  className="sf-card group"
+                >
+                  <div className="sf-card__media flex items-center justify-center p-4 bg-[var(--sf-surface-muted)]">
+                    {item.imageUrls[0] ? (
+                      <img
+                        src={resolveMediaUrl(item.imageUrls[0])}
+                        alt={item.title}
+                        className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="sf-visual">
+                        <Package className="sf-visual__icon" aria-hidden />
+                      </div>
+                    )}
+                  </div>
+                  <div className="sf-card__body">
+                    <h3 className="sf-card__title line-clamp-2 text-[var(--sf-text)]">
+                      {item.title}
+                    </h3>
+                    <div className="sf-price mt-auto pt-1">
+                      <span className="sf-price__now text-[16px] tabular-nums">
+                        {formatCurrency(item.price, item.currency)}
+                      </span>
+                      {itemDiscount && item.compareAtPrice ? (
+                        <span className="sf-price__was line-through tabular-nums">
+                          {formatCurrency(item.compareAtPrice, item.currency)}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      );
+    }
+
+    return null;
+  }
+
   return (
     <div
       className="sf sf--live min-h-screen flex flex-col"
@@ -163,15 +727,21 @@ export function StorefrontProductDetailPage() {
       </header>
 
       <main className="sf-page flex-1 w-full">
-        <nav aria-label="Breadcrumb">
-          <Link
-            to={`/s/${slug}`}
-            className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--sf-text-muted)] hover:text-[var(--sf-text)] transition-colors"
+        {breadcrumbBlocks.map((block) => (
+          <nav
+            key={block.id}
+            aria-label="Breadcrumb"
+            className={blockVisibilityClass(block)}
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>{t.storefront.backToCatalog}</span>
-          </Link>
-        </nav>
+            <Link
+              to={`/s/${slug}`}
+              className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--sf-text-muted)] hover:text-[var(--sf-text)] transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{block.title?.trim() || t.storefront.backToCatalog}</span>
+            </Link>
+          </nav>
+        ))}
 
         {configQuery.isLoading || (productsEnabled && productQuery.isLoading) ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
@@ -200,254 +770,29 @@ export function StorefrontProductDetailPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-            <div className="lg:col-span-7 flex flex-col gap-3">
-              <div className="sf-card">
-                <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
-                  {product.imageUrls[selectedImage] ? (
-                    <img
-                      src={resolveMediaUrl(product.imageUrls[selectedImage])}
-                      alt={product.title}
-                      className="w-full h-full object-contain"
-                    />
-                  ) : (
-                    <div className="sf-visual">
-                      <Package className="sf-visual__icon" aria-hidden />
-                    </div>
-                  )}
-                </div>
-              </div>
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+              {renderGallery()}
 
-              {product.imageUrls.length > 1 ? (
-                <div className="flex flex-wrap gap-2.5">
-                  {product.imageUrls.map((url, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setSelectedImage(idx)}
-                      className={`w-16 h-16 p-1.5 border rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)] transition-colors ${
-                        selectedImage === idx
-                          ? 'border-[var(--sf-primary)] ring-2 ring-[var(--sf-primary-soft)]'
-                          : 'border-[var(--sf-border)] hover:border-[var(--sf-text-muted)]'
-                      }`}
-                    >
-                      <img
-                        src={resolveMediaUrl(url)}
-                        alt=""
-                        className="w-full h-full object-contain"
-                      />
-                    </button>
-                  ))}
-                </div>
-              ) : null}
+              <div className="lg:col-span-5 flex flex-col gap-4">
+                {rightColumnBlocks.map((block) => renderRightColumnBlock(block))}
+              </div>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col gap-5">
-              <div className="sf-card p-6 gap-5">
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[12px] text-[var(--sf-text-muted)] tabular-nums">
-                      {displaySku}
-                    </span>
-                    <span
-                      className={`sf-flag ${displayStock > 0 ? '' : 'sf-flag--sale'}`}
-                    >
-                      {displayStock > 0
-                        ? `${t.statuses.inStock} (${displayStock})`
-                        : t.statuses.outOfStock}
-                    </span>
-                  </div>
-                  <h1 className="text-[28px] font-bold tracking-[-0.025em] leading-[1.15]">
-                    {product.title}
-                  </h1>
-                  {(() => {
-                    const hasDiscount = Boolean(
-                      displayCompareAtPrice && displayCompareAtPrice > displayPrice,
-                    );
-                    const discountPct =
-                      hasDiscount && displayCompareAtPrice
-                        ? Math.round(
-                            ((displayCompareAtPrice - displayPrice) /
-                              displayCompareAtPrice) *
-                              100,
-                          )
-                        : 0;
-                    return (
-                      <div className="sf-price pt-1">
-                        <span className="sf-price__now text-[24px] tabular-nums">
-                          {formatCurrency(displayPrice, product.currency)}
-                        </span>
-                        {hasDiscount && displayCompareAtPrice ? (
-                          <>
-                            <span className="sf-price__was line-through tabular-nums">
-                              {formatCurrency(displayCompareAtPrice, product.currency)}
-                            </span>
-                            {discountPct > 0 ? (
-                              <span className="sf-flag sf-flag--sale">
-                                -{discountPct}%
-                              </span>
-                            ) : null}
-                          </>
-                        ) : null}
-                      </div>
-                    );
-                  })()}
-                  {product.description ? (
-                    <p className="text-[14px] text-[var(--sf-text-muted)] leading-relaxed pt-1">
-                      {product.description}
-                    </p>
-                  ) : null}
-                </div>
-
-                {variantsEnabled && activeVariants.length > 0 ? (
-                  <section className="flex flex-col gap-2.5 pt-4 border-t border-[var(--sf-border)]">
-                    <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sf-text-muted)]">
-                      {locale === 'en' ? 'Select Variant' : 'Variant Seçimi'}
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {activeVariants.map((variant) => {
-                        const isSelected = selectedVariant?.id === variant.id;
-                        const outOfStock = variant.stockQuantity <= 0;
-                        return (
-                          <button
-                            key={variant.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedVariantId(variant.id);
-                              setQuantity((q) =>
-                                Math.min(q, Math.max(1, variant.stockQuantity)),
-                              );
-                            }}
-                            className={`sf-pill inline-flex items-center gap-2 ${
-                              isSelected ? 'is-active' : ''
-                            } ${outOfStock ? 'opacity-55' : ''}`}
-                          >
-                            <span>{variant.name}</span>
-                            <span className="opacity-80 tabular-nums">
-                              {formatCurrency(variant.price, product.currency)}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                ) : null}
-
-                {cartEnabled || wishlistEnabled ? (
-                  <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-[var(--sf-border)]">
-                    {cartEnabled ? (
-                      <>
-                        <div className="inline-flex items-center h-12 border border-[var(--sf-border)] rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)]">
-                          <button
-                            type="button"
-                            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                            className="w-10 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] transition-colors"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="w-10 text-center text-[14px] font-semibold tabular-nums text-[var(--sf-text)]">
-                            {quantity}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setQuantity((q) => Math.min(Math.max(1, displayStock), q + 1))
-                            }
-                            className="w-10 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] transition-colors"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={
-                            displayStock <= 0 ||
-                            addMutation.isPending ||
-                            (variantsEnabled && variantsQuery.isLoading)
-                          }
-                          onClick={() => addMutation.mutate()}
-                          className="sf-btn sf-btn--primary sf-btn--lg flex-1"
-                        >
-                          {addMutation.isPending ? t.storefront.adding : t.storefront.addToCart}
-                        </button>
-                      </>
-                    ) : null}
-
-                    {wishlistEnabled && slug ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toggleWishlist(slug, {
-                            id: product.id,
-                            slug: product.slug,
-                            title: product.title,
-                            price: displayPrice,
-                            currency: product.currency,
-                            imageUrl: product.imageUrls[0] ?? null,
-                          })
-                        }
-                        className={`sf-btn sf-btn--outline sf-btn--lg ${
-                          isWishlisted
-                            ? 'border-[var(--sf-primary)] bg-[var(--sf-primary-soft)] text-[var(--sf-primary)]'
-                            : ''
-                        }`}
-                      >
-                        <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
-                        <span>
-                          {locale === 'en'
-                            ? isWishlisted
-                              ? 'Remove'
-                              : 'Wishlist'
-                            : isWishlisted
-                              ? 'Çıxar'
-                              : 'Sevimlilərə at'}
-                        </span>
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-
-              {product.attributes.length > 0 ? (
-                <section className="sf-card p-6 gap-3">
-                  <h2 className="text-[16px] font-bold">
-                    {t.storefront.specifications}
-                  </h2>
-                  <div className="border-t border-[var(--sf-border)] divide-y divide-[var(--sf-border)]">
-                    {product.attributes.map((attr) => (
-                      <div
-                        key={attr.key}
-                        className="py-2.5 flex items-center justify-between gap-4"
-                      >
-                        <span className="text-[13px] text-[var(--sf-text-muted)]">
-                          {attr.displayName}
-                        </span>
-                        <span className="text-[13px] font-medium text-[var(--sf-text)] text-right tabular-nums">
-                          {formatAttributeValue(attr)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-            </div>
-          </div>
+            {belowGridBlocks.map((block) => renderBelowGridBlock(block))}
+          </>
         )}
-
-        {product && reviewsEnabled && slug && productSlug ? (
-          <div className="pt-4 border-t border-[var(--sf-border)]">
-            <ProductReviewsSection slug={slug} productSlug={productSlug} />
-          </div>
-        ) : null}
       </main>
 
-      <footer className="sf-footer w-full">
-        <span>{storeName}</span>
-        <span>{locale === 'az' ? 'HPS Ticarət Platforması' : 'Powered by HPS'}</span>
-      </footer>
+      <StorefrontSemanticFooter
+        slug={slug}
+        storeTitle={storeName}
+        footer={semantic.footer}
+        navigation={configQuery.data?.config.navigation}
+        support={configQuery.data?.config.support}
+      />
 
-      {slug && cartEnabled ? <CartDrawer slug={slug} /> : null}
+      {slug && cartEnabled ? <CartDrawer slug={slug} storeName={storeName} /> : null}
       {supportEnabled ? (
         <StorefrontSupportWidget support={configQuery.data?.config.support} />
       ) : null}

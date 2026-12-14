@@ -27,6 +27,7 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateShippingMethods(document.ShippingMethods ?? [], errors);
         ValidateSupport(document.Support, errors);
         ValidateTheme(document.Theme, errors);
+        ValidateSemanticLayout(document, errors);
 
         return errors;
     }
@@ -165,11 +166,11 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
 
     private static void ValidateSchemaVersion(StoreConfigDocument document, List<Error> errors)
     {
-        if (!string.Equals(document.SchemaVersion, StoreConfigValidationRules.SupportedSchemaVersion, StringComparison.Ordinal))
+        if (!StoreConfigValidationRules.SupportedSchemaVersions.Contains(document.SchemaVersion ?? string.Empty))
         {
             errors.Add(ConfigurationErrors.ValidationRule(
                 StoreConfigValidationRules.ValSchema001Code,
-                $"Unsupported schemaVersion '{document.SchemaVersion}'. Expected '{StoreConfigValidationRules.SupportedSchemaVersion}'."));
+                $"Unsupported schemaVersion '{document.SchemaVersion}'. Supported versions: {string.Join(", ", StoreConfigValidationRules.SupportedSchemaVersions)}."));
         }
     }
 
@@ -822,6 +823,324 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         }
     }
 
+    private static void ValidateSemanticLayout(StoreConfigDocument document, List<Error> errors)
+    {
+        var semanticLayout = document.SemanticLayout;
+        if (semanticLayout is null)
+        {
+            return;
+        }
+
+        ValidateSemanticLayoutZones(semanticLayout, errors);
+
+        var seenBlockIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (semanticLayout.Header is not null)
+        {
+            ValidateSemanticBlockList(
+                "header.leftBlocks",
+                semanticLayout.Header.LeftBlocks,
+                StoreConfigValidationRules.AllowedHeaderBlockTypes,
+                StoreConfigValidationRules.HeaderSubZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+            ValidateSemanticBlockList(
+                "header.centerBlocks",
+                semanticLayout.Header.CenterBlocks,
+                StoreConfigValidationRules.AllowedHeaderBlockTypes,
+                StoreConfigValidationRules.HeaderSubZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+            ValidateSemanticBlockList(
+                "header.rightBlocks",
+                semanticLayout.Header.RightBlocks,
+                StoreConfigValidationRules.AllowedHeaderBlockTypes,
+                StoreConfigValidationRules.HeaderSubZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        if (semanticLayout.Main is not null)
+        {
+            ValidateSemanticBlockList(
+                "main.sections",
+                semanticLayout.Main.Sections,
+                StoreConfigValidationRules.AllowedMainBlockTypes,
+                StoreConfigValidationRules.MainZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        if (semanticLayout.Pdp is not null)
+        {
+            ValidateSemanticBlockList(
+                "pdp.blocks",
+                semanticLayout.Pdp.Blocks,
+                StoreConfigValidationRules.AllowedPdpBlockTypes,
+                StoreConfigValidationRules.PdpZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        if (semanticLayout.Aside is not null)
+        {
+            ValidateSemanticBlockList(
+                "aside.sidebarBlocks",
+                semanticLayout.Aside.SidebarBlocks,
+                StoreConfigValidationRules.AllowedSidebarBlockTypes,
+                StoreConfigValidationRules.SidebarZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+            ValidateSemanticBlockList(
+                "aside.cartDrawerBlocks",
+                semanticLayout.Aside.CartDrawerBlocks,
+                StoreConfigValidationRules.AllowedCartDrawerBlockTypes,
+                StoreConfigValidationRules.CartDrawerZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        if (semanticLayout.Footer is not null)
+        {
+            ValidateSemanticBlockList(
+                "footer.blocks",
+                semanticLayout.Footer.Blocks,
+                StoreConfigValidationRules.AllowedFooterBlockTypes,
+                StoreConfigValidationRules.FooterZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        ValidateSemanticRequiredCoreBlocks(document, semanticLayout, errors);
+    }
+
+    private static void ValidateSemanticLayoutZones(SemanticLayoutConfig semanticLayout, List<Error> errors)
+    {
+        if (semanticLayout.Header is { } header)
+        {
+            if (!StoreConfigValidationRules.AllowedHeaderHeights.Contains(header.Height ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "header",
+                    $"height '{header.Height}' is not an allowed option."));
+            }
+
+            if (ContainsUnsafeHtml(header.AnnouncementText) || ContainsUnsafeHtml(header.AnnouncementCtaLabel))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    "Header announcement contains unsafe HTML or script content."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(header.AnnouncementCtaUrl) && !IsSafeUrl(header.AnnouncementCtaUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Header announcementCtaUrl '{header.AnnouncementCtaUrl}' is unsafe."));
+            }
+        }
+
+        if (semanticLayout.Pdp is { } pdp &&
+            !StoreConfigValidationRules.AllowedPdpGalleryLayouts.Contains(pdp.GalleryLayout ?? string.Empty))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                "pdp",
+                $"galleryLayout '{pdp.GalleryLayout}' is not an allowed option."));
+        }
+
+        if (semanticLayout.Aside is { } aside &&
+            !StoreConfigValidationRules.AllowedSidebarPositions.Contains(aside.SidebarPosition ?? string.Empty))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                "aside",
+                $"sidebarPosition '{aside.SidebarPosition}' is not an allowed option."));
+        }
+
+        if (semanticLayout.Footer is { } footer)
+        {
+            if (!StoreConfigValidationRules.AllowedFooterTones.Contains(footer.Tone ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "footer",
+                    $"tone '{footer.Tone}' is not an allowed option."));
+            }
+
+            if (footer.ColumnsDesktop is < StoreConfigValidationRules.FooterMinColumnsDesktop or > StoreConfigValidationRules.FooterMaxColumnsDesktop)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "footer",
+                    $"columnsDesktop must be between {StoreConfigValidationRules.FooterMinColumnsDesktop} and {StoreConfigValidationRules.FooterMaxColumnsDesktop}."));
+            }
+
+            if (ContainsUnsafeHtml(footer.CopyrightText))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    "Footer copyrightText contains unsafe HTML or script content."));
+            }
+        }
+    }
+
+    private static void ValidateSemanticBlockList(
+        string zoneName,
+        IReadOnlyList<SemanticBlockConfig>? blocks,
+        IReadOnlySet<string> allowedBlockTypes,
+        int maxEnabledCapacity,
+        HashSet<string> seenBlockIds,
+        List<Error> errors)
+    {
+        if (blocks is null)
+        {
+            return;
+        }
+
+        var enabledCount = blocks.Count(b => b.Enabled);
+        if (enabledCount > maxEnabledCapacity)
+        {
+            errors.Add(ConfigurationErrors.LayoutSlotCapacityExceeded(
+                zoneName,
+                maxEnabledCapacity,
+                enabledCount));
+        }
+
+        foreach (var block in blocks)
+        {
+            var trimmedId = block.Id?.Trim() ?? string.Empty;
+            var blockId = string.IsNullOrWhiteSpace(trimmedId)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : trimmedId;
+
+            if (string.IsNullOrWhiteSpace(trimmedId))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    "Every semantic block must define a non-empty id."));
+            }
+            else if (!seenBlockIds.Add(trimmedId))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                    zoneName,
+                    $"Duplicate semantic block id '{trimmedId}'."));
+            }
+
+            if (!allowedBlockTypes.Contains(block.Type ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotNotAllowed(
+                    blockId,
+                    zoneName,
+                    $"Block type '{block.Type}' is not allowed in '{zoneName}'."));
+            }
+
+            if (block.ColumnsDesktop is < StoreConfigValidationRules.SemanticBlockMinColumns or > StoreConfigValidationRules.SemanticBlockMaxColumnsDesktop)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' columnsDesktop must be between {StoreConfigValidationRules.SemanticBlockMinColumns} and {StoreConfigValidationRules.SemanticBlockMaxColumnsDesktop}."));
+            }
+
+            if (block.ColumnsTablet is < StoreConfigValidationRules.SemanticBlockMinColumns or > StoreConfigValidationRules.SemanticBlockMaxColumnsCompact)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' columnsTablet must be between {StoreConfigValidationRules.SemanticBlockMinColumns} and {StoreConfigValidationRules.SemanticBlockMaxColumnsCompact}."));
+            }
+
+            if (block.ColumnsMobile is < StoreConfigValidationRules.SemanticBlockMinColumns or > StoreConfigValidationRules.SemanticBlockMaxColumnsCompact)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' columnsMobile must be between {StoreConfigValidationRules.SemanticBlockMinColumns} and {StoreConfigValidationRules.SemanticBlockMaxColumnsCompact}."));
+            }
+
+            if (block.ThresholdAmount is < 0)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' thresholdAmount cannot be negative."));
+            }
+
+            ValidateSemanticBlockSecurity(zoneName, blockId, block, errors);
+        }
+    }
+
+    private static void ValidateSemanticBlockSecurity(
+        string zoneName,
+        string blockId,
+        SemanticBlockConfig block,
+        List<Error> errors)
+    {
+        if (ContainsUnsafeHtml(block.Title) ||
+            ContainsUnsafeHtml(block.Subtitle) ||
+            ContainsUnsafeHtml(block.BadgeText) ||
+            ContainsUnsafeHtml(block.BodyText) ||
+            ContainsUnsafeHtml(block.CtaLabel) ||
+            ContainsUnsafeHtml(block.VariantStyle))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' contains unsafe HTML or script content."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(block.ImageUrl) && !IsSafeUrl(block.ImageUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe imageUrl '{block.ImageUrl}'."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(block.CtaUrl) && !IsSafeUrl(block.CtaUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe ctaUrl '{block.CtaUrl}'."));
+        }
+    }
+
+    private static void ValidateSemanticRequiredCoreBlocks(
+        StoreConfigDocument document,
+        SemanticLayoutConfig semanticLayout,
+        List<Error> errors)
+    {
+        if (semanticLayout.Header is { } header)
+        {
+            var headerBlocks = (header.LeftBlocks ?? [])
+                .Concat(header.CenterBlocks ?? [])
+                .Concat(header.RightBlocks ?? [])
+                .ToList();
+
+            if (headerBlocks.Count > 0)
+            {
+                RequireEnabledBlockType(headerBlocks, "header", StoreConfigValidationRules.SemanticBlockLogo, errors);
+                RequireEnabledBlockType(headerBlocks, "header", StoreConfigValidationRules.SemanticBlockCartTrigger, errors);
+            }
+        }
+
+        if (document.Modules.Products && semanticLayout.Main?.Sections is { Count: > 0 } mainSections)
+        {
+            RequireEnabledBlockType(mainSections, "main.sections", StoreConfigValidationRules.SemanticBlockCatalogExplorer, errors);
+        }
+
+        if (semanticLayout.Pdp?.Blocks is { Count: > 0 } pdpBlocks)
+        {
+            RequireEnabledBlockType(pdpBlocks, "pdp.blocks", StoreConfigValidationRules.SemanticBlockProductSummary, errors);
+            RequireEnabledBlockType(pdpBlocks, "pdp.blocks", StoreConfigValidationRules.SemanticBlockBuyActions, errors);
+        }
+
+        if (semanticLayout.Aside?.CartDrawerBlocks is { Count: > 0 } cartDrawerBlocks)
+        {
+            RequireEnabledBlockType(cartDrawerBlocks, "aside.cartDrawerBlocks", StoreConfigValidationRules.SemanticBlockCartItemsList, errors);
+            RequireEnabledBlockType(cartDrawerBlocks, "aside.cartDrawerBlocks", StoreConfigValidationRules.SemanticBlockCartSummaryFooter, errors);
+        }
+    }
+
+    private static void RequireEnabledBlockType(
+        IReadOnlyList<SemanticBlockConfig> blocks,
+        string zoneName,
+        string requiredType,
+        List<Error> errors)
+    {
+        if (!blocks.Any(b => b.Enabled && string.Equals(b.Type, requiredType, StringComparison.Ordinal)))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"At least one enabled '{requiredType}' block is required."));
+        }
+    }
+
     private static bool IsSafeUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -830,6 +1149,11 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         }
 
         var trimmed = url.Trim();
+        if (StoreConfigValidationRules.SafeFragmentRegex().IsMatch(trimmed))
+        {
+            return true;
+        }
+
         if (trimmed.StartsWith('/'))
         {
             return !trimmed.StartsWith("//", StringComparison.Ordinal) &&

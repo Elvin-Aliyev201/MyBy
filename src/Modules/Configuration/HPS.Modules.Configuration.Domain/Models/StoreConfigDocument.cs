@@ -14,4 +14,5 @@ public sealed record StoreConfigDocument
     public SupportConfig? Support { get; init; }
     public ThemeConfig? Theme { get; init; }
     public LayoutConfig Layout { get; init; } = new();
+    public SemanticLayoutConfig? SemanticLayout { get; init; }
 }

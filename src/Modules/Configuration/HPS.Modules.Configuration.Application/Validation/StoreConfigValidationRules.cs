@@ -5,6 +5,7 @@ namespace HPS.Modules.Configuration.Application.Validation;
 internal static partial class StoreConfigValidationRules
 {
     public const string SupportedSchemaVersion = "1.0";
+    public const string SupportedSchemaVersionV2 = "2.0";
     public const string ValSchema001Code = "VAL-SCHEMA-001";
     public const string ValSchema002Code = "VAL-SCHEMA-002";
     public const string ValAttr004Code = "VAL-ATTR-004";
@@ -42,6 +43,126 @@ internal static partial class StoreConfigValidationRules
     public const string UnsafeScriptFragment = "<script";
     public const string UnsafeJavascriptScheme = "javascript:";
     public const string HtmlTagPattern = "<\\/?[a-zA-Z!][^>]*>";
+
+    public static readonly IReadOnlySet<string> SupportedSchemaVersions = new HashSet<string>(StringComparer.Ordinal)
+    {
+        SupportedSchemaVersion,
+        SupportedSchemaVersionV2
+    };
+
+    public const int HeaderSubZoneMaxBlocks = 6;
+    public const int MainZoneMaxBlocks = 16;
+    public const int PdpZoneMaxBlocks = 12;
+    public const int SidebarZoneMaxBlocks = 8;
+    public const int CartDrawerZoneMaxBlocks = 8;
+    public const int FooterZoneMaxBlocks = 6;
+    public const int FooterMinColumnsDesktop = 1;
+    public const int FooterMaxColumnsDesktop = 4;
+    public const int SemanticBlockMinColumns = 1;
+    public const int SemanticBlockMaxColumnsDesktop = 4;
+    public const int SemanticBlockMaxColumnsCompact = 2;
+
+    public const string SemanticBlockLogo = "logo";
+    public const string SemanticBlockCartTrigger = "cart_trigger";
+    public const string SemanticBlockCatalogExplorer = "catalog_explorer";
+    public const string SemanticBlockProductSummary = "product_summary";
+    public const string SemanticBlockBuyActions = "buy_actions";
+    public const string SemanticBlockCartItemsList = "cart_items_list";
+    public const string SemanticBlockCartSummaryFooter = "cart_summary_footer";
+
+    public static readonly IReadOnlySet<string> AllowedHeaderHeights = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "compact",
+        "standard",
+        "tall"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedPdpGalleryLayouts = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "thumbnails_bottom",
+        "thumbnails_left",
+        "stack"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedSidebarPositions = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "left",
+        "right",
+        "both",
+        "none"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedFooterTones = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "surface",
+        "dark",
+        "glass"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedHeaderBlockTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "logo",
+        "catalog_button",
+        "search_bar",
+        "nav_links",
+        "header_filters",
+        "help_trigger",
+        "language_switcher",
+        "account_trigger",
+        "wishlist_trigger",
+        "cart_trigger",
+        "cta_button"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedMainBlockTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "hero_banner",
+        "promo_split",
+        "category_bento",
+        "brand_marquee",
+        "trust_badges",
+        "featured_products",
+        "catalog_explorer",
+        "faq_accordion",
+        "newsletter_cta"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedPdpBlockTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "breadcrumb_trail",
+        "product_summary",
+        "variant_selector",
+        "buy_actions",
+        "trust_strip",
+        "spec_table",
+        "usage_guide",
+        "reviews_section",
+        "related_products"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedSidebarBlockTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "sidebar_search",
+        "filter_group",
+        "sidebar_promo_card"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedCartDrawerBlockTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "cart_free_shipping_bar",
+        "cart_items_list",
+        "cart_coupon_hint",
+        "cart_upsell_strip",
+        "cart_summary_footer"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedFooterBlockTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "brand_about_column",
+        "footer_nav_column",
+        "contact_hours_column",
+        "payment_badges_column"
+    };
 
     public static readonly IReadOnlySet<string> SupportedDataTypes = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -158,6 +279,8 @@ internal static partial class StoreConfigValidationRules
         "outline_mono"
     };
 
+    public const string SafeFragmentPattern = "^#[a-zA-Z][a-zA-Z0-9_-]{0,63}$";
+
     [GeneratedRegex(ThemeHexColorPattern, RegexOptions.CultureInvariant)]
     public static partial Regex ThemeHexColorRegex();
 
@@ -169,6 +292,9 @@ internal static partial class StoreConfigValidationRules
 
     [GeneratedRegex(HtmlTagPattern, RegexOptions.CultureInvariant)]
     public static partial Regex HtmlTagRegex();
+
+    [GeneratedRegex(SafeFragmentPattern, RegexOptions.CultureInvariant)]
+    public static partial Regex SafeFragmentRegex();
 
     public static bool IsBuiltInTarget(string? target) =>
         string.Equals(target, BuiltInPriceTarget, StringComparison.Ordinal) ||

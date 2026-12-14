@@ -17,6 +17,7 @@ public static class ConfigurationErrors
     public const string ValLay001Code = "VAL-LAY-001";
     public const string ValLay002Code = "VAL-LAY-002";
     public const string ValLay003Code = "VAL-LAY-003";
+    public const string ValLay004Code = "VAL-LAY-004";
     public const string ValSafe001Code = "VAL-SAFE-001";
     public const string ValThm001Code = "VAL-THM-001";
     public const string ValThm002Code = "VAL-THM-002";
@@ -156,6 +157,11 @@ public static class ConfigurationErrors
         Error.Validation(
             ValLay003Code,
             $"Slot '{slotKey}' has conflicting widget definitions: {detail}");
+
+    public static Error SemanticLayoutInvalid(string zone, string detail) =>
+        Error.Validation(
+            ValLay004Code,
+            $"Semantic layout zone '{zone}' is invalid: {detail}");
 
     public static Error UnsafeConfigurationValue(string detail) =>
         Error.Validation(

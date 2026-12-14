@@ -1,0 +1,73 @@
+namespace HPS.Modules.Configuration.Domain.Models;
+
+public sealed record SemanticLayoutConfig
+{
+    public HeaderZoneConfig? Header { get; init; }
+    public MainZoneConfig? Main { get; init; }
+    public PdpZoneConfig? Pdp { get; init; }
+    public AsideZoneConfig? Aside { get; init; }
+    public FooterZoneConfig? Footer { get; init; }
+}
+
+public sealed record HeaderZoneConfig
+{
+    public bool AnnouncementEnabled { get; init; }
+    public string? AnnouncementText { get; init; }
+    public string? AnnouncementCtaLabel { get; init; }
+    public string? AnnouncementCtaUrl { get; init; }
+    public string Height { get; init; } = "standard";
+    public bool Sticky { get; init; } = true;
+    public bool Glass { get; init; }
+    public bool ShowCategoryRibbon { get; init; } = true;
+    public IReadOnlyList<SemanticBlockConfig>? LeftBlocks { get; init; }
+    public IReadOnlyList<SemanticBlockConfig>? CenterBlocks { get; init; }
+    public IReadOnlyList<SemanticBlockConfig>? RightBlocks { get; init; }
+}
+
+public sealed record MainZoneConfig
+{
+    public IReadOnlyList<SemanticBlockConfig>? Sections { get; init; }
+}
+
+public sealed record PdpZoneConfig
+{
+    public string GalleryLayout { get; init; } = "thumbnails_bottom";
+    public IReadOnlyList<SemanticBlockConfig>? Blocks { get; init; }
+}
+
+public sealed record AsideZoneConfig
+{
+    public string SidebarPosition { get; init; } = "left";
+    public IReadOnlyList<SemanticBlockConfig>? SidebarBlocks { get; init; }
+    public IReadOnlyList<SemanticBlockConfig>? CartDrawerBlocks { get; init; }
+}
+
+public sealed record FooterZoneConfig
+{
+    public int ColumnsDesktop { get; init; } = 4;
+    public string Tone { get; init; } = "surface";
+    public string? CopyrightText { get; init; }
+    public bool ShowPoweredBy { get; init; } = true;
+    public IReadOnlyList<SemanticBlockConfig>? Blocks { get; init; }
+}
+
+public sealed record SemanticBlockConfig
+{
+    public string Id { get; init; } = string.Empty;
+    public string Type { get; init; } = string.Empty;
+    public string? Title { get; init; }
+    public string? Subtitle { get; init; }
+    public string? BadgeText { get; init; }
+    public string? BodyText { get; init; }
+    public string? ImageUrl { get; init; }
+    public string? CtaLabel { get; init; }
+    public string? CtaUrl { get; init; }
+    public int ColumnsDesktop { get; init; } = 1;
+    public int ColumnsTablet { get; init; } = 1;
+    public int ColumnsMobile { get; init; } = 1;
+    public decimal? ThresholdAmount { get; init; }
+    public string? VariantStyle { get; init; }
+    public bool VisibleDesktop { get; init; } = true;
+    public bool VisibleMobile { get; init; } = true;
+    public bool Enabled { get; init; } = true;
+}

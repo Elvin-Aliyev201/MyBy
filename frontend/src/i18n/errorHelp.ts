@@ -222,6 +222,18 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       fix: 'Remove the duplicate widget or relocate extra controls to top_bar or a sidebar slot.',
     },
   },
+  'VAL-LAY-004': {
+    az: {
+      title: 'Semantik düzən (layout) zonası və ya əsas blok qaydası pozulub',
+      summary: 'Semantik zona parametri (məs: header hündürlüyü, PDP qalereya düzəni, yan panel mövqeyi, footer tonu/sütun sayı), blok sütun ölçüsü, hədd məbləği yanlışdır və ya tələb olunan əsas blok (məs: logo, cart_trigger, catalog_explorer, product_summary, buy_actions, cart_items_list, cart_summary_footer) aktiv deyil.',
+      fix: 'Zona seçimlərini icazəli dəyərlərlə uyğunlaşdırın, blok ID-lərini boş qoymayın, sütun saylarını icazəli həddə saxlayın və tələb olunan əsas blokları aktivləşdirin.',
+    },
+    en: {
+      title: 'Semantic layout zone or required core block is invalid',
+      summary: 'A semantic zone option (header height, PDP gallery layout, sidebar position, footer tone/columns), block column span, or threshold is invalid, or a required core block (e.g., logo, cart_trigger, catalog_explorer, product_summary, buy_actions, cart_items_list, cart_summary_footer) is missing or disabled.',
+      fix: 'Use allowed zone enum values, ensure every block has a non-empty id and valid responsive column counts, and keep required core blocks enabled.',
+    },
+  },
   'VAL-SAFE-001': {
     az: {
       title: 'Konfiqurasiya və ya kataloq təhlükəsizlik məhdudiyyəti',

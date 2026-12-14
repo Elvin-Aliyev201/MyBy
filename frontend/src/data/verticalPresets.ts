@@ -1,5 +1,245 @@
-import type { ShippingMethodConfig, StoreConfigDocument, ThemeConfig } from '@/types/api';
+import type {
+  FooterToneOption,
+  HeaderHeightOption,
+  PdpGalleryLayout,
+  SemanticBlockConfig,
+  SemanticLayoutConfig,
+  ShippingMethodConfig,
+  SidebarPositionOption,
+  StoreConfigDocument,
+  ThemeConfig,
+} from '@/types/api';
 import { THEME_PRESETS } from '@/lib/themeTokens';
+import { createSemanticBlock } from '@/lib/semanticLayout';
+
+interface VerticalSemanticBlueprintOptions {
+  prefix: string;
+  brandTitle: string;
+  brandBody: string;
+  announcementText: string;
+  headerHeight: HeaderHeightOption;
+  headerGlass: boolean;
+  heroBadge: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroCtaLabel: string;
+  promoBadge?: string;
+  promoTitle?: string;
+  promoSubtitle?: string;
+  promoCtaLabel?: string;
+  featuredTitle: string;
+  featuredSubtitle: string;
+  featuredCols?: number;
+  pdpGalleryLayout: PdpGalleryLayout;
+  specTitle: string;
+  usageTitle: string;
+  usageBody: string;
+  sidebarPosition: SidebarPositionOption;
+  sidebarPromoBadge: string;
+  sidebarPromoTitle: string;
+  sidebarPromoSubtitle: string;
+  footerTone: FooterToneOption;
+  includePromoSplit?: boolean;
+  includeBrandMarquee?: boolean;
+  includeCategoryBento?: boolean;
+  includeTrustBadges?: boolean;
+  includeFaq?: boolean;
+  includeNewsletter?: boolean;
+}
+
+function withBlockText(
+  type: string,
+  id: string,
+  patch: Partial<SemanticBlockConfig>,
+): SemanticBlockConfig {
+  return {
+    ...createSemanticBlock(type, id),
+    ...patch,
+    ctaUrl: patch.ctaUrl ?? null,
+    imageUrl: patch.imageUrl ?? null,
+  };
+}
+
+function buildVerticalSemanticLayout(
+  opts: VerticalSemanticBlueprintOptions,
+): SemanticLayoutConfig {
+  const p = opts.prefix;
+  const mainSections: SemanticBlockConfig[] = [
+    withBlockText('hero_banner', `${p}-main-hero`, {
+      badgeText: opts.heroBadge,
+      title: opts.heroTitle,
+      subtitle: opts.heroSubtitle,
+      ctaLabel: opts.heroCtaLabel,
+      ctaUrl: null,
+    }),
+  ];
+
+  if (opts.includePromoSplit && opts.promoTitle) {
+    mainSections.push(
+      withBlockText('promo_split', `${p}-main-promo`, {
+        badgeText: opts.promoBadge ?? 'KAMPANİYA',
+        title: opts.promoTitle,
+        subtitle: opts.promoSubtitle ?? null,
+        ctaLabel: opts.promoCtaLabel ?? 'Kəşf Et',
+        ctaUrl: null,
+      }),
+    );
+  }
+
+  if (opts.includeCategoryBento) {
+    mainSections.push(
+      withBlockText('category_bento', `${p}-main-categories`, {
+        title: 'Kateqoriyalar üzrə Seçim',
+        columnsDesktop: 4,
+        columnsTablet: 2,
+        columnsMobile: 2,
+      }),
+    );
+  }
+
+  if (opts.includeBrandMarquee) {
+    mainSections.push(
+      withBlockText('brand_marquee', `${p}-main-brands`, {
+        title: 'Rəsmi Brendlər',
+      }),
+    );
+  }
+
+  mainSections.push(
+    withBlockText('featured_products', `${p}-main-featured`, {
+      title: opts.featuredTitle,
+      subtitle: opts.featuredSubtitle,
+      columnsDesktop: opts.featuredCols ?? 4,
+      columnsTablet: 2,
+      columnsMobile: 2,
+    }),
+  );
+
+  mainSections.push(
+    withBlockText('catalog_explorer', `${p}-main-catalog`, {
+      title: 'Tam Kataloq',
+      columnsDesktop: 3,
+      columnsTablet: 2,
+      columnsMobile: 2,
+    }),
+  );
+
+  if (opts.includeTrustBadges) {
+    mainSections.push(
+      withBlockText('trust_badges', `${p}-main-trust`, {
+        title: 'Niyə Biz?',
+        columnsDesktop: 4,
+        columnsTablet: 2,
+        columnsMobile: 1,
+      }),
+    );
+  }
+
+  if (opts.includeFaq) {
+    mainSections.push(
+      withBlockText('faq_accordion', `${p}-main-faq`, {
+        title: 'Tez-tez Verilən Suallar',
+      }),
+    );
+  }
+
+  if (opts.includeNewsletter) {
+    mainSections.push(
+      withBlockText('newsletter_cta', `${p}-main-newsletter`, {
+        badgeText: 'YENİLİKLƏR',
+        title: 'Yeni kolleksiya və kampaniyalardan ilk xəbər tutun',
+        ctaLabel: 'Abunə Ol',
+        ctaUrl: null,
+      }),
+    );
+  }
+
+  return {
+    header: {
+      announcementEnabled: true,
+      announcementText: opts.announcementText,
+      announcementCtaLabel: null,
+      announcementCtaUrl: null,
+      height: opts.headerHeight,
+      sticky: true,
+      glass: opts.headerGlass,
+      showCategoryRibbon: true,
+      leftBlocks: [
+        withBlockText('logo', `${p}-hdr-logo`, { title: opts.brandTitle }),
+        withBlockText('catalog_button', `${p}-hdr-catalog`, {}),
+      ],
+      centerBlocks: [
+        withBlockText('search_bar', `${p}-hdr-search`, {}),
+        withBlockText('header_filters', `${p}-hdr-filters`, {}),
+        withBlockText('nav_links', `${p}-hdr-nav`, {}),
+      ],
+      rightBlocks: [
+        withBlockText('help_trigger', `${p}-hdr-help`, {}),
+        withBlockText('language_switcher', `${p}-hdr-lang`, {}),
+        withBlockText('account_trigger', `${p}-hdr-account`, {}),
+        withBlockText('wishlist_trigger', `${p}-hdr-wishlist`, {}),
+        withBlockText('cart_trigger', `${p}-hdr-cart`, {}),
+      ],
+    },
+    main: {
+      sections: mainSections,
+    },
+    pdp: {
+      galleryLayout: opts.pdpGalleryLayout,
+      blocks: [
+        withBlockText('breadcrumb_trail', `${p}-pdp-breadcrumb`, {}),
+        withBlockText('product_summary', `${p}-pdp-summary`, {}),
+        withBlockText('variant_selector', `${p}-pdp-variants`, {}),
+        withBlockText('buy_actions', `${p}-pdp-buy`, {}),
+        withBlockText('trust_strip', `${p}-pdp-trust`, {}),
+        withBlockText('spec_table', `${p}-pdp-specs`, { title: opts.specTitle }),
+        withBlockText('usage_guide', `${p}-pdp-usage`, {
+          title: opts.usageTitle,
+          bodyText: opts.usageBody,
+        }),
+        withBlockText('reviews_section', `${p}-pdp-reviews`, {}),
+        withBlockText('related_products', `${p}-pdp-related`, {}),
+      ],
+    },
+    aside: {
+      sidebarPosition: opts.sidebarPosition,
+      sidebarBlocks: [
+        withBlockText('sidebar_search', `${p}-side-search`, {}),
+        withBlockText('filter_group', `${p}-side-filters`, {}),
+        withBlockText('sidebar_promo_card', `${p}-side-promo`, {
+          badgeText: opts.sidebarPromoBadge,
+          title: opts.sidebarPromoTitle,
+          subtitle: opts.sidebarPromoSubtitle,
+        }),
+      ],
+      cartDrawerBlocks: [
+        withBlockText('cart_free_shipping_bar', `${p}-drawer-shipping`, {
+          thresholdAmount: 150,
+          enabled: true,
+        }),
+        withBlockText('cart_items_list', `${p}-drawer-items`, {}),
+        withBlockText('cart_coupon_hint', `${p}-drawer-coupon`, { enabled: true }),
+        withBlockText('cart_upsell_strip', `${p}-drawer-upsell`, {}),
+        withBlockText('cart_summary_footer', `${p}-drawer-summary`, {}),
+      ],
+    },
+    footer: {
+      columnsDesktop: 4,
+      tone: opts.footerTone,
+      copyrightText: null,
+      showPoweredBy: true,
+      blocks: [
+        withBlockText('brand_about_column', `${p}-ftr-brand`, {
+          title: opts.brandTitle,
+          bodyText: opts.brandBody,
+        }),
+        withBlockText('footer_nav_column', `${p}-ftr-nav`, {}),
+        withBlockText('contact_hours_column', `${p}-ftr-contact`, {}),
+        withBlockText('payment_badges_column', `${p}-ftr-payment`, {}),
+      ],
+    },
+  };
+}
 
 function starterTheme(presetId: string): ThemeConfig {
   const preset = THEME_PRESETS.find((p) => p.id === presetId) ?? THEME_PRESETS[0];
@@ -69,7 +309,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
       strategyLabel: 'Left Sidebar + Top Bar',
     },
     build: (storeId: string): StoreConfigDocument => ({
-      schemaVersion: '1.0',
+      schemaVersion: '2.0',
       storeId,
       theme: starterTheme('tech-cobalt'),
       modules: {
@@ -276,6 +516,34 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           left_sidebar: 'Technical Facets',
         },
       },
+      semanticLayout: buildVerticalSemanticLayout({
+        prefix: 'elec',
+        brandTitle: 'TechPulse Studio',
+        brandBody: 'Rəsmi zəmanətli noutbuklar, iş stansiyaları və texnoloji aksesuarlar.',
+        announcementText: '150 AZN-dən yuxarı texnika sifarişlərində pulsuz ekspress çatdırılma',
+        headerHeight: 'standard',
+        headerGlass: true,
+        heroBadge: 'YENİ NƏSİL TEXNOLOGİYA',
+        heroTitle: 'Yüksək Performanslı Texnika & Aksesuarlar',
+        heroSubtitle: 'RAM, SSD və rəng göstəricilərinə görə dəqiq seçim imkanı və 24 ayadək zəmanət.',
+        heroCtaLabel: 'Kataloqa Bax',
+        featuredTitle: 'Ən Çox Seçilən Modellər',
+        featuredSubtitle: 'Yüksək performans və sürətli çatdırılma ilə hazır konfiqurasiyalar',
+        featuredCols: 4,
+        pdpGalleryLayout: 'thumbnails_bottom',
+        specTitle: 'Texniki Göstəricilər',
+        usageTitle: 'Zəmanət və Servis Qeydləri',
+        usageBody: 'Bütün elektronika məhsulları orijinal qutuda, rəsmi servis zəmanət talonu ilə təqdim olunur.',
+        sidebarPosition: 'left',
+        sidebarPromoBadge: 'EKSPRESS',
+        sidebarPromoTitle: '2 Saatda Ünvana Çatdırılma',
+        sidebarPromoSubtitle: 'Bakı daxilində anbarda olan modellər üçün prioritet kuryer.',
+        footerTone: 'glass',
+        includeCategoryBento: true,
+        includeBrandMarquee: true,
+        includeTrustBadges: true,
+        includeFaq: true,
+      }),
     }),
   },
   {
@@ -294,7 +562,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
       strategyLabel: 'Top Bar + Category Header + Right Sidebar',
     },
     build: (storeId: string): StoreConfigDocument => ({
-      schemaVersion: '1.0',
+      schemaVersion: '2.0',
       storeId,
       theme: starterTheme('minimal-ivory'),
       modules: {
@@ -533,6 +801,38 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           right_sidebar: 'Parça və Detallar',
         },
       },
+      semanticLayout: buildVerticalSemanticLayout({
+        prefix: 'fash',
+        brandTitle: 'Atelier Moda',
+        brandBody: 'Təbii parçalar, müasir kəsimlər və mövsümi kapsul kolleksiyalar.',
+        announcementText: 'Yeni Mövsüm Kolleksiyası · 14 gün ödənişsiz ölçü dəyişimi',
+        headerHeight: 'tall',
+        headerGlass: false,
+        heroBadge: 'MÖVSÜM KOLLEKSİYASI',
+        heroTitle: 'Gündəlik Zəriflik & Təbii Teksturalar',
+        heroSubtitle: 'Pambıq, kətan və yun qarışıqlı geyimlərdə ölçü və rəng üzrə rahat seçim.',
+        heroCtaLabel: 'Kolleksiyanı Kəşf Et',
+        promoBadge: 'KAPSUL SERİYA',
+        promoTitle: 'Yaz / Yay Minimalist Seçimlər',
+        promoSubtitle: 'Yüngül nəfəsalan parçalar və qapıda yoxlama imkanı.',
+        promoCtaLabel: 'Seçimlərə Bax',
+        featuredTitle: 'Mövsümün Seçilmiş Üslubları',
+        featuredSubtitle: 'Redaksiya tərəfindən seçilən yeni modellər',
+        featuredCols: 4,
+        pdpGalleryLayout: 'thumbnails_left',
+        specTitle: 'Parça və Mövsüm Detalları',
+        usageTitle: 'Ölçü və Qulluq Bələdçisi',
+        usageBody: 'Təbii parçaların formasını qorumaq üçün 30°C-də zərif yuma rejimi tövsiyə olunur.',
+        sidebarPosition: 'right',
+        sidebarPromoBadge: 'DƏYİŞİM',
+        sidebarPromoTitle: '14 Gün Rahat Ölçü Dəyişimi',
+        sidebarPromoSubtitle: 'Kuryer çatdırılması zamanı uyğunluğu yoxlama imkanı.',
+        footerTone: 'surface',
+        includePromoSplit: true,
+        includeCategoryBento: true,
+        includeBrandMarquee: true,
+        includeNewsletter: true,
+      }),
     }),
   },
   {
@@ -551,7 +851,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
       strategyLabel: 'Left Sidebar + Top Bar',
     },
     build: (storeId: string): StoreConfigDocument => ({
-      schemaVersion: '1.0',
+      schemaVersion: '2.0',
       storeId,
       theme: starterTheme('barber-noir-gold'),
       modules: {
@@ -788,6 +1088,33 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           left_sidebar: 'Saç, Finish & Qoxu',
         },
       },
+      semanticLayout: buildVerticalSemanticLayout({
+        prefix: 'barb',
+        brandTitle: 'Noir Barber Club',
+        brandBody: 'Usta bərbərlər tərəfindən seçilmiş pomada, mat gil və saqqal baxım vasitələri.',
+        announcementText: 'Usta Bərbər Seçimi · Orijinal Kişi Baxım Brendləri',
+        headerHeight: 'standard',
+        headerGlass: false,
+        heroBadge: 'BARBER SEÇİMİ',
+        heroTitle: 'Peşəkar Kişi Baxımı & Stil Kolleksiyası',
+        heroSubtitle: 'Saç tipinizə və istədiyiniz tutma gücünə uyğun formulalar.',
+        heroCtaLabel: 'Məhsullara Bax',
+        featuredTitle: 'Ustaların Ən Çox İşlətdiyi Məhsullar',
+        featuredSubtitle: 'Mat gil, saqqal yağları və premium toniklər',
+        featuredCols: 3,
+        pdpGalleryLayout: 'thumbnails_bottom',
+        specTitle: 'Tərkib, Tutma Gücü & Qoxu',
+        usageTitle: 'İstifadə Qaydası',
+        usageBody: 'Az miqdarda məhsulu ovuclarınızda isidib quru və ya yarı-nəm saça tətbiq edin.',
+        sidebarPosition: 'left',
+        sidebarPromoBadge: 'BƏRBƏR SETİ',
+        sidebarPromoTitle: 'Saç + Saqqal Baxım Kombo',
+        sidebarPromoSubtitle: '150 AZN-dən yuxarı sifarişlərdə ödənişsiz çatdırılma.',
+        footerTone: 'dark',
+        includeBrandMarquee: true,
+        includeTrustBadges: true,
+        includeFaq: true,
+      }),
     }),
   },
   {
@@ -806,7 +1133,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
       strategyLabel: 'Top Bar + Left Sidebar',
     },
     build: (storeId: string): StoreConfigDocument => ({
-      schemaVersion: '1.0',
+      schemaVersion: '2.0',
       storeId,
       theme: starterTheme('editorial-rose'),
       modules: {
@@ -1013,6 +1340,38 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           left_sidebar: 'Həcm & Tərkib',
         },
       },
+      semanticLayout: buildVerticalSemanticLayout({
+        prefix: 'cosm',
+        brandTitle: 'Velvet Botanica',
+        brandBody: 'Dermatoloji yoxlamadan keçmiş dəri baxımı, orqanik serumlar və niş ətirlər.',
+        announcementText: 'Dermatoloji Yoxlanılmış Qulluq · Hədiyyə Qablaşdırması Mövcuddur',
+        headerHeight: 'tall',
+        headerGlass: true,
+        heroBadge: 'YENİ MÖVSÜM',
+        heroTitle: 'Dəriniz Üçün Zərif Qulluq & Niş Parfümlər',
+        heroSubtitle: 'Dəri tipinizə, SPF dərəcəsinə və orqanik tərkibə görə fərdi seçim.',
+        heroCtaLabel: 'Baxım Rutinini Seç',
+        promoBadge: 'ORQANİK SERİYA',
+        promoTitle: 'Həssas Dərilər Üçün Sakitləşdirici Serumlar',
+        promoSubtitle: 'Paraben və sintetik ətir əlavəsiz təmiz formulalar.',
+        promoCtaLabel: 'Serumlara Bax',
+        featuredTitle: 'Ən Sevilən Qulluq & Ətir Seçimləri',
+        featuredSubtitle: 'Gündəlik nəmləndirmə və qalıcı niş notlar',
+        featuredCols: 4,
+        pdpGalleryLayout: 'thumbnails_left',
+        specTitle: 'Tərkib & SPF Məlumatları',
+        usageTitle: 'Tətbiq və Dəri Uyğunluğu',
+        usageBody: 'Təmizlənmiş dəriyə səhər və axşam 2-3 damcı tətbiq edin; gündüz SPF ilə tamamlayın.',
+        sidebarPosition: 'left',
+        sidebarPromoBadge: 'HƏDİYYƏ',
+        sidebarPromoTitle: 'Xüsusi Hədiyyə Qutusu',
+        sidebarPromoSubtitle: 'Sifariş qeydlərində bildirməyiniz kifayətdir.',
+        footerTone: 'surface',
+        includePromoSplit: true,
+        includeCategoryBento: true,
+        includeTrustBadges: true,
+        includeNewsletter: true,
+      }),
     }),
   },
   {
@@ -1031,7 +1390,7 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
       strategyLabel: 'Right Sidebar + Top Bar',
     },
     build: (storeId: string): StoreConfigDocument => ({
-      schemaVersion: '1.0',
+      schemaVersion: '2.0',
       storeId,
       theme: starterTheme('minimal-ivory'),
       modules: {
@@ -1245,6 +1604,38 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
           right_sidebar: 'Ölçü & Xidmətlər',
         },
       },
+      semanticLayout: buildVerticalSemanticLayout({
+        prefix: 'furn',
+        brandTitle: 'Nordic Living Studio',
+        brandBody: 'Təbii palıd, mərmər və məxmər detallı minimalist ev və ofis mebelləri.',
+        announcementText: 'Bakı & Abşeron üzrə Çatdırılma və Pulsuz Quraşdırma Xidməti',
+        headerHeight: 'standard',
+        headerGlass: false,
+        heroBadge: 'DİZAYN SEÇİMİ',
+        heroTitle: 'Eviniz Üçün Minimalist İnteryer',
+        heroSubtitle: 'En ölçüsünə (sm), ağac və parça teksturasına görə otağınıza uyğun mebel seçin.',
+        heroCtaLabel: 'İnteryerə Bax',
+        promoBadge: 'PULSUZ QURAŞDIRMA',
+        promoTitle: 'Anbarda Hazır Modellərdə 1-2 Günə Təhvil',
+        promoSubtitle: 'Ustalarımız tərəfindən ünvanda tam yığılma və zəmanət.',
+        promoCtaLabel: 'Modelləri Gör',
+        featuredTitle: 'Memar Seçimi Mebellər',
+        featuredSubtitle: 'Qonaq otağı, yemək zonası və iş guşəsi üçün',
+        featuredCols: 3,
+        pdpGalleryLayout: 'stack',
+        specTitle: 'Ölçü & Material Detalları',
+        usageTitle: 'Quraşdırma və Baxım Bələdçisi',
+        usageBody: 'Təbii ağac səthləri nəmli bezlə silib qurulayın, birbaşa günəş şüasından qoruyun.',
+        sidebarPosition: 'right',
+        sidebarPromoBadge: 'XİDMƏT',
+        sidebarPromoTitle: 'Ünvanda Peşəkar Yığılma',
+        sidebarPromoSubtitle: 'Quraşdırma daxil modelləri filtrdən seçə bilərsiniz.',
+        footerTone: 'surface',
+        includePromoSplit: true,
+        includeCategoryBento: true,
+        includeTrustBadges: true,
+        includeFaq: true,
+      }),
     }),
   },
 ];
