@@ -11,11 +11,16 @@ public sealed class AnalyticsOrdersReader(OrdersDbContext dbContext) : IAnalytic
         Guid tenantId,
         DateTime? fromUtc,
         DateTime toUtc,
+        bool exclusiveUpperBound = false,
         CancellationToken cancellationToken = default)
     {
         var ordersQuery = dbContext.Orders
             .AsNoTracking()
-            .Where(o => o.TenantId == tenantId && o.CreatedAtUtc <= toUtc);
+            .Where(o => o.TenantId == tenantId);
+
+        ordersQuery = exclusiveUpperBound
+            ? ordersQuery.Where(o => o.CreatedAtUtc < toUtc)
+            : ordersQuery.Where(o => o.CreatedAtUtc <= toUtc);
 
         if (fromUtc.HasValue)
         {
@@ -77,6 +82,10 @@ public sealed class AnalyticsOrdersReader(OrdersDbContext dbContext) : IAnalytic
         var cartsQuery = dbContext.Carts
             .AsNoTracking()
             .Where(c => c.TenantId == tenantId);
+
+        cartsQuery = exclusiveUpperBound
+            ? cartsQuery.Where(c => c.CreatedAtUtc < toUtc)
+            : cartsQuery.Where(c => c.CreatedAtUtc <= toUtc);
 
         if (fromUtc.HasValue)
         {

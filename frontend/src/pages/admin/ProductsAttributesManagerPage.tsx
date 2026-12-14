@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CloudUpload,
   Copy,
@@ -19,6 +19,7 @@ import { catalogApi } from '@/api/catalogApi';
 import { configApi } from '@/api/configApi';
 import { growthApi } from '@/api/growthApi';
 import { variantsApi } from '@/api/variantsApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import {
   AttributeEditorModal,
   normalizeOptionValue,
@@ -50,6 +51,7 @@ import {
 import {
   CatalogAttributeDataType,
   ProductStatus,
+  TENANT_PERMISSIONS,
   type AttributeDefinitionResponse,
   type ProductAttributeInput,
   type ProductResponse,
@@ -118,9 +120,11 @@ export function ProductsAttributesManagerPage() {
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
 
   const [activeTab, setActiveTab] = useState<ManagerTab>('products');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -151,34 +155,56 @@ export function ProductsAttributesManagerPage() {
   const [variantCompareAt, setVariantCompareAt] = useState('');
   const [variantStock, setVariantStock] = useState('10');
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [tenantId, search, categoryFilter, statusFilter]);
+
+  const canViewCatalog = !accessLoading && !accessError && can(TENANT_PERMISSIONS.CatalogRead);
+  const canReadStudio = !accessLoading && !accessError && can(TENANT_PERMISSIONS.StudioRead);
+
   const categoriesQuery = useQuery({
     queryKey: ['categories', tenantId],
     queryFn: () => catalogApi.getCategories(tenantId!),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && canViewCatalog,
   });
 
   const attributesQuery = useQuery({
     queryKey: ['attributes', tenantId],
     queryFn: () => catalogApi.getAttributes(tenantId!),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && canViewCatalog,
   });
 
   const productsQuery = useQuery({
-    queryKey: ['products', tenantId],
-    queryFn: () => catalogApi.getProducts(tenantId!, { page: 1, pageSize: 50 }),
-    enabled: Boolean(tenantId),
+    queryKey: ['products', tenantId, page, categoryFilter, statusFilter, debouncedSearch],
+    queryFn: () =>
+      catalogApi.getProducts(tenantId!, {
+        page,
+        pageSize: PAGE_SIZE,
+        categoryId: categoryFilter === 'all' ? undefined : categoryFilter,
+        status: statusFilter === 'all' ? undefined : (Number(statusFilter) as ProductStatusValue),
+        search: debouncedSearch || undefined,
+      }),
+    enabled: Boolean(tenantId) && canViewCatalog,
+    placeholderData: keepPreviousData,
   });
 
   const variantsQuery = useQuery({
     queryKey: ['product-variants', tenantId, draft?.id],
     queryFn: () => variantsApi.getAdminVariants(tenantId!, draft!.id!),
-    enabled: Boolean(tenantId && draft?.id),
+    enabled: Boolean(tenantId && draft?.id && canViewCatalog),
   });
 
   const activeConfigQuery = useQuery({
     queryKey: ['config', 'active', tenantId],
     queryFn: () => configApi.getActiveConfig(tenantId!),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && canReadStudio,
     retry: false,
   });
 
@@ -321,6 +347,7 @@ export function ProductsAttributesManagerPage() {
       toast.success(`"${saved.title}" ${t.products.savedToast}`);
       setDraft(toDraftFromProduct(saved));
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -391,10 +418,9 @@ export function ProductsAttributesManagerPage() {
       catalogApi.changeProductStatus(tenantId!, productId, status),
     onSuccess: (updated) => {
       toast.success(`${updated.title}: ${productStatusLabel(updated.status)}`);
-      if (draft?.id === updated.id) {
-        setDraft({ ...draft, status: updated.status });
-      }
+      setDraft((prev) => (prev?.id === updated.id ? { ...prev, status: updated.status } : prev));
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -426,6 +452,7 @@ export function ProductsAttributesManagerPage() {
       );
       setSelectedIds([]);
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -465,13 +492,13 @@ export function ProductsAttributesManagerPage() {
       payload.status = bulkStatus;
     } else if (bulkAction === 'AdjustPricePercent') {
       const pct = Number(bulkPricePercent);
-      if (!Number.isFinite(pct) || pct === 0 || pct <= -100) {
+      if (!Number.isFinite(pct) || pct === 0 || pct < -90 || pct > 500) {
         toast.error(
           tr(
             locale,
-            'Qiymət dəyişimi -99% ilə +1000% arasında sıfırdan fərqli ədəd olmalıdır',
-            'Price percent delta must be a non-zero number greater than -100%',
-            'Процент изменения цены должен быть ненулевым числом больше -100%',
+            'Qiymət dəyişimi -90% ilə +500% arasında sıfırdan fərqli ədəd olmalıdır',
+            'Price percent delta must be a non-zero number between -90% and +500%',
+            'Процент изменения цены должен быть ненулевым числом от -90% до +500%',
           ),
         );
         return;
@@ -692,7 +719,23 @@ export function ProductsAttributesManagerPage() {
     const isOpen = inlineOptionAttrId === attr.id;
     const isSaving = inlineAttrSavingId === attr.id;
     if (!isOpen) {
-      return (
+      if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
         <div style={{ marginTop: 6 }}>
           <Button
             type="button"
@@ -709,7 +752,23 @@ export function ProductsAttributesManagerPage() {
         </div>
       );
     }
+    if (!accessLoading && (accessError || !canViewCatalog)) {
     return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
       <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
         <div style={{ flex: 1 }}>
           <TextInput
@@ -753,7 +812,23 @@ export function ProductsAttributesManagerPage() {
     const current = draft?.attrValues[attr.key];
 
     if (attr.dataType === CatalogAttributeDataType.Select) {
-      return (
+      if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
         <div>
           <Select
             value={typeof current === 'string' ? current : ''}
@@ -773,12 +848,44 @@ export function ProductsAttributesManagerPage() {
 
     if (attr.dataType === CatalogAttributeDataType.MultiSelect) {
       const selected = Array.isArray(current) ? current : [];
-      return (
+      if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
         <div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {(attr.options ?? []).map((opt) => {
               const active = selected.includes(opt.value);
-              return (
+              if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
                 <Button
                   key={opt.value}
                   size="sm"
@@ -808,7 +915,23 @@ export function ProductsAttributesManagerPage() {
       const numVal = hasNum ? Math.min(Math.max(current, min), max) : min;
       const pct = max > min ? ((numVal - min) / (max - min)) * 100 : 0;
       const outOfBounds = hasNum && (current < min || current > max);
-      return (
+      if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <TextInput
             type="number"
@@ -851,7 +974,23 @@ export function ProductsAttributesManagerPage() {
 
     if (attr.dataType === CatalogAttributeDataType.Boolean) {
       const checked = current === true;
-      return (
+      if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
         <Switch
           checked={checked}
           onChange={(next) => updateAttr(attr.key, next)}
@@ -860,7 +999,23 @@ export function ProductsAttributesManagerPage() {
       );
     }
 
+    if (!accessLoading && (accessError || !canViewCatalog)) {
     return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
       <TextInput
         type="text"
         value={typeof current === 'string' ? current : ''}
@@ -881,22 +1036,10 @@ export function ProductsAttributesManagerPage() {
     return map;
   }, [categories]);
 
-  const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return products.filter((p) => {
-      if (categoryFilter !== 'all' && p.categoryId !== categoryFilter) return false;
-      if (statusFilter !== 'all' && String(p.status) !== statusFilter) return false;
-      if (q && !`${p.title} ${p.sku} ${p.slug}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [products, search, categoryFilter, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const totalCount = productsQuery.data?.totalCount ?? 0;
+  const totalPages = Math.max(1, productsQuery.data?.totalPages ?? 1);
   const safePage = Math.min(page, totalPages);
-  const pagedProducts = useMemo(
-    () => filteredProducts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
-    [filteredProducts, safePage],
-  );
+  const pagedProducts = products;
 
   const hasActiveFilters =
     search.trim().length > 0 || categoryFilter !== 'all' || statusFilter !== 'all';
@@ -962,7 +1105,23 @@ export function ProductsAttributesManagerPage() {
       header: t.products.colProduct,
       render: (product) => {
         const thumb = product.imageUrls[0];
-        return (
+        if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div
               style={{
@@ -1198,6 +1357,22 @@ export function ProductsAttributesManagerPage() {
     },
   ];
 
+  if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <div className="page-head">
@@ -1242,7 +1417,7 @@ export function ProductsAttributesManagerPage() {
           {
             value: 'products',
             label: tr(locale, 'Məhsullar', 'Products', 'Товары'),
-            badge: products.length,
+            badge: totalCount,
           },
           {
             value: 'attributes',
@@ -1509,7 +1684,7 @@ export function ProductsAttributesManagerPage() {
                 columns={productColumns}
                 data={pagedProducts}
                 rowKey={(p) => p.id}
-                loading={productsQuery.isLoading}
+                loading={accessLoading || productsQuery.isLoading}
                 onRowClick={(product) => {
                   resetVariantForm();
                   setDraft(toDraftFromProduct(product));
@@ -1544,17 +1719,17 @@ export function ProductsAttributesManagerPage() {
                   )
                 }
               />
-              {!productsQuery.isLoading && filteredProducts.length > 0 ? (
+              {!accessLoading && !productsQuery.isLoading && totalCount > 0 ? (
                 <Pagination
                   page={safePage}
                   totalPages={totalPages}
-                  totalCount={filteredProducts.length}
+                  totalCount={totalCount}
                   onPageChange={setPage}
                   label={tr(
                     locale,
-                    `Səhifə ${safePage} / ${totalPages} · Cəmi ${filteredProducts.length}`,
-                    `Page ${safePage} / ${totalPages} · Total ${filteredProducts.length}`,
-                    `Страница ${safePage} / ${totalPages} · Всего ${filteredProducts.length}`,
+                    `Səhifə ${safePage} / ${totalPages} · Cəmi ${totalCount}`,
+                    `Page ${safePage} / ${totalPages} · Total ${totalCount}`,
+                    `Страница ${safePage} / ${totalPages} · Всего ${totalCount}`,
                   )}
                 />
               ) : null}
@@ -1605,7 +1780,7 @@ export function ProductsAttributesManagerPage() {
               columns={attributeColumns}
               data={attributes}
               rowKey={(attr) => attr.id}
-              loading={attributesQuery.isLoading}
+              loading={accessLoading || attributesQuery.isLoading}
               onRowClick={(attr) => {
                 setEditingAttribute(attr);
                 setAttrEditorOpen(true);
@@ -1931,7 +2106,23 @@ export function ProductsAttributesManagerPage() {
                   attr.categoryScope.some((s) => s.toLowerCase() === selectedCategorySlug),
               );
 
-              return (
+              if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
                 <FormSection
                   title={`${t.products.dynamicAttributes} (${applicableAttributes.length})`}
                   columns={2}
@@ -2273,7 +2464,10 @@ export function ProductsAttributesManagerPage() {
         onClose={() => setCsvOpen(false)}
         tenantId={tenantId!}
         categories={categories}
-        onImported={() => queryClient.invalidateQueries({ queryKey: ['products', tenantId] })}
+        onImported={() => {
+          queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+          queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
+        }}
       />
     </div>
   );

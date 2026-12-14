@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner';
 import { customersApi } from '@/api/customersApi';
 import { growthApi } from '@/api/growthApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -33,28 +34,15 @@ import {
   orderStatusLabel,
   paymentMethodLabel,
 } from '@/lib/format';
-import type { OrderResponse } from '@/types/api';
-import type { AdminCustomerSummaryExtended } from '@/types/growth';
+import {
+  TENANT_PERMISSIONS,
+  type AdminCustomerSummaryResponse,
+  type OrderResponse,
+} from '@/types/api';
 
 type CustomerSegment = 'all' | 'vip' | 'repeat' | 'new';
 
 const QUICK_TAGS = ['VIP', 'Daimi', 'Topdan', 'Riskli'] as const;
-
-function normalizeCustomerSummary(raw: unknown): AdminCustomerSummaryExtended {
-  const c = raw as Partial<AdminCustomerSummaryExtended>;
-  return {
-    id: c.id ?? '',
-    fullName: c.fullName ?? '',
-    email: c.email ?? '',
-    phone: c.phone ?? '',
-    defaultAddress: c.defaultAddress ?? null,
-    ordersCount: c.ordersCount ?? 0,
-    totalSpent: c.totalSpent ?? 0,
-    tags: Array.isArray(c.tags) ? c.tags : [],
-    lastOrderAtUtc: c.lastOrderAtUtc ?? null,
-    createdAtUtc: c.createdAtUtc ?? '',
-  };
-}
 
 function tagTone(tag: string): 'info' | 'warning' | 'danger' | 'success' | 'neutral' {
   const normalized = tag.trim().toLowerCase();
@@ -69,6 +57,7 @@ export function CustomersManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [segment, setSegment] = useState<CustomerSegment>('all');
@@ -113,33 +102,45 @@ export function CustomersManagerPage() {
     openCrm: tr(locale, 'Profil / CRM', 'Profile / CRM', 'Профиль / CRM'),
   };
 
+  const canViewCustomers = !accessLoading && !accessError && can(TENANT_PERMISSIONS.OrdersRead);
+
   const customersQuery = useQuery({
     queryKey: ['admin-customers', tenantId],
     queryFn: () => customersApi.getAdminCustomers(tenantId!),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && canViewCustomers,
   });
 
   const detailQuery = useQuery({
     queryKey: ['admin-customer-detail', tenantId, selectedCustomerId],
     queryFn: () => growthApi.getCustomerDetail(tenantId!, selectedCustomerId!),
-    enabled: Boolean(tenantId && selectedCustomerId),
+    enabled: Boolean(tenantId && selectedCustomerId && canViewCustomers),
   });
 
   useEffect(() => {
-    if (detailQuery.data) {
+    if (!selectedCustomerId) {
+      setCrmTags([]);
+      setAdminNotes('');
+      setCustomTagInput('');
+      return;
+    }
+    if (detailQuery.data && detailQuery.data.id === selectedCustomerId) {
       setCrmTags(detailQuery.data.tags ?? []);
       setAdminNotes(detailQuery.data.adminNotes ?? '');
       setCustomTagInput('');
+    } else {
+      setCrmTags([]);
+      setAdminNotes('');
+      setCustomTagInput('');
     }
-  }, [detailQuery.data]);
+  }, [selectedCustomerId, detailQuery.data]);
 
   const updateCrmMutation = useMutation({
-    mutationFn: () =>
-      growthApi.updateCustomerCrm(tenantId!, selectedCustomerId!, {
-        tags: crmTags,
-        adminNotes: adminNotes.trim() || null,
+    mutationFn: (vars: { customerId: string; tags: string[]; adminNotes: string | null }) =>
+      growthApi.updateCustomerCrm(tenantId!, vars.customerId, {
+        tags: vars.tags,
+        adminNotes: vars.adminNotes,
       }),
-    onSuccess: (updated) => {
+    onSuccess: (updated, vars) => {
       toast.success(
         tr(
           locale,
@@ -148,21 +149,19 @@ export function CustomersManagerPage() {
           'CRM-профиль клиента сохранён',
         ),
       );
-      queryClient.setQueryData(['admin-customer-detail', tenantId, selectedCustomerId], updated);
+      queryClient.setQueryData(['admin-customer-detail', tenantId, vars.customerId], updated);
       queryClient.invalidateQueries({ queryKey: ['admin-customers', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
-  const customers = useMemo(
-    () => (customersQuery.data ?? []).map(normalizeCustomerSummary),
-    [customersQuery.data],
-  );
+  const customers = customersQuery.data ?? [];
 
   const filtered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return customers.filter((c) => {
-      if (segment === 'vip' && !c.tags.some((tag) => tag.trim().toLowerCase() === 'vip')) {
+      const tags = c.tags ?? [];
+      if (segment === 'vip' && !tags.some((tag) => tag.trim().toLowerCase() === 'vip')) {
         return false;
       }
       if (segment === 'repeat' && c.ordersCount < 2) {
@@ -172,7 +171,7 @@ export function CustomersManagerPage() {
         return false;
       }
       if (q) {
-        const tagText = c.tags.join(' ').toLowerCase();
+        const tagText = tags.join(' ').toLowerCase();
         const hit =
           c.fullName.toLowerCase().includes(q) ||
           c.email.toLowerCase().includes(q) ||
@@ -203,24 +202,27 @@ export function CustomersManagerPage() {
     setCustomTagInput('');
   }
 
-  const columns: TableColumn<AdminCustomerSummaryExtended>[] = [
+  const columns: TableColumn<AdminCustomerSummaryResponse>[] = [
     {
       key: 'fullName',
       header: copy.colName,
-      render: (customer) => (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={{ fontWeight: 650, color: 'var(--text)' }}>{customer.fullName}</span>
-          {customer.tags.length > 0 ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {customer.tags.map((tag) => (
-                <Badge key={tag} tone={tagTone(tag)}>
-                  {tag}
-                </Badge>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ),
+      render: (customer) => {
+        const tags = customer.tags ?? [];
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontWeight: 650, color: 'var(--text)' }}>{customer.fullName}</span>
+            {tags.length > 0 ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {tags.map((tag) => (
+                  <Badge key={tag} tone={tagTone(tag)}>
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       key: 'contact',
@@ -348,6 +350,22 @@ export function CustomersManagerPage() {
 
   const detail = detailQuery.data;
 
+  if (!accessLoading && (accessError || !canViewCustomers)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Müştəriləri görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
+            'Viewing customers requires store ownership or orders.read permission.',
+            'Для просмотра клиентов требуется роль владельца или право orders.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <div className="page-head">
@@ -385,7 +403,7 @@ export function CustomersManagerPage() {
         </Badge>
       </div>
 
-      {customersQuery.isLoading ? (
+      {accessLoading || customersQuery.isLoading ? (
         <Panel flush>
           <div className="skeleton-stack" aria-busy="true">
             {[0, 1, 2, 3, 4].map((index) => (
@@ -457,8 +475,15 @@ export function CustomersManagerPage() {
             </Button>
             <Button
               variant="primary"
-              disabled={!detail || updateCrmMutation.isPending}
-              onClick={() => updateCrmMutation.mutate()}
+              disabled={!detail || !selectedCustomerId || updateCrmMutation.isPending}
+              onClick={() => {
+                if (!selectedCustomerId) return;
+                updateCrmMutation.mutate({
+                  customerId: selectedCustomerId,
+                  tags: crmTags,
+                  adminNotes: adminNotes.trim() || null,
+                });
+              }}
             >
               {updateCrmMutation.isPending
                 ? t.common.saving

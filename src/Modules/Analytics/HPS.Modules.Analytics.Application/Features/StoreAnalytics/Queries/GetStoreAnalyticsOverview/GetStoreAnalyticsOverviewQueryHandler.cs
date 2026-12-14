@@ -69,7 +69,8 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
             query.TenantId,
             queryFromUtc,
             dateRange.ToUtc,
-            cancellationToken);
+            exclusiveUpperBound: false,
+            cancellationToken: cancellationToken);
 
         AnalyticsOrdersSnapshot? previousOrdersSnapshot = null;
         if (dateRange is { PreviousFromUtc: { } prevFromUtc, PreviousToUtc: { } prevToUtc })
@@ -78,7 +79,8 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
                 query.TenantId,
                 prevFromUtc,
                 prevToUtc,
-                cancellationToken);
+                exclusiveUpperBound: true,
+                cancellationToken: cancellationToken);
         }
 
         var catalogSnapshot = await catalogReader.GetCatalogSnapshotAsync(
@@ -116,7 +118,9 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
             var prevNonCancelled = previousOrdersSnapshot.Orders.Where(o => !IsCancelled(o.Status)).ToList();
             var prevGrossRevenue = prevNonCancelled.Sum(o => o.TotalAmount);
             var prevTotalOrders = prevNonCancelled.Count;
-            var prevAov = prevTotalOrders > 0 ? prevGrossRevenue / prevTotalOrders : 0m;
+            var prevAov = prevTotalOrders > 0
+                ? Math.Round(prevGrossRevenue / prevTotalOrders, 2, MidpointRounding.AwayFromZero)
+                : 0m;
 
             revenueChangePct = AnalyticsMetricsCalculator.CalculateChangePct(grossRevenue, prevGrossRevenue);
             ordersChangePct = AnalyticsMetricsCalculator.CalculateChangePct(totalOrders, prevTotalOrders);
@@ -336,7 +340,9 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
         IReadOnlyList<AnalyticsOrderRecord> nonCancelledOrders)
     {
         return nonCancelledOrders
-            .Where(o => !string.IsNullOrWhiteSpace(o.CouponCode))
+            .Where(o =>
+                !string.IsNullOrWhiteSpace(o.CouponCode) &&
+                !o.CouponCode.TrimStart().StartsWith("AUTO:", StringComparison.OrdinalIgnoreCase))
             .GroupBy(o => o.CouponCode!.Trim(), StringComparer.OrdinalIgnoreCase)
             .Select(g => new AnalyticsCouponPerformanceItem(
                 g.Key,

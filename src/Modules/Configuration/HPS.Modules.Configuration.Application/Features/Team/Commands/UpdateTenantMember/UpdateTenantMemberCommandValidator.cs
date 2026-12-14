@@ -11,5 +11,6 @@ public sealed class UpdateTenantMemberCommandValidator : AbstractValidator<Updat
         RuleFor(x => x.Role).IsInEnum();
         RuleFor(x => x.Status).IsInEnum();
         RuleFor(x => x.Permissions).NotNull();
+        RuleForEach(x => x.Permissions).NotEmpty().When(x => x.Permissions is not null);
     }
 }

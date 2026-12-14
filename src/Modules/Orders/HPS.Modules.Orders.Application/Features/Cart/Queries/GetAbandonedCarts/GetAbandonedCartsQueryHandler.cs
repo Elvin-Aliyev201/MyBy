@@ -5,6 +5,7 @@ using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Orders.Application.Abstractions;
 using HPS.Modules.Orders.Application.Contracts;
 using HPS.Modules.Orders.Application.Features.Common;
+using HPS.Modules.Orders.Domain.Errors;
 
 namespace HPS.Modules.Orders.Application.Features.Cart.Queries.GetAbandonedCarts;
 
@@ -19,16 +20,32 @@ public sealed class GetAbandonedCartsQueryHandler(
         GetAbandonedCartsQuery query,
         CancellationToken cancellationToken)
     {
-        var authResult = await OrdersTenantAuthorizationHelper.GetAuthorizedTenantAsync(
-            tenantLookupService,
-            currentUserContext,
-            query.TenantId,
-            cancellationToken,
-            TenantPermissions.OrdersRead);
-
-        if (authResult.IsFailure)
+        var userId = currentUserContext.UserId;
+        if (!userId.HasValue || userId.Value == Guid.Empty)
         {
-            return authResult.Error;
+            return OrdersApplicationConstants.UnauthorizedError;
+        }
+
+        var decision = await tenantLookupService.CheckAccessAsync(
+            query.TenantId,
+            userId.Value,
+            requiredPermission: null,
+            cancellationToken);
+
+        if (!decision.TenantExists || decision.Tenant is null)
+        {
+            return OrdersErrors.TenantNotFound;
+        }
+
+        var hasPermission = decision.IsOwner ||
+            (decision.HasAccess &&
+             (decision.Permissions.Contains(TenantPermissions.OrdersRead) ||
+              decision.Permissions.Contains(TenantPermissions.OrdersManage) ||
+              decision.Permissions.Contains(TenantPermissions.AnalyticsView)));
+
+        if (!hasPermission)
+        {
+            return OrdersErrors.TenantAccessDenied;
         }
 
         var utcNow = dateTimeProvider.UtcNow;

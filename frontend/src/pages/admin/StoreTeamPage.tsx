@@ -79,7 +79,7 @@ export function StoreTeamPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { locale } = useTranslation();
-  const { can, isLoading: accessLoading } = useTenantAccess(tenantId);
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
 
   const [tab, setTab] = useState<TeamTab>('members');
   const [auditPage, setAuditPage] = useState(1);
@@ -98,12 +98,12 @@ export function StoreTeamPage() {
     ROLE_PRESET_PERMISSIONS[TenantMemberRole.Manager],
   );
 
-  const hasTeamPermission = can(TENANT_PERMISSIONS.TeamManage);
+  const hasTeamPermission = !accessLoading && !accessError && can(TENANT_PERMISSIONS.TeamManage);
 
   const membersQuery = useQuery({
     queryKey: ['team-members', tenantId],
     queryFn: () => teamApi.getMembers(tenantId!),
-    enabled: Boolean(tenantId) && hasTeamPermission,
+    enabled: Boolean(tenantId) && !accessLoading && !accessError && hasTeamPermission,
     retry: false,
   });
 
@@ -115,7 +115,8 @@ export function StoreTeamPage() {
         pageSize: 20,
         action: auditActionFilter || undefined,
       }),
-    enabled: Boolean(tenantId) && hasTeamPermission && tab === 'audit',
+    enabled:
+      Boolean(tenantId) && !accessLoading && !accessError && hasTeamPermission && tab === 'audit',
     retry: false,
   });
 
@@ -303,6 +304,20 @@ export function StoreTeamPage() {
         return tr(locale, 'Mağaza statusu dəyişdi', 'Store status changed', 'Статус магазина изменён');
       case 'order.status_changed':
         return tr(locale, 'Sifariş statusu dəyişdi', 'Order status changed', 'Статус заказа изменён');
+      case 'product.bulk_updated':
+        return tr(locale, 'Məhsullar toplu yeniləndi', 'Products bulk updated', 'Массовое обновление товаров');
+      case 'product.csv_imported':
+        return tr(locale, 'CSV məhsul idxalı', 'CSV products imported', 'Импорт товаров из CSV');
+      case 'customer.crm_updated':
+        return tr(locale, 'Müştəri CRM yeniləndi', 'Customer CRM updated', 'Обновлён CRM клиента');
+      case 'campaign.created':
+        return tr(locale, 'Kampaniya yaradıldı', 'Campaign created', 'Кампания создана');
+      case 'campaign.updated':
+        return tr(locale, 'Kampaniya yeniləndi', 'Campaign updated', 'Кампания обновлена');
+      case 'campaign.status_changed':
+        return tr(locale, 'Kampaniya statusu dəyişdi', 'Campaign status changed', 'Статус кампании изменён');
+      case 'campaign.deleted':
+        return tr(locale, 'Kampaniya silindi', 'Campaign deleted', 'Кампания удалена');
       default:
         return action;
     }
@@ -466,7 +481,7 @@ export function StoreTeamPage() {
     },
   ];
 
-  if (!accessLoading && !hasTeamPermission) {
+  if (!accessLoading && (accessError || !hasTeamPermission)) {
     return (
       <div className="page">
         <ErrorState
@@ -553,7 +568,7 @@ export function StoreTeamPage() {
               columns={memberColumns}
               data={membersQuery.data ?? []}
               rowKey={(row) => row.id}
-              loading={membersQuery.isLoading}
+              loading={accessLoading || membersQuery.isLoading}
               emptyTitle={tr(locale, 'Əməkdaş tapılmadı', 'No team members', 'Нет участников')}
             />
           )}
@@ -594,6 +609,38 @@ export function StoreTeamPage() {
                     value: 'tenant.updated',
                     label: actionLabel('tenant.updated'),
                   },
+                  {
+                    value: 'tenant.status_changed',
+                    label: actionLabel('tenant.status_changed'),
+                  },
+                  {
+                    value: 'product.bulk_updated',
+                    label: actionLabel('product.bulk_updated'),
+                  },
+                  {
+                    value: 'product.csv_imported',
+                    label: actionLabel('product.csv_imported'),
+                  },
+                  {
+                    value: 'customer.crm_updated',
+                    label: actionLabel('customer.crm_updated'),
+                  },
+                  {
+                    value: 'campaign.created',
+                    label: actionLabel('campaign.created'),
+                  },
+                  {
+                    value: 'campaign.updated',
+                    label: actionLabel('campaign.updated'),
+                  },
+                  {
+                    value: 'campaign.status_changed',
+                    label: actionLabel('campaign.status_changed'),
+                  },
+                  {
+                    value: 'campaign.deleted',
+                    label: actionLabel('campaign.deleted'),
+                  },
                 ]}
                 onChange={(e) => {
                   setAuditActionFilter(e.target.value);
@@ -614,7 +661,7 @@ export function StoreTeamPage() {
                 columns={auditColumns}
                 data={auditLogsQuery.data?.items ?? []}
                 rowKey={(row) => row.id}
-                loading={auditLogsQuery.isLoading}
+                loading={accessLoading || auditLogsQuery.isLoading}
                 emptyTitle={tr(
                   locale,
                   'Hələ audit qeydi yoxdur',

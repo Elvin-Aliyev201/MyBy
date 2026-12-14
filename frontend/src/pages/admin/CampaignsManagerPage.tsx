@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Flame, Pencil, Plus, Search, Trash2, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { growthApi } from '@/api/growthApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -17,14 +18,14 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/cn';
-import { extractProblemMessage, formatCurrency, formatDateTime } from '@/lib/format';
-import { CouponDiscountType, type CouponDiscountTypeValue } from '@/types/api';
+import { extractProblemMessage, formatCurrency, formatDateTime, parseUtcDate } from '@/lib/format';
+import { CouponDiscountType, TENANT_PERMISSIONS, type CouponDiscountTypeValue } from '@/types/api';
 import type { CampaignResponse, UpsertCampaignRequest } from '@/types/growth';
 
 type CampaignFilter = 'all' | 'live' | 'scheduled' | 'ended' | 'inactive';
 
 function toLocalDateTimeInput(iso: string): string {
-  const d = new Date(iso);
+  const d = parseUtcDate(iso);
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -35,8 +36,8 @@ function getCampaignLifecycle(
 ): 'live' | 'scheduled' | 'ended' | 'inactive' {
   if (!campaign.isActive) return 'inactive';
   const now = Date.now();
-  const start = new Date(campaign.startsAtUtc).getTime();
-  const end = new Date(campaign.endsAtUtc).getTime();
+  const start = parseUtcDate(campaign.startsAtUtc).getTime();
+  const end = parseUtcDate(campaign.endsAtUtc).getTime();
   if (now < start) return 'scheduled';
   if (now > end) return 'ended';
   return 'live';
@@ -46,6 +47,7 @@ export function CampaignsManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState<CampaignFilter>('all');
@@ -67,10 +69,12 @@ export function CampaignsManagerPage() {
   const [endsAtLocal, setEndsAtLocal] = useState('');
   const [priority, setPriority] = useState('10');
 
+  const canViewCampaigns = !accessLoading && !accessError && can(TENANT_PERMISSIONS.OrdersRead);
+
   const campaignsQuery = useQuery({
     queryKey: ['campaigns', tenantId],
     queryFn: () => growthApi.getCampaigns(tenantId!),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && canViewCampaigns,
   });
 
   const saveMutation = useMutation({
@@ -87,6 +91,7 @@ export function CampaignsManagerPage() {
           : tr(locale, 'Kampaniya yaradıldı', 'Campaign created', 'Кампания создана'),
       );
       queryClient.invalidateQueries({ queryKey: ['campaigns', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['storefront', 'campaigns'] });
       closeModal();
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
@@ -102,6 +107,7 @@ export function CampaignsManagerPage() {
           : tr(locale, 'Kampaniya deaktiv edildi', 'Campaign deactivated', 'Кампания деактивирована'),
       );
       queryClient.invalidateQueries({ queryKey: ['campaigns', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['storefront', 'campaigns'] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -112,6 +118,7 @@ export function CampaignsManagerPage() {
       toast.success(tr(locale, 'Kampaniya silindi', 'Campaign deleted', 'Кампания удалена'));
       setDeletingCampaign(null);
       queryClient.invalidateQueries({ queryKey: ['campaigns', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['storefront', 'campaigns'] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -248,8 +255,9 @@ export function CampaignsManagerPage() {
       return;
     }
 
-    const parsedPriority = Number.parseInt(priority, 10);
-    if (!Number.isFinite(parsedPriority)) {
+    const trimmedPriority = priority.trim();
+    const parsedPriority = Number(trimmedPriority);
+    if (!trimmedPriority || !Number.isInteger(parsedPriority)) {
       toast.error(
         tr(
           locale,
@@ -331,27 +339,91 @@ export function CampaignsManagerPage() {
       render: (campaign) => {
         const state = getCampaignLifecycle(campaign);
         if (state === 'live') {
-          return (
+          if (!accessLoading && (accessError || !canViewCampaigns)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Kampaniyaları görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
+            'Viewing campaigns requires store ownership or orders.read permission.',
+            'Для просмотра кампаний требуется роль владельца или право orders.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
             <Badge tone="success" dot>
               {tr(locale, 'Canlı / Live', 'Live', 'Активна')}
             </Badge>
           );
         }
         if (state === 'scheduled') {
-          return (
+          if (!accessLoading && (accessError || !canViewCampaigns)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Kampaniyaları görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
+            'Viewing campaigns requires store ownership or orders.read permission.',
+            'Для просмотра кампаний требуется роль владельца или право orders.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
             <Badge tone="info" dot>
               {tr(locale, 'Planlaşdırılıb', 'Scheduled', 'Запланирована')}
             </Badge>
           );
         }
         if (state === 'ended') {
-          return (
+          if (!accessLoading && (accessError || !canViewCampaigns)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Kampaniyaları görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
+            'Viewing campaigns requires store ownership or orders.read permission.',
+            'Для просмотра кампаний требуется роль владельца или право orders.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
             <Badge tone="warning" dot>
               {tr(locale, 'Bitib', 'Ended', 'Завершена')}
             </Badge>
           );
         }
-        return (
+        if (!accessLoading && (accessError || !canViewCampaigns)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Kampaniyaları görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
+            'Viewing campaigns requires store ownership or orders.read permission.',
+            'Для просмотра кампаний требуется роль владельца или право orders.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
           <Badge tone="neutral" dot>
             {tr(locale, 'Deaktiv', 'Inactive', 'Отключена')}
           </Badge>
@@ -473,6 +545,22 @@ export function CampaignsManagerPage() {
     },
   ];
 
+  if (!accessLoading && (accessError || !canViewCampaigns)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Kampaniyaları görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
+            'Viewing campaigns requires store ownership or orders.read permission.',
+            'Для просмотра кампаний требуется роль владельца или право orders.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <div className="page-head">
@@ -551,7 +639,7 @@ export function CampaignsManagerPage() {
             columns={columns}
             data={filteredCampaigns}
             rowKey={(c) => c.id}
-            loading={campaignsQuery.isLoading}
+            loading={accessLoading || campaignsQuery.isLoading}
             onRowClick={openEdit}
             emptyTitle={tr(locale, 'Hələ kampaniya yoxdur', 'No campaigns yet', 'Кампаний пока нет')}
             emptyDescription={tr(

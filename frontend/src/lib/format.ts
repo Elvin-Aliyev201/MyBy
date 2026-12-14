@@ -56,9 +56,22 @@ const RU_MONTHS = [
   'Дек',
 ] as const;
 
+export function parseUtcDate(iso: string | Date): Date {
+  if (iso instanceof Date) return iso;
+  const trimmed = iso.trim();
+  if (!trimmed) return new Date(Number.NaN);
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+    return new Date(trimmed);
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T00:00:00Z`);
+  }
+  return new Date(`${trimmed}Z`);
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
-  const date = new Date(iso);
+  const date = parseUtcDate(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const locale = useLocaleStore.getState().locale;
   if (locale === 'az' || locale === 'ru') {

@@ -20,6 +20,7 @@ public sealed class BulkProductActionCommandHandler(
     ICatalogUnitOfWork unitOfWork)
     : ICommandHandler<BulkProductActionCommand, BulkProductActionResponse>
 {
+    private const decimal MaxDecimalPrice = 9_999_999_999_999_999.99m;
     private const string AuditActionBulkUpdated = "product.bulk_updated";
     private const string AuditEntityProduct = "Product";
 
@@ -63,7 +64,12 @@ public sealed class BulkProductActionCommandHandler(
         var updatedIds = new List<Guid>(products.Count);
         foreach (var product in products)
         {
-            ApplyMutation(product, normalizedAction, command);
+            var mutationResult = ApplyMutation(product, normalizedAction, command);
+            if (mutationResult.IsFailure)
+            {
+                return mutationResult.Error;
+            }
+
             updatedIds.Add(product.Id);
         }
 
@@ -87,7 +93,7 @@ public sealed class BulkProductActionCommandHandler(
         return new BulkProductActionResponse(updatedIds.Count, updatedIds);
     }
 
-    private static void ApplyMutation(
+    private static Result ApplyMutation(
         Product product,
         string action,
         BulkProductActionCommand command)
@@ -95,28 +101,35 @@ public sealed class BulkProductActionCommandHandler(
         if (string.Equals(action, ProductBulkActions.SetStatus, StringComparison.OrdinalIgnoreCase))
         {
             product.SetStatus(command.Status!.Value);
-            return;
+            return Result.Success();
         }
 
         if (string.Equals(action, ProductBulkActions.AdjustPricePercent, StringComparison.OrdinalIgnoreCase))
         {
             var multiplier = 1m + (command.Percent!.Value / 100m);
             var roundedPrice = Math.Round(product.Price * multiplier, 2, MidpointRounding.AwayFromZero);
+            if (roundedPrice > MaxDecimalPrice)
+            {
+                return Error.Validation(
+                    "Catalog.BulkPriceOverflow",
+                    $"Adjusted price for product '{product.Sku}' exceeds the maximum allowed price of {MaxDecimalPrice}.");
+            }
+
             var clampedPrice = Math.Max(ProductBulkActions.MinClampedPrice, roundedPrice);
             product.SetPrice(clampedPrice);
-            return;
+            return Result.Success();
         }
 
         if (string.Equals(action, ProductBulkActions.SetCategory, StringComparison.OrdinalIgnoreCase))
         {
             product.SetCategory(command.CategoryId!.Value);
-            return;
+            return Result.Success();
         }
 
         if (string.Equals(action, ProductBulkActions.SetStock, StringComparison.OrdinalIgnoreCase))
         {
             product.SetStockQuantity(command.StockQuantity!.Value);
-            return;
+            return Result.Success();
         }
 
         if (string.Equals(action, ProductBulkActions.AdjustStockDelta, StringComparison.OrdinalIgnoreCase))
@@ -125,5 +138,7 @@ public sealed class BulkProductActionCommandHandler(
             var clampedStock = (int)Math.Clamp(adjustedStock, 0L, int.MaxValue);
             product.SetStockQuantity(clampedStock);
         }
+
+        return Result.Success();
     }
 }

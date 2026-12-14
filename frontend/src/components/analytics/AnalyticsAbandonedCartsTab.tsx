@@ -1,12 +1,10 @@
-import { useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ChevronDown,
   ChevronRight,
   Clock,
   Copy,
-  RefreshCw,
   ShoppingBag,
   ShoppingCart,
   Wallet,
@@ -22,13 +20,40 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Panel, PanelSection } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { tr, useTranslation } from '@/i18n/useTranslation';
-import { extractProblemMessage, formatCurrency, formatDateTime } from '@/lib/format';
+import {
+  extractProblemMessage,
+  formatCurrency,
+  formatDateTime,
+  parseUtcDate,
+} from '@/lib/format';
 import type { AbandonedCartSummaryItem } from '@/types/growth';
 
 const PAGE_SIZE = 15;
 
-export function AbandonedCartsPage() {
-  const { tenantId } = useParams<{ tenantId: string }>();
+interface AnalyticsAbandonedCartsTabProps {
+  tenantId: string;
+  enabled?: boolean;
+  onAbandonedCountChange?: (count: number) => void;
+}
+
+function isCartAbandoned(cart: AbandonedCartSummaryItem): boolean {
+  const label = (cart.status ?? '').trim().toLowerCase();
+  if (
+    label === 'expired' ||
+    label === 'abandoned' ||
+    label.includes('abandon') ||
+    label.includes('expired')
+  ) {
+    return true;
+  }
+  return parseUtcDate(cart.expiresAtUtc).getTime() <= Date.now();
+}
+
+export function AnalyticsAbandonedCartsTab({
+  tenantId,
+  enabled = true,
+  onAbandonedCountChange,
+}: AnalyticsAbandonedCartsTabProps) {
   const { locale } = useTranslation();
 
   const [includeActive, setIncludeActive] = useState(false);
@@ -38,19 +63,25 @@ export function AbandonedCartsPage() {
   const tenantsQuery = useQuery({
     queryKey: ['tenants', 'mine'],
     queryFn: () => tenantsApi.getMyTenants(),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && enabled,
   });
 
   const cartsQuery = useQuery({
     queryKey: ['abandoned-carts', tenantId, includeActive, page],
     queryFn: () =>
-      growthApi.getAbandonedCarts(tenantId!, {
+      growthApi.getAbandonedCarts(tenantId, {
         includeActive,
         page,
         pageSize: PAGE_SIZE,
       }),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && enabled,
   });
+
+  useEffect(() => {
+    if (cartsQuery.data?.abandonedCount !== undefined) {
+      onAbandonedCountChange?.(cartsQuery.data.abandonedCount);
+    }
+  }, [cartsQuery.data?.abandonedCount, onAbandonedCountChange]);
 
   const storeTenant = useMemo(
     () => (tenantsQuery.data ?? []).find((item) => item.id === tenantId),
@@ -115,44 +146,8 @@ export function AbandonedCartsPage() {
     }
   }
 
-  function isCartAbandoned(cart: AbandonedCartSummaryItem): boolean {
-    const label = (cart.status ?? '').toLowerCase();
-    if (label.includes('abandon') || label.includes('expired')) return true;
-    return new Date(cart.expiresAtUtc).getTime() <= Date.now();
-  }
-
   return (
-    <div className="page">
-      <div className="page-head">
-        <div>
-          <h1 className="page-head__title">
-            {tr(locale, 'Tərk edilmiş səbətlər', 'Abandoned Carts', 'Брошенные корзины')}
-          </h1>
-          <p className="page-head__desc">
-            {tr(
-              locale,
-              'Tamamlanmamış alış-veriş səbətlərini izləyin, məhsul tərkibinə baxın və bir kliklə xatırlatma mesajı göndərin.',
-              'Track incomplete shopping carts, inspect line items, and copy one-click recovery messages.',
-              'Отслеживайте незавершённые корзины, просматривайте состав и копируйте напоминания в один клик.',
-            )}
-          </p>
-        </div>
-        <div className="page-head__actions">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={cartsQuery.isFetching}
-            leadingIcon={
-              <RefreshCw size={15} className={cartsQuery.isFetching ? 'animate-spin' : undefined} />
-            }
-            onClick={() => void cartsQuery.refetch()}
-          >
-            {tr(locale, 'Yenilə', 'Refresh', 'Обновить')}
-          </Button>
-        </div>
-      </div>
-
+    <div className="flex flex-col gap-5">
       <div
         style={{
           display: 'grid',

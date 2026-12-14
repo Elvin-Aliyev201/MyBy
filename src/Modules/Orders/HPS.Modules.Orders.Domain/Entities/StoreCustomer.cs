@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using HPS.BuildingBlocks.Domain.Primitives;
 
@@ -5,6 +6,13 @@ namespace HPS.Modules.Orders.Domain.Entities;
 
 public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
 {
+    private const int MaxTagsJsonLength = 1000;
+
+    private static readonly JsonSerializerOptions CrmTagsJsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private StoreCustomer()
     {
     }
@@ -129,9 +137,16 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
             .Where(t => t.Length <= 40)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(20)
-            .ToArray();
+            .ToList();
 
-        TagsJson = JsonSerializer.Serialize(cleanedTags);
+        var serializedTags = JsonSerializer.Serialize(cleanedTags, CrmTagsJsonOptions);
+        while (serializedTags.Length > MaxTagsJsonLength && cleanedTags.Count > 0)
+        {
+            cleanedTags.RemoveAt(cleanedTags.Count - 1);
+            serializedTags = JsonSerializer.Serialize(cleanedTags, CrmTagsJsonOptions);
+        }
+
+        TagsJson = serializedTags;
         AdminNotes = string.IsNullOrWhiteSpace(adminNotes)
             ? null
             : adminNotes.Trim().Length > 2000

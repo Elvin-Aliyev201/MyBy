@@ -161,15 +161,36 @@ export function CsvProductImportModal({
         updateExistingBySku,
       });
       setResult(response);
-      toast.success(
-        tr(
-          locale,
-          `İdxal tamamlandı: ${response.createdCount} yaradıldı, ${response.updatedCount} yeniləndi`,
-          `Import finished: ${response.createdCount} created, ${response.updatedCount} updated`,
-          `Импорт завершён: создано ${response.createdCount}, обновлено ${response.updatedCount}`,
-        ),
-      );
-      onImported();
+      if (response.createdCount === 0 && response.updatedCount === 0 && response.errors.length > 0) {
+        toast.error(
+          tr(
+            locale,
+            `İdxal uğursuz oldu: ${response.errors.length} xəta aşkarlandı`,
+            `Import failed: ${response.errors.length} error(s) found`,
+            `Импорт не удался: обнаружено ошибок: ${response.errors.length}`,
+          ),
+        );
+      } else if (response.errors.length > 0) {
+        toast.warning(
+          tr(
+            locale,
+            `İdxal xətalarla tamamlandı: ${response.createdCount} yaradıldı, ${response.updatedCount} yeniləndi, ${response.errors.length} xəta`,
+            `Import finished with errors: ${response.createdCount} created, ${response.updatedCount} updated, ${response.errors.length} error(s)`,
+            `Импорт завершён с ошибками: создано ${response.createdCount}, обновлено ${response.updatedCount}, ошибок: ${response.errors.length}`,
+          ),
+        );
+        onImported();
+      } else {
+        toast.success(
+          tr(
+            locale,
+            `İdxal tamamlandı: ${response.createdCount} yaradıldı, ${response.updatedCount} yeniləndi`,
+            `Import finished: ${response.createdCount} created, ${response.updatedCount} updated`,
+            `Импорт завершён: создано ${response.createdCount}, обновлено ${response.updatedCount}`,
+          ),
+        );
+        onImported();
+      }
     } catch (err) {
       toast.error(extractProblemMessage(err));
     } finally {

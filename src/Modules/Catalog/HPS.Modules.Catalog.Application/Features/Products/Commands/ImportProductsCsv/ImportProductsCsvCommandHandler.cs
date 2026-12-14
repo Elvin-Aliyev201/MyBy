@@ -24,6 +24,7 @@ public sealed class ImportProductsCsvCommandHandler(
     : ICommandHandler<ImportProductsCsvCommand, ProductCsvImportResponse>
 {
     private const int MaxErrors = 50;
+    private const decimal MaxDecimalPrice = 9_999_999_999_999_999.99m;
     private const string DefaultCurrency = "USD";
     private const string AuditActionCsvImported = "product.csv_imported";
     private const string AuditEntityProduct = "Product";
@@ -75,7 +76,9 @@ public sealed class ImportProductsCsvCommandHandler(
         var skuColumnIndex = headerMap[ProductCsvHelper.SkuColumn];
         var candidateSkus = parseResult.Rows
             .Skip(1)
-            .Select(row => skuColumnIndex < row.Count ? row[skuColumnIndex].Trim() : string.Empty)
+            .Select(row => skuColumnIndex < row.Count
+                ? UnescapeExportedFormulaGuard(row[skuColumnIndex].Trim())
+                : string.Empty)
             .Where(sku => !string.IsNullOrEmpty(sku))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -100,6 +103,7 @@ public sealed class ImportProductsCsvCommandHandler(
         var updatedCount = 0;
         var skippedCount = 0;
         var errors = new List<string>();
+        var seenSkusInCsv = new HashSet<string>(StringComparer.Ordinal);
 
         for (var i = 1; i < parseResult.Rows.Count; i++)
         {
@@ -121,6 +125,13 @@ public sealed class ImportProductsCsvCommandHandler(
             }
 
             var normalizedSku = parsedRow!.Sku.ToUpperInvariant();
+            if (!seenSkusInCsv.Add(normalizedSku))
+            {
+                skippedCount++;
+                AddError(errors, $"Row {rowNumber}: Duplicate SKU '{parsedRow.Sku}' in CSV.");
+                continue;
+            }
+
             var normalizedSlug = parsedRow.Slug.ToUpperInvariant();
 
             if (productsBySku.TryGetValue(normalizedSku, out var existingProduct))
@@ -140,7 +151,6 @@ public sealed class ImportProductsCsvCommandHandler(
                     continue;
                 }
 
-                slugToProductId.Remove(existingProduct.NormalizedSlug);
                 existingProduct.UpdateDetails(
                     parsedRow.CategoryId,
                     parsedRow.Sku,
@@ -238,14 +248,14 @@ public sealed class ImportProductsCsvCommandHandler(
         parsedRow = null;
         error = null;
 
-        var sku = GetCell(row, headerMap, ProductCsvHelper.SkuColumn).Trim();
+        var sku = UnescapeExportedFormulaGuard(GetCell(row, headerMap, ProductCsvHelper.SkuColumn).Trim());
         if (string.IsNullOrEmpty(sku) || sku.Length > CatalogApplicationConstants.SkuMaxLength)
         {
             error = $"Row {rowNumber}: Sku is required and must be at most {CatalogApplicationConstants.SkuMaxLength} characters.";
             return false;
         }
 
-        var title = GetCell(row, headerMap, ProductCsvHelper.TitleColumn).Trim();
+        var title = UnescapeExportedFormulaGuard(GetCell(row, headerMap, ProductCsvHelper.TitleColumn).Trim());
         if (string.IsNullOrEmpty(title) || title.Length > CatalogApplicationConstants.TitleMaxLength)
         {
             error = $"Row {rowNumber}: Title is required and must be at most {CatalogApplicationConstants.TitleMaxLength} characters.";
@@ -294,9 +304,9 @@ public sealed class ImportProductsCsvCommandHandler(
         }
 
         price = Math.Round(price, 2, MidpointRounding.AwayFromZero);
-        if (price <= 0m)
+        if (price <= 0m || price > MaxDecimalPrice)
         {
-            error = $"Row {rowNumber}: Price '{rawPrice}' must be greater than zero.";
+            error = $"Row {rowNumber}: Price '{rawPrice}' must be greater than zero and at most {MaxDecimalPrice}.";
             return false;
         }
 
@@ -311,7 +321,14 @@ public sealed class ImportProductsCsvCommandHandler(
                 return false;
             }
 
-            compareAtPrice = Math.Round(parsedCompareAt, 2, MidpointRounding.AwayFromZero);
+            var roundedCompareAt = Math.Round(parsedCompareAt, 2, MidpointRounding.AwayFromZero);
+            if (roundedCompareAt > MaxDecimalPrice)
+            {
+                error = $"Row {rowNumber}: CompareAtPrice '{rawCompareAtPrice}' must be at most {MaxDecimalPrice}.";
+                return false;
+            }
+
+            compareAtPrice = roundedCompareAt;
         }
 
         var rawCurrency = GetCell(row, headerMap, ProductCsvHelper.CurrencyColumn).Trim().ToUpperInvariant();
@@ -348,7 +365,7 @@ public sealed class ImportProductsCsvCommandHandler(
             status = parsedStatus;
         }
 
-        var rawDescription = GetCell(row, headerMap, ProductCsvHelper.DescriptionColumn).Trim();
+        var rawDescription = UnescapeExportedFormulaGuard(GetCell(row, headerMap, ProductCsvHelper.DescriptionColumn).Trim());
         var description = string.IsNullOrEmpty(rawDescription) ? null : rawDescription;
 
         parsedRow = new ParsedCsvProductRow(
@@ -365,6 +382,13 @@ public sealed class ImportProductsCsvCommandHandler(
 
         return true;
     }
+
+    private static string UnescapeExportedFormulaGuard(string value) =>
+        value.Length >= 2
+        && value[0] == '\''
+        && value[1] is '=' or '+' or '-' or '@' or '\t' or '\r'
+            ? value[1..]
+            : value;
 
     private static string GetCell(
         IReadOnlyList<string> row,

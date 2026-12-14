@@ -112,7 +112,13 @@ export const catalogApi = {
 
   async getProducts(
     tenantId: string,
-    params?: { page?: number; pageSize?: number; categoryId?: string; status?: ProductStatusValue },
+    params?: {
+      page?: number;
+      pageSize?: number;
+      categoryId?: string;
+      status?: ProductStatusValue;
+      search?: string;
+    },
   ): Promise<CatalogPagedResponse<ProductResponse>> {
     const { data } = await apiClient.get<CatalogPagedResponse<ProductResponse>>(
       `/api/v1/tenants/${tenantId}/products`,

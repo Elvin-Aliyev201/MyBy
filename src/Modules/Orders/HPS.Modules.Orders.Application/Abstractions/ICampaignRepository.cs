@@ -23,4 +23,11 @@ public interface ICampaignRepository : IRepository<Campaign>
         Guid tenantId,
         DateTime utcNow,
         CancellationToken cancellationToken = default);
+
+    Task<bool> TryRecordUsageAtomicAsync(
+        Guid tenantId,
+        Guid campaignId,
+        decimal discountAmount,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default);
 }

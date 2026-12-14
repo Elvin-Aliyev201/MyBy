@@ -37,6 +37,9 @@ internal sealed class CampaignRepository(OrdersDbContext dbContext)
                 c.StartsAtUtc <= utcNow &&
                 c.EndsAtUtc >= utcNow)
             .OrderByDescending(c => c.Priority)
+            .ThenBy(c => c.EndsAtUtc)
+            .ThenBy(c => c.CreatedAtUtc)
+            .ThenBy(c => c.Id)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Campaign>> GetLiveByTenantAsNoTrackingAsync(
@@ -52,5 +55,32 @@ internal sealed class CampaignRepository(OrdersDbContext dbContext)
                 c.EndsAtUtc >= utcNow)
             .OrderByDescending(c => c.Priority)
             .ThenBy(c => c.EndsAtUtc)
+            .ThenBy(c => c.CreatedAtUtc)
+            .ThenBy(c => c.Id)
             .ToListAsync(cancellationToken);
+
+    public async Task<bool> TryRecordUsageAtomicAsync(
+        Guid tenantId,
+        Guid campaignId,
+        decimal discountAmount,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        var roundedDiscount = Math.Round(discountAmount, 2, MidpointRounding.AwayFromZero);
+        var affected = await DbSet
+            .Where(c =>
+                c.Id == campaignId &&
+                c.TenantId == tenantId &&
+                c.IsActive &&
+                c.StartsAtUtc <= utcNow &&
+                c.EndsAtUtc >= utcNow)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(c => c.AppliedOrdersCount, c => c.AppliedOrdersCount + 1)
+                    .SetProperty(c => c.TotalDiscountGiven, c => c.TotalDiscountGiven + roundedDiscount)
+                    .SetProperty(c => c.UpdatedAtUtc, utcNow),
+                cancellationToken);
+
+        return affected > 0;
+    }
 }

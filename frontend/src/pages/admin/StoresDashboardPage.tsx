@@ -317,7 +317,7 @@ export function StoresDashboardPage() {
                     </span>
                   </Link>
                   <Link
-                    to={`/admin/stores/${tenant.id}/products`}
+                    to={`/admin/stores/${tenant.id}`}
                     onClick={() => setActiveTenantId(tenant.id)}
                     className="btn btn--secondary btn--md"
                   >

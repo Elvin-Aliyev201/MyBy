@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { analyticsApi } from '@/api/analyticsApi';
+import { AnalyticsAbandonedCartsTab } from '@/components/analytics/AnalyticsAbandonedCartsTab';
 import { AnalyticsRevenueChart } from '@/components/analytics/AnalyticsRevenueChart';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -32,6 +33,7 @@ import { Segmented, type SegmentOption } from '@/components/ui/Segmented';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
+import { Tabs, type TabOption } from '@/components/ui/Tabs';
 import { useTenantAccess } from '@/hooks/useTenantAccess';
 import type { Locale } from '@/i18n/types';
 import { tr, useTranslation } from '@/i18n/useTranslation';
@@ -41,6 +43,7 @@ import {
   formatDateTime,
   formatNumber,
   orderStatusLabel,
+  parseUtcDate,
   paymentMethodLabel,
   productStatusLabel,
 } from '@/lib/format';
@@ -115,7 +118,7 @@ function formatPaymentLabel(raw: string): string {
 }
 
 function formatShortDate(iso: string, locale: Locale): string {
-  const date = new Date(iso);
+  const date = parseUtcDate(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const intlLocale =
     locale === 'az' ? 'az-AZ' : locale === 'ru' ? 'ru-RU' : 'en-GB';
@@ -168,20 +171,56 @@ function DeltaPill({
   );
 }
 
+type AnalyticsTab = 'overview' | 'abandoned-carts';
+
 export function StoreAnalyticsPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const { locale } = useTranslation();
-  const { can, isLoading: accessLoading } = useTenantAccess(tenantId);
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
 
   const [range, setRange] = useState<AnalyticsRangeKey>('30d');
   const [isExporting, setIsExporting] = useState(false);
+  const [tabAbandonedCount, setTabAbandonedCount] = useState<number | null>(null);
 
-  const canViewAnalytics = can(TENANT_PERMISSIONS.AnalyticsView);
+  const canViewAnalytics = !accessLoading && !accessError && can(TENANT_PERMISSIONS.AnalyticsView);
+  const canViewAbandonedCarts =
+    !accessLoading &&
+    !accessError &&
+    (can(TENANT_PERMISSIONS.OrdersRead) || can(TENANT_PERMISSIONS.AnalyticsView));
+
+  const requestedTab = searchParams.get('tab');
+  const activeTab: AnalyticsTab =
+    requestedTab === 'abandoned-carts' && canViewAbandonedCarts
+      ? 'abandoned-carts'
+      : canViewAnalytics
+        ? 'overview'
+        : 'abandoned-carts';
+
+  function handleTabChange(nextTab: AnalyticsTab) {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextTab === 'overview') {
+          next.delete('tab');
+        } else {
+          next.set('tab', nextTab);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  }
 
   const overviewQuery = useQuery({
     queryKey: ['analytics', 'overview', tenantId, range],
     queryFn: () => analyticsApi.getStoreOverview(tenantId!, range),
-    enabled: Boolean(tenantId) && canViewAnalytics && !accessLoading,
+    enabled: Boolean(tenantId) && !accessLoading && !accessError && canViewAnalytics,
+  });
+
+  const abandonedCartsFetching = useIsFetching({
+    queryKey: ['abandoned-carts', tenantId],
   });
 
   const rangeOptions: SegmentOption<AnalyticsRangeKey>[] = [
@@ -316,7 +355,7 @@ export function StoreAnalyticsPage() {
     [locale, currency],
   );
 
-  if (!accessLoading && !canViewAnalytics) {
+  if (!accessLoading && (accessError || (!canViewAnalytics && !canViewAbandonedCarts))) {
     return (
       <div className="page analytics-page">
         <Panel>
@@ -335,9 +374,9 @@ export function StoreAnalyticsPage() {
             <p className="empty__text">
               {tr(
                 locale,
-                'Bu bölməyə daxil olmaq üçün mağaza sahibindən "analytics.view" icazəsini tələb edin.',
-                'Request the "analytics.view" permission from your store owner to access sales and inventory reports.',
-                'Запросите разрешение «analytics.view» у владельца магазина для доступа к отчётам.',
+                'Bu bölməyə daxil olmaq üçün mağaza sahibindən "analytics.view" və ya "orders.read" icazəsini tələb edin.',
+                'Request the "analytics.view" or "orders.read" permission from your store owner to access reports.',
+                'Запросите разрешение «analytics.view» или «orders.read» у владельца магазина для доступа к отчётам.',
               )}
             </p>
           </div>
@@ -358,7 +397,57 @@ export function StoreAnalyticsPage() {
   const abandonedCartPct =
     totalCarts > 0 ? ((data?.abandonedCartsCount ?? 0) / totalCarts) * 100 : 0;
 
-  const isLoading = accessLoading || overviewQuery.isLoading;
+  const abandonedBadgeCount = data?.abandonedCartsCount ?? tabAbandonedCount ?? 0;
+
+  const tabOptions: TabOption<AnalyticsTab>[] = [
+    ...(canViewAnalytics
+      ? [
+          {
+            value: 'overview' as const,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <BarChart3 size={15} aria-hidden />
+                <span>{tr(locale, 'Ümumi Analitika', 'Overview', 'Обзор')}</span>
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(canViewAbandonedCarts
+      ? [
+          {
+            value: 'abandoned-carts' as const,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <ShoppingCart size={15} aria-hidden />
+                <span>
+                  {tr(locale, 'Tərk edilmiş səbətlər', 'Abandoned Carts', 'Брошенные корзины')}
+                </span>
+              </span>
+            ),
+            badge: abandonedBadgeCount > 0 ? abandonedBadgeCount : undefined,
+          },
+        ]
+      : []),
+  ];
+
+  const isOverviewLoading = accessLoading || overviewQuery.isLoading;
+  const isRefreshing =
+    activeTab === 'abandoned-carts'
+      ? abandonedCartsFetching > 0 || overviewQuery.isFetching
+      : overviewQuery.isFetching;
+
+  function handleRefresh() {
+    if (!tenantId) return;
+    if (activeTab === 'abandoned-carts') {
+      void queryClient.invalidateQueries({ queryKey: ['abandoned-carts', tenantId] });
+      if (canViewAnalytics) {
+        void queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
+      }
+      return;
+    }
+    void overviewQuery.refetch();
+  }
 
   return (
     <div className="page analytics-page">
@@ -373,12 +462,12 @@ export function StoreAnalyticsPage() {
           <p className="page-head__desc">
             {tr(
               locale,
-              'Gəlir dinamikası, sifariş konversiyası, kateqoriya payları, kupon effektivliyi və stok sağlamlığı.',
-              'Revenue velocity, cart conversion funnel, category share, coupon ROI, and live inventory health.',
-              'Динамика выручки, воронка конверсии корзин, доли категорий, купоны и состояние склада.',
+              'Gəlir dinamikası, sifariş konversiyası, kateqoriya payları, kupon effektivliyi və tərk edilmiş səbətlər.',
+              'Revenue velocity, cart conversion funnel, category share, coupon ROI, and abandoned cart recovery.',
+              'Динамика выручки, воронка конверсии корзин, доли категорий, купоны и брошенные корзины.',
             )}
           </p>
-          {data && (
+          {activeTab === 'overview' && data && (
             <div style={{ marginTop: 10 }}>
               <span className="analytics-period-pill tabular">
                 <Calendar size={13} aria-hidden />
@@ -391,44 +480,63 @@ export function StoreAnalyticsPage() {
         </div>
 
         <div className="page-head__actions">
-          <Segmented
-            size="sm"
-            label={tr(locale, 'Hesabat dövrü', 'Reporting range', 'Период отчёта')}
-            options={rangeOptions}
-            value={range}
-            onChange={setRange}
-          />
+          {activeTab === 'overview' && canViewAnalytics ? (
+            <Segmented
+              size="sm"
+              label={tr(locale, 'Hesabat dövrü', 'Reporting range', 'Период отчёта')}
+              options={rangeOptions}
+              value={range}
+              onChange={setRange}
+            />
+          ) : null}
           <Button
             type="button"
             variant="secondary"
             size="sm"
-            onClick={() => void overviewQuery.refetch()}
-            disabled={overviewQuery.isFetching || isLoading}
+            onClick={handleRefresh}
+            disabled={isRefreshing || accessLoading}
             leadingIcon={
               <RefreshCw
                 size={15}
-                className={overviewQuery.isFetching ? 'animate-spin' : undefined}
+                className={isRefreshing ? 'animate-spin' : undefined}
               />
             }
           >
             {tr(locale, 'Yenilə', 'Refresh', 'Обновить')}
           </Button>
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={() => void handleExportCsv()}
-            disabled={isExporting || isLoading || !data}
-            leadingIcon={<Download size={15} />}
-          >
-            {isExporting
-              ? tr(locale, 'Hazırlanır...', 'Exporting...', 'Экспорт...')
-              : tr(locale, 'CSV Yüklə', 'Export CSV', 'Скачать CSV')}
-          </Button>
+          {activeTab === 'overview' && canViewAnalytics ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => void handleExportCsv()}
+              disabled={isExporting || isOverviewLoading || !data}
+              leadingIcon={<Download size={15} />}
+            >
+              {isExporting
+                ? tr(locale, 'Hazırlanır...', 'Exporting...', 'Экспорт...')
+                : tr(locale, 'CSV Yüklə', 'Export CSV', 'Скачать CSV')}
+            </Button>
+          ) : null}
         </div>
       </div>
 
-      {isLoading ? (
+      {!accessLoading && tabOptions.length > 0 ? (
+        <Tabs
+          label={tr(locale, 'Analitika bölmələri', 'Analytics sections', 'Разделы аналитики')}
+          value={activeTab}
+          onChange={handleTabChange}
+          options={tabOptions}
+        />
+      ) : null}
+
+      {activeTab === 'abandoned-carts' && !accessLoading && canViewAbandonedCarts && tenantId ? (
+        <AnalyticsAbandonedCartsTab
+          tenantId={tenantId}
+          enabled={canViewAbandonedCarts}
+          onAbandonedCountChange={setTabAbandonedCount}
+        />
+      ) : isOverviewLoading ? (
         <div className="flex flex-col gap-5" aria-busy="true">
           <div className="analytics-kpis">
             {[0, 1, 2, 3].map((item) => (
@@ -529,6 +637,7 @@ export function StoreAnalyticsPage() {
                 <span className="analytics-kpi__value tabular">
                   {formatNumber(data.totalOrders)}
                 </span>
+                <DeltaPill changePct={data.ordersChangePct} locale={locale} />
               </div>
               <div className="analytics-kpi__foot">
                 <span className="analytics-kpi__sub tabular">
@@ -537,7 +646,7 @@ export function StoreAnalyticsPage() {
                     {formatCurrency(data.averageOrderValue, currency)}
                   </strong>
                 </span>
-                <DeltaPill changePct={data.ordersChangePct} locale={locale} />
+                <DeltaPill changePct={data.aovChangePct} locale={locale} />
               </div>
             </article>
 
@@ -554,7 +663,6 @@ export function StoreAnalyticsPage() {
                 <span className="analytics-kpi__value tabular">
                   {data.cartConversionRatePct.toFixed(1)}%
                 </span>
-                <DeltaPill changePct={data.aovChangePct} locale={locale} />
               </div>
               <div className="analytics-funnel-bar" aria-hidden>
                 {convertedPct > 0 && (
@@ -582,8 +690,30 @@ export function StoreAnalyticsPage() {
                   {tr(locale, 'satış', 'converted', 'оформлено')} ·{' '}
                   {formatNumber(data.activeCartsCount)}{' '}
                   {tr(locale, 'aktiv', 'active', 'актив.')} ·{' '}
-                  {formatNumber(data.abandonedCartsCount)}{' '}
-                  {tr(locale, 'tərk edilib', 'abandoned', 'брошено')}
+                  {canViewAbandonedCarts ? (
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange('abandoned-carts')}
+                      style={{
+                        border: 0,
+                        background: 'transparent',
+                        padding: 0,
+                        color: 'var(--accent, var(--blue-600))',
+                        fontWeight: 650,
+                        textDecoration: 'underline',
+                        textUnderlineOffset: 2,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {formatNumber(data.abandonedCartsCount)}{' '}
+                      {tr(locale, 'tərk edilib', 'abandoned', 'брошено')}
+                    </button>
+                  ) : (
+                    <>
+                      {formatNumber(data.abandonedCartsCount)}{' '}
+                      {tr(locale, 'tərk edilib', 'abandoned', 'брошено')}
+                    </>
+                  )}
                 </span>
               </div>
             </article>
@@ -1050,7 +1180,7 @@ export function StoreAnalyticsPage() {
                 'Самые продаваемые SKU по вкладу в выручку и остатку на складе.',
               )}
               actions={
-                tenantId ? (
+                tenantId && can(TENANT_PERMISSIONS.CatalogRead) ? (
                   <Link
                     to={`/admin/stores/${tenantId}/products`}
                     className="btn btn--secondary btn--sm"
@@ -1095,7 +1225,7 @@ export function StoreAnalyticsPage() {
                   'Товары с остатком 5 единиц и менее, требующие пополнения.',
                 )}
                 actions={
-                  tenantId ? (
+                  tenantId && can(TENANT_PERMISSIONS.CatalogRead) ? (
                     <Link
                       to={`/admin/stores/${tenantId}/products`}
                       className="btn btn--secondary btn--sm"
@@ -1168,7 +1298,7 @@ export function StoreAnalyticsPage() {
                   'Последние заказы в магазине за выбранный период.',
                 )}
                 actions={
-                  tenantId ? (
+                  tenantId && can(TENANT_PERMISSIONS.OrdersRead) ? (
                     <Link
                       to={`/admin/stores/${tenantId}/orders`}
                       className="btn btn--secondary btn--sm"

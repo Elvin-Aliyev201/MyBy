@@ -261,7 +261,7 @@ export function StorefrontDiscoveryPage() {
   const activeCampaignsQuery = useQuery({
     queryKey: ['storefront', 'campaigns', slug],
     queryFn: () => growthApi.getStorefrontActiveCampaigns(slug!),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug && configQuery.data && modules?.orders !== false),
     retry: false,
   });
   const activeBrands = (brandsQuery.data ?? []).filter((b) => b.isActive);
@@ -1200,9 +1200,16 @@ export function StorefrontDiscoveryPage() {
             : {}),
         } as CSSProperties}
       >
-        {(activeCampaignsQuery.data ?? []).length > 0 ? (
+        {configQuery.data &&
+        modules?.orders !== false &&
+        (activeCampaignsQuery.data ?? []).length > 0 ? (
           <StorefrontCampaignBanner
             campaigns={activeCampaignsQuery.data ?? []}
+            currency={
+              searchData?.products[0]?.currency ??
+              featuredProducts[0]?.currency ??
+              'AZN'
+            }
             trDyn={trDyn}
           />
         ) : null}

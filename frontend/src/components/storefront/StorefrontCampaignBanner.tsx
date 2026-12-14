@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Clock, Flame, Sparkles, Zap } from 'lucide-react';
 import { tr, useTranslation } from '@/i18n/useTranslation';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, parseUtcDate } from '@/lib/format';
 import { CouponDiscountType } from '@/types/api';
 import type { CampaignResponse } from '@/types/growth';
 
 interface StorefrontCampaignBannerProps {
   campaigns: CampaignResponse[];
+  currency?: string;
   trDyn?: (text: string) => string;
 }
 
@@ -22,6 +23,7 @@ function formatCountdownHms(remainingMs: number): string {
 
 export function StorefrontCampaignBanner({
   campaigns,
+  currency = 'AZN',
   trDyn,
 }: StorefrontCampaignBannerProps) {
   const { locale } = useTranslation();
@@ -30,21 +32,21 @@ export function StorefrontCampaignBanner({
   const liveCampaigns = useMemo(() => {
     const active = campaigns.filter((c) => {
       if (!c.isActive) return false;
-      const startMs = new Date(c.startsAtUtc).getTime();
-      const endMs = new Date(c.endsAtUtc).getTime();
+      const startMs = parseUtcDate(c.startsAtUtc).getTime();
+      const endMs = parseUtcDate(c.endsAtUtc).getTime();
       if (Number.isNaN(startMs) || Number.isNaN(endMs)) return true;
       return startMs <= nowMs && endMs > nowMs;
     });
     return [...active].sort((a, b) => {
       if (b.priority !== a.priority) return b.priority - a.priority;
       if (a.isFlashSale !== b.isFlashSale) return a.isFlashSale ? -1 : 1;
-      return new Date(a.endsAtUtc).getTime() - new Date(b.endsAtUtc).getTime();
+      return parseUtcDate(a.endsAtUtc).getTime() - parseUtcDate(b.endsAtUtc).getTime();
     });
   }, [campaigns, nowMs]);
 
   const featured = liveCampaigns[0] ?? null;
 
-  const featuredEndMs = featured ? new Date(featured.endsAtUtc).getTime() : 0;
+  const featuredEndMs = featured ? parseUtcDate(featured.endsAtUtc).getTime() : 0;
   const remainingMs = featured && !Number.isNaN(featuredEndMs) ? featuredEndMs - nowMs : 0;
   const shouldShowCountdown = Boolean(
     featured &&
@@ -66,7 +68,7 @@ export function StorefrontCampaignBanner({
   const discountLabel =
     featured.discountType === CouponDiscountType.Percentage
       ? `-${featured.discountValue}%`
-      : `-${formatCurrency(featured.discountValue)}`;
+      : `-${formatCurrency(featured.discountValue, currency)}`;
   const badgeLabel = featured.badgeText?.trim()
     ? translate(featured.badgeText)
     : featured.isFlashSale
@@ -163,7 +165,7 @@ export function StorefrontCampaignBanner({
                 }}
               >
                 {tr(locale, 'Min. sifariş', 'Min. order', 'Мин. заказ')}:{' '}
-                {formatCurrency(featured.minOrderAmount)}
+                {formatCurrency(featured.minOrderAmount, currency)}
               </span>
             ) : null}
           </div>

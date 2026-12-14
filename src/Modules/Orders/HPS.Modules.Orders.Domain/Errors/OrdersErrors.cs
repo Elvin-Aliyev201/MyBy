@@ -132,6 +132,10 @@ public static class OrdersErrors
         "Orders.CampaignInvalidWindow",
         "Campaign end date must be after start date.");
 
+    public static readonly Error CampaignNoLongerActive = Error.Conflict(
+        "Orders.CampaignNoLongerActive",
+        "The applied campaign is no longer active or has expired.");
+
     public static readonly Error CustomerNotFound = Error.NotFound(
         "Orders.CustomerNotFound",
         "The requested store customer was not found.");

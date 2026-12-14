@@ -145,7 +145,7 @@ public sealed class CheckoutCartCommandHandler(
         }
         else
         {
-            var liveCampaigns = await campaignRepository.GetLiveByTenantAsync(
+            var liveCampaigns = await campaignRepository.GetLiveByTenantAsNoTrackingAsync(
                 tenantId,
                 utcNow,
                 cancellationToken);
@@ -155,6 +155,9 @@ public sealed class CheckoutCartCommandHandler(
                 .Where(x => x.Discount > 0m)
                 .OrderByDescending(x => x.Discount)
                 .ThenByDescending(x => x.Campaign.Priority)
+                .ThenBy(x => x.Campaign.EndsAtUtc)
+                .ThenBy(x => x.Campaign.CreatedAtUtc)
+                .ThenBy(x => x.Campaign.Id)
                 .FirstOrDefault();
 
             if (bestMatch is not null)
@@ -276,7 +279,18 @@ public sealed class CheckoutCartCommandHandler(
 
             if (appliedCampaign is not null)
             {
-                appliedCampaign.RecordUsage(discountAmount);
+                var campaignRecorded = await campaignRepository.TryRecordUsageAtomicAsync(
+                    tenantId,
+                    appliedCampaign.Id,
+                    discountAmount,
+                    utcNow,
+                    cancellationToken);
+
+                if (!campaignRecorded)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    return OrdersErrors.CampaignNoLongerActive;
+                }
             }
 
             orderRepository.Add(order);
@@ -311,14 +325,6 @@ public sealed class CheckoutCartCommandHandler(
                 if (cart is null)
                 {
                     return OrdersErrors.CheckoutConcurrencyConflict;
-                }
-
-                if (appliedCampaign is not null)
-                {
-                    appliedCampaign = await campaignRepository.GetByIdForTenantAsync(
-                        tenantId,
-                        appliedCampaign.Id,
-                        cancellationToken);
                 }
 
                 continue;
@@ -415,13 +421,14 @@ public sealed class CheckoutCartCommandHandler(
 
     private static string FormatCampaignCode(Campaign campaign)
     {
+        const string autoPrefix = "AUTO:";
         var label = string.IsNullOrWhiteSpace(campaign.BadgeText)
             ? campaign.Name
             : campaign.BadgeText;
-        var trimmed = label.Trim();
-        return trimmed.Length > OrdersApplicationConstants.CouponCodeMaxLength
-            ? trimmed[..OrdersApplicationConstants.CouponCodeMaxLength]
-            : trimmed;
+        var formatted = $"{autoPrefix}{label.Trim()}";
+        return formatted.Length > OrdersApplicationConstants.CouponCodeMaxLength
+            ? formatted[..OrdersApplicationConstants.CouponCodeMaxLength]
+            : formatted;
     }
 
     private static string GenerateOrderNumber(DateTime utcNow)

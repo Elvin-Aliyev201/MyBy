@@ -90,6 +90,7 @@ export function ReviewsManagementPage() {
         setSelectedReview(updated);
       }
       queryClient.invalidateQueries({ queryKey: ['admin-reviews', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -102,6 +103,7 @@ export function ReviewsManagementPage() {
         setSelectedReview(null);
       }
       queryClient.invalidateQueries({ queryKey: ['admin-reviews', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });

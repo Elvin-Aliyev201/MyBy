@@ -16,6 +16,7 @@ public sealed class GetTenantAuditLogsQueryHandler(
     ICurrentUserContext currentUserContext)
     : IQueryHandler<GetTenantAuditLogsQuery, PagedAuditLogsResponse>
 {
+    private const int MaxPage = 10_000;
     private const int MaxPageSize = 100;
 
     public async Task<Result<PagedAuditLogsResponse>> HandleAsync(
@@ -44,7 +45,7 @@ public sealed class GetTenantAuditLogsQueryHandler(
             return ConfigurationErrors.TenantAccessDenied;
         }
 
-        var page = Math.Max(1, query.Page);
+        var page = Math.Clamp(query.Page, 1, MaxPage);
         var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
 
         var (items, totalCount) = await auditLogRepository.GetPagedByTenantAsync(
