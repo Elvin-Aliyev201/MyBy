@@ -1,6 +1,7 @@
 import {
   Award,
   BarChart3,
+  Blocks,
   BookOpen,
   Box,
   CheckCircle2,
@@ -81,6 +82,7 @@ export function buildPlatformSidebarNav(tenantId: string | null): ShellNavItem[]
 export function buildStudioSidebarNav(tenantId: string): ShellNavItem[] {
   const base = `/admin/stores/${tenantId}/studio`;
   return [
+    { to: `${base}?section=builder`, label: 'Semantik Builder (D&D)', icon: Blocks },
     { to: `${base}?section=layout`, label: 'Layout və widget-lər', icon: PanelsTopLeft },
     { to: `${base}?section=theme`, label: 'Tema və dizayn', icon: Palette },
     { to: `${base}?section=modules`, label: 'Modullar', icon: LayoutGrid, count: 17 },

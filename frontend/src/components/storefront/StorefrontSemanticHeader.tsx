@@ -1,0 +1,504 @@
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  BookOpen,
+  Heart,
+  LayoutList,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  User,
+} from 'lucide-react';
+import { cn } from '@/lib/cn';
+import { resolveMediaUrl } from '@/lib/format';
+import { sanitizeHref } from '@/lib/safeUrl';
+import { useTranslation } from '@/i18n/useTranslation';
+import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
+import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
+import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import type {
+  CategoryResponse,
+  DiscoveryFilterInput,
+  DiscoveryFilterWidgetResponse,
+  DiscoverySearchWidgetResponse,
+  DiscoverySlotResponse,
+  HeaderZoneConfig,
+  NavigationItemConfig,
+  SemanticBlockConfig,
+} from '@/types/api';
+
+interface StorefrontSemanticHeaderProps {
+  slug: string;
+  storeTitle: string;
+  storeInitial: string;
+  header: HeaderZoneConfig;
+  headerSlot?: DiscoverySlotResponse;
+  topBarSlot?: DiscoverySlotResponse;
+  headerSearchWidget?: DiscoverySearchWidgetResponse;
+  headerNavs: NavigationItemConfig[];
+  topBarNavs: NavigationItemConfig[];
+  categories: CategoryResponse[];
+  categoriesEnabled: boolean;
+  customersEnabled: boolean;
+  wishlistEnabled: boolean;
+  cartEnabled: boolean;
+  hasTopBarExtras: boolean;
+  categorySlug: string | null;
+  searchInput: string;
+  filterInputs: Record<string, DiscoveryFilterInput>;
+  cartItemCount: number;
+  wishlistCount: number;
+  customerFirstName: string;
+  hasCustomerSession: boolean;
+  resolveWidget: (
+    widgetId: string,
+    fallback: DiscoveryFilterWidgetResponse,
+  ) => DiscoveryFilterWidgetResponse;
+  onResetCatalog: () => void;
+  onSelectCategory: (slug: string | null) => void;
+  onSearchChange: (searchId: string, value: string) => void;
+  onUpdateFilter: (filterId: string, next: DiscoveryFilterInput | null) => void;
+  onOpenWishlist: () => void;
+  onOpenCart: () => void;
+}
+
+function resolveSafeHeaderLink(
+  rawUrl: string | null | undefined,
+): { href: string; kind: 'hash' | 'internal' | 'external' } | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (/^#[a-zA-Z0-9_-]+$/.test(trimmed)) {
+    return { href: trimmed, kind: 'hash' };
+  }
+  const safe = sanitizeHref(trimmed);
+  if (!safe) return null;
+  if (safe.startsWith('/')) {
+    return { href: safe, kind: 'internal' };
+  }
+  return { href: safe, kind: 'external' };
+}
+
+function visibilityClass(block: SemanticBlockConfig): string {
+  return cn(
+    !block.visibleDesktop && 'sf-hide-desktop',
+    !block.visibleMobile && 'sf-hide-mobile',
+  );
+}
+
+function scrollToHash(href: string) {
+  const id = href.slice(1);
+  const el = document.getElementById(id);
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+export function StorefrontSemanticHeader({
+  slug,
+  storeTitle,
+  storeInitial,
+  header,
+  headerSlot,
+  topBarSlot,
+  headerSearchWidget,
+  headerNavs,
+  topBarNavs,
+  categories,
+  categoriesEnabled,
+  customersEnabled,
+  wishlistEnabled,
+  cartEnabled,
+  hasTopBarExtras,
+  categorySlug,
+  searchInput,
+  filterInputs,
+  cartItemCount,
+  wishlistCount,
+  customerFirstName,
+  hasCustomerSession,
+  resolveWidget,
+  onResetCatalog,
+  onSelectCategory,
+  onSearchChange,
+  onUpdateFilter,
+  onOpenWishlist,
+  onOpenCart,
+}: StorefrontSemanticHeaderProps) {
+  const { t, locale } = useTranslation();
+
+  const announcementCta = resolveSafeHeaderLink(header.announcementCtaUrl);
+
+  const allBarBlocks = [
+    ...header.leftBlocks,
+    ...header.centerBlocks,
+    ...header.rightBlocks,
+  ];
+  const navBlock = allBarBlocks.find(
+    (b) => b.enabled && b.type === 'nav_links' && (b.visibleDesktop || b.visibleMobile),
+  );
+
+  function renderHeaderBlock(block: SemanticBlockConfig): React.ReactNode {
+    if (!block.enabled || (!block.visibleDesktop && !block.visibleMobile)) {
+      return null;
+    }
+    const vis = visibilityClass(block);
+
+    switch (block.type) {
+      case 'logo': {
+        const logoSrc = resolveMediaUrl(block.imageUrl);
+        const brandLabel = block.title?.trim() || storeTitle;
+        return (
+          <Link key={block.id} to={`/s/${slug}`} className={cn('sf-brand', vis)}>
+            {logoSrc ? (
+              <img src={logoSrc} alt={brandLabel} className="sf-mark sf-mark--img" />
+            ) : (
+              <span className="sf-mark" aria-hidden="true">
+                {storeInitial}
+              </span>
+            )}
+            <span className="sf-brand__name">{brandLabel}</span>
+          </Link>
+        );
+      }
+
+      case 'catalog_button':
+        return (
+          <button
+            key={block.id}
+            type="button"
+            className={cn('sf-catalog-btn', vis)}
+            onClick={onResetCatalog}
+          >
+            <LayoutList aria-hidden="true" />
+            <span>{block.ctaLabel?.trim() || t.storefront.catalog}</span>
+          </button>
+        );
+
+      case 'search_bar':
+        if (!headerSearchWidget) return null;
+        return (
+          <div
+            key={block.id}
+            data-help-key="storefrontSearch"
+            data-help-label={headerSearchWidget.displayName}
+            className={cn('sf-search', vis)}
+          >
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              aria-label={headerSearchWidget.displayName || t.storefront.searchPlaceholder}
+              value={searchInput}
+              onChange={(e) => onSearchChange(headerSearchWidget.id, e.target.value)}
+              placeholder={
+                block.subtitle?.trim() ||
+                headerSearchWidget.placeholder ||
+                t.storefront.searchPlaceholder
+              }
+            />
+          </div>
+        );
+
+      case 'header_filters': {
+        const widgets = headerSlot?.filterWidgets ?? [];
+        if (widgets.length === 0) return null;
+        return (
+          <div key={block.id} className={cn('sf-header__filters', vis)}>
+            {widgets.map((fw) => (
+              <DynamicFilterWidget
+                key={fw.id}
+                widget={resolveWidget(fw.id, fw)}
+                value={filterInputs[fw.id]}
+                onChange={(next) => onUpdateFilter(fw.id, next)}
+                compact
+              />
+            ))}
+          </div>
+        );
+      }
+
+      case 'nav_links':
+        return null;
+
+      case 'help_trigger':
+        return (
+          <div key={block.id} className={vis || undefined}>
+            <HelpTriggerButton />
+          </div>
+        );
+
+      case 'language_switcher':
+        return (
+          <div
+            key={block.id}
+            data-help-key="languageSwitcher"
+            data-help-label="AZ / EN"
+            className={vis || undefined}
+          >
+            <LanguageSwitcher />
+          </div>
+        );
+
+      case 'account_trigger':
+        if (!customersEnabled || !slug) return null;
+        return (
+          <Link key={block.id} to={`/s/${slug}/account`} className={cn('sf-account', vis)}>
+            <User aria-hidden="true" />
+            <span>
+              {hasCustomerSession
+                ? customerFirstName
+                : locale === 'en'
+                  ? 'Account'
+                  : 'Hesabım'}
+            </span>
+          </Link>
+        );
+
+      case 'wishlist_trigger':
+        if (!wishlistEnabled) return null;
+        return (
+          <button
+            key={block.id}
+            type="button"
+            onClick={onOpenWishlist}
+            aria-label={t.studio.modules.wishlist}
+            className={cn('sf-icon-action', vis)}
+          >
+            <Heart aria-hidden="true" />
+            {wishlistCount > 0 ? (
+              <span className="sf-count tabular">{wishlistCount}</span>
+            ) : null}
+          </button>
+        );
+
+      case 'cart_trigger':
+        if (!cartEnabled) return null;
+        return (
+          <button
+            key={block.id}
+            type="button"
+            onClick={onOpenCart}
+            data-help-key="storefrontCart"
+            data-help-label={t.cart.title}
+            className={cn('sf-btn sf-btn--primary sf-cart-btn', vis)}
+          >
+            <ShoppingBag aria-hidden="true" />
+            <span className="sf-cart-btn__label">{t.cart.title}</span>
+            <span className="sf-cart-btn__count tabular">{cartItemCount}</span>
+          </button>
+        );
+
+      case 'cta_button': {
+        const label = block.ctaLabel?.trim() || block.title?.trim();
+        if (!label) return null;
+        const resolved = resolveSafeHeaderLink(block.ctaUrl || '#catalog');
+        if (!resolved) return null;
+        const btnClass = cn(
+          'sf-btn sf-header__cta',
+          block.variantStyle === 'primary' ? 'sf-btn--primary' : 'sf-btn--outline',
+          vis,
+        );
+        if (resolved.kind === 'internal') {
+          return (
+            <Link key={block.id} to={resolved.href} className={btnClass}>
+              <span>{label}</span>
+            </Link>
+          );
+        }
+        if (resolved.kind === 'hash') {
+          return (
+            <a
+              key={block.id}
+              href={resolved.href}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToHash(resolved.href);
+              }}
+              className={btnClass}
+            >
+              <span>{label}</span>
+            </a>
+          );
+        }
+        return (
+          <a
+            key={block.id}
+            href={resolved.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={btnClass}
+          >
+            <span>{label}</span>
+          </a>
+        );
+      }
+
+      default:
+        return null;
+    }
+  }
+
+  function renderGroup(
+    blocks: SemanticBlockConfig[],
+    groupClassName: string,
+  ): React.ReactNode {
+    const rendered = blocks
+      .map((block) => renderHeaderBlock(block))
+      .filter((node) => node !== null);
+    if (rendered.length === 0) return null;
+    return <div className={groupClassName}>{rendered}</div>;
+  }
+
+  const leftGroup = renderGroup(header.leftBlocks, 'sf-header__group sf-header__group--left');
+  const centerGroup = renderGroup(header.centerBlocks, 'sf-header__group sf-header__group--center');
+  const rightGroup = renderGroup(
+    header.rightBlocks,
+    'sf-header__group sf-header__group--right sf-header__actions',
+  );
+
+  return (
+    <>
+      {header.announcementEnabled && header.announcementText?.trim() ? (
+        <div className="sf-announcement" role="region" aria-label={t.storefront.catalog}>
+          <div className="sf-announcement__inner">
+            <Sparkles size={13} aria-hidden="true" />
+            <span>{header.announcementText}</span>
+            {header.announcementCtaLabel?.trim() && announcementCta ? (
+              announcementCta.kind === 'internal' ? (
+                <Link to={announcementCta.href} className="sf-announcement__cta">
+                  <span>{header.announcementCtaLabel}</span>
+                  <ArrowRight size={12} aria-hidden="true" />
+                </Link>
+              ) : announcementCta.kind === 'hash' ? (
+                <a
+                  href={announcementCta.href}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToHash(announcementCta.href);
+                  }}
+                  className="sf-announcement__cta"
+                >
+                  <span>{header.announcementCtaLabel}</span>
+                  <ArrowRight size={12} aria-hidden="true" />
+                </a>
+              ) : (
+                <a
+                  href={announcementCta.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sf-announcement__cta"
+                >
+                  <span>{header.announcementCtaLabel}</span>
+                  <ArrowRight size={12} aria-hidden="true" />
+                </a>
+              )
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      <header
+        className={cn(
+          'sf-header',
+          header.glass && 'sf-header--glass',
+          !header.sticky && 'sf-header--static',
+          `sf-header--${header.height}`,
+        )}
+        style={{ width: '100%' }}
+      >
+        <div className="sf-header__bar">
+          {leftGroup}
+          {centerGroup}
+          {rightGroup}
+        </div>
+
+        {navBlock ? (
+          <nav
+            className={cn('sf-header__nav', visibilityClass(navBlock))}
+            aria-label={t.storefront.catalog}
+          >
+            {headerNavs.length > 0 && slug ? (
+              <StorefrontNavItems slug={slug} items={headerNavs} className="sf-cats__item" />
+            ) : (
+              <>
+                <Link to={`/s/${slug}`} className="sf-cats__item">
+                  {t.storefront.catalog}
+                </Link>
+                <Link to={`/s/${slug}/track`} className="sf-cats__item">
+                  {t.storefront.trackOrder}
+                </Link>
+                <Link to="/about" data-help-key="aboutLink" className="sf-cats__item">
+                  <BookOpen size={14} aria-hidden="true" />
+                  <span>{t.help.aboutLinkLabel}</span>
+                </Link>
+              </>
+            )}
+          </nav>
+        ) : null}
+
+        {header.showCategoryRibbon && ((categoriesEnabled && categories.length > 0) || hasTopBarExtras) ? (
+          <nav className="sf-cats" aria-label={t.categories.title}>
+            {categoriesEnabled ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onSelectCategory(null)}
+                  aria-current={categorySlug === null ? 'true' : undefined}
+                  className={cn('sf-cats__item', categorySlug === null && 'is-active')}
+                >
+                  {t.storefront.allCategories}
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => onSelectCategory(cat.slug)}
+                    aria-current={categorySlug === cat.slug ? 'true' : undefined}
+                    className={cn('sf-cats__item', categorySlug === cat.slug && 'is-active')}
+                  >
+                    {cat.displayName}
+                  </button>
+                ))}
+              </>
+            ) : null}
+
+            {(topBarSlot?.searchWidgets ?? []).map((sw) => (
+              <div
+                key={sw.id}
+                className="sf-search"
+                style={{ flex: '0 0 220px', height: '36px' }}
+              >
+                <Search aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label={sw.displayName || t.storefront.searchPlaceholder}
+                  value={searchInput}
+                  onChange={(e) => onSearchChange(sw.id, e.target.value)}
+                  placeholder={sw.placeholder || t.storefront.searchPlaceholder}
+                />
+              </div>
+            ))}
+
+            {(topBarSlot?.filterWidgets ?? []).map((fw) => (
+              <div key={fw.id} style={{ flexShrink: 0 }}>
+                <DynamicFilterWidget
+                  widget={resolveWidget(fw.id, fw)}
+                  value={filterInputs[fw.id]}
+                  onChange={(next) => onUpdateFilter(fw.id, next)}
+                  compact
+                />
+              </div>
+            ))}
+
+            {topBarNavs.length > 0 && slug ? (
+              <div className="sf-cats__extra-nav">
+                <StorefrontNavItems slug={slug} items={topBarNavs} className="sf-cats__item" />
+              </div>
+            ) : null}
+          </nav>
+        ) : null}
+      </header>
+    </>
+  );
+}

@@ -291,6 +291,77 @@ export interface ThemeConfig {
   effects?: ThemeEffectsConfig | null;
 }
 
+export type SemanticZoneKey = 'header' | 'main' | 'pdp' | 'sidebar' | 'cart_drawer' | 'footer';
+export type HeaderHeightOption = 'compact' | 'standard' | 'tall';
+export type PdpGalleryLayout = 'thumbnails_bottom' | 'thumbnails_left' | 'stack';
+export type SidebarPositionOption = 'left' | 'right' | 'both' | 'none';
+export type FooterToneOption = 'surface' | 'dark' | 'glass';
+
+export interface SemanticBlockConfig {
+  id: string;
+  type: string;
+  title?: string | null;
+  subtitle?: string | null;
+  badgeText?: string | null;
+  bodyText?: string | null;
+  imageUrl?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  columnsDesktop: number;
+  columnsTablet: number;
+  columnsMobile: number;
+  thresholdAmount?: number | null;
+  variantStyle?: string | null;
+  visibleDesktop: boolean;
+  visibleMobile: boolean;
+  enabled: boolean;
+}
+
+export interface HeaderZoneConfig {
+  announcementEnabled: boolean;
+  announcementText?: string | null;
+  announcementCtaLabel?: string | null;
+  announcementCtaUrl?: string | null;
+  height: HeaderHeightOption;
+  sticky: boolean;
+  glass: boolean;
+  showCategoryRibbon: boolean;
+  leftBlocks: SemanticBlockConfig[];
+  centerBlocks: SemanticBlockConfig[];
+  rightBlocks: SemanticBlockConfig[];
+}
+
+export interface MainZoneConfig {
+  sections: SemanticBlockConfig[];
+}
+
+export interface PdpZoneConfig {
+  galleryLayout: PdpGalleryLayout;
+  blocks: SemanticBlockConfig[];
+}
+
+export interface AsideZoneConfig {
+  sidebarPosition: SidebarPositionOption;
+  sidebarBlocks: SemanticBlockConfig[];
+  cartDrawerBlocks: SemanticBlockConfig[];
+}
+
+export interface FooterZoneConfig {
+  columnsDesktop: number;
+  tone: FooterToneOption;
+  copyrightText?: string | null;
+  showPoweredBy: boolean;
+  blocks: SemanticBlockConfig[];
+}
+
+export interface SemanticLayoutConfig {
+  header: HeaderZoneConfig;
+  main: MainZoneConfig;
+  pdp: PdpZoneConfig;
+  aside: AsideZoneConfig;
+  footer: FooterZoneConfig;
+}
+
 export interface StoreConfigDocument {
   schemaVersion: string;
   storeId: string;
@@ -304,6 +375,7 @@ export interface StoreConfigDocument {
   support?: SupportConfig | null;
   theme?: ThemeConfig | null;
   layout: LayoutConfig;
+  semanticLayout?: SemanticLayoutConfig | null;
 }
 
 export interface ConfigValidationErrorItem {
