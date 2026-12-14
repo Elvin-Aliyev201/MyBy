@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Keyboard, Layers, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, Keyboard, Layers, PlayCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useHelpModeStore } from '@/stores/helpModeStore';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
+import { PlatformWalkthroughPlayer } from '@/components/guide/PlatformWalkthroughPlayer';
 import { SlotPlacementPreview } from '@/components/studio/SlotPlacementPreview';
 import { Logo } from '@/components/shell/Logo';
 import { Badge } from '@/components/ui/Badge';
@@ -23,7 +24,7 @@ const SLOT_KEYS: ConfigPlacementSlot[] = [
 ];
 
 export function AboutPlatformPage() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const accessToken = useAuthStore((s) => s.accessToken);
   const setHelpEnabled = useHelpModeStore((s) => s.setEnabled);
   const [selectedSlot, setSelectedSlot] = useState<ConfigPlacementSlot>('left_sidebar');
@@ -78,6 +79,14 @@ export function AboutPlatformPage() {
                 >
                   {t.about.tryF1Btn}
                 </Button>
+                <a href="#walkthrough-guide" className="btn btn--soft">
+                  <span className="btn__icon" aria-hidden>
+                    <PlayCircle size={16} />
+                  </span>
+                  <span className="btn__label">
+                    {tr(locale, 'Animasiyalı Video Bələdçi', 'Animated Walkthrough', 'Анимационный гид')}
+                  </span>
+                </a>
                 <Link to={backHref} className="btn btn--secondary">
                   <span className="btn__icon" aria-hidden>
                     <BookOpen size={16} />
@@ -88,6 +97,18 @@ export function AboutPlatformPage() {
             </div>
           </PanelSection>
         </Panel>
+
+        <section
+          id="walkthrough-guide"
+          aria-label={tr(
+            locale,
+            'Animasiyalı Sistem Bələdçisi',
+            'Animated System Walkthrough',
+            'Анимационный гид по системе',
+          )}
+        >
+          <PlatformWalkthroughPlayer />
+        </section>
 
         <Panel
           title={t.about.workflowTitle}
