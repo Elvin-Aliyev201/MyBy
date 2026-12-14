@@ -347,6 +347,9 @@ export function StorefrontDiscoveryPage() {
 
     for (const s of semantic.main.sections) {
       list.push(s.title, s.subtitle, s.badgeText, s.bodyText, s.ctaLabel);
+      for (const slide of s.slides ?? []) {
+        list.push(slide.badgeText, slide.title, slide.subtitle, slide.ctaLabel);
+      }
     }
 
     for (const b of semantic.aside.sidebarBlocks) {

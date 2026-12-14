@@ -301,6 +301,16 @@ export type PdpGalleryLayout = 'thumbnails_bottom' | 'thumbnails_left' | 'stack'
 export type SidebarPositionOption = 'left' | 'right' | 'both' | 'none';
 export type FooterToneOption = 'surface' | 'dark' | 'glass';
 
+export interface SemanticSlideConfig {
+  id: string;
+  badgeText?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+  imageUrl?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+}
+
 export interface SemanticBlockConfig {
   id: string;
   type: string;
@@ -316,6 +326,8 @@ export interface SemanticBlockConfig {
   columnsMobile: number;
   thresholdAmount?: number | null;
   variantStyle?: string | null;
+  slides?: SemanticSlideConfig[] | null;
+  autoplayIntervalMs?: number | null;
   visibleDesktop: boolean;
   visibleMobile: boolean;
   enabled: boolean;

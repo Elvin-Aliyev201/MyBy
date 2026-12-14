@@ -61,6 +61,9 @@ internal static partial class StoreConfigValidationRules
     public const int SemanticBlockMinColumns = 1;
     public const int SemanticBlockMaxColumnsDesktop = 4;
     public const int SemanticBlockMaxColumnsCompact = 2;
+    public const int HeroSliderMaxSlides = 10;
+    public const int HeroSliderMinAutoplayMs = 2000;
+    public const int HeroSliderMaxAutoplayMs = 15000;
 
     public const string SemanticBlockLogo = "logo";
     public const string SemanticBlockCartTrigger = "cart_trigger";
@@ -117,6 +120,7 @@ internal static partial class StoreConfigValidationRules
     public static readonly IReadOnlySet<string> AllowedMainBlockTypes = new HashSet<string>(StringComparer.Ordinal)
     {
         "hero_banner",
+        "hero_slider",
         "promo_split",
         "category_bento",
         "brand_marquee",

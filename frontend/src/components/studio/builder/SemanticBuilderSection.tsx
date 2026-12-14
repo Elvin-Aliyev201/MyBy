@@ -17,6 +17,8 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  ArrowDown,
+  ArrowUp,
   Eye,
   EyeOff,
   GripVertical,
@@ -56,6 +58,7 @@ import type {
   PdpGalleryLayout,
   SemanticBlockConfig,
   SemanticLayoutConfig,
+  SemanticSlideConfig,
   SemanticZoneKey,
   SidebarPositionOption,
   StoreConfigDocument,
@@ -699,6 +702,54 @@ export function SemanticBuilderSection({
               <span className="builder-sf-pill builder-sf-pill--primary">{block.ctaLabel}</span>
             </div>
           ) : null}
+        </div>
+      );
+    }
+
+    if (block.type === 'hero_slider') {
+      const slides = block.slides ?? [];
+      const firstSlide = slides[0];
+      return (
+        <div className="builder-sf-section-card builder-sf-section-card--hero">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <Badge tone="info">
+              {firstSlide?.badgeText?.trim() ||
+                tr(locale, 'SLAYDER', 'SLIDER', 'СЛАЙДЕР')}
+            </Badge>
+            <span className="text-[11px] opacity-75">
+              {slides.length}{' '}
+              {tr(locale, 'slayd', slides.length === 1 ? 'slide' : 'slides', 'слайд.')}
+            </span>
+          </div>
+          <strong className="text-[16px] leading-snug">
+            {firstSlide?.title?.trim() || title}
+          </strong>
+          {firstSlide?.subtitle ? (
+            <p className="text-[12px] opacity-80">{firstSlide.subtitle}</p>
+          ) : null}
+          <div className="flex items-center justify-between gap-2 w-full pt-1">
+            {firstSlide?.ctaLabel ? (
+              <span className="builder-sf-pill builder-sf-pill--primary">
+                {firstSlide.ctaLabel}
+              </span>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-1" aria-hidden>
+              {slides.slice(0, 6).map((s, idx) => (
+                <span
+                  key={s.id}
+                  style={{
+                    width: idx === 0 ? 14 : 6,
+                    height: 6,
+                    borderRadius: 999,
+                    background: 'currentColor',
+                    opacity: idx === 0 ? 0.9 : 0.35,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       );
     }
@@ -1765,6 +1816,212 @@ export function SemanticBuilderSection({
                         />
                       )}
                     </Field>
+                  ) : null}
+
+                  {selectedEntry.block.type === 'hero_slider' ? (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                        padding: 10,
+                        borderRadius: 'var(--r-control)',
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface-2)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <strong style={{ fontSize: 'var(--fs-13)', color: 'var(--text)' }}>
+                          {tr(locale, 'Slaydlar', 'Slides', 'Слайды')} (
+                          {(selectedEntry.block.slides ?? []).length}/10)
+                        </strong>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={(selectedEntry.block.slides ?? []).length >= 10}
+                          leadingIcon={<Plus size={14} />}
+                          onClick={() => {
+                            const existing = selectedEntry.block.slides ?? [];
+                            const nextIdx = existing.length + 1;
+                            const newSlide: SemanticSlideConfig = {
+                              id: `${selectedEntry.block.id}-slide-${Date.now().toString(36)}`,
+                              badgeText: tr(locale, 'YENİ', 'NEW', 'НОВОЕ'),
+                              title: tr(
+                                locale,
+                                `Slayd ${nextIdx}`,
+                                `Slide ${nextIdx}`,
+                                `Слайд ${nextIdx}`,
+                              ),
+                              subtitle: tr(
+                                locale,
+                                'Qısa kampaniya təsviri əlavə edin.',
+                                'Add a short campaign description.',
+                                'Добавьте краткое описание акции.',
+                              ),
+                              ctaLabel: tr(locale, 'Kataloqa Bax', 'Browse', 'В каталог'),
+                              ctaUrl: '#catalog',
+                              imageUrl: null,
+                            };
+                            handleUpdateSelectedBlock({
+                              slides: [...existing, newSlide],
+                            });
+                          }}
+                        >
+                          {tr(locale, 'Slayd əlavə et', 'Add slide', 'Добавить слайд')}
+                        </Button>
+                      </div>
+
+                      <Field label={tr(locale, 'Avto-keçid sürəti', 'Autoplay interval', 'Автопрокрутка')}>
+                        {(id) => (
+                          <Select
+                            id={id}
+                            value={String(selectedEntry.block.autoplayIntervalMs ?? 5000)}
+                            options={[
+                              { value: '0', label: tr(locale, 'Söndürülüb', 'Off', 'Выкл.') },
+                              { value: '3000', label: tr(locale, '3 saniyə', '3 seconds', '3 секунды') },
+                              { value: '5000', label: tr(locale, '5 saniyə', '5 seconds', '5 секунд') },
+                              { value: '8000', label: tr(locale, '8 saniyə', '8 seconds', '8 секунд') },
+                              { value: '12000', label: tr(locale, '12 saniyə', '12 seconds', '12 секунд') },
+                            ]}
+                            onChange={(e) =>
+                              handleUpdateSelectedBlock({
+                                autoplayIntervalMs: Number(e.target.value),
+                              })
+                            }
+                          />
+                        )}
+                      </Field>
+
+                      {(selectedEntry.block.slides ?? []).map((slide, sIdx) => {
+                        const slidesArr = selectedEntry.block.slides ?? [];
+                        const updateSlide = (patch: Partial<SemanticSlideConfig>) => {
+                          handleUpdateSelectedBlock({
+                            slides: slidesArr.map((s) =>
+                              s.id === slide.id ? { ...s, ...patch } : s,
+                            ),
+                          });
+                        };
+                        const moveSlide = (delta: number) => {
+                          const targetIdx = sIdx + delta;
+                          if (targetIdx < 0 || targetIdx >= slidesArr.length) return;
+                          const copy = [...slidesArr];
+                          const [moved] = copy.splice(sIdx, 1);
+                          copy.splice(targetIdx, 0, moved);
+                          handleUpdateSelectedBlock({ slides: copy });
+                        };
+                        const removeSlide = () => {
+                          handleUpdateSelectedBlock({
+                            slides: slidesArr.filter((s) => s.id !== slide.id),
+                          });
+                        };
+                        return (
+                          <div
+                            key={slide.id}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 8,
+                              padding: 10,
+                              borderRadius: 'var(--r-small)',
+                              border: '1px solid var(--border)',
+                              background: 'var(--surface)',
+                            }}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--text)' }}>
+                                #{sIdx + 1} {slide.title?.trim() || tr(locale, 'Slayd', 'Slide', 'Слайд')}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={sIdx === 0}
+                                  onClick={() => moveSlide(-1)}
+                                  aria-label={tr(locale, 'Yuxarı', 'Move up', 'Вверх')}
+                                  leadingIcon={<ArrowUp size={13} />}
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={sIdx === slidesArr.length - 1}
+                                  onClick={() => moveSlide(1)}
+                                  aria-label={tr(locale, 'Aşağı', 'Move down', 'Вниз')}
+                                  leadingIcon={<ArrowDown size={13} />}
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={slidesArr.length <= 1}
+                                  onClick={removeSlide}
+                                  aria-label={tr(locale, 'Slaydı sil', 'Remove slide', 'Удалить слайд')}
+                                  leadingIcon={<Trash2 size={13} />}
+                                />
+                              </div>
+                            </div>
+                            <Field label={tr(locale, 'Nişan (Badge)', 'Badge', 'Бейдж')}>
+                              {(id) => (
+                                <TextInput
+                                  id={id}
+                                  value={slide.badgeText ?? ''}
+                                  onChange={(e) => updateSlide({ badgeText: e.target.value || null })}
+                                />
+                              )}
+                            </Field>
+                            <Field label={tr(locale, 'Slayd Başlığı', 'Slide Title', 'Заголовок слайда')}>
+                              {(id) => (
+                                <TextInput
+                                  id={id}
+                                  value={slide.title ?? ''}
+                                  onChange={(e) => updateSlide({ title: e.target.value || null })}
+                                />
+                              )}
+                            </Field>
+                            <Field label={tr(locale, 'Alt Başlıq', 'Subtitle', 'Подзаголовок')}>
+                              {(id) => (
+                                <TextInput
+                                  id={id}
+                                  value={slide.subtitle ?? ''}
+                                  onChange={(e) => updateSlide({ subtitle: e.target.value || null })}
+                                />
+                              )}
+                            </Field>
+                            <Field label={tr(locale, 'Şəkil URL', 'Image URL', 'URL картинки')}>
+                              {(id) => (
+                                <TextInput
+                                  id={id}
+                                  value={slide.imageUrl ?? ''}
+                                  onChange={(e) => updateSlide({ imageUrl: e.target.value || null })}
+                                />
+                              )}
+                            </Field>
+                            <div className="grid grid-cols-2 gap-2">
+                              <Field label={tr(locale, 'CTA Mətn', 'CTA Label', 'Текст CTA')}>
+                                {(id) => (
+                                  <TextInput
+                                    id={id}
+                                    value={slide.ctaLabel ?? ''}
+                                    onChange={(e) => updateSlide({ ctaLabel: e.target.value || null })}
+                                  />
+                                )}
+                              </Field>
+                              <Field label={tr(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
+                                {(id) => (
+                                  <TextInput
+                                    id={id}
+                                    value={slide.ctaUrl ?? ''}
+                                    onChange={(e) => updateSlide({ ctaUrl: e.target.value || null })}
+                                  />
+                                )}
+                              </Field>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   ) : null}
 
                   <Field label={tr(locale, 'Stil Variantı', 'Variant Style', 'Вариант стиля')}>

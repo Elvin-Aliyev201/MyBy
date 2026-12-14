@@ -1,10 +1,12 @@
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Layers,
   Mail,
   Package,
@@ -133,6 +135,163 @@ function visibilityClass(block: SemanticBlockConfig): string {
   );
 }
 
+function HeroSliderSection({
+  block,
+  vis,
+  trDyn,
+}: {
+  block: SemanticBlockConfig;
+  vis: string;
+  trDyn: DynamicTranslateFn;
+}) {
+  const { locale } = useTranslation();
+  const slides = (block.slides ?? []).length > 0
+    ? block.slides!
+    : [
+        {
+          id: `${block.id}-fallback`,
+          badgeText: block.badgeText,
+          title: block.title,
+          subtitle: block.subtitle,
+          imageUrl: block.imageUrl,
+          ctaLabel: block.ctaLabel,
+          ctaUrl: block.ctaUrl,
+        },
+      ];
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
+  const safeIndex = activeIndex >= slides.length ? 0 : activeIndex;
+  const intervalMs = block.autoplayIntervalMs ?? 5000;
+
+  useEffect(() => {
+    if (slides.length <= 1 || intervalMs <= 0 || paused) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % slides.length);
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [slides.length, intervalMs, paused]);
+
+  const goPrev = () => setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length);
+  const goNext = () => setActiveIndex((prev) => (prev + 1) % slides.length);
+
+  const slide = slides[safeIndex]!;
+  const imageSrc = resolveMediaUrl(slide.imageUrl);
+
+  return (
+    <section
+      className={cn('sf-slider', vis)}
+      aria-roledescription="carousel"
+      aria-label={
+        block.title?.trim()
+          ? trDyn(block.title)
+          : tr(locale, 'Əsas slayder', 'Hero carousel', 'Главный слайдер')
+      }
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          goPrev();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          goNext();
+        }
+      }}
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null) return;
+        const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+        const delta = endX - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(delta) >= 40) {
+          if (delta > 0) goPrev();
+          else goNext();
+        }
+      }}
+    >
+      <div className="sf-slider__slide" key={slide.id}>
+        <div className="sf-hero__copy">
+          {slide.badgeText?.trim() ? (
+            <span className="sf-chip sf-hero__badge">
+              <Sparkles size={12} aria-hidden="true" />
+              <span>{trDyn(slide.badgeText)}</span>
+            </span>
+          ) : null}
+          {slide.title?.trim() ? <h2 className="sf-hero__title">{trDyn(slide.title)}</h2> : null}
+          {slide.subtitle?.trim() ? <p className="sf-hero__text">{trDyn(slide.subtitle)}</p> : null}
+          <CtaButton
+            label={slide.ctaLabel?.trim() ? trDyn(slide.ctaLabel) : slide.ctaLabel}
+            url={slide.ctaUrl}
+          />
+        </div>
+
+        {imageSrc ? (
+          <div className="sf-slider__media">
+            <img
+              src={imageSrc}
+              alt={slide.title?.trim() ? trDyn(slide.title) : ''}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {slides.length > 1 ? (
+        <div className="sf-slider__controls">
+          <div className="sf-slider__dots" role="tablist">
+            {slides.map((s, idx) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={idx === safeIndex}
+                aria-label={`${tr(locale, 'Slayd', 'Slide', 'Слайд')} ${idx + 1}`}
+                className={cn('sf-slider__dot', idx === safeIndex && 'is-active')}
+                onClick={() => setActiveIndex(idx)}
+              />
+            ))}
+          </div>
+
+          <div className="sf-slider__arrows">
+            <span className="sf-slider__counter tabular">
+              {safeIndex + 1} / {slides.length}
+            </span>
+            <button
+              type="button"
+              className="sf-slider__arrow"
+              onClick={goPrev}
+              aria-label={tr(locale, 'Əvvəlki slayd', 'Previous slide', 'Предыдущий слайд')}
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="sf-slider__arrow"
+              onClick={goNext}
+              aria-label={tr(locale, 'Növbəti slayd', 'Next slide', 'Следующий слайд')}
+            >
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export function StorefrontMainSection({
   slug,
   block,
@@ -163,6 +322,9 @@ export function StorefrontMainSection({
   const vis = visibilityClass(block);
 
   switch (block.type) {
+    case 'hero_slider':
+      return <HeroSliderSection block={block} vis={vis} trDyn={trDyn} />;
+
     case 'hero_banner': {
       const hasTopBarBanners =
         bannersEnabled && banners.some((b) => b.enabled && b.placementSlot === 'top_bar');
