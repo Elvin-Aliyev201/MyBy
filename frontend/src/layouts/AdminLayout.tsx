@@ -26,7 +26,11 @@ import type { ShellStoreSummary } from '@/components/shell/Sidebar';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { configStatusLabel, safeParseJson } from '@/lib/format';
-import type { ModulesConfig, StoreConfigDocument } from '@/types/api';
+import {
+  ConfigVersionStatus,
+  type ModulesConfig,
+  type StoreConfigDocument,
+} from '@/types/api';
 
 type WorkspaceMode = 'platform' | 'storeAdmin' | 'studio';
 
@@ -93,20 +97,27 @@ export function AdminLayout() {
     }
   }, [routeTenantId, activeTenantId, tenants, setActiveTenantId]);
 
-  const activeConfigQuery = useQuery({
-    queryKey: ['config', 'active', activeTenant?.id],
-    queryFn: () => configApi.getActiveConfig(activeTenant!.id),
+  const versionsQuery = useQuery({
+    queryKey: ['configs', activeTenant?.id],
+    queryFn: () => configApi.getVersions(activeTenant!.id),
     enabled: Boolean(activeTenant?.id),
-    retry: false,
   });
 
+  const publishedConfig = useMemo(
+    () =>
+      (versionsQuery.data ?? []).find(
+        (v) => v.status === ConfigVersionStatus.Published,
+      ) ?? null,
+    [versionsQuery.data],
+  );
+
   const parsedConfig = useMemo(() => {
-    if (!activeConfigQuery.data?.configJson) return null;
+    if (!publishedConfig?.configJson) return null;
     return safeParseJson<StoreConfigDocument | null>(
-      activeConfigQuery.data.configJson,
+      publishedConfig.configJson,
       null,
     );
-  }, [activeConfigQuery.data?.configJson]);
+  }, [publishedConfig?.configJson]);
 
   const activeModules: ModulesConfig | null = parsedConfig?.modules ?? null;
 
@@ -245,12 +256,12 @@ export function AdminLayout() {
         onLogout: handleLogout,
         rightExtras: (
           <>
-            {activeConfigQuery.data ? (
+            {publishedConfig ? (
               <span className="topbar__status-badge">
                 <StatusBadge
                   kind="config"
-                  value={activeConfigQuery.data.status}
-                  label={`v${activeConfigQuery.data.versionNumber}.0 · ${configStatusLabel(activeConfigQuery.data.status)}`}
+                  value={publishedConfig.status}
+                  label={`v${publishedConfig.versionNumber} · ${configStatusLabel(publishedConfig.status)}`}
                 />
               </span>
             ) : null}

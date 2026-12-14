@@ -239,6 +239,31 @@ export function extractProblemMessage(error: unknown, fallback?: string): string
   return details.rawDetail ?? details.summary;
 }
 
+function formatRawOptionLabel(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return raw;
+  if (trimmed.includes('://') || trimmed.includes('@')) return raw;
+  if (/\s/.test(trimmed) || /\p{Lu}/u.test(trimmed)) return raw;
+
+  const storageUnitMatch = trimmed.match(/^(\d+(?:[.,]\d+)?)(kb|mb|gb|tb)$/);
+  if (storageUnitMatch) {
+    return `${storageUnitMatch[1]} ${storageUnitMatch[2]!.toUpperCase()}`;
+  }
+
+  const parts = trimmed.split(/[_-]+/).filter(Boolean);
+  if (parts.length === 0) return raw;
+
+  return parts
+    .map((part) => {
+      const partStorage = part.match(/^(\d+(?:[.,]\d+)?)(kb|mb|gb|tb)$/);
+      if (partStorage) {
+        return `${partStorage[1]} ${partStorage[2]!.toUpperCase()}`;
+      }
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    })
+    .join(' ');
+}
+
 export function formatAttributeValue(attr: {
   valueText?: string | null;
   valueNumber?: number | null;
@@ -248,7 +273,7 @@ export function formatAttributeValue(attr: {
 }): string {
   const unitSuffix = attr.unit ? ` ${attr.unit}` : '';
   if (attr.valueArray && attr.valueArray.length > 0) {
-    return `${attr.valueArray.join(', ')}${unitSuffix}`;
+    return `${attr.valueArray.map(formatRawOptionLabel).join(', ')}${unitSuffix}`;
   }
   if (attr.valueNumber !== null && attr.valueNumber !== undefined) {
     return `${attr.valueNumber}${unitSuffix}`;
@@ -258,7 +283,7 @@ export function formatAttributeValue(attr: {
     return attr.valueBoolean ? dict.common.yes : dict.common.no;
   }
   if (attr.valueText !== null && attr.valueText !== undefined && attr.valueText !== '') {
-    return `${attr.valueText}${unitSuffix}`;
+    return `${formatRawOptionLabel(attr.valueText)}${unitSuffix}`;
   }
   return '—';
 }
