@@ -302,6 +302,7 @@ export function SemanticBuilderSection({
   onChangeDoc,
 }: SemanticBuilderSectionProps) {
   const [activeZone, setActiveZone] = useState<SemanticZoneKey>('main');
+  const [canvasMode, setCanvasMode] = useState<'focus' | 'full'>('focus');
   const [viewport, setViewport] = useState<ViewportSize>('desktop');
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [targetHeaderSubZone, setTargetHeaderSubZone] = useState<HeaderSubZone>('centerBlocks');
@@ -587,6 +588,8 @@ export function SemanticBuilderSection({
         (blocks) => [...blocks, newBlock],
         targetHeaderSubZone,
       );
+    } else if (activeZone === 'main' && (type === 'hero_slider' || type === 'hero_banner')) {
+      updateZoneBlocks('main', (blocks) => [newBlock, ...blocks]);
     } else {
       updateZoneBlocks(activeZone, (blocks) => [...blocks, newBlock]);
     }
@@ -806,6 +809,53 @@ export function SemanticBuilderSection({
     );
   };
 
+  const renderCanvasQuickAdd = (zone: SemanticZoneKey) => {
+    const zoneTypes = SEMANTIC_ZONE_BLOCK_TYPES[zone];
+    const zoneBlocks = getZoneBlockList(semantic, zone);
+    return (
+      <div
+        className="builder-canvas-quickadd"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="builder-canvas-quickadd__label">
+          {tr(locale, '+ Bu zonaya əlavə et:', '+ Add to this zone:', '+ Добавить в зону:')}
+        </span>
+        <div className="builder-palette">
+          {zoneTypes.map((type) => {
+            const meta = getCatalogMeta(type);
+            const alreadyExists = zoneBlocks.some((b) => b.type === type);
+            const isDisabled = Boolean(meta?.singleton && alreadyExists);
+            return (
+              <button
+                key={type}
+                type="button"
+                className="builder-palette__chip"
+                disabled={isDisabled}
+                title={meta ? meta[locale].description : type}
+                onClick={() => {
+                  setActiveZone(zone);
+                  const newBlock = createSemanticBlock(type, undefined, locale);
+                  if (zone === 'header') {
+                    updateZoneBlocks('header', (blocks) => [...blocks, newBlock], targetHeaderSubZone);
+                  } else if (zone === 'main' && (type === 'hero_slider' || type === 'hero_banner')) {
+                    updateZoneBlocks('main', (blocks) => [newBlock, ...blocks]);
+                  } else {
+                    updateZoneBlocks(zone, (blocks) => [...blocks, newBlock]);
+                  }
+                  setSelectedBlockId(newBlock.id);
+                  scrollCanvasToTarget({ blockId: newBlock.id, zone }, true);
+                }}
+              >
+                <Plus size={13} aria-hidden />
+                <span>{meta ? meta[locale].title : type}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const renderSidebarBlocks = () => (
     <aside
       data-canvas-zone="sidebar"
@@ -813,6 +863,7 @@ export function SemanticBuilderSection({
       className={cn(
         'builder-sf-aside builder-zone-box',
         activeZone === 'sidebar' && 'is-zone-active',
+        canvasMode === 'full' && activeZone !== 'sidebar' && 'is-zone-dimmed',
         pulsedKey === 'zone:sidebar' && 'is-focus-pulsed',
       )}
       onClick={() => setActiveZone('sidebar')}
@@ -843,6 +894,7 @@ export function SemanticBuilderSection({
           </div>,
         ),
       )}
+      {activeZone === 'sidebar' ? renderCanvasQuickAdd('sidebar') : null}
     </aside>
   );
 
@@ -1264,10 +1316,56 @@ export function SemanticBuilderSection({
           </Panel>
 
           <Panel
-            title={tr(locale, 'Zona Qatları (Drag & Drop)', 'Zone Layers (Drag & Drop)', 'Слои зоны (Drag & Drop)')}
+            title={tr(locale, 'Zona Blokları (Drag & Drop)', 'Zone Blocks (Drag & Drop)', 'Блоки зоны (Drag & Drop)')}
             actions={<Badge tone="neutral">{activeZoneBlocks.length}</Badge>}
           >
-            <PanelSection>
+            <PanelSection
+              title={tr(locale, '+ Blok Əlavə Et', '+ Add Block', '+ Добавить блок')}
+            >
+              {activeZone === 'header' ? (
+                <div className="mb-3">
+                  <Field label={tr(locale, 'Hədəf Header Zonası', 'Target Header Slot', 'Целевая зона шапки')}>
+                    {(id) => (
+                      <Select
+                        id={id}
+                        value={targetHeaderSubZone}
+                        options={HEADER_SUBZONES.map((sz) => ({
+                          value: sz.key,
+                          label: sz[locale],
+                        }))}
+                        onChange={(e) => setTargetHeaderSubZone(e.target.value as HeaderSubZone)}
+                      />
+                    )}
+                  </Field>
+                </div>
+              ) : null}
+
+              <div className="builder-palette">
+                {allowedZoneTypes.map((type) => {
+                  const meta = getCatalogMeta(type);
+                  const alreadyExists = activeZoneBlocks.some((b) => b.type === type);
+                  const isDisabled = Boolean(meta?.singleton && alreadyExists);
+
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      className="builder-palette__chip"
+                      disabled={isDisabled}
+                      title={meta ? meta[locale].description : type}
+                      onClick={() => handleAddBlock(type)}
+                    >
+                      <Plus size={13} aria-hidden />
+                      <span>{meta ? meta[locale].title : type}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </PanelSection>
+
+            <PanelSection
+              title={tr(locale, 'Mövcud Sıra', 'Current Order', 'Текущий порядок')}
+            >
               {activeZone === 'header' ? (
                 <div className="flex flex-col gap-4">
                   {HEADER_SUBZONES.map((sz) => {
@@ -1351,50 +1449,6 @@ export function SemanticBuilderSection({
                 </DndContext>
               )}
             </PanelSection>
-
-            <PanelSection
-              title={tr(locale, '+ Blok Əlavə Et', '+ Add Block', '+ Добавить блок')}
-            >
-              {activeZone === 'header' ? (
-                <div className="mb-3">
-                  <Field label={tr(locale, 'Hədəf Header Zonası', 'Target Header Slot', 'Целевая зона шапки')}>
-                    {(id) => (
-                      <Select
-                        id={id}
-                        value={targetHeaderSubZone}
-                        options={HEADER_SUBZONES.map((sz) => ({
-                          value: sz.key,
-                          label: sz[locale],
-                        }))}
-                        onChange={(e) => setTargetHeaderSubZone(e.target.value as HeaderSubZone)}
-                      />
-                    )}
-                  </Field>
-                </div>
-              ) : null}
-
-              <div className="builder-palette">
-                {allowedZoneTypes.map((type) => {
-                  const meta = getCatalogMeta(type);
-                  const alreadyExists = activeZoneBlocks.some((b) => b.type === type);
-                  const isDisabled = Boolean(meta?.singleton && alreadyExists);
-
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      className="builder-palette__chip"
-                      disabled={isDisabled}
-                      title={meta ? meta[locale].description : type}
-                      onClick={() => handleAddBlock(type)}
-                    >
-                      <Plus size={13} aria-hidden />
-                      <span>{meta ? meta[locale].title : type}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </PanelSection>
           </Panel>
         </div>
 
@@ -1402,18 +1456,34 @@ export function SemanticBuilderSection({
           <div className="builder-canvas-panel">
             <div className="builder-canvas-head">
               <div className="builder-canvas-head__info">
-                <span>{tr(locale, 'İnteraktiv Canlı Vitrin', 'Interactive Live Canvas', 'Интерактивный холст')}</span>
-                <Badge tone="info">{storeSlug || doc.storeId}</Badge>
-                <Badge tone="neutral">v2.0</Badge>
+                <span>
+                  {tr(locale, 'Canlı Kanvas', 'Live Canvas', 'Холст')}
+                </span>
+                <Badge tone="info">
+                  {ZONE_TABS.find((z) => z.key === activeZone)?.[locale] ?? activeZone}
+                </Badge>
+                <Badge tone="neutral">{storeSlug || doc.storeId}</Badge>
               </div>
-              <span className="text-[12px]" style={{ color: 'var(--text-2)' }}>
-                {tr(
-                  locale,
-                  'Redaktə etmək üçün kanvasdakı istənilən bloka klikləyin',
-                  'Click any block on the canvas to inspect & edit',
-                  'Нажмите на любой блок на холсте для настройки',
-                )}
-              </span>
+              <div
+                className="builder-mode-switch"
+                role="group"
+                aria-label={tr(locale, 'Görünüş rejimi', 'Canvas view mode', 'Режим отображения')}
+              >
+                <button
+                  type="button"
+                  className={cn('builder-mode-switch__btn', canvasMode === 'focus' && 'is-active')}
+                  onClick={() => setCanvasMode('focus')}
+                >
+                  {tr(locale, 'Fokus Rejimi', 'Focus Zone', 'Фокус зоны')}
+                </button>
+                <button
+                  type="button"
+                  className={cn('builder-mode-switch__btn', canvasMode === 'full' && 'is-active')}
+                  onClick={() => setCanvasMode('full')}
+                >
+                  {tr(locale, 'Tam Səhifə', 'Full Page', 'Вся страница')}
+                </button>
+              </div>
             </div>
 
             <div className="builder-canvas-stage" ref={canvasRef}>
@@ -1428,69 +1498,78 @@ export function SemanticBuilderSection({
                   style={themeVars}
                   {...themeAttrs}
                 >
-                  {semantic.header.announcementEnabled ? (
-                    <div className="builder-sf-announcement">
-                      <span>
-                        {semantic.header.announcementText ||
-                          tr(locale, 'Mağaza Elanı', 'Store Announcement', 'Объявление магазина')}
-                      </span>
-                      {semantic.header.announcementCtaLabel ? (
-                        <span className="underline">{semantic.header.announcementCtaLabel}</span>
+                  {(canvasMode === 'full' || activeZone === 'header') && (
+                    <>
+                      {semantic.header.announcementEnabled ? (
+                        <div className="builder-sf-announcement">
+                          <span>
+                            {semantic.header.announcementText ||
+                              tr(locale, 'Mağaza Elanı', 'Store Announcement', 'Объявление магазина')}
+                          </span>
+                          {semantic.header.announcementCtaLabel ? (
+                            <span className="underline">{semantic.header.announcementCtaLabel}</span>
+                          ) : null}
+                        </div>
                       ) : null}
-                    </div>
-                  ) : null}
 
-                  <header
-                    data-canvas-zone="header"
-                    className={cn(
-                      'builder-sf-header builder-zone-box',
-                      semantic.header.glass && 'is-glass',
-                      activeZone === 'header' && 'is-zone-active',
-                      pulsedKey === 'zone:header' && 'is-focus-pulsed',
-                    )}
-                    onClick={() => setActiveZone('header')}
-                  >
-                    <div
-                      className={cn(
-                        'builder-sf-header__bar',
-                        semantic.header.height === 'compact' && 'builder-sf-header__bar--compact',
-                        semantic.header.height === 'tall' && 'builder-sf-header__bar--tall',
-                      )}
-                    >
-                      <div className="builder-sf-header__slot">
-                        {semantic.header.leftBlocks.map((b) =>
-                          renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
+                      <header
+                        data-canvas-zone="header"
+                        className={cn(
+                          'builder-sf-header builder-zone-box',
+                          semantic.header.glass && 'is-glass',
+                          activeZone === 'header' && 'is-zone-active',
+                          canvasMode === 'full' && activeZone !== 'header' && 'is-zone-dimmed',
+                          pulsedKey === 'zone:header' && 'is-focus-pulsed',
                         )}
-                      </div>
-                      <div className="builder-sf-header__slot builder-sf-header__slot--center">
-                        {semantic.header.centerBlocks.map((b) =>
-                          renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
-                        )}
-                      </div>
-                      <div className="builder-sf-header__slot">
-                        {semantic.header.rightBlocks.map((b) =>
-                          renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
-                        )}
-                      </div>
-                    </div>
-
-                    {semantic.header.showCategoryRibbon ? (
-                      <nav
-                        className="builder-sf-ribbon"
-                        aria-label={tr(locale, 'Kateqoriya Zolağı', 'Category Ribbon', 'Лента категорий')}
+                        onClick={() => setActiveZone('header')}
                       >
-                        <span className="builder-sf-pill">
-                          {tr(locale, 'Bütün Kateqoriyalar', 'All Categories', 'Все категории')}
-                        </span>
-                        <span className="builder-sf-pill">
-                          {tr(locale, 'Seçilmişlər', 'Featured', 'Избранное')}
-                        </span>
-                        <span className="builder-sf-pill">
-                          {tr(locale, 'Yeni Gələnlər', 'New Arrivals', 'Новинки')}
-                        </span>
-                      </nav>
-                    ) : null}
-                  </header>
+                        <div
+                          className={cn(
+                            'builder-sf-header__bar',
+                            semantic.header.height === 'compact' && 'builder-sf-header__bar--compact',
+                            semantic.header.height === 'tall' && 'builder-sf-header__bar--tall',
+                          )}
+                        >
+                          <div className="builder-sf-header__slot">
+                            {semantic.header.leftBlocks.map((b) =>
+                              renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
+                            )}
+                          </div>
+                          <div className="builder-sf-header__slot builder-sf-header__slot--center">
+                            {semantic.header.centerBlocks.map((b) =>
+                              renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
+                            )}
+                          </div>
+                          <div className="builder-sf-header__slot">
+                            {semantic.header.rightBlocks.map((b) =>
+                              renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
+                            )}
+                          </div>
+                        </div>
+
+                        {semantic.header.showCategoryRibbon ? (
+                          <nav
+                            className="builder-sf-ribbon"
+                            aria-label={tr(locale, 'Kateqoriya Zolağı', 'Category Ribbon', 'Лента категорий')}
+                          >
+                            <span className="builder-sf-pill">
+                              {tr(locale, 'Bütün Kateqoriyalar', 'All Categories', 'Все категории')}
+                            </span>
+                            <span className="builder-sf-pill">
+                              {tr(locale, 'Seçilmişlər', 'Featured', 'Избранное')}
+                            </span>
+                            <span className="builder-sf-pill">
+                              {tr(locale, 'Yeni Gələnlər', 'New Arrivals', 'Новинки')}
+                            </span>
+                          </nav>
+                        ) : null}
+
+                        {activeZone === 'header' ? (
+                          <div className="p-3">{renderCanvasQuickAdd('header')}</div>
+                        ) : null}
+                      </header>
+                    </>
+                  )}
 
                   {activeZone === 'pdp' ? (
                     <main
@@ -1540,6 +1619,7 @@ export function SemanticBuilderSection({
                             </div>,
                           ),
                         )}
+                        {renderCanvasQuickAdd('pdp')}
                       </div>
                     </main>
                   ) : activeZone === 'cart_drawer' ? (
@@ -1586,9 +1666,29 @@ export function SemanticBuilderSection({
                             </div>,
                           ),
                         )}
+                        {renderCanvasQuickAdd('cart_drawer')}
                       </aside>
                     </main>
-                  ) : (
+                  ) : canvasMode === 'focus' && activeZone === 'sidebar' ? (
+                    <div className="builder-canvas-focus-wrap builder-canvas-focus-wrap--narrow">
+                      {renderSidebarBlocks()}
+                    </div>
+                  ) : canvasMode === 'focus' && activeZone === 'main' ? (
+                    <div className="builder-canvas-focus-wrap">
+                      <main
+                        data-canvas-zone="main"
+                        className={cn(
+                          'flex flex-col gap-3 min-w-0 builder-zone-box is-zone-active',
+                          pulsedKey === 'zone:main' && 'is-focus-pulsed',
+                        )}
+                      >
+                        {semantic.main.sections.map((block) =>
+                          renderCanvasBlock(block, 'main', renderMainBlockPreview(block)),
+                        )}
+                        {renderCanvasQuickAdd('main')}
+                      </main>
+                    </div>
+                  ) : canvasMode === 'full' ? (
                     <div
                       className={cn(
                         'builder-sf-main-layout',
@@ -1604,6 +1704,7 @@ export function SemanticBuilderSection({
                         className={cn(
                           'flex flex-col gap-3 min-w-0 builder-zone-box',
                           activeZone === 'main' && 'is-zone-active',
+                          activeZone !== 'main' && 'is-zone-dimmed',
                           pulsedKey === 'zone:main' && 'is-focus-pulsed',
                         )}
                         onClick={() => setActiveZone('main')}
@@ -1611,57 +1712,64 @@ export function SemanticBuilderSection({
                         {semantic.main.sections.map((block) =>
                           renderCanvasBlock(block, 'main', renderMainBlockPreview(block)),
                         )}
+                        {activeZone === 'main' ? renderCanvasQuickAdd('main') : null}
                       </main>
 
                       {(sidebarPos === 'right' || sidebarPos === 'both') && renderSidebarBlocks()}
                     </div>
-                  )}
+                  ) : null}
 
-                  <footer
-                    data-canvas-zone="footer"
-                    className={cn(
-                      'builder-sf-footer builder-zone-box',
-                      semantic.footer.tone === 'dark' && 'builder-sf-footer--dark',
-                      semantic.footer.tone === 'glass' && 'builder-sf-footer--glass',
-                      activeZone === 'footer' && 'is-zone-active',
-                      pulsedKey === 'zone:footer' && 'is-focus-pulsed',
-                    )}
-                    onClick={() => setActiveZone('footer')}
-                  >
-                    <div
-                      className="builder-sf-footer__cols"
-                      style={{
-                        gridTemplateColumns:
-                          viewport === 'mobile'
-                            ? 'minmax(0, 1fr)'
-                            : `repeat(${Math.max(1, Math.min(4, semantic.footer.columnsDesktop))}, minmax(0, 1fr))`,
-                      }}
-                    >
-                      {semantic.footer.blocks.map((block) =>
-                        renderCanvasBlock(
-                          block,
-                          'footer',
-                          <div className="p-2 flex flex-col gap-1">
-                            <strong className="text-[12px]">
-                              {block.title?.trim() ||
-                                getCatalogMeta(block.type)?.[locale].title ||
-                                block.type}
-                            </strong>
-                            {block.bodyText ? (
-                              <span className="text-[11px] opacity-80">{block.bodyText}</span>
-                            ) : null}
-                          </div>,
-                        ),
+                  {(canvasMode === 'full' || activeZone === 'footer') && (
+                    <footer
+                      data-canvas-zone="footer"
+                      className={cn(
+                        'builder-sf-footer builder-zone-box',
+                        semantic.footer.tone === 'dark' && 'builder-sf-footer--dark',
+                        semantic.footer.tone === 'glass' && 'builder-sf-footer--glass',
+                        activeZone === 'footer' && 'is-zone-active',
+                        canvasMode === 'full' && activeZone !== 'footer' && 'is-zone-dimmed',
+                        pulsedKey === 'zone:footer' && 'is-focus-pulsed',
                       )}
-                    </div>
-                    <div className="builder-sf-footer__bottom">
-                      <span>
-                        {semantic.footer.copyrightText?.trim() ||
-                          `© ${new Date().getFullYear()} ${storeName}`}
-                      </span>
-                      {semantic.footer.showPoweredBy ? <span>Powered by HPS</span> : null}
-                    </div>
-                  </footer>
+                      onClick={() => setActiveZone('footer')}
+                    >
+                      <div
+                        className="builder-sf-footer__cols"
+                        style={{
+                          gridTemplateColumns:
+                            viewport === 'mobile'
+                              ? 'minmax(0, 1fr)'
+                              : `repeat(${Math.max(1, Math.min(4, semantic.footer.columnsDesktop))}, minmax(0, 1fr))`,
+                        }}
+                      >
+                        {semantic.footer.blocks.map((block) =>
+                          renderCanvasBlock(
+                            block,
+                            'footer',
+                            <div className="p-2 flex flex-col gap-1">
+                              <strong className="text-[12px]">
+                                {block.title?.trim() ||
+                                  getCatalogMeta(block.type)?.[locale].title ||
+                                  block.type}
+                              </strong>
+                              {block.bodyText ? (
+                                <span className="text-[11px] opacity-80">{block.bodyText}</span>
+                              ) : null}
+                            </div>,
+                          ),
+                        )}
+                      </div>
+                      <div className="builder-sf-footer__bottom">
+                        <span>
+                          {semantic.footer.copyrightText?.trim() ||
+                            `© ${new Date().getFullYear()} ${storeName}`}
+                        </span>
+                        {semantic.footer.showPoweredBy ? <span>Powered by HPS</span> : null}
+                      </div>
+                      {activeZone === 'footer' ? (
+                        <div className="pt-3">{renderCanvasQuickAdd('footer')}</div>
+                      ) : null}
+                    </footer>
+                  )}
                 </div>
               </div>
             </div>
