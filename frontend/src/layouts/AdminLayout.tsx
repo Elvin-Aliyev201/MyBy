@@ -134,7 +134,7 @@ export function AdminLayout() {
   function handleStoreSwitch(nextTenantId: string) {
     setActiveTenantId(nextTenantId);
     if (mode === 'studio') {
-      const suffix = location.search || '?section=layout';
+      const suffix = location.search || '?section=builder';
       navigate(`/admin/stores/${nextTenantId}/studio${suffix}`);
     } else if (mode === 'storeAdmin' && routeTenantId) {
       navigate(location.pathname.replace(routeTenantId, nextTenantId));

@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Field, Select, TextInput } from '@/components/ui/Field';
@@ -92,6 +92,57 @@ function getFilterTypeLabel(type: ConfigFilterType, locale: Locale): string {
   }
 }
 
+const PLACEMENT_SLOTS: readonly ConfigPlacementSlot[] = [
+  'left_sidebar',
+  'right_sidebar',
+  'top_bar',
+  'header',
+  'category_header',
+  'above_product_grid',
+];
+
+const SLOT_ALLOWED_FILTER_TYPES: Record<ConfigPlacementSlot, readonly ConfigFilterType[]> = {
+  header: ['dropdown'],
+  top_bar: ['dropdown', 'pill_select', 'color_swatch', 'toggle'],
+  left_sidebar: [
+    'checkbox',
+    'radio',
+    'dropdown',
+    'range_slider',
+    'toggle',
+    'pill_select',
+    'color_swatch',
+  ],
+  right_sidebar: [
+    'checkbox',
+    'radio',
+    'dropdown',
+    'range_slider',
+    'toggle',
+    'pill_select',
+    'color_swatch',
+  ],
+  category_header: ['pill_select', 'dropdown', 'toggle'],
+  above_product_grid: ['dropdown', 'pill_select', 'toggle', 'range_slider'],
+};
+
+function getSlotLabel(slot: ConfigPlacementSlot, locale: Locale): string {
+  switch (slot) {
+    case 'header':
+      return tr(locale, 'Header (Başlıq)', 'Header', 'Шапка (Header)');
+    case 'top_bar':
+      return tr(locale, 'Üst Zolaq (Top Bar)', 'Top Bar', 'Верхняя полоса');
+    case 'left_sidebar':
+      return tr(locale, 'Sol Yan Panel', 'Left Sidebar', 'Левая панель');
+    case 'right_sidebar':
+      return tr(locale, 'Sağ Yan Panel', 'Right Sidebar', 'Правая панель');
+    case 'category_header':
+      return tr(locale, 'Kateqoriya Başlığı', 'Category Header', 'Шапка категории');
+    case 'above_product_grid':
+      return tr(locale, 'Məhsul Şəbəkəsi Üstü', 'Above Product Grid', 'Над сеткой товаров');
+  }
+}
+
 function ensureActiveSlot(
   activeSlots: string[],
   slot: ConfigPlacementSlot,
@@ -101,16 +152,30 @@ function ensureActiveSlot(
 
 function FilterGroupInline({
   doc,
+  blockType,
   locale,
   onChangeDoc,
 }: {
   doc: StoreConfigDocument;
+  blockType: 'filter_group' | 'header_filters';
   locale: Locale;
   onChangeDoc: (next: StoreConfigDocument) => void;
 }) {
+  const defaultSlot: ConfigPlacementSlot =
+    blockType === 'header_filters'
+      ? 'header'
+      : doc.semanticLayout?.aside.sidebarPosition === 'right'
+        ? 'right_sidebar'
+        : 'left_sidebar';
+
   const [displayName, setDisplayName] = useState('');
-  const [targetAttr, setTargetAttr] = useState('built_in:price');
-  const [filterType, setFilterType] = useState<ConfigFilterType>('range_slider');
+  const [targetAttr, setTargetAttr] = useState(
+    blockType === 'header_filters' ? 'built_in:category' : 'built_in:price',
+  );
+  const [placementSlot, setPlacementSlot] = useState<ConfigPlacementSlot>(defaultSlot);
+  const [filterType, setFilterType] = useState<ConfigFilterType>(
+    blockType === 'header_filters' ? 'dropdown' : 'range_slider',
+  );
 
   const attributeOptions = useMemo(
     () => [
@@ -135,10 +200,11 @@ function FilterGroupInline({
     [doc.attributes, locale],
   );
 
-  const compatibleTypes = useMemo(
-    () => getCompatibleFilterTypes(targetAttr, doc.attributes),
-    [targetAttr, doc.attributes],
-  );
+  const compatibleTypes = useMemo(() => {
+    const byAttr = getCompatibleFilterTypes(targetAttr, doc.attributes);
+    const bySlot = SLOT_ALLOWED_FILTER_TYPES[placementSlot];
+    return byAttr.filter((ft) => bySlot.includes(ft));
+  }, [targetAttr, placementSlot, doc.attributes]);
 
   const effectiveFilterType: ConfigFilterType | undefined = compatibleTypes.includes(filterType)
     ? filterType
@@ -146,7 +212,19 @@ function FilterGroupInline({
 
   function handleTargetAttrChange(nextAttr: string) {
     setTargetAttr(nextAttr);
-    const nextCompat = getCompatibleFilterTypes(nextAttr, doc.attributes);
+    const nextCompat = getCompatibleFilterTypes(nextAttr, doc.attributes).filter((ft) =>
+      SLOT_ALLOWED_FILTER_TYPES[placementSlot].includes(ft),
+    );
+    if (nextCompat.length > 0 && !nextCompat.includes(filterType)) {
+      setFilterType(nextCompat[0]);
+    }
+  }
+
+  function handleSlotChange(nextSlot: ConfigPlacementSlot) {
+    setPlacementSlot(nextSlot);
+    const nextCompat = getCompatibleFilterTypes(targetAttr, doc.attributes).filter((ft) =>
+      SLOT_ALLOWED_FILTER_TYPES[nextSlot].includes(ft),
+    );
     if (nextCompat.length > 0 && !nextCompat.includes(filterType)) {
       setFilterType(nextCompat[0]);
     }
@@ -169,24 +247,22 @@ function FilterGroupInline({
       toast.error(
         tr(
           locale,
-          'Bu atribut üçün uyğun filtr növü mövcud deyil.',
-          'No compatible filter type for this attribute.',
-          'Для этого атрибута нет совместимого типа фильтра.',
+          'Seçilən slot bu atribut növünü dəstəkləmir.',
+          'Selected slot does not support this attribute type.',
+          'Выбранный слот не поддерживает этот тип атрибута.',
         ),
       );
       return;
     }
 
-    const targetSlot: ConfigPlacementSlot =
-      doc.semanticLayout?.aside.sidebarPosition === 'right' ? 'right_sidebar' : 'left_sidebar';
     const baseSlug = slugify(trimmed) || 'filter';
     const nextFilter: FilterWidgetConfig = {
       id: `flt-${baseSlug}-${Date.now().toString(36).slice(-4)}`,
       displayName: trimmed,
       targetAttributes: [targetAttr],
       filterType: effectiveFilterType,
-      placementSlot: targetSlot,
-      sortOrder: doc.filters.filter((f) => f.placementSlot === targetSlot).length + 1,
+      placementSlot,
+      sortOrder: doc.filters.filter((f) => f.placementSlot === placementSlot).length + 1,
       collapsedByDefault: false,
       enabled: true,
     };
@@ -197,16 +273,37 @@ function FilterGroupInline({
       filters: [...doc.filters, nextFilter],
       layout: {
         ...doc.layout,
-        activeSlots: ensureActiveSlot(doc.layout.activeSlots, targetSlot),
+        activeSlots: ensureActiveSlot(doc.layout.activeSlots, placementSlot),
       },
     });
     setDisplayName('');
     toast.success(
       tr(
         locale,
-        `«${nextFilter.displayName}» filtri əlavə edildi.`,
-        `Filter "${nextFilter.displayName}" added.`,
-        `Фильтр «${nextFilter.displayName}» добавлен.`,
+        `«${nextFilter.displayName}» → ${getSlotLabel(placementSlot, locale)}`,
+        `Filter "${nextFilter.displayName}" → ${getSlotLabel(placementSlot, locale)}`,
+        `Фильтр «${nextFilter.displayName}» → ${getSlotLabel(placementSlot, locale)}`,
+      ),
+    );
+  }
+
+  function handleMoveFilterSlot(filterId: string, nextSlot: ConfigPlacementSlot) {
+    onChangeDoc({
+      ...doc,
+      filters: doc.filters.map((f) =>
+        f.id === filterId ? { ...f, placementSlot: nextSlot } : f,
+      ),
+      layout: {
+        ...doc.layout,
+        activeSlots: ensureActiveSlot(doc.layout.activeSlots, nextSlot),
+      },
+    });
+    toast.success(
+      tr(
+        locale,
+        `Filtr → ${getSlotLabel(nextSlot, locale)}`,
+        `Filter moved to ${getSlotLabel(nextSlot, locale)}`,
+        `Фильтр перенесён в «${getSlotLabel(nextSlot, locale)}»`,
       ),
     );
   }
@@ -237,44 +334,73 @@ function FilterGroupInline({
           </span>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {doc.filters.map((item) => (
-              <div key={item.id} style={itemRowStyle}>
-                <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-                  <span
-                    style={{
-                      fontSize: 'var(--fs-12)',
-                      fontWeight: 600,
-                      color: 'var(--text)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {item.displayName}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 'var(--fs-11)',
-                      color: 'var(--text-3)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {item.targetAttributes.join(', ')} · {getFilterTypeLabel(item.filterType, locale)}
-                  </span>
+            {doc.filters.map((item) => {
+              const allowedSlots = PLACEMENT_SLOTS.filter(
+                (s) =>
+                  s === item.placementSlot ||
+                  SLOT_ALLOWED_FILTER_TYPES[s].includes(item.filterType),
+              );
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    ...itemRowStyle,
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+                      <span
+                        style={{
+                          fontSize: 'var(--fs-12)',
+                          fontWeight: 600,
+                          color: 'var(--text)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {item.displayName}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 'var(--fs-11)',
+                          color: 'var(--text-3)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {item.targetAttributes.join(', ')} · {getFilterTypeLabel(item.filterType, locale)}
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={removeLabel}
+                      title={removeLabel}
+                      leadingIcon={<Trash2 size={13} />}
+                      onClick={() => handleRemoveFilter(item.id)}
+                    />
+                  </div>
+                  <Select
+                    aria-label={tr(locale, 'Filtr slotu', 'Filter placement slot', 'Слот фильтра')}
+                    value={item.placementSlot}
+                    style={{ height: 30, fontSize: 'var(--fs-11)' }}
+                    options={allowedSlots.map((slot) => ({
+                      value: slot,
+                      label: getSlotLabel(slot, locale),
+                    }))}
+                    onChange={(e) =>
+                      handleMoveFilterSlot(item.id, e.target.value as ConfigPlacementSlot)
+                    }
+                  />
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={removeLabel}
-                  title={removeLabel}
-                  leadingIcon={<Trash2 size={13} />}
-                  onClick={() => handleRemoveFilter(item.id)}
-                />
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -291,6 +417,20 @@ function FilterGroupInline({
               value={displayName}
               placeholder={tr(locale, 'Məs: Qiymət', 'e.g. Price', 'Напр: Цена')}
               onChange={(e) => setDisplayName(e.target.value)}
+            />
+          )}
+        </Field>
+
+        <Field label={tr(locale, 'Yerləşmə Slotu', 'Placement Slot', 'Слот размещения')}>
+          {(id) => (
+            <Select
+              id={id}
+              value={placementSlot}
+              options={PLACEMENT_SLOTS.map((slot) => ({
+                value: slot,
+                label: getSlotLabel(slot, locale),
+              }))}
+              onChange={(e) => handleSlotChange(e.target.value as ConfigPlacementSlot)}
             />
           )}
         </Field>
@@ -323,9 +463,9 @@ function FilterGroupInline({
                         value: '',
                         label: tr(
                           locale,
-                          'Uyğun filtr növü yoxdur',
-                          'No compatible filter types',
-                          'Нет совместимых типов',
+                          'Bu slot bu atributu dəstəkləmir',
+                          'Slot does not support this attribute',
+                          'Слот не поддерживает этот атрибут',
                         ),
                       },
                     ]
@@ -359,12 +499,32 @@ function NavLinksInline({
   locale: Locale;
   onChangeDoc: (next: StoreConfigDocument) => void;
 }) {
+  const [editingNavId, setEditingNavId] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const [targetType, setTargetType] = useState<NavigationTargetType>('home');
   const [targetValue, setTargetValue] = useState('');
   const [pageContent, setPageContent] = useState('');
+  const [placementSlot, setPlacementSlot] = useState<'header' | 'top_bar'>('header');
 
   const navItems = doc.navigation ?? [];
+
+  function resetNavForm() {
+    setEditingNavId(null);
+    setLabel('');
+    setTargetType('home');
+    setTargetValue('');
+    setPageContent('');
+    setPlacementSlot('header');
+  }
+
+  function startEditLink(item: NavigationItemConfig) {
+    setEditingNavId(item.id);
+    setLabel(item.label);
+    setTargetType(item.targetType);
+    setTargetValue(item.targetValue ?? '');
+    setPageContent(item.pageContent ?? '');
+    setPlacementSlot(item.placementSlot === 'top_bar' ? 'top_bar' : 'header');
+  }
 
   function getTargetTypeLabel(type: NavigationTargetType): string {
     switch (type) {
@@ -382,15 +542,17 @@ function NavLinksInline({
   }
 
   function formatTargetSummary(item: NavigationItemConfig): string {
-    if (item.targetType === 'home' || item.targetType === 'track_order') {
-      return getTargetTypeLabel(item.targetType);
-    }
-    return item.targetValue
-      ? `${item.targetType}: ${item.targetValue}`
-      : item.targetType;
+    const slotTag = getSlotLabel(item.placementSlot, locale);
+    const targetTag =
+      item.targetType === 'home' || item.targetType === 'track_order'
+        ? getTargetTypeLabel(item.targetType)
+        : item.targetValue
+          ? `${item.targetType}: ${item.targetValue}`
+          : item.targetType;
+    return `${slotTag} · ${targetTag}`;
   }
 
-  function handleAddLink() {
+  function handleSaveLink() {
     const trimmedLabel = label.trim();
     if (!trimmedLabel) {
       toast.error(
@@ -437,6 +599,39 @@ function NavLinksInline({
           ? trimmedValue
           : '';
 
+    if (editingNavId) {
+      onChangeDoc({
+        ...doc,
+        navigation: navItems.map((n) =>
+          n.id === editingNavId
+            ? {
+                ...n,
+                label: trimmedLabel,
+                targetType,
+                targetValue: resolvedTargetValue,
+                pageTitle: targetType === 'page' ? trimmedLabel : null,
+                pageContent: targetType === 'page' ? pageContent.trim() || null : null,
+                placementSlot,
+              }
+            : n,
+        ),
+        layout: {
+          ...doc.layout,
+          activeSlots: ensureActiveSlot(doc.layout.activeSlots, placementSlot),
+        },
+      });
+      resetNavForm();
+      toast.success(
+        tr(
+          locale,
+          `«${trimmedLabel}» yeniləndi.`,
+          `Updated "${trimmedLabel}".`,
+          `Ссылка «${trimmedLabel}» обновлена.`,
+        ),
+      );
+      return;
+    }
+
     const nextItem: NavigationItemConfig = {
       id: `nav-${baseSlug}-${Date.now().toString(36).slice(-4)}`,
       label: trimmedLabel,
@@ -444,8 +639,8 @@ function NavLinksInline({
       targetValue: resolvedTargetValue,
       pageTitle: targetType === 'page' ? trimmedLabel : null,
       pageContent: targetType === 'page' ? pageContent.trim() || null : null,
-      placementSlot: 'header',
-      sortOrder: navItems.filter((n) => n.placementSlot === 'header').length + 1,
+      placementSlot,
+      sortOrder: navItems.filter((n) => n.placementSlot === placementSlot).length + 1,
       enabled: true,
     };
 
@@ -454,12 +649,10 @@ function NavLinksInline({
       navigation: [...navItems, nextItem],
       layout: {
         ...doc.layout,
-        activeSlots: ensureActiveSlot(doc.layout.activeSlots, 'header'),
+        activeSlots: ensureActiveSlot(doc.layout.activeSlots, placementSlot),
       },
     });
-    setLabel('');
-    setTargetValue('');
-    setPageContent('');
+    resetNavForm();
     toast.success(
       tr(
         locale,
@@ -471,12 +664,16 @@ function NavLinksInline({
   }
 
   function handleRemoveLink(navId: string) {
+    if (editingNavId === navId) {
+      resetNavForm();
+    }
     onChangeDoc({
       ...doc,
       navigation: navItems.filter((n) => n.id !== navId),
     });
   }
 
+  const editLabel = tr(locale, 'Redaktə et', 'Edit', 'Редактировать');
   const removeLabel = tr(locale, 'Sil', 'Remove', 'Удалить');
   const needsTargetValue =
     targetType === 'category' || targetType === 'page' || targetType === 'url';
@@ -499,7 +696,13 @@ function NavLinksInline({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {navItems.map((item) => (
-              <div key={item.id} style={itemRowStyle}>
+              <div
+                key={item.id}
+                style={{
+                  ...itemRowStyle,
+                  borderColor: editingNavId === item.id ? 'var(--blue-500)' : 'var(--border)',
+                }}
+              >
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
                   <span
                     style={{
@@ -525,15 +728,26 @@ function NavLinksInline({
                     {formatTargetSummary(item)}
                   </span>
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={removeLabel}
-                  title={removeLabel}
-                  leadingIcon={<Trash2 size={13} />}
-                  onClick={() => handleRemoveLink(item.id)}
-                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={editLabel}
+                    title={editLabel}
+                    leadingIcon={<Pencil size={13} />}
+                    onClick={() => startEditLink(item)}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={removeLabel}
+                    title={removeLabel}
+                    leadingIcon={<Trash2 size={13} />}
+                    onClick={() => handleRemoveLink(item.id)}
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -541,9 +755,24 @@ function NavLinksInline({
       </div>
 
       <div style={cardBoxStyle}>
-        <strong style={{ fontSize: 'var(--fs-13)', color: 'var(--text)' }}>
-          {tr(locale, '+ Menyu linki əlavə et', '+ Add Link', '+ Добавить ссылку')}
-        </strong>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <strong style={{ fontSize: 'var(--fs-13)', color: 'var(--text)' }}>
+            {editingNavId
+              ? tr(locale, 'Menyu Linkini Redaktə Et', 'Edit Navigation Link', 'Редактировать ссылку')
+              : tr(locale, '+ Menyu linki əlavə et', '+ Add Link', '+ Добавить ссылку')}
+          </strong>
+          {editingNavId ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              leadingIcon={<X size={13} />}
+              onClick={resetNavForm}
+            >
+              {tr(locale, 'Ləğv et', 'Cancel', 'Отмена')}
+            </Button>
+          ) : null}
+        </div>
 
         <Field label={tr(locale, 'Link Mətni', 'Label', 'Название')}>
           {(id) => (
@@ -552,6 +781,20 @@ function NavLinksInline({
               value={label}
               placeholder={tr(locale, 'Məs: Haqqımızda', 'e.g. About Us', 'Напр: О нас')}
               onChange={(e) => setLabel(e.target.value)}
+            />
+          )}
+        </Field>
+
+        <Field label={tr(locale, 'Slot Mövqeyi', 'Placement Slot', 'Позиция слота')}>
+          {(id) => (
+            <Select
+              id={id}
+              value={placementSlot}
+              options={[
+                { value: 'header', label: getSlotLabel('header', locale) },
+                { value: 'top_bar', label: getSlotLabel('top_bar', locale) },
+              ]}
+              onChange={(e) => setPlacementSlot(e.target.value as 'header' | 'top_bar')}
             />
           )}
         </Field>
@@ -623,10 +866,12 @@ function NavLinksInline({
           type="button"
           variant="primary"
           size="sm"
-          leadingIcon={<Plus size={14} />}
-          onClick={handleAddLink}
+          leadingIcon={editingNavId ? undefined : <Plus size={14} />}
+          onClick={handleSaveLink}
         >
-          {tr(locale, 'Əlavə et', 'Add', 'Добавить')}
+          {editingNavId
+            ? tr(locale, 'Yadda Saxla', 'Save', 'Сохранить')
+            : tr(locale, 'Əlavə et', 'Add', 'Добавить')}
         </Button>
       </div>
     </div>
@@ -781,8 +1026,15 @@ export function BuilderInlineWidgets({
   locale,
   onChangeDoc,
 }: BuilderInlineWidgetsProps) {
-  if (blockType === 'filter_group') {
-    return <FilterGroupInline doc={doc} locale={locale} onChangeDoc={onChangeDoc} />;
+  if (blockType === 'filter_group' || blockType === 'header_filters') {
+    return (
+      <FilterGroupInline
+        doc={doc}
+        blockType={blockType}
+        locale={locale}
+        onChangeDoc={onChangeDoc}
+      />
+    );
   }
   if (blockType === 'nav_links') {
     return <NavLinksInline doc={doc} locale={locale} onChangeDoc={onChangeDoc} />;

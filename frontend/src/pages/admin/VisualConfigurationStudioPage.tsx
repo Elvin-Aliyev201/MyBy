@@ -345,7 +345,7 @@ function resolveValidationTargetSection(code: string): StudioSection {
     code.startsWith('VAL-SLT-') ||
     code.startsWith('VAL-BNR-')
   ) {
-    return 'layout';
+    return 'builder';
   }
   return 'versions';
 }
@@ -375,15 +375,13 @@ export function VisualConfigurationStudioPage() {
 
   const rawSectionParam = searchParams.get('section');
   const activeSection: StudioSection =
-    rawSectionParam === 'layout' ||
-    rawSectionParam === 'builder' ||
     rawSectionParam === 'theme' ||
     rawSectionParam === 'modules' ||
     rawSectionParam === 'attributes' ||
     rawSectionParam === 'engine' ||
     rawSectionParam === 'versions'
-      ? rawSectionParam
-      : 'builder';
+      ? (rawSectionParam as StudioSection)
+      : ('builder' as StudioSection);
 
   const [doc, setDoc] = useState<StoreConfigDocument>(() =>
     buildEmptyConfig(tenantId ?? '', locale),

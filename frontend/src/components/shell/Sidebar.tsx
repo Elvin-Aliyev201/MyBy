@@ -35,7 +35,8 @@ function isNavItemActive(
   if (itemSearch) {
     const currentParams = new URLSearchParams(search);
     const targetParams = new URLSearchParams(itemSearch);
-    const currentSection = currentParams.get('section') || 'layout';
+    const rawSection = currentParams.get('section') || 'builder';
+    const currentSection = rawSection === 'layout' ? 'builder' : rawSection;
     const targetSection = targetParams.get('section');
     return pathname === itemPath && currentSection === targetSection;
   }

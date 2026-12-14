@@ -14,7 +14,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useLiveTourStore } from '@/stores/liveTourStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 
-type StudioTargetSection = 'builder' | 'layout' | 'theme' | 'modules';
+type StudioTargetSection = 'builder' | 'theme' | 'modules';
 
 interface TourStepDef {
   id: string;
@@ -122,41 +122,9 @@ const TOUR_STEPS: readonly TourStepDef[] = [
       ru: '6. Умный инспектор свойств',
     },
     body: {
-      az: 'Sağ paneldə YALNIZ seçilən blokun real işləyən sahələri görünür (Hero Slaydda slaydlar + birbaşa şəkil yükləmə, Filtr Qrupunda və Menyuda isə daxili +Filtr / +Link redaktoru).',
-      en: 'Shows ONLY the properties used on the live storefront (slides & direct image upload for sliders, or inline Filter/Menu editors right inside Inspector).',
-      ru: 'Отображает только рабочие поля выбранного блока: слайды, загрузку картинок, а также встроенный редактор фильтров и меню.',
-    },
-  },
-  {
-    id: 'layout-slots',
-    section: 'layout',
-    selector: '.studio-preview',
-    tag: { az: 'Layout & Widget-lər', en: 'Layout & Widgets', ru: 'Макет и виджеты' },
-    title: {
-      az: '7. Layout & Widget-lər (Funksional 6 Slot)',
-      en: '7. Functional Slot Configuration (6 Slots)',
-      ru: '7. Настройка 6 функциональных слотов',
-    },
-    body: {
-      az: 'Builder səhifə strukturunu qurursa, bu bölmə 6 slotdakı kataloq funksionallıqlarını (Qiymət/RAM filtrləri, axtarış, menyu səhifələri, slot bannerləri) idarə edir. Hər iki bölmə eyni qaralamanı yeniləyir.',
-      en: 'While Builder arranges page layout, this view configures functional widgets (filters, search, custom pages, slot banners) across 6 slots on the same draft.',
-      ru: 'Если Builder отвечает за структуру, здесь настраиваются фильтры, поиск, ссылки и баннеры в 6 слотах того же черновика.',
-    },
-  },
-  {
-    id: 'slot-map',
-    section: 'layout',
-    selector: '.studio-col--sticky',
-    tag: { az: 'Layout & Widget-lər', en: 'Layout & Widgets', ru: 'Макет и виджеты' },
-    title: {
-      az: '8. İnteraktiv Vitrin Slot Xəritəsi',
-      en: '8. Interactive Slot Placement Map',
-      ru: '8. Интерактивная карта слотов',
-    },
-    body: {
-      az: 'Sağdakı istənilən slotun üzərinə kursoru gətirdikdə bu xəritə həmin widget-in canlı vitrində tam olaraq hansı hissədə görünəcəyini dərhal işıqlandırır.',
-      en: 'Hover any slot card on the right and this map instantly highlights the exact region where those widgets render on your storefront.',
-      ru: 'При наведении на любой слот справа эта карта сразу подсвечивает его реальное место на витрине.',
+      az: 'Sağ paneldə YALNIZ seçilən blokun real işləyən sahələri görünür: Slayderdə birbaşa şəkil yükləmə, Filtr Qrupu və Header Filtrlərində 6 slotlu filtr redaktoru, Menyuda isə link əlavəetmə və redaktə.',
+      en: 'Shows ONLY live storefront properties: direct image upload on sliders, multi-slot Filter builder (6 slots) on filter blocks, and full Nav link add/edit/delete inside Inspector.',
+      ru: 'Отображает только рабочие поля: загрузка картинок для слайдера, встроенный конструктор фильтров для всех 6 слотов и редактор ссылок меню.',
     },
   },
   {
@@ -166,9 +134,9 @@ const TOUR_STEPS: readonly TourStepDef[] = [
     fallbackSelector: '.studio-grid--theme',
     tag: { az: 'Tema & Dizayn', en: 'Theme & Design', ru: 'Тема и дизайн' },
     title: {
-      az: '9. Tema, Rənglər və WCAG Kontrast',
-      en: '9. Presets, Palette & WCAG Check',
-      ru: '9. Шаблоны тем, палитра и WCAG',
+      az: '7. Tema, Rənglər və WCAG Kontrast',
+      en: '7. Presets, Palette & WCAG Check',
+      ru: '7. Шаблоны тем, палитра и WCAG',
     },
     body: {
       az: '1 kliklə hazır tema seçin və ya rəngləri, şriftləri, kart/düymə üslublarını dəyişin. Sistem hər rəng sahəsinin nəyə təsir etdiyini və oxunaqlıq kontrastını canlı yoxlayır.',
@@ -182,9 +150,9 @@ const TOUR_STEPS: readonly TourStepDef[] = [
     selector: '.studio-grid--theme',
     tag: { az: 'Modullar', en: 'Modules', ru: 'Модули' },
     title: {
-      az: '10. Aktiv Mağaza Modulları',
-      en: '10. Modular Store Capabilities',
-      ru: '10. Модули магазина',
+      az: '8. Aktiv Mağaza Modulları',
+      en: '8. Modular Store Capabilities',
+      ru: '8. Модули магазина',
     },
     body: {
       az: 'Filtrlər, Axtarış, Səbət, Kuponlar, Rəylər və Çatdırılma kimi modulları açıb-bağlayın. Yayımladıqdan sonra həm vitrin, həm də Mağaza Admin Paneli aktiv modullara uyğunlaşır.',
@@ -199,9 +167,9 @@ const TOUR_STEPS: readonly TourStepDef[] = [
     fallbackSelector: '.studio-head__actions',
     tag: { az: 'Yayımlama', en: 'Publish', ru: 'Публикация' },
     title: {
-      az: '11. Yoxlama (VAL-*) və Canlı Yayımlama',
-      en: '11. Validate & Publish Live',
-      ru: '11. Проверка и публикация',
+      az: '9. Yoxlama (VAL-*) və Canlı Yayımlama',
+      en: '9. Validate & Publish Live',
+      ru: '9. Проверка и публикация',
     },
     body: {
       az: 'Hər şey hazır olanda "Canlı Yayımla" düyməsini sıxın. Sistem əvvəl qaralamanı yaddaşa alır, VAL-* qaydalarını yoxlayır (xəta olarsa "Düzəlt →" ilə ora aparır) və mağazanızı canlı yayımlayır.',
