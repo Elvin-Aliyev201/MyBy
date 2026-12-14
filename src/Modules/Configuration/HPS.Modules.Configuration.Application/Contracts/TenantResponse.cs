@@ -10,4 +10,6 @@ public sealed record TenantResponse(
     TenantStatus Status,
     Guid? ActiveConfigVersionId,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    string? LogoUrl = null,
+    string? FaviconUrl = null);

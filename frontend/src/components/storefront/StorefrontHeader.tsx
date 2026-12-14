@@ -2,9 +2,11 @@ import { Heart, LayoutList, Search, ShoppingCart, User } from 'lucide-react';
 import type { Category } from '@/types/catalog';
 import { cn } from '@/lib/cn';
 import { tr, useTranslation } from '@/i18n/useTranslation';
+import { StorefrontBrandMark } from './StorefrontNavItems';
 
 interface StorefrontHeaderProps {
   storeName: string;
+  storeLogoUrl?: string | null;
   searchPlaceholder: string;
   query: string;
   onQueryChange: (value: string) => void;
@@ -16,13 +18,9 @@ interface StorefrontHeaderProps {
   onCartClick: () => void;
 }
 
-function StoreMark({ name }: { name: string }) {
-  const initial = name.trim().charAt(0).toUpperCase() || 'M';
-  return <span className="sf-mark" aria-hidden>{initial}</span>;
-}
-
 export function StorefrontHeader({
   storeName,
+  storeLogoUrl,
   searchPlaceholder,
   query,
   onQueryChange,
@@ -38,7 +36,7 @@ export function StorefrontHeader({
     <header className="sf-header">
       <div className="sf-header__bar">
         <a href="#sf-top" className="sf-brand" onClick={(e) => { e.preventDefault(); onCategoryChange(null); }}>
-          <StoreMark name={storeName} />
+          <StorefrontBrandMark name={storeName} logoUrl={storeLogoUrl} />
           <span className="sf-brand__name">{storeName}</span>
         </a>
 

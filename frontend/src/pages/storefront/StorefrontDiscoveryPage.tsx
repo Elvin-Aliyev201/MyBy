@@ -32,6 +32,7 @@ import {
 } from '@/lib/themeVars';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
+import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { WishlistDrawer } from '@/components/storefront/WishlistDrawer';
 import { CompareBarAndModal } from '@/components/storefront/CompareBarAndModal';
@@ -266,6 +267,12 @@ export function StorefrontDiscoveryPage() {
 
   const storeTitle = layout?.storeName ?? configQuery.data?.storeName ?? slug ?? 'M';
   const storeInitial = storeTitle.trim().charAt(0).toUpperCase() || 'M';
+
+  useStorefrontBranding(
+    configQuery.data?.storeName,
+    configQuery.data?.faviconUrl,
+    configQuery.data?.logoUrl,
+  );
 
   const semantic = useMemo(
     () => resolveSemanticLayout(configQuery.data?.config, storeTitle),
@@ -1084,6 +1091,7 @@ export function StorefrontDiscoveryPage() {
         slug={slug ?? ''}
         storeTitle={storeTitle}
         storeInitial={storeInitial}
+        storeLogoUrl={configQuery.data?.logoUrl}
         header={semantic.header}
         headerSlot={headerSlot}
         topBarSlot={topBarSlot}

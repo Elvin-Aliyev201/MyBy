@@ -33,6 +33,7 @@ interface StorefrontSemanticHeaderProps {
   slug: string;
   storeTitle: string;
   storeInitial: string;
+  storeLogoUrl?: string | null;
   header: HeaderZoneConfig;
   headerSlot?: DiscoverySlotResponse;
   topBarSlot?: DiscoverySlotResponse;
@@ -101,6 +102,7 @@ export function StorefrontSemanticHeader({
   slug,
   storeTitle,
   storeInitial,
+  storeLogoUrl,
   header,
   headerSlot,
   topBarSlot,
@@ -150,7 +152,7 @@ export function StorefrontSemanticHeader({
 
     switch (block.type) {
       case 'logo': {
-        const logoSrc = resolveMediaUrl(block.imageUrl);
+        const logoSrc = resolveMediaUrl(block.imageUrl || storeLogoUrl);
         const brandLabel = block.title?.trim() ? trDyn(block.title) : storeTitle;
         return (
           <Link key={block.id} to={`/s/${slug}`} className={cn('sf-brand', vis)}>

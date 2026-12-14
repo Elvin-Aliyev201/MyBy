@@ -160,12 +160,18 @@ export function AdminLayout() {
         id: item.id,
         name: item.name,
         slug: item.slug,
+        logoUrl: item.logoUrl ?? null,
       })),
     [tenants],
   );
 
   const activeStoreSummary: ShellStoreSummary | null = activeTenant
-    ? { id: activeTenant.id, name: activeTenant.name, slug: activeTenant.slug }
+    ? {
+        id: activeTenant.id,
+        name: activeTenant.name,
+        slug: activeTenant.slug,
+        logoUrl: activeTenant.logoUrl ?? null,
+      }
     : null;
 
   const sidebarItems = useMemo(() => {

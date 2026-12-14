@@ -5,6 +5,8 @@ import { ArrowLeft, CheckCircle2, Lightbulb, Search, ShieldAlert } from 'lucide-
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { tr, useTranslation } from '@/i18n/useTranslation';
+import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
+import { StorefrontBrandMark } from '@/components/storefront/StorefrontNavItems';
 import type { Locale } from '@/i18n/types';
 import { getErrorHelpLabels } from '@/i18n/errorHelp';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
@@ -142,15 +144,22 @@ export function StorefrontOrderTrackingPage() {
   const sfAttrs = themeDataAttributes(themeTokens);
   const storeDisplayName = configQuery.data?.storeName ?? slug ?? 'Store';
 
+  useStorefrontBranding(
+    configQuery.data?.storeName,
+    configQuery.data?.faviconUrl,
+    configQuery.data?.logoUrl,
+  );
+
   return (
     <div className="sf sf--live min-h-screen flex flex-col" style={sfStyle} {...sfAttrs}>
       <header className="sf-header">
         <div className="sf-header__bar justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <Link to={`/s/${slug}`} className="sf-brand">
-              <span className="sf-mark" aria-hidden="true">
-                {storeDisplayName.trim().charAt(0).toUpperCase() || 'M'}
-              </span>
+              <StorefrontBrandMark
+                name={storeDisplayName}
+                logoUrl={configQuery.data?.logoUrl}
+              />
               <span className="sf-brand__name">{storeDisplayName}</span>
             </Link>
             <Link

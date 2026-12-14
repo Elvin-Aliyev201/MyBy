@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react';
 import type { ThemeCardRadius, ThemeConfig } from '@/types/api';
 import { mergeThemeWithDefaults, pickReadableTextColor } from '@/lib/themeTokens';
+import { resolveMediaUrl } from '@/lib/format';
 
 const FONT_LINK_ID = 'hps-storefront-fonts';
 
@@ -86,4 +87,43 @@ export function useStorefrontTheme(theme?: ThemeConfig | null) {
   );
 
   return { containerStyle, dataAttributes, resolvedTheme };
+}
+
+export function useStorefrontBranding(
+  storeName?: string | null,
+  faviconUrl?: string | null,
+  logoUrl?: string | null,
+) {
+  useEffect(() => {
+    if (!storeName) return;
+    const prevTitle = document.title;
+    document.title = storeName;
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [storeName]);
+
+  useEffect(() => {
+    const resolved = resolveMediaUrl(faviconUrl || logoUrl);
+    if (!resolved) return;
+
+    const existing = document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
+    const created = !existing;
+    const link = existing ?? document.createElement('link');
+    const prevHref = existing?.getAttribute('href') ?? null;
+
+    link.rel = 'icon';
+    link.href = resolved;
+    if (created) {
+      document.head.appendChild(link);
+    }
+
+    return () => {
+      if (created) {
+        link.remove();
+      } else if (prevHref !== null) {
+        link.href = prevHref;
+      }
+    };
+  }, [faviconUrl, logoUrl]);
 }

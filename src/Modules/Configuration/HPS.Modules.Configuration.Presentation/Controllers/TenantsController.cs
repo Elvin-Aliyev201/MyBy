@@ -52,7 +52,7 @@ public sealed class TenantsController(ISender sender) : ApiControllerBase(sender
         [FromBody] UpdateTenantRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new UpdateTenantCommand(tenantId, request.Name);
+        var command = new UpdateTenantCommand(tenantId, request.Name, request.LogoUrl, request.FaviconUrl);
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
     }

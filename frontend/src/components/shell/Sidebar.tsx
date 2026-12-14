@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { resolveMediaUrl } from '@/lib/format';
 import { Menu } from '@/components/ui/Menu';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { ShellNavItem } from './nav';
@@ -9,6 +11,7 @@ export interface ShellStoreSummary {
   id: string;
   name: string;
   slug: string;
+  logoUrl?: string | null;
 }
 
 export interface SidebarProps {
@@ -82,6 +85,13 @@ function StoreSwitcher({
   onSelectStore: (tenantId: string) => void;
 }) {
   const { locale } = useTranslation();
+  const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [activeStore.logoUrl]);
+
+  const resolvedLogo = activeStore.logoUrl ? resolveMediaUrl(activeStore.logoUrl) : '';
 
   return (
     <Menu
@@ -109,7 +119,21 @@ function StoreSwitcher({
           aria-controls={open ? menuId : undefined}
           onClick={toggle}
         >
-          <span className="studio-switcher__text">
+          {resolvedLogo && !logoError ? (
+            <img
+              src={resolvedLogo}
+              alt=""
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                objectFit: 'cover',
+                flexShrink: 0,
+              }}
+              onError={() => setLogoError(true)}
+            />
+          ) : null}
+          <span className="studio-switcher__text" style={{ flex: 1 }}>
             <span className="studio-switcher__name">{activeStore.name}</span>
             <span className="studio-switcher__slug">/s/{activeStore.slug}</span>
           </span>

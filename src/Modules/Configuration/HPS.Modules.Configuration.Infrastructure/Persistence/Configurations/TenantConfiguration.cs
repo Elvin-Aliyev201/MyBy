@@ -34,6 +34,12 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .IsRequired()
             .HasMaxLength(120);
 
+        builder.Property(t => t.LogoUrl)
+            .HasMaxLength(512);
+
+        builder.Property(t => t.FaviconUrl)
+            .HasMaxLength(512);
+
         builder.Property(t => t.Status)
             .HasConversion<string>()
             .HasMaxLength(32)

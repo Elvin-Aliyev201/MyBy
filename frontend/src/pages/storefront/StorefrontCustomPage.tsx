@@ -10,8 +10,9 @@ import {
   themeToCssVars,
 } from '@/lib/themeVars';
 import { useTranslation } from '@/i18n/useTranslation';
+import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
-import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
+import { StorefrontBrandMark, StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
@@ -52,7 +53,12 @@ export function StorefrontCustomPage() {
   const sfStyle = themeToCssVars(themeTokens);
   const sfAttrs = themeDataAttributes(themeTokens);
   const storeTitle = configQuery.data?.storeName ?? slug ?? 'M';
-  const storeInitial = storeTitle.trim().charAt(0).toUpperCase() || 'M';
+
+  useStorefrontBranding(
+    configQuery.data?.storeName,
+    configQuery.data?.faviconUrl,
+    configQuery.data?.logoUrl,
+  );
 
   return (
     <div
@@ -63,9 +69,7 @@ export function StorefrontCustomPage() {
       <header className="sf-header" style={{ width: '100%' }}>
         <div className="sf-header__bar">
           <Link to={`/s/${slug}`} className="sf-brand">
-            <span className="sf-mark" aria-hidden="true">
-              {storeInitial}
-            </span>
+            <StorefrontBrandMark name={storeTitle} logoUrl={configQuery.data?.logoUrl} />
             <span className="sf-brand__name">{storeTitle}</span>
           </Link>
 
