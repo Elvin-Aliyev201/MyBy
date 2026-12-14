@@ -15,7 +15,7 @@ internal sealed class CompositeTranslationProvider : ITranslationProvider, IDisp
     private const string ProviderGoogleCloud = "GoogleCloud";
     private const string ProviderGemini = "Gemini";
     private const string ProviderNone = "None";
-    private const string DefaultGeminiModel = "gemini-2.5-flash";
+    private const string DefaultGeminiModel = "gemini-3.5-flash-lite";
     private const string GoogleCloudBaseUrl = "https://translation.googleapis.com/language/translate/v2";
     private const string GeminiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
 
