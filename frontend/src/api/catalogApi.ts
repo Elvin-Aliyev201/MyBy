@@ -84,6 +84,28 @@ export const catalogApi = {
     return data;
   },
 
+  async updateAttribute(
+    tenantId: string,
+    attributeId: string,
+    payload: {
+      displayName: string;
+      dataType: CatalogAttributeDataTypeValue;
+      unit: string | null;
+      options: AttributeOptionDto[] | null;
+      rangeBounds: RangeBoundsDto | null;
+      categoryScope: string[] | null;
+      isFilterable: boolean;
+      isSearchable: boolean;
+      isRequired: boolean;
+    },
+  ): Promise<AttributeDefinitionResponse> {
+    const { data } = await apiClient.put<AttributeDefinitionResponse>(
+      `/api/v1/tenants/${tenantId}/attributes/${attributeId}`,
+      payload,
+    );
+    return data;
+  },
+
   async deleteAttribute(tenantId: string, attributeId: string): Promise<void> {
     await apiClient.delete(`/api/v1/tenants/${tenantId}/attributes/${attributeId}`);
   },

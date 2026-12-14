@@ -38,7 +38,7 @@ public sealed class CreateAttributeDefinitionCommandValidator : AbstractValidato
             RuleFor(x => x.Options)
                 .NotNull()
                 .Must(AttributeDefinitionHelper.HasValidAndUniqueOptions)
-                .WithMessage("Select and MultiSelect attributes require at least 2 options with unique non-empty values and labels.");
+                .WithMessage("Select and MultiSelect attributes require at least 1 option with unique non-empty values and labels.");
         });
 
         When(x => x.DataType == CatalogAttributeDataType.Range, () =>

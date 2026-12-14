@@ -32,7 +32,13 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
 
+    const isTopMostModal = () => {
+      const backdrops = document.querySelectorAll('.modal-backdrop');
+      return backdrops.length > 0 && backdrops[backdrops.length - 1] === dialog?.closest('.modal-backdrop');
+    };
+
     const onKey = (event: KeyboardEvent) => {
+      if (!isTopMostModal()) return;
       if (event.key === 'Escape') {
         event.stopPropagation();
         onClose();

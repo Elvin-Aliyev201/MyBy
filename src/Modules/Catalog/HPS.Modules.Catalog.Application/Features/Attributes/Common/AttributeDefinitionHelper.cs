@@ -8,7 +8,7 @@ internal static class AttributeDefinitionHelper
 {
     public static bool HasValidAndUniqueOptions(IReadOnlyList<AttributeOptionDto>? options)
     {
-        if (options is null || options.Count < 2)
+        if (options is null || options.Count < 1)
         {
             return false;
         }
