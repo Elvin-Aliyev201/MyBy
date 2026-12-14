@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { pilotApi, type PilotStoreMetricItem } from '@/api/pilotApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useTranslation } from '@/i18n/useTranslation';
+import type { Locale } from '@/i18n/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -91,7 +92,7 @@ interface CopyStrings {
   awaitingTraffic: string;
 }
 
-const COPY: Record<'az' | 'en', CopyStrings> = {
+const COPY: Record<Locale, CopyStrings> = {
   az: {
     title: 'Pilot Metrikləri',
     subtitle:
@@ -239,6 +240,80 @@ const COPY: Record<'az' | 'en', CopyStrings> = {
     passLabel: 'Passed',
     progressLabel: 'In Progress',
     awaitingTraffic: 'No samples yet',
+  },
+  ru: {
+    title: 'Пилотные метрики',
+    subtitle:
+      'Внедрение по вертикалям, глубина настройки схем, объем продаж и телеметрия Discovery p95.',
+    refresh: 'Обновить',
+    benchmark: 'Тест скорости Discovery',
+    benchmarking: 'Тестирование...',
+    noPublishedStoresForBenchmark:
+      'Для запуска бенчмарка Discovery требуется хотя бы один опубликованный магазин.',
+    benchmarkComplete: (p95, calls) =>
+      `Бенчмарк завершен (${calls} запросов). Актуальный Discovery p95: ${p95.toFixed(1)} мс`,
+    loadError: 'Не удалось загрузить пилотные метрики.',
+    retry: 'Повторить',
+    kpiLiveStores: 'Активные магазины',
+    kpiLiveStoresSub: (configured, categories) =>
+      `${configured} настроено · ${categories} категорий`,
+    kpiActiveProducts: 'Активные товары',
+    kpiActiveProductsSub: (total, avg) =>
+      `${total} всего · в ср. ${avg} на магазин`,
+    kpiCustomWidgets: 'Польз. виджеты',
+    kpiCustomWidgetsSub: (attrs, filters, searches) =>
+      `${attrs} атриб. · ${filters} фильтр. · ${searches} поисков`,
+    kpiDiscoveryP95: 'Задержка Discovery p95',
+    kpiGatePassed: 'Цель достигнута (≤ 300 мс)',
+    kpiGateWarning: 'Превышает цель (> 300 мс)',
+    kpiGatePending: 'Ожидание телеметрии',
+    kpiP50Avg: (p50, avg) =>
+      `p50: ${p50.toFixed(1)} мс · ср.: ${avg.toFixed(1)} мс`,
+    gate1Title: 'Этап 1 — Воронка и внедрение',
+    gate1Badge: 'Adoption',
+    gate1PublishedStores: 'Опубликованные магазины',
+    gate1AvgProducts: 'Ср. активных товаров на магазин',
+    gate1Target: 'Цель ≥ 15',
+    gate2Title: 'Этап 2 — Кросс-вертикальная настройка',
+    gate2Badge: 'Configurability',
+    gate2Profiles: 'Уникальные профили размещения',
+    gate2Widgets: 'Польз. фильтры + поиски',
+    gate2Validation: 'Попытки / ошибки валидации',
+    gate2ActiveSlots: 'Активные слоты размещения',
+    gate2NoSlots: 'Активных слотов пока нет',
+    gate3Title: 'Этап 3 — Коммерция и телеметрия',
+    gate3Badge: 'Commerce & SLA',
+    gate3Orders: 'Всего заказов',
+    gate3ConfirmedSub: (count) => `${count} подтверждено / завершено`,
+    gate3Revenue: 'Общая выручка',
+    gate3DiscoveryCalls: 'Запросы Discovery',
+    gate3SearchSub: (count) => `${count} поисковых запросов`,
+    gate3LatencyTarget: 'Цель p95 (≤ 300 мс)',
+    tableTitle: 'Сводка по магазинам и вертикалям',
+    tableSubtitle:
+      'Слоты размещения, пользовательские атрибуты, фильтры, поиск, активные товары, заказы и выручка по магазинам.',
+    colStore: 'Магазин',
+    colStatus: 'Статус',
+    colSlots: 'Слоты размещения',
+    colConfig: 'Атр. / Фильтры / Поиск',
+    colProducts: 'Активные товары',
+    colCommerce: 'Заказы и выручка',
+    colActions: 'Ссылки',
+    statusPublished: (v) => (v !== null ? `Опубликовано v${v}` : 'Опубликовано'),
+    statusDraft: 'Черновик',
+    noSlots: 'Нет слотов',
+    attrsShort: 'атр',
+    filtersShort: 'флт',
+    searchesShort: 'пск',
+    ordersLabel: 'заказов',
+    studioLinkTitle: 'Открыть студию',
+    storefrontLinkTitle: 'Открыть витрину',
+    emptyStoresTitle: 'Магазины не найдены',
+    emptyStoresDesc:
+      'Создайте и опубликуйте магазины в панели управления, чтобы видеть телеметрию пилота.',
+    passLabel: 'Пройден',
+    progressLabel: 'В процессе',
+    awaitingTraffic: 'Нет замеров',
   },
 };
 

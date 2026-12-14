@@ -19,6 +19,7 @@ import { variantsApi } from '@/api/variantsApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
 import { useTranslation } from '@/i18n/useTranslation';
+import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
 import { StorefrontSemanticFooter } from '@/components/storefront/StorefrontSemanticFooter';
@@ -200,14 +201,66 @@ export function StorefrontProductDetailPage() {
     (b) => BELOW_GRID_BLOCK_TYPES.has(b.type) && isBlockVisible(b),
   );
 
-  const activeShippingMethods = (configQuery.data?.config.shippingMethods ?? []).filter(
-    (m) => m.enabled,
+  const activeShippingMethods = useMemo(
+    () => (configQuery.data?.config.shippingMethods ?? []).filter((m) => m.enabled),
+    [configQuery.data?.config.shippingMethods],
   );
+
+  const dynamicTexts = useMemo(() => {
+    const list: (string | null | undefined)[] = [];
+    const cfg = configQuery.data?.config;
+
+    if (product) {
+      list.push(product.title, product.description);
+      for (const attr of product.attributes) {
+        list.push(attr.displayName);
+      }
+    }
+
+    for (const v of variantsQuery.data ?? []) {
+      if (v.isActive) {
+        list.push(v.name);
+      }
+    }
+
+    for (const b of semantic.pdp.blocks) {
+      list.push(b.title, b.subtitle, b.bodyText, b.ctaLabel);
+    }
+
+    for (const m of activeShippingMethods) {
+      list.push(m.name, m.description, m.estimatedDays);
+    }
+
+    for (const item of relatedProducts) {
+      list.push(item.title);
+    }
+
+    for (const nav of cfg?.navigation ?? []) {
+      list.push(nav.label);
+    }
+    list.push(cfg?.support?.workingHours);
+    for (const b of semantic.footer.blocks) {
+      list.push(b.title, b.subtitle, b.bodyText);
+    }
+    list.push(semantic.footer.copyrightText);
+
+    return list;
+  }, [
+    configQuery.data?.config,
+    product,
+    variantsQuery.data,
+    semantic,
+    activeShippingMethods,
+    relatedProducts,
+  ]);
+
+  const { tr } = useDynamicTranslations(dynamicTexts, Boolean(configQuery.data));
 
   function renderGallery() {
     if (!product) return null;
     const galleryLayout = semantic.pdp.galleryLayout;
     const images = product.imageUrls;
+    const productTitle = tr(product.title);
 
     if (galleryLayout === 'stack') {
       const displayImages = images.length > 0 ? images : [null];
@@ -219,7 +272,7 @@ export function StorefrontProductDetailPage() {
                 {url ? (
                   <img
                     src={resolveMediaUrl(url)}
-                    alt={idx === 0 ? product.title : `${product.title} ${idx + 1}`}
+                    alt={idx === 0 ? productTitle : `${productTitle} ${idx + 1}`}
                     className="w-full h-full object-contain"
                   />
                 ) : (
@@ -265,7 +318,7 @@ export function StorefrontProductDetailPage() {
               {images[selectedImage] ? (
                 <img
                   src={resolveMediaUrl(images[selectedImage])}
-                  alt={product.title}
+                  alt={productTitle}
                   className="w-full h-full object-contain"
                 />
               ) : (
@@ -286,7 +339,7 @@ export function StorefrontProductDetailPage() {
             {images[selectedImage] ? (
               <img
                 src={resolveMediaUrl(images[selectedImage])}
-                alt={product.title}
+                alt={productTitle}
                 className="w-full h-full object-contain"
               />
             ) : (
@@ -355,7 +408,7 @@ export function StorefrontProductDetailPage() {
               </span>
             </div>
             <h1 className="text-[28px] font-bold tracking-[-0.025em] leading-[1.15]">
-              {product.title}
+              {tr(product.title)}
             </h1>
             <div className="sf-price pt-1">
               <span className="sf-price__now text-[24px] tabular-nums">
@@ -374,7 +427,7 @@ export function StorefrontProductDetailPage() {
             </div>
             {product.description ? (
               <p className="text-[14px] text-[var(--sf-text-muted)] leading-relaxed pt-1">
-                {product.description}
+                {tr(product.description)}
               </p>
             ) : null}
           </section>
@@ -389,8 +442,11 @@ export function StorefrontProductDetailPage() {
             className={`sf-card p-5 gap-2.5 ${visClass}`.trim()}
           >
             <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sf-text-muted)]">
-              {block.title?.trim() ||
-                (locale === 'en' ? 'Select Variant' : 'Variant Seçimi')}
+              {block.title?.trim()
+                ? tr(block.title)
+                : locale === 'en'
+                  ? 'Select Variant'
+                  : 'Variant Seçimi'}
             </span>
             <div className="flex flex-wrap gap-2">
               {activeVariants.map((variant) => {
@@ -410,7 +466,7 @@ export function StorefrontProductDetailPage() {
                       isSelected ? 'is-active' : ''
                     } ${outOfStock ? 'opacity-55' : ''}`}
                   >
-                    <span>{variant.name}</span>
+                    <span>{tr(variant.name)}</span>
                     <span className="opacity-80 tabular-nums">
                       {formatCurrency(variant.price, product.currency)}
                     </span>
@@ -466,7 +522,9 @@ export function StorefrontProductDetailPage() {
                   >
                     {addMutation.isPending
                       ? t.storefront.adding
-                      : block.ctaLabel?.trim() || t.storefront.addToCart}
+                      : block.ctaLabel?.trim()
+                        ? tr(block.ctaLabel)
+                        : t.storefront.addToCart}
                   </button>
                 </>
               ) : null}
@@ -508,11 +566,11 @@ export function StorefrontProductDetailPage() {
       }
 
       case 'trust_strip': {
-        const headline =
-          block.title?.trim() ||
-          (locale === 'en'
+        const headline = block.title?.trim()
+          ? tr(block.title)
+          : locale === 'en'
             ? 'Fast delivery · Official warranty · Easy returns'
-            : 'Sürətli çatdırılma · Rəsmi zəmanət · Asan geri qaytarma');
+            : 'Sürətli çatdırılma · Rəsmi zəmanət · Asan geri qaytarma';
         return (
           <section
             key={block.id}
@@ -531,9 +589,9 @@ export function StorefrontProductDetailPage() {
                   >
                     <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
                       <Truck className="w-3.5 h-3.5 shrink-0 text-[var(--sf-text-muted)]" />
-                      <span className="truncate">{method.name}</span>
+                      <span className="truncate">{tr(method.name)}</span>
                       {method.estimatedDays ? (
-                        <span className="opacity-80">({method.estimatedDays})</span>
+                        <span className="opacity-80">({tr(method.estimatedDays)})</span>
                       ) : null}
                     </span>
                     <span className="font-medium text-[var(--sf-text)] tabular-nums shrink-0">
@@ -548,7 +606,7 @@ export function StorefrontProductDetailPage() {
               </div>
             ) : block.subtitle?.trim() ? (
               <p className="text-[12px] text-[var(--sf-text-muted)] pl-6">
-                {block.subtitle.trim()}
+                {tr(block.subtitle.trim())}
               </p>
             ) : null}
           </section>
@@ -563,7 +621,7 @@ export function StorefrontProductDetailPage() {
             className={`sf-card p-6 gap-3 ${visClass}`.trim()}
           >
             <h2 className="text-[16px] font-bold">
-              {block.title?.trim() || t.storefront.specifications}
+              {block.title?.trim() ? tr(block.title) : t.storefront.specifications}
             </h2>
             <div className="border-t border-[var(--sf-border)] divide-y divide-[var(--sf-border)]">
               {product.attributes.map((attr) => (
@@ -572,7 +630,7 @@ export function StorefrontProductDetailPage() {
                   className="py-2.5 flex items-center justify-between gap-4"
                 >
                   <span className="text-[13px] text-[var(--sf-text-muted)]">
-                    {attr.displayName}
+                    {tr(attr.displayName)}
                   </span>
                   <span className="text-[13px] font-medium text-[var(--sf-text)] text-right tabular-nums">
                     {formatAttributeValue(attr)}
@@ -585,12 +643,13 @@ export function StorefrontProductDetailPage() {
       }
 
       case 'usage_guide': {
-        const body =
-          block.bodyText?.trim() ||
-          block.subtitle?.trim() ||
-          (locale === 'en'
-            ? 'Follow packaging care guidelines and store in a dry place.'
-            : 'Məhsulun uzunömürlü olması üçün qablaşdırmadakı tövsiyələrə əməl edin.');
+        const body = block.bodyText?.trim()
+          ? tr(block.bodyText)
+          : block.subtitle?.trim()
+            ? tr(block.subtitle)
+            : locale === 'en'
+              ? 'Follow packaging care guidelines and store in a dry place.'
+              : 'Məhsulun uzunömürlü olması üçün qablaşdırmadakı tövsiyələrə əməl edin.';
         return (
           <details
             key={block.id}
@@ -598,10 +657,11 @@ export function StorefrontProductDetailPage() {
           >
             <summary className="flex items-center justify-between gap-3 cursor-pointer list-none text-[15px] font-semibold text-[var(--sf-text)]">
               <span>
-                {block.title?.trim() ||
-                  (locale === 'en'
+                {block.title?.trim()
+                  ? tr(block.title)
+                  : locale === 'en'
                     ? 'Usage & Care Guide'
-                    : 'İstifadə və Qulluq Bələdçisi')}
+                    : 'İstifadə və Qulluq Bələdçisi'}
               </span>
               <ChevronDown className="w-4 h-4 text-[var(--sf-text-muted)] transition-transform group-open:rotate-180" />
             </summary>
@@ -641,11 +701,15 @@ export function StorefrontProductDetailPage() {
           className={`pt-6 border-t border-[var(--sf-border)] flex flex-col gap-4 ${visClass}`.trim()}
         >
           <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--sf-text)]">
-            {block.title?.trim() ||
-              (locale === 'en' ? 'Related Products' : 'Oxşar Məhsullar')}
+            {block.title?.trim()
+              ? tr(block.title)
+              : locale === 'en'
+                ? 'Related Products'
+                : 'Oxşar Məhsullar'}
           </h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {relatedProducts.map((item) => {
+              const itemTitle = tr(item.title);
               const itemDiscount = Boolean(
                 item.compareAtPrice && item.compareAtPrice > item.price,
               );
@@ -659,7 +723,7 @@ export function StorefrontProductDetailPage() {
                     {item.imageUrls[0] ? (
                       <img
                         src={resolveMediaUrl(item.imageUrls[0])}
-                        alt={item.title}
+                        alt={itemTitle}
                         className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.03]"
                       />
                     ) : (
@@ -670,7 +734,7 @@ export function StorefrontProductDetailPage() {
                   </div>
                   <div className="sf-card__body">
                     <h3 className="sf-card__title line-clamp-2 text-[var(--sf-text)]">
-                      {item.title}
+                      {itemTitle}
                     </h3>
                     <div className="sf-price mt-auto pt-1">
                       <span className="sf-price__now text-[16px] tabular-nums">
@@ -738,7 +802,7 @@ export function StorefrontProductDetailPage() {
               className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--sf-text-muted)] hover:text-[var(--sf-text)] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>{block.title?.trim() || t.storefront.backToCatalog}</span>
+              <span>{block.title?.trim() ? tr(block.title) : t.storefront.backToCatalog}</span>
             </Link>
           </nav>
         ))}
@@ -790,6 +854,7 @@ export function StorefrontProductDetailPage() {
         footer={semantic.footer}
         navigation={configQuery.data?.config.navigation}
         support={configQuery.data?.config.support}
+        tr={tr}
       />
 
       {slug && cartEnabled ? <CartDrawer slug={slug} storeName={storeName} /> : null}

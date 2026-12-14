@@ -1877,7 +1877,7 @@ export function VisualConfigurationStudioPage() {
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {VERTICAL_PRESETS.map((preset) => {
-            const meta = preset[locale];
+            const meta = preset[locale === 'az' ? 'az' : 'en'];
             const previewDoc = preset.build(tenantId ?? '');
             return (
               <Panel

@@ -223,6 +223,50 @@ namespace HPS.Modules.Configuration.Infrastructure.Persistence.Migrations
                     b.ToTable("Tenants", "config");
                 });
 
+            modelBuilder.Entity("HPS.Modules.Configuration.Domain.Entities.TranslationEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("SourceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("SourceText")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("TargetLanguage")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<string>("TranslatedText")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceHash", "TargetLanguage")
+                        .IsUnique();
+
+                    b.ToTable("TranslationEntries", "config");
+                });
+
             modelBuilder.Entity("HPS.Modules.Configuration.Domain.Entities.StoreConfigVersion", b =>
                 {
                     b.HasOne("HPS.Modules.Configuration.Domain.Entities.Tenant", null)

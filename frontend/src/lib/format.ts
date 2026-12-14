@@ -41,14 +41,29 @@ const AZ_MONTHS = [
   'Dek',
 ] as const;
 
+const RU_MONTHS = [
+  'Янв',
+  'Фев',
+  'Мар',
+  'Апр',
+  'Май',
+  'Июн',
+  'Июл',
+  'Авг',
+  'Сен',
+  'Окт',
+  'Ноя',
+  'Дек',
+] as const;
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const locale = useLocaleStore.getState().locale;
-  if (locale === 'az') {
+  if (locale === 'az' || locale === 'ru') {
     const day = String(date.getDate()).padStart(2, '0');
-    const month = AZ_MONTHS[date.getMonth()];
+    const month = locale === 'ru' ? RU_MONTHS[date.getMonth()] : AZ_MONTHS[date.getMonth()];
     const year = date.getFullYear();
     const hh = String(date.getHours()).padStart(2, '0');
     const mm = String(date.getMinutes()).padStart(2, '0');
@@ -122,7 +137,12 @@ export function extractProblemDetails(
 ): ResolvedProblemDetails {
   const locale = useLocaleStore.getState().locale;
   const defaultFallback =
-    fallback ?? (locale === 'en' ? 'Operation failed' : 'Əməliyyat uğursuz oldu');
+    fallback ??
+    (locale === 'en'
+      ? 'Operation failed'
+      : locale === 'ru'
+        ? 'Операция не выполнена'
+        : 'Əməliyyat uğursuz oldu');
 
   if (error instanceof AxiosError) {
     if (!error.response) {

@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Lightbulb, Search, ShieldAlert } from 'lucide-
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useTranslation } from '@/i18n/useTranslation';
+import type { Locale } from '@/i18n/types';
 import { getErrorHelpLabels } from '@/i18n/errorHelp';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -34,7 +35,7 @@ interface AttributeSnapshotEntry {
 
 function formatSnapshotAttributes(
   rawJson: string | null | undefined,
-  locale: 'az' | 'en',
+  locale: Locale,
 ): string[] {
   const parsed = safeParseJson<unknown>(rawJson, null);
   if (!parsed) return [];
@@ -58,10 +59,14 @@ function formatSnapshotAttributes(
           valStr = item.valueBoolean
             ? locale === 'en'
               ? 'Yes'
-              : 'Bəli'
+              : locale === 'ru'
+                ? 'Да'
+                : 'Bəli'
             : locale === 'en'
               ? 'No'
-              : 'Xeyr';
+              : locale === 'ru'
+                ? 'Нет'
+                : 'Xeyr';
         }
 
         if (!valStr) return null;
@@ -180,12 +185,18 @@ export function StorefrontOrderTrackingPage() {
           <div className="sf-empty bg-[var(--sf-surface)]">
             <ShieldAlert aria-hidden="true" />
             <h3>
-              {locale === 'en' ? 'Order Tracking Disabled' : 'Sifariş İzləmə Modulu Söndürülüb'}
+              {locale === 'en'
+                ? 'Order Tracking Disabled'
+                : locale === 'ru'
+                  ? 'Отслеживание заказов отключено'
+                  : 'Sifariş İzləmə Modulu Söndürülüb'}
             </h3>
             <p className="max-w-md text-[14px]">
               {locale === 'en'
                 ? 'This storefront currently has the orders module turned off.'
-                : 'Bu mağaza hazırda sifarişlər modulunu söndürüb.'}
+                : locale === 'ru'
+                  ? 'На этой витрине модуль заказов сейчас отключен.'
+                  : 'Bu mağaza hazırda sifarişlər modulunu söndürüb.'}
             </p>
             <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
               {t.storefront.backToCatalog}
@@ -385,7 +396,7 @@ export function StorefrontOrderTrackingPage() {
                       {order.subtotalAmount !== undefined ? (
                         <div className="flex items-center justify-between text-[13px]">
                           <span className="text-[var(--sf-text-muted)]">
-                            {locale === 'en' ? 'Subtotal' : 'Ara cəm'}
+                            {locale === 'en' ? 'Subtotal' : locale === 'ru' ? 'Подытог' : 'Ara cəm'}
                           </span>
                           <span className="font-mono text-[var(--sf-text)] tabular-nums">
                             {formatCurrency(order.subtotalAmount, order.currency)}
@@ -395,7 +406,11 @@ export function StorefrontOrderTrackingPage() {
                       {(order.discountAmount ?? 0) > 0 ? (
                         <div className="flex items-center justify-between text-[13px]">
                           <span className="text-[var(--sf-text-muted)]">
-                            {locale === 'en' ? 'Discount' : 'Kupon endirimi'}
+                            {locale === 'en'
+                              ? 'Discount'
+                              : locale === 'ru'
+                                ? 'Скидка по купону'
+                                : 'Kupon endirimi'}
                             {order.couponCode ? (
                               <span className="sf-chip ml-1.5 font-mono text-[11px] text-[var(--sf-text)]">
                                 {order.couponCode}
@@ -413,14 +428,16 @@ export function StorefrontOrderTrackingPage() {
                       {order.shippingMethodName || (order.shippingFee ?? 0) > 0 ? (
                         <div className="flex items-center justify-between text-[13px]">
                           <span className="text-[var(--sf-text-muted)]">
-                            {locale === 'en' ? 'Shipping' : 'Çatdırılma'}
+                            {locale === 'en' ? 'Shipping' : locale === 'ru' ? 'Доставка' : 'Çatdırılma'}
                             {order.shippingMethodName ? ` (${order.shippingMethodName})` : ''}
                           </span>
                           <span className="font-mono text-[var(--sf-text)] tabular-nums">
                             {(order.shippingFee ?? 0) === 0
                               ? locale === 'en'
                                 ? 'Free'
-                                : 'Pulsuz'
+                                : locale === 'ru'
+                                  ? 'Бесплатно'
+                                  : 'Pulsuz'
                               : formatCurrency(order.shippingFee ?? 0, order.currency)}
                           </span>
                         </div>

@@ -17,6 +17,7 @@ import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
 import type {
   CategoryResponse,
   DiscoveryFilterInput,
@@ -61,6 +62,7 @@ interface StorefrontSemanticHeaderProps {
   onUpdateFilter: (filterId: string, next: DiscoveryFilterInput | null) => void;
   onOpenWishlist: () => void;
   onOpenCart: () => void;
+  tr?: DynamicTranslateFn;
 }
 
 function resolveSafeHeaderLink(
@@ -125,6 +127,7 @@ export function StorefrontSemanticHeader({
   onUpdateFilter,
   onOpenWishlist,
   onOpenCart,
+  tr = identityTranslate,
 }: StorefrontSemanticHeaderProps) {
   const { t, locale } = useTranslation();
 
@@ -148,7 +151,7 @@ export function StorefrontSemanticHeader({
     switch (block.type) {
       case 'logo': {
         const logoSrc = resolveMediaUrl(block.imageUrl);
-        const brandLabel = block.title?.trim() || storeTitle;
+        const brandLabel = block.title?.trim() ? tr(block.title) : storeTitle;
         return (
           <Link key={block.id} to={`/s/${slug}`} className={cn('sf-brand', vis)}>
             {logoSrc ? (
@@ -172,7 +175,7 @@ export function StorefrontSemanticHeader({
             onClick={onResetCatalog}
           >
             <LayoutList aria-hidden="true" />
-            <span>{block.ctaLabel?.trim() || t.storefront.catalog}</span>
+            <span>{block.ctaLabel?.trim() ? tr(block.ctaLabel) : t.storefront.catalog}</span>
           </button>
         );
 
@@ -182,18 +185,18 @@ export function StorefrontSemanticHeader({
           <div
             key={block.id}
             data-help-key="storefrontSearch"
-            data-help-label={headerSearchWidget.displayName}
+            data-help-label={tr(headerSearchWidget.displayName)}
             className={cn('sf-search', vis)}
           >
             <Search aria-hidden="true" />
             <input
               type="search"
-              aria-label={headerSearchWidget.displayName || t.storefront.searchPlaceholder}
+              aria-label={tr(headerSearchWidget.displayName) || t.storefront.searchPlaceholder}
               value={searchInput}
               onChange={(e) => onSearchChange(headerSearchWidget.id, e.target.value)}
               placeholder={
-                block.subtitle?.trim() ||
-                headerSearchWidget.placeholder ||
+                (block.subtitle?.trim() ? tr(block.subtitle) : '') ||
+                tr(headerSearchWidget.placeholder) ||
                 t.storefront.searchPlaceholder
               }
             />
@@ -205,15 +208,18 @@ export function StorefrontSemanticHeader({
         if (widgets.length === 0) return null;
         return (
           <div key={block.id} className={cn('sf-header__filters', vis)}>
-            {widgets.map((fw) => (
-              <DynamicFilterWidget
-                key={fw.id}
-                widget={resolveWidget(fw.id, fw)}
-                value={filterInputs[fw.id]}
-                onChange={(next) => onUpdateFilter(fw.id, next)}
-                compact
-              />
-            ))}
+            {widgets.map((fw) => {
+              const resolved = resolveWidget(fw.id, fw);
+              return (
+                <DynamicFilterWidget
+                  key={fw.id}
+                  widget={{ ...resolved, displayName: tr(resolved.displayName) }}
+                  value={filterInputs[fw.id]}
+                  onChange={(next) => onUpdateFilter(fw.id, next)}
+                  compact
+                />
+              );
+            })}
           </div>
         );
       }
@@ -233,7 +239,7 @@ export function StorefrontSemanticHeader({
           <div
             key={block.id}
             data-help-key="languageSwitcher"
-            data-help-label="AZ / EN"
+            data-help-label="AZ / EN / RU"
             className={vis || undefined}
           >
             <LanguageSwitcher />
@@ -250,7 +256,9 @@ export function StorefrontSemanticHeader({
                 ? customerFirstName
                 : locale === 'en'
                   ? 'Account'
-                  : 'Hesabım'}
+                  : locale === 'ru'
+                    ? 'Кабинет'
+                    : 'Hesabım'}
             </span>
           </Link>
         );
@@ -290,8 +298,9 @@ export function StorefrontSemanticHeader({
         );
 
       case 'cta_button': {
-        const label = block.ctaLabel?.trim() || block.title?.trim();
-        if (!label) return null;
+        const rawLabel = block.ctaLabel?.trim() || block.title?.trim();
+        if (!rawLabel) return null;
+        const label = tr(rawLabel);
         const resolved = resolveSafeHeaderLink(block.ctaUrl || '#catalog');
         if (!resolved) return null;
         const btnClass = cn(
@@ -363,11 +372,11 @@ export function StorefrontSemanticHeader({
         <div className="sf-announcement" role="region" aria-label={t.storefront.catalog}>
           <div className="sf-announcement__inner">
             <Sparkles size={13} aria-hidden="true" />
-            <span>{header.announcementText}</span>
+            <span>{tr(header.announcementText)}</span>
             {header.announcementCtaLabel?.trim() && announcementCta ? (
               announcementCta.kind === 'internal' ? (
                 <Link to={announcementCta.href} className="sf-announcement__cta">
-                  <span>{header.announcementCtaLabel}</span>
+                  <span>{tr(header.announcementCtaLabel)}</span>
                   <ArrowRight size={12} aria-hidden="true" />
                 </Link>
               ) : announcementCta.kind === 'hash' ? (
@@ -379,7 +388,7 @@ export function StorefrontSemanticHeader({
                   }}
                   className="sf-announcement__cta"
                 >
-                  <span>{header.announcementCtaLabel}</span>
+                  <span>{tr(header.announcementCtaLabel)}</span>
                   <ArrowRight size={12} aria-hidden="true" />
                 </a>
               ) : (
@@ -389,7 +398,7 @@ export function StorefrontSemanticHeader({
                   rel="noopener noreferrer"
                   className="sf-announcement__cta"
                 >
-                  <span>{header.announcementCtaLabel}</span>
+                  <span>{tr(header.announcementCtaLabel)}</span>
                   <ArrowRight size={12} aria-hidden="true" />
                 </a>
               )
@@ -419,7 +428,11 @@ export function StorefrontSemanticHeader({
             aria-label={t.storefront.catalog}
           >
             {headerNavs.length > 0 && slug ? (
-              <StorefrontNavItems slug={slug} items={headerNavs} className="sf-cats__item" />
+              <StorefrontNavItems
+                slug={slug}
+                items={headerNavs.map((item) => ({ ...item, label: tr(item.label) }))}
+                className="sf-cats__item"
+              />
             ) : (
               <>
                 <Link to={`/s/${slug}`} className="sf-cats__item">
@@ -457,7 +470,7 @@ export function StorefrontSemanticHeader({
                     aria-current={categorySlug === cat.slug ? 'true' : undefined}
                     className={cn('sf-cats__item', categorySlug === cat.slug && 'is-active')}
                   >
-                    {cat.displayName}
+                    {tr(cat.displayName)}
                   </button>
                 ))}
               </>
@@ -472,28 +485,35 @@ export function StorefrontSemanticHeader({
                 <Search aria-hidden="true" />
                 <input
                   type="search"
-                  aria-label={sw.displayName || t.storefront.searchPlaceholder}
+                  aria-label={tr(sw.displayName) || t.storefront.searchPlaceholder}
                   value={searchInput}
                   onChange={(e) => onSearchChange(sw.id, e.target.value)}
-                  placeholder={sw.placeholder || t.storefront.searchPlaceholder}
+                  placeholder={tr(sw.placeholder) || t.storefront.searchPlaceholder}
                 />
               </div>
             ))}
 
-            {(topBarSlot?.filterWidgets ?? []).map((fw) => (
-              <div key={fw.id} style={{ flexShrink: 0 }}>
-                <DynamicFilterWidget
-                  widget={resolveWidget(fw.id, fw)}
-                  value={filterInputs[fw.id]}
-                  onChange={(next) => onUpdateFilter(fw.id, next)}
-                  compact
-                />
-              </div>
-            ))}
+            {(topBarSlot?.filterWidgets ?? []).map((fw) => {
+              const resolved = resolveWidget(fw.id, fw);
+              return (
+                <div key={fw.id} style={{ flexShrink: 0 }}>
+                  <DynamicFilterWidget
+                    widget={{ ...resolved, displayName: tr(resolved.displayName) }}
+                    value={filterInputs[fw.id]}
+                    onChange={(next) => onUpdateFilter(fw.id, next)}
+                    compact
+                  />
+                </div>
+              );
+            })}
 
             {topBarNavs.length > 0 && slug ? (
               <div className="sf-cats__extra-nav">
-                <StorefrontNavItems slug={slug} items={topBarNavs} className="sf-cats__item" />
+                <StorefrontNavItems
+                  slug={slug}
+                  items={topBarNavs.map((item) => ({ ...item, label: tr(item.label) }))}
+                  className="sf-cats__item"
+                />
               </div>
             ) : null}
           </nav>
