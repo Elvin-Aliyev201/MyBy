@@ -14,6 +14,7 @@ import './styles/shell.css';
 import './styles/pages.css';
 import './styles/studio.css';
 import './styles/builder.css';
+import './styles/walkthrough.css';
 import './styles/storefront.css';
 import './styles/brand.css';
 import './styles/glass.css';
