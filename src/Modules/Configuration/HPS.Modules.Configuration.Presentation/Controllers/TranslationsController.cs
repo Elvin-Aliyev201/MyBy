@@ -1,7 +1,7 @@
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Presentation.Common;
-using HPS.Modules.Configuration.Application.Abstractions;
 using HPS.Modules.Configuration.Application.Contracts;
+using HPS.Modules.Configuration.Application.Features.Translations.Queries.GetTranslationStatus;
 using HPS.Modules.Configuration.Presentation.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -14,14 +14,11 @@ namespace HPS.Modules.Configuration.Presentation.Controllers;
 [AllowAnonymous]
 [EnableRateLimiting("api")]
 [Route(BaseRoute)]
-public sealed class TranslationsController(
-    ISender sender,
-    ITranslationProvider translationProvider) : ApiControllerBase(sender)
+public sealed class TranslationsController(ISender sender) : ApiControllerBase(sender)
 {
     private const string BaseRoute = "api/v1/translations";
     private const string BatchRoute = "batch";
     private const string StatusRoute = "status";
-    private static readonly string[] SupportedLanguages = ["az", "en", "ru"];
 
     [HttpPost(BatchRoute)]
     [ProducesResponseType(typeof(TranslateBatchResponse), StatusCodes.Status200OK)]
@@ -37,13 +34,9 @@ public sealed class TranslationsController(
 
     [HttpGet(StatusRoute)]
     [ProducesResponseType(typeof(TranslationStatusResponse), StatusCodes.Status200OK)]
-    public IActionResult GetStatus()
+    public async Task<IActionResult> GetStatus(CancellationToken cancellationToken)
     {
-        var response = new TranslationStatusResponse(
-            translationProvider.ActiveProviderName,
-            translationProvider.IsConfigured,
-            SupportedLanguages);
-
-        return Ok(response);
+        var result = await Sender.SendAsync(new GetTranslationStatusQuery(), cancellationToken);
+        return ToActionResult(result, Ok);
     }
 }

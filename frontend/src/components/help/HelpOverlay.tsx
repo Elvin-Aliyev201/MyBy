@@ -143,7 +143,7 @@ export function HelpOverlay() {
   return (
     <>
       <div
-        className="glass glass--dark fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 flex flex-wrap items-center gap-3 max-w-[95vw]"
+        className="glass glass--dark fixed top-3 left-1/2 -translate-x-1/2 z-[9100] px-4 py-2 flex flex-wrap items-center gap-3 max-w-[95vw]"
         data-glass-pointer
         style={{
           background: 'color-mix(in srgb, var(--navy-900) 78%, transparent)',
@@ -222,7 +222,7 @@ export function HelpOverlay() {
                 ? '0 0 0 3px color-mix(in srgb, var(--cyan-400) 35%, transparent)'
                 : 'none',
             }}
-            className="fixed z-40 pointer-events-none transition-all"
+            className="fixed z-[9000] pointer-events-none transition-all"
           >
             <span
               className="absolute -top-2 -right-2 w-5 h-5 rounded-full font-mono text-[10px] font-semibold flex items-center justify-center transition-transform"
@@ -260,7 +260,7 @@ export function HelpOverlay() {
             borderRadius: 'var(--r-panel)',
             boxShadow: 'var(--shadow-modal)',
           }}
-          className="fixed z-50 w-72 p-3.5 pointer-events-none"
+          className="fixed z-[9100] w-72 p-3.5 pointer-events-none"
         >
           <div className="flex items-center gap-2 mb-1.5">
             <span
@@ -293,7 +293,7 @@ export function HelpOverlay() {
 
       {targets.length > 0 ? (
         <aside
-          className="fixed bottom-5 left-5 z-40 w-80 max-h-80 overflow-y-auto p-4 hidden sm:flex flex-col gap-2.5"
+          className="fixed bottom-5 left-5 z-[9100] w-80 max-h-80 overflow-y-auto p-4 hidden sm:flex flex-col gap-2.5"
           style={{
             background: 'var(--surface)',
             color: 'var(--text)',
