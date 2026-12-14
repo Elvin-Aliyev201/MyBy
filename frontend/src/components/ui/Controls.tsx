@@ -69,11 +69,12 @@ export function Switch({ checked, onChange, label, description }: SwitchProps) {
 interface ColorFieldProps {
   label: string;
   value: string;
+  hint?: string;
   onChange: (value: string) => void;
   compact?: boolean;
 }
 
-export function ColorField({ label, value, onChange, compact }: ColorFieldProps) {
+export function ColorField({ label, value, hint, onChange, compact }: ColorFieldProps) {
   const id = useId();
   const { locale } = useTranslation();
   const [text, setText] = useState(value);
@@ -111,6 +112,11 @@ export function ColorField({ label, value, onChange, compact }: ColorFieldProps)
         onBlur={(e) => commit(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') commit((e.target as HTMLInputElement).value); }}
       />
+      {hint ? (
+        <p className="mt-1 px-0.5 text-[11px] leading-tight" style={{ color: 'var(--text-3)' }}>
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }

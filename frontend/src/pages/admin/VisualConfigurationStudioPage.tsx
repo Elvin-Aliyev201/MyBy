@@ -7,9 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Code2,
-  Eye,
   FileCode2,
-  GripVertical,
   LayoutGrid,
   Lightbulb,
   Link2,
@@ -38,6 +36,7 @@ import { ThemeEditorSection } from '@/components/studio/ThemeEditorSection';
 import { SemanticBuilderSection } from '@/components/studio/builder/SemanticBuilderSection';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Switch } from '@/components/ui/Controls';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Field, Select, TextInput } from '@/components/ui/Field';
@@ -350,6 +349,7 @@ export function VisualConfigurationStudioPage() {
 
   const rawSectionParam = searchParams.get('section');
   const activeSection: StudioSection =
+    rawSectionParam === 'layout' ||
     rawSectionParam === 'builder' ||
     rawSectionParam === 'theme' ||
     rawSectionParam === 'modules' ||
@@ -357,7 +357,7 @@ export function VisualConfigurationStudioPage() {
     rawSectionParam === 'engine' ||
     rawSectionParam === 'versions'
       ? rawSectionParam
-      : 'layout';
+      : 'builder';
 
   const [doc, setDoc] = useState<StoreConfigDocument>(() =>
     buildEmptyConfig(tenantId ?? '', locale),
@@ -367,12 +367,35 @@ export function VisualConfigurationStudioPage() {
   const [rawJson, setRawJson] = useState('');
   const [rawJsonDirty, setRawJsonDirty] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const [pendingDiscardAction, setPendingDiscardAction] = useState<(() => void) | null>(null);
   const lastHydratedTenantRef = useRef<string | null>(null);
   const rawJsonRef = useRef<HTMLTextAreaElement | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [valPulse, setValPulse] = useState(false);
   const [liveValidationErrors, setLiveValidationErrors] = useState<ProblemValidationError[]>([]);
+
+  useEffect(() => {
+    if (!isDirty && !rawJsonDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty, rawJsonDirty]);
+
+  function slotTitle(slotKey: string): string {
+    return t.slots[slotKey as ConfigPlacementSlot]?.title ?? slotKey;
+  }
+
+  function runWithDiscardGuard(action: () => void) {
+    if (isDirty || rawJsonDirty) {
+      setPendingDiscardAction(() => action);
+      return;
+    }
+    action();
+  }
   const [hoveredSlot, setHoveredSlot] = useState<ConfigPlacementSlot | null>(null);
   const [presetModalOpen, setPresetModalOpen] = useState(false);
 
@@ -539,7 +562,7 @@ export function VisualConfigurationStudioPage() {
 
   function handleToggleJsonSection() {
     if (activeSection === 'versions') {
-      navigateSection('layout');
+      navigateSection('builder');
       return;
     }
     setRawJson(JSON.stringify(doc, null, 2));
@@ -714,6 +737,9 @@ export function VisualConfigurationStudioPage() {
       ...doc,
       attributes: doc.attributes.filter((a) => a.key !== key),
     });
+    toast.info(
+      tr(locale, `«${key}» atributu silindi.`, `Removed attribute "${key}".`, `Атрибут «${key}» удалён.`),
+    );
   }
 
   function handleToggleSlot(slotKey: string) {
@@ -857,6 +883,14 @@ export function VisualConfigurationStudioPage() {
         filters: [...doc.filters.filter((f) => f.id !== cleanId), nextFilter],
         layout: { ...doc.layout, activeSlots },
       });
+      toast.success(
+        tr(
+          locale,
+          `«${nextFilter.displayName}» → ${slotTitle(widgetModalSlot)}`,
+          `Added "${nextFilter.displayName}" → ${slotTitle(widgetModalSlot)}`,
+          `Фильтр «${nextFilter.displayName}» → ${slotTitle(widgetModalSlot)}`,
+        ),
+      );
     } else if (widgetKind === 'nav') {
       const existingNav = doc.navigation ?? [];
       if (editingNavId) {
@@ -928,6 +962,14 @@ export function VisualConfigurationStudioPage() {
         search: [...doc.search.filter((s) => s.id !== cleanId), nextSearch],
         layout: { ...doc.layout, activeSlots },
       });
+      toast.success(
+        tr(
+          locale,
+          `«${nextSearch.displayName}» → ${slotTitle(widgetModalSlot)}`,
+          `Added "${nextSearch.displayName}" → ${slotTitle(widgetModalSlot)}`,
+          `Поиск «${nextSearch.displayName}» → ${slotTitle(widgetModalSlot)}`,
+        ),
+      );
     }
 
     closeWidgetModal();
@@ -944,28 +986,60 @@ export function VisualConfigurationStudioPage() {
       ),
       layout: { ...doc.layout, activeSlots },
     });
+    toast.success(
+      tr(
+        locale,
+        `Filtr → ${slotTitle(targetSlot)}`,
+        `Filter moved to ${slotTitle(targetSlot)}`,
+        `Фильтр перемещён в ${slotTitle(targetSlot)}`,
+      ),
+    );
   }
 
   function handleRemoveFilter(filterId: string) {
+    const target = doc.filters.find((f) => f.id === filterId);
     syncDoc({ ...doc, filters: doc.filters.filter((f) => f.id !== filterId) });
+    if (target) {
+      toast.info(
+        tr(locale, `«${target.displayName}» silindi.`, `Removed "${target.displayName}".`, `«${target.displayName}» удалён.`),
+      );
+    }
   }
 
   function handleRemoveSearch(searchId: string) {
+    const target = doc.search.find((s) => s.id === searchId);
     syncDoc({ ...doc, search: doc.search.filter((s) => s.id !== searchId) });
+    if (target) {
+      toast.info(
+        tr(locale, `«${target.displayName}» silindi.`, `Removed "${target.displayName}".`, `«${target.displayName}» удалён.`),
+      );
+    }
   }
 
   function handleRemoveNav(navId: string) {
+    const target = (doc.navigation ?? []).find((n) => n.id === navId);
     syncDoc({
       ...doc,
       navigation: (doc.navigation ?? []).filter((n) => n.id !== navId),
     });
+    if (target) {
+      toast.info(
+        tr(locale, `«${target.label}» silindi.`, `Removed "${target.label}".`, `«${target.label}» удалён.`),
+      );
+    }
   }
 
   function handleRemoveBanner(bannerId: string) {
+    const target = (doc.banners ?? []).find((b) => b.id === bannerId);
     syncDoc({
       ...doc,
       banners: (doc.banners ?? []).filter((b) => b.id !== bannerId),
     });
+    if (target) {
+      toast.info(
+        tr(locale, `«${target.title}» silindi.`, `Removed "${target.title}".`, `«${target.title}» удалён.`),
+      );
+    }
   }
 
   const slotDefs = slotsQuery.data ?? [];
@@ -1084,14 +1158,16 @@ export function VisualConfigurationStudioPage() {
           <button
             key={version.id}
             type="button"
-            onClick={() => {
-              setSelectedVersion(version);
-              const parsed = safeParseJson<StoreConfigDocument>(
-                version.configJson,
-                buildEmptyConfig(tenantId!, locale),
-              );
-              syncDoc(parsed, false);
-            }}
+            onClick={() =>
+              runWithDiscardGuard(() => {
+                setSelectedVersion(version);
+                const parsed = safeParseJson<StoreConfigDocument>(
+                  version.configJson,
+                  buildEmptyConfig(tenantId!, locale),
+                );
+                syncDoc(parsed, false);
+              })
+            }
             className="w-full text-left p-3 rounded-xl border transition-colors flex flex-col gap-1.5"
             style={{
               borderColor: isSelected ? 'var(--blue-500)' : 'var(--border)',
@@ -1100,7 +1176,7 @@ export function VisualConfigurationStudioPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[13px] font-semibold tabular">
-                v{version.versionNumber}.0
+                v{version.versionNumber}
               </span>
               <StatusBadge
                 kind="config"
@@ -1132,7 +1208,9 @@ export function VisualConfigurationStudioPage() {
                 label: store.name,
                 selected: store.id === activeTenant.id,
                 onSelect: () =>
-                  navigate(`/admin/stores/${store.id}/studio?section=${activeSection}`),
+                  runWithDiscardGuard(() =>
+                    navigate(`/admin/stores/${store.id}/studio?section=${activeSection}`),
+                  ),
               }))}
               trigger={({ open, toggle, menuId }) => (
                 <button
@@ -1178,13 +1256,22 @@ export function VisualConfigurationStudioPage() {
             />
           )}
 
-          {isDirty ? (
+          {isDirty || rawJsonDirty ? (
             <Badge tone="warning" dot>
               {tr(
                 locale,
-                'Yayımlanmamış dəyişikliklər',
+                'Yadda saxlanmamış dəyişikliklər',
                 'Unsaved changes',
                 'Несохранённые изменения',
+              )}
+            </Badge>
+          ) : selectedVersion && selectedVersion.status !== ConfigVersionStatus.Published ? (
+            <Badge tone="neutral">
+              {tr(
+                locale,
+                'Qaralama — hələ canlı yayımlanmayıb',
+                'Draft — not live yet',
+                'Черновик — не опубликован',
               )}
             </Badge>
           ) : null}
@@ -1224,7 +1311,7 @@ export function VisualConfigurationStudioPage() {
           </Button>
 
           <Button
-            variant="secondary"
+            variant={isDirty || rawJsonDirty ? 'soft' : 'secondary'}
             leadingIcon={<Save size={16} />}
             data-help-key="saveDraft"
             onClick={handleSaveDraft}
@@ -1312,8 +1399,9 @@ export function VisualConfigurationStudioPage() {
               }
               actions={
                 <Badge tone="neutral">
-                  {hoveredSlot ??
-                    tr(locale, 'Slota yaxınlaşdırın', 'Hover any slot', 'Наведите на слот')}
+                  {hoveredSlot
+                    ? slotTitle(hoveredSlot)
+                    : tr(locale, 'Slota yaxınlaşdırın', 'Hover any slot', 'Наведите на слот')}
                 </Badge>
               }
             >
@@ -1356,6 +1444,21 @@ export function VisualConfigurationStudioPage() {
             }
           >
             <PanelSection>
+              <div
+                className="mb-3 rounded-xl border px-3.5 py-2.5 text-[12px] leading-snug"
+                style={{
+                  borderColor: 'var(--blue-line)',
+                  background: 'var(--blue-50)',
+                  color: 'var(--blue-700)',
+                }}
+              >
+                {tr(
+                  locale,
+                  'Bu bölmə kataloqun 6 slotundakı filtr, axtarış, naviqasiya və banner widget-lərini idarə edir. Səhifə bloklarının sırası üçün Semantik Builder (D&D) bölməsinə keçin — hər ikisi eyni mağaza qaralamasını yeniləyir.',
+                  'Configure filters, search bars, navigation links, and banners across the 6 storefront slots. Use Semantic Builder (D&D) to arrange page sections — both stay synced to the same draft.',
+                  'Настраивайте фильтры, поиск, ссылки и баннеры в 6 слотах витрины. Для порядка секций используйте Семантический Builder — оба редактора обновляют один черновик.',
+                )}
+              </div>
               <div className="flex flex-col gap-3">
                 {PLACEMENT_SLOTS.map((slotKey, slotIdx) => {
                   const slotDef = slotDefs.find((s) => s.slotKey === slotKey);
@@ -1392,8 +1495,8 @@ export function VisualConfigurationStudioPage() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span lang="en" className="font-mono text-[12px] font-semibold">
-                            SLOT: {slotKey.toUpperCase()}
+                          <span className="text-[13px] font-bold">
+                            {slotTitle(slotKey)}
                           </span>
                           {slotDef ? (
                             <Badge tone="neutral">
@@ -1403,15 +1506,12 @@ export function VisualConfigurationStudioPage() {
                                 `max ${slotDef.maxWidgets}`,
                                 `макс. ${slotDef.maxWidgets}`,
                               )}{' '}
-                              · {slotDef.layoutOrientation}
+                              ·{' '}
+                              {slotDef.layoutOrientation === 'vertical'
+                                ? t.slots[slotKey].orientationVertical
+                                : t.slots[slotKey].orientationHorizontal}
                             </Badge>
                           ) : null}
-                          <Badge
-                            tone={isHovered ? 'info' : 'neutral'}
-                            icon={<Eye size={14} />}
-                          >
-                            {t.common.preview}
-                          </Badge>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -1471,13 +1571,13 @@ export function VisualConfigurationStudioPage() {
                       slotNavs.length === 0 &&
                       slotBanners.length === 0 ? (
                         <div
-                          className="rounded-lg border border-dashed p-3 text-center font-mono text-[12px]"
+                          className="rounded-lg border border-dashed p-3 text-center text-[12px]"
                           style={{
                             borderColor: 'var(--border-strong)',
                             color: 'var(--text-3)',
                           }}
                         >
-                          {t.studio.noWidgetsInSlot} {slotKey}
+                          {t.studio.noWidgetsInSlot} — {slotTitle(slotKey)}
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 2xl:grid-cols-2 gap-2.5">
@@ -1674,7 +1774,7 @@ export function VisualConfigurationStudioPage() {
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex items-start gap-2 min-w-0 flex-1">
-                                  <GripVertical
+                                  <Sliders
                                     size={16}
                                     className="shrink-0 mt-0.5"
                                     style={{ color: 'var(--text-2)' }}
@@ -1725,7 +1825,7 @@ export function VisualConfigurationStudioPage() {
                                 )}
                                 options={PLACEMENT_SLOTS.map((s) => ({
                                   value: s,
-                                  label: s,
+                                  label: slotTitle(s),
                                 }))}
                               />
                             </div>
@@ -1809,7 +1909,6 @@ export function VisualConfigurationStudioPage() {
                       checked={Boolean(doc.modules?.[key])}
                       onChange={() => handleToggleModule(key)}
                       label={t.studio.modules[key]}
-                      description={`modules.${key}`}
                     />
                   ))}
                 </div>
@@ -2199,7 +2298,7 @@ export function VisualConfigurationStudioPage() {
               )
             : editingBannerId
               ? tr(locale, 'Banneri Redaktə Et', 'Edit Banner', 'Редактировать баннер')
-              : `${t.studio.addWidgetModalTitlePrefix} ${widgetModalSlot ?? ''}`
+              : `${t.studio.addWidgetModalTitlePrefix} ${widgetModalSlot ? slotTitle(widgetModalSlot) : ''}`
         }
         description={t.studio.addWidgetModalSubtitle}
         footer={
@@ -2240,76 +2339,91 @@ export function VisualConfigurationStudioPage() {
             </div>
           ) : null}
 
-          <div
-            className="segmented"
-            style={{ display: 'grid', gridTemplateColumns: widgetModalSlot === 'header' || widgetModalSlot === 'top_bar' ? 'repeat(4, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))' }}
-          >
-            <button
-              type="button"
-              disabled={editingNavId !== null || editingBannerId !== null}
-              onClick={() => {
-                setWidgetKind('filter');
-                const nextAttr = widgetAttrKey || doc.attributes[0]?.key || 'built_in:category';
-                setWidgetAttrKey(nextAttr);
-                const allowed = slotDefs.find((s) => s.slotKey === widgetModalSlot)
-                  ?.allowedWidgetTypes;
-                const compat = getCompatibleFilterTypes(nextAttr, allowed, doc.attributes);
-                if (compat.length > 0 && !compat.includes(widgetFilterType)) {
-                  setWidgetFilterType(compat[0]);
-                }
-              }}
-              className={cn(
-                'segmented__item',
-                widgetKind === 'filter' && 'is-selected',
-              )}
-            >
-              <Sliders size={16} aria-hidden />
-              <span>{t.studio.filterWidget}</span>
-            </button>
-            <button
-              type="button"
-              disabled={editingNavId !== null || editingBannerId !== null}
-              onClick={() => {
-                setWidgetKind('search');
-                if (widgetAttrKey.startsWith('built_in:')) {
-                  setWidgetAttrKey('');
-                }
-              }}
-              className={cn(
-                'segmented__item',
-                widgetKind === 'search' && 'is-selected',
-              )}
-            >
-              <Search size={16} aria-hidden />
-              <span>{t.studio.searchWidget}</span>
-            </button>
-            {widgetModalSlot === 'header' || widgetModalSlot === 'top_bar' ? (
-              <button
-                type="button"
-                disabled={editingBannerId !== null}
-                onClick={() => setWidgetKind('nav')}
-                className={cn(
-                  'segmented__item',
-                  widgetKind === 'nav' && 'is-selected',
-                )}
+          {(() => {
+            const modalAllowed = slotDefs.find(
+              (s) => s.slotKey === widgetModalSlot,
+            )?.allowedWidgetTypes;
+            const canModalFilter =
+              !modalAllowed || modalAllowed.some((w) => w !== 'search');
+            const canModalSearch =
+              !modalAllowed || modalAllowed.includes('search');
+            return (
+              <div
+                className="segmented"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns:
+                    widgetModalSlot === 'header' || widgetModalSlot === 'top_bar'
+                      ? 'repeat(4, minmax(0, 1fr))'
+                      : 'repeat(3, minmax(0, 1fr))',
+                }}
               >
-                <Link2 size={16} aria-hidden />
-                <span>{t.studio.navWidget}</span>
-              </button>
-            ) : null}
-            <button
-              type="button"
-              disabled={editingNavId !== null}
-              onClick={() => setWidgetKind('banner')}
-              className={cn(
-                'segmented__item',
-                widgetKind === 'banner' && 'is-selected',
-              )}
-            >
-              <Megaphone size={16} aria-hidden />
-              <span>{tr(locale, 'Banner', 'Banner', 'Баннер')}</span>
-            </button>
-          </div>
+                <button
+                  type="button"
+                  disabled={!canModalFilter || editingNavId !== null || editingBannerId !== null}
+                  onClick={() => {
+                    setWidgetKind('filter');
+                    const nextAttr = widgetAttrKey || doc.attributes[0]?.key || 'built_in:category';
+                    setWidgetAttrKey(nextAttr);
+                    const compat = getCompatibleFilterTypes(nextAttr, modalAllowed, doc.attributes);
+                    if (compat.length > 0 && !compat.includes(widgetFilterType)) {
+                      setWidgetFilterType(compat[0]);
+                    }
+                  }}
+                  className={cn(
+                    'segmented__item',
+                    widgetKind === 'filter' && 'is-selected',
+                  )}
+                >
+                  <Sliders size={16} aria-hidden />
+                  <span>{t.studio.filterWidget}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!canModalSearch || editingNavId !== null || editingBannerId !== null}
+                  onClick={() => {
+                    setWidgetKind('search');
+                    if (widgetAttrKey.startsWith('built_in:')) {
+                      setWidgetAttrKey('');
+                    }
+                  }}
+                  className={cn(
+                    'segmented__item',
+                    widgetKind === 'search' && 'is-selected',
+                  )}
+                >
+                  <Search size={16} aria-hidden />
+                  <span>{t.studio.searchWidget}</span>
+                </button>
+                {widgetModalSlot === 'header' || widgetModalSlot === 'top_bar' ? (
+                  <button
+                    type="button"
+                    disabled={editingBannerId !== null}
+                    onClick={() => setWidgetKind('nav')}
+                    className={cn(
+                      'segmented__item',
+                      widgetKind === 'nav' && 'is-selected',
+                    )}
+                  >
+                    <Link2 size={16} aria-hidden />
+                    <span>{t.studio.navWidget}</span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={editingNavId !== null}
+                  onClick={() => setWidgetKind('banner')}
+                  className={cn(
+                    'segmented__item',
+                    widgetKind === 'banner' && 'is-selected',
+                  )}
+                >
+                  <Megaphone size={16} aria-hidden />
+                  <span>{tr(locale, 'Banner', 'Banner', 'Баннер')}</span>
+                </button>
+              </div>
+            );
+          })()}
 
           {widgetKind === 'banner' ? (
             <div className="flex flex-col gap-3">
@@ -2605,15 +2719,33 @@ export function VisualConfigurationStudioPage() {
                         value: '',
                         label:
                           widgetKind === 'search'
-                            ? 'title, sku, description'
+                            ? tr(
+                                locale,
+                                'Başlıq, SKU, təsvir (standart)',
+                                'Title, SKU, description (built-in)',
+                                'Название, SKU, описание (встроенные)',
+                              )
                             : t.studio.selectAttribute,
                       },
                       ...(widgetKind === 'filter'
                         ? [
-                            { value: 'built_in:price', label: 'built_in:price (range)' },
+                            {
+                              value: 'built_in:price',
+                              label: tr(
+                                locale,
+                                'Qiymət aralığı (daxili)',
+                                'Price range (built-in)',
+                                'Диапазон цен (встроенный)',
+                              ),
+                            },
                             {
                               value: 'built_in:category',
-                              label: 'built_in:category (category)',
+                              label: tr(
+                                locale,
+                                'Kateqoriya (daxili)',
+                                'Category (built-in)',
+                                'Категория (встроенная)',
+                              ),
                             },
                           ]
                         : []),
@@ -2698,7 +2830,7 @@ export function VisualConfigurationStudioPage() {
       {hoveredSlot && !widgetModalSlot && !presetModalOpen ? (
         <div
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-40 w-[320px] rounded-2xl p-4 pointer-events-none hidden md:block xl:hidden border"
+          className="studio-floating-preview fixed bottom-6 right-6 z-40 w-[320px] rounded-2xl p-4 pointer-events-none border"
           style={{
             background: 'var(--navy-900)',
             borderColor: 'var(--navy-line)',
@@ -2717,6 +2849,30 @@ export function VisualConfigurationStudioPage() {
           />
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(pendingDiscardAction)}
+        tone="danger"
+        title={tr(
+          locale,
+          'Yadda saxlanmamış dəyişikliklər var',
+          'Discard unsaved changes?',
+          'Отменить несохранённые изменения?',
+        )}
+        description={tr(
+          locale,
+          'Qaralamanı yadda saxlamadan davam etsəniz, son düzəlişləriniz itəcək.',
+          'Your latest edits have not been saved yet. Continuing will discard them.',
+          'Ваши последние правки ещё не сохранены. Продолжение приведёт к их потере.',
+        )}
+        confirmLabel={tr(locale, 'Bəli, dəyişiklikləri at', 'Discard changes', 'Да, отменить')}
+        onClose={() => setPendingDiscardAction(null)}
+        onConfirm={() => {
+          const fn = pendingDiscardAction;
+          setPendingDiscardAction(null);
+          fn?.();
+        }}
+      />
     </div>
   );
 }

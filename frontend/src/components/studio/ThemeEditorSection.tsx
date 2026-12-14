@@ -25,6 +25,7 @@ import {
 } from '@/lib/themeTokens';
 import { cn } from '@/lib/cn';
 import { tr } from '@/i18n/useTranslation';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ColorField, Switch } from '@/components/ui/Controls';
@@ -303,6 +304,7 @@ export function ThemeEditorSection({
   function handleApplyFontPairing(headingFont: string, bodyFont: string, monoFont: string) {
     onChange({
       ...resolved,
+      presetId: 'custom',
       typography: {
         headingFont,
         bodyFont,
@@ -417,7 +419,16 @@ export function ThemeEditorSection({
             'Apply a complete WCAG-verified palette, font stack, and component style in one click.',
             'Примените готовую палитру с проверкой WCAG, шрифты и стиль компонентов в 1 клик.',
           )}
-          actions={<Badge tone="neutral">{resolved.presetId ?? 'custom'}</Badge>}
+          actions={(() => {
+            const matchedPreset = THEME_PRESETS.find((p) => p.id === resolved.presetId);
+            return (
+              <Badge tone="neutral">
+                {matchedPreset
+                  ? tr(locale, matchedPreset.nameAz, matchedPreset.nameEn, matchedPreset.nameRu)
+                  : tr(locale, 'Fərdi Tema', 'Custom Theme', 'Своя тема')}
+              </Badge>
+            );
+          })()}
         >
           <PanelSection>
             <div className="preset-grid">
@@ -557,7 +568,10 @@ export function ThemeEditorSection({
                       }
                     >
                       <span className="tabular">
-                        {check.pass ? 'PASS' : 'FAIL'} {check.ratio.toFixed(2)}:1
+                        {check.pass
+                          ? tr(locale, 'KEÇDİ', 'PASS', 'OK')
+                          : tr(locale, 'KEÇMƏDİ', 'FAIL', 'ОШИБКА')}{' '}
+                        {check.ratio.toFixed(2)}:1
                       </span>
                     </Badge>
                     <span
@@ -582,6 +596,7 @@ export function ThemeEditorSection({
                 <ColorField
                   key={field.key}
                   label={tr(locale, field.labelAz, field.labelEn, field.labelRu)}
+                  hint={tr(locale, field.hintAz, field.hintEn, field.hintRu)}
                   value={resolved.colors[field.key]}
                   onChange={(hex) => updateColors({ [field.key]: hex })}
                 />
@@ -682,6 +697,7 @@ export function ThemeEditorSection({
                       onChange={(e) =>
                         onChange({
                           ...resolved,
+                          presetId: 'custom',
                           typography: {
                             ...resolved.typography,
                             [fontField.key]: e.target.value,
@@ -716,8 +732,7 @@ export function ThemeEditorSection({
         >
           <PanelSection title={tr(locale, 'Kart Üslubu', 'Card Surface Style', 'Стиль карточек')}>
             <div
-              className="style-options"
-              style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
+              className="style-options style-options--4"
               role="radiogroup"
               aria-label={tr(locale, 'Kart Üslubu', 'Card Surface Style', 'Стиль карточек')}
             >
@@ -802,8 +817,7 @@ export function ThemeEditorSection({
 
           <PanelSection title={tr(locale, 'Düymə Forması', 'Primary Button Variant', 'Стиль основной кнопки')}>
             <div
-              className="button-options"
-              style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
+              className="button-options style-options--4"
               role="radiogroup"
               aria-label={tr(locale, 'Düymə Forması', 'Primary Button Variant', 'Стиль основной кнопки')}
             >
@@ -887,7 +901,8 @@ export function ThemeEditorSection({
           title={tr(locale, 'Canlı Mini Vitrin Önizləməsi', 'Live Mini Storefront Preview', 'Мини-предпросмотр витрины')}
           actions={
             <Badge tone="neutral">
-              {resolved.components.cardStyle} · {resolved.components.cardRadius}
+              {CARD_STYLE_LABELS[resolved.components.cardStyle][locale]} ·{' '}
+              {CARD_RADIUS_LABELS[resolved.components.cardRadius][locale]}
             </Badge>
           }
         >
@@ -1001,6 +1016,16 @@ export function ThemeEditorSection({
                     type="button"
                     className="flex-1 px-3 py-1.5 text-[12px] font-semibold transition-opacity hover:opacity-90"
                     style={previewButtonStyle}
+                    onClick={() =>
+                      toast.info(
+                        tr(
+                          locale,
+                          'Bu yalnız canlı tema önizləməsidir.',
+                          'This is a live theme preview only.',
+                          'Это только предпросмотр темы.',
+                        ),
+                      )
+                    }
                   >
                     {tr(locale, 'Səbətə Əlavə Et', 'Add to Cart', 'В корзину')}
                   </button>
@@ -1025,7 +1050,7 @@ export function ThemeEditorSection({
                 <Badge tone={hasContrastIssue ? 'danger' : 'success'} dot>
                   {hasContrastIssue
                     ? tr(locale, 'KONTRAST DÜZƏLDİN', 'WCAG CHECK NEEDED', 'ПРОВЕРЬТЕ КОНТРАСТ')
-                    : 'WCAG AA PASS'}
+                    : tr(locale, 'WCAG AA UYĞUNDUR', 'WCAG AA PASS', 'WCAG AA НОРМА')}
                 </Badge>
               </div>
             </div>

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { ConfigPlacementSlot } from '@/types/api';
 
 interface SlotPlacementPreviewProps {
@@ -19,7 +19,7 @@ export function SlotPlacementPreview({
   compact = false,
   darkShell = false,
 }: SlotPlacementPreviewProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const meta = t.slots[slotKey];
   const isActive = (target: ConfigPlacementSlot) => slotKey === target;
 
@@ -65,7 +65,7 @@ export function SlotPlacementPreview({
               color: darkShell ? 'var(--surface)' : 'var(--text)',
             }}
           >
-            {slotDisplayName ? `${meta.title}` : meta.title}
+            {slotDisplayName?.trim() || meta.title}
           </span>
         </div>
         <span
@@ -79,7 +79,7 @@ export function SlotPlacementPreview({
           }}
         >
           {orientationLabel}
-          {maxWidgets ? ` · max ${maxWidgets}` : ''}
+          {maxWidgets ? ` · ${tr(locale, 'maks', 'max', 'макс.')} ${maxWidgets}` : ''}
         </span>
       </div>
 
@@ -175,7 +175,7 @@ export function SlotPlacementPreview({
               className="tabular"
               style={{ fontSize: 7, color: 'var(--text-3)', marginRight: 2 }}
             >
-              TOP
+              {tr(locale, 'ÜST', 'TOP', 'ВЕРХ')}
             </span>
             {[0, 1, 2, 3].map((idx) => (
               <span
@@ -293,7 +293,7 @@ export function SlotPlacementPreview({
                         }
                   }
                 >
-                  Banner
+                  {tr(locale, 'Banner', 'Banner', 'Баннер')}
                 </span>
               </div>
 

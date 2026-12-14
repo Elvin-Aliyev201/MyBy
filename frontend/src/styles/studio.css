@@ -394,6 +394,10 @@
   gap: 8px;
 }
 
+.style-options--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .style-option,
 .button-option {
   display: flex;
@@ -720,8 +724,21 @@
 .inspector {
   position: sticky;
   top: calc(var(--topbar-h) + var(--studio-head-h, 96px) + 20px);
+  max-height: calc(100vh - var(--topbar-h) - var(--studio-head-h, 96px) - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
+}
+
+.studio-floating-preview {
+  display: none;
+}
+
+@media (max-width: 1180px) and (min-width: 768px) {
+  .studio-floating-preview {
+    display: block;
+  }
 }
 
 .inspector .panel__section {
@@ -903,6 +920,8 @@
 
   .studio-grid--config .inspector {
     position: static;
+    max-height: none;
+    overflow-y: visible;
     grid-column: 2;
   }
 }
@@ -987,6 +1006,10 @@
   .style-options,
   .button-options {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .style-options--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .token-editor__row {
