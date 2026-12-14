@@ -152,7 +152,13 @@ public sealed class StoreAnalyticsController(ISender sender) : ApiControllerBase
             return string.Empty;
         }
 
-        var neutralized = value[0] is '=' or '+' or '-' or '@' or '\t' or '\r'
+        var isNumeric = decimal.TryParse(
+            value,
+            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture,
+            out _);
+
+        var neutralized = !isNumeric && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r'
             ? $"'{value}"
             : value;
 

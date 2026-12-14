@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -65,6 +65,7 @@ export function CustomersManagerPage() {
   const [crmTags, setCrmTags] = useState<string[]>([]);
   const [customTagInput, setCustomTagInput] = useState('');
   const [adminNotes, setAdminNotes] = useState('');
+  const hydratedCustomerIdRef = useRef<string | null>(null);
 
   const copy = {
     title: tr(locale, 'Müştərilər (CRM 360°)', 'Customers (CRM 360°)', 'Клиенты (CRM 360°)'),
@@ -103,6 +104,7 @@ export function CustomersManagerPage() {
   };
 
   const canViewCustomers = !accessLoading && !accessError && can(TENANT_PERMISSIONS.OrdersRead);
+  const canManageCustomers = !accessLoading && !accessError && can(TENANT_PERMISSIONS.OrdersManage);
 
   const customersQuery = useQuery({
     queryKey: ['admin-customers', tenantId],
@@ -114,23 +116,24 @@ export function CustomersManagerPage() {
     queryKey: ['admin-customer-detail', tenantId, selectedCustomerId],
     queryFn: () => growthApi.getCustomerDetail(tenantId!, selectedCustomerId!),
     enabled: Boolean(tenantId && selectedCustomerId && canViewCustomers),
+    refetchOnWindowFocus: false,
   });
 
   useEffect(() => {
-    if (!selectedCustomerId) {
-      setCrmTags([]);
-      setAdminNotes('');
-      setCustomTagInput('');
-      return;
-    }
-    if (detailQuery.data && detailQuery.data.id === selectedCustomerId) {
+    hydratedCustomerIdRef.current = null;
+    setCrmTags([]);
+    setAdminNotes('');
+    setCustomTagInput('');
+  }, [selectedCustomerId]);
+
+  useEffect(() => {
+    if (!selectedCustomerId || !detailQuery.data) return;
+    if (detailQuery.data.id !== selectedCustomerId) return;
+    if (detailQuery.data.id !== hydratedCustomerIdRef.current) {
       setCrmTags(detailQuery.data.tags ?? []);
       setAdminNotes(detailQuery.data.adminNotes ?? '');
       setCustomTagInput('');
-    } else {
-      setCrmTags([]);
-      setAdminNotes('');
-      setCustomTagInput('');
+      hydratedCustomerIdRef.current = detailQuery.data.id;
     }
   }, [selectedCustomerId, detailQuery.data]);
 
@@ -149,6 +152,7 @@ export function CustomersManagerPage() {
           'CRM-профиль клиента сохранён',
         ),
       );
+      hydratedCustomerIdRef.current = null;
       queryClient.setQueryData(['admin-customer-detail', tenantId, vars.customerId], updated);
       queryClient.invalidateQueries({ queryKey: ['admin-customers', tenantId] });
     },
@@ -184,6 +188,7 @@ export function CustomersManagerPage() {
   }, [customers, searchTerm, segment]);
 
   function toggleQuickTag(tag: string) {
+    if (!canManageCustomers) return;
     setCrmTags((prev) => {
       const exists = prev.some((tItem) => tItem.toLowerCase() === tag.toLowerCase());
       if (exists) {
@@ -194,6 +199,7 @@ export function CustomersManagerPage() {
   }
 
   function addCustomTag() {
+    if (!canManageCustomers) return;
     const cleaned = customTagInput.trim();
     if (!cleaned) return;
     if (!crmTags.some((tItem) => tItem.toLowerCase() === cleaned.toLowerCase())) {
@@ -473,22 +479,24 @@ export function CustomersManagerPage() {
             <Button variant="secondary" onClick={() => setSelectedCustomerId(null)}>
               {t.common.close}
             </Button>
-            <Button
-              variant="primary"
-              disabled={!detail || !selectedCustomerId || updateCrmMutation.isPending}
-              onClick={() => {
-                if (!selectedCustomerId) return;
-                updateCrmMutation.mutate({
-                  customerId: selectedCustomerId,
-                  tags: crmTags,
-                  adminNotes: adminNotes.trim() || null,
-                });
-              }}
-            >
-              {updateCrmMutation.isPending
-                ? t.common.saving
-                : tr(locale, 'CRM Yadda Saxla', 'Save CRM', 'Сохранить CRM')}
-            </Button>
+            {canManageCustomers ? (
+              <Button
+                variant="primary"
+                disabled={!detail || !selectedCustomerId || updateCrmMutation.isPending}
+                onClick={() => {
+                  if (!selectedCustomerId) return;
+                  updateCrmMutation.mutate({
+                    customerId: selectedCustomerId,
+                    tags: crmTags,
+                    adminNotes: adminNotes.trim() || null,
+                  });
+                }}
+              >
+                {updateCrmMutation.isPending
+                  ? t.common.saving
+                  : tr(locale, 'CRM Yadda Saxla', 'Save CRM', 'Сохранить CRM')}
+              </Button>
+            ) : null}
           </div>
         }
       >
@@ -597,6 +605,7 @@ export function CustomersManagerPage() {
                             type="button"
                             size="sm"
                             variant={active ? 'primary' : 'secondary'}
+                            disabled={!canManageCustomers}
                             onClick={() => toggleQuickTag(tag)}
                           >
                             {tag}
@@ -613,12 +622,16 @@ export function CustomersManagerPage() {
                           <TextInput
                             id={id}
                             value={customTagInput}
+                            disabled={!canManageCustomers}
+                            readOnly={!canManageCustomers}
                             onChange={(e) => setCustomTagInput(e.target.value)}
                             placeholder={tr(locale, 'Məs: Korporativ', 'e.g. Corporate', 'Напр.: Корпоративный')}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
-                                addCustomTag();
+                                if (canManageCustomers) {
+                                  addCustomTag();
+                                }
                               }
                             }}
                           />
@@ -629,7 +642,7 @@ export function CustomersManagerPage() {
                       type="button"
                       variant="secondary"
                       leadingIcon={<Plus size={15} />}
-                      disabled={!customTagInput.trim()}
+                      disabled={!canManageCustomers || !customTagInput.trim()}
                       onClick={addCustomTag}
                     >
                       {t.common.add}
@@ -643,9 +656,11 @@ export function CustomersManagerPage() {
                           <span>{tag}</span>
                           <button
                             type="button"
-                            onClick={() =>
-                              setCrmTags((prev) => prev.filter((item) => item !== tag))
-                            }
+                            disabled={!canManageCustomers}
+                            onClick={() => {
+                              if (!canManageCustomers) return;
+                              setCrmTags((prev) => prev.filter((item) => item !== tag));
+                            }}
                             aria-label={`${tr(locale, 'Sil', 'Remove', 'Удалить')} ${tag}`}
                             style={{
                               border: 0,
@@ -653,7 +668,8 @@ export function CustomersManagerPage() {
                               padding: 0,
                               marginLeft: 2,
                               display: 'inline-flex',
-                              cursor: 'pointer',
+                              cursor: canManageCustomers ? 'pointer' : 'not-allowed',
+                              opacity: canManageCustomers ? 1 : 0.5,
                               color: 'currentColor',
                             }}
                           >
@@ -670,6 +686,8 @@ export function CustomersManagerPage() {
                         id={id}
                         rows={3}
                         value={adminNotes}
+                        disabled={!canManageCustomers}
+                        readOnly={!canManageCustomers}
                         onChange={(e) => setAdminNotes(e.target.value)}
                         placeholder={tr(
                           locale,

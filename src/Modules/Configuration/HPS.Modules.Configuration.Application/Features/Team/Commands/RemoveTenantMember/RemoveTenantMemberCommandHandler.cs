@@ -68,6 +68,18 @@ public sealed class RemoveTenantMemberCommandHandler(
             return ConfigurationErrors.TenantMemberNotFound;
         }
 
+        if (member.UserId == tenant.OwnerUserId)
+        {
+            return ConfigurationErrors.TenantMemberCannotModifyOwner;
+        }
+
+        if (!decision.IsOwner &&
+            (member.UserId == actorUserId.Value ||
+             member.GetPermissions().Any(p => !decision.Permissions.Contains(p))))
+        {
+            return ConfigurationErrors.TenantAccessDenied;
+        }
+
         var users = await userDirectoryService.GetByIdsAsync([member.UserId], cancellationToken);
         users.TryGetValue(member.UserId, out var userInfo);
 

@@ -37,7 +37,9 @@ export function ConfirmDialog({
       title={title}
       description={description}
       size="sm"
-      onClose={onClose}
+      onClose={() => {
+        if (!loading) onClose();
+      }}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={loading}>

@@ -30,4 +30,11 @@ public interface ICampaignRepository : IRepository<Campaign>
         decimal discountAmount,
         DateTime utcNow,
         CancellationToken cancellationToken = default);
+
+    Task RevertUsageAtomicAsync(
+        Guid tenantId,
+        Guid campaignId,
+        decimal discountAmount,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default);
 }

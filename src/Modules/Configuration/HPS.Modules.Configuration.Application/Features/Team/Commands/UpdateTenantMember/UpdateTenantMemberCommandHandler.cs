@@ -70,10 +70,27 @@ public sealed class UpdateTenantMemberCommandHandler(
             return ConfigurationErrors.TenantMemberNotFound;
         }
 
+        if (member.UserId == tenant.OwnerUserId)
+        {
+            return ConfigurationErrors.TenantMemberCannotModifyOwner;
+        }
+
+        if (!decision.IsOwner &&
+            (member.UserId == actorUserId.Value ||
+             member.GetPermissions().Any(p => !decision.Permissions.Contains(p))))
+        {
+            return ConfigurationErrors.TenantAccessDenied;
+        }
+
         var permissionsResult = TenantRolePresets.ResolvePermissions(command.Role, command.Permissions);
         if (permissionsResult.IsFailure)
         {
             return permissionsResult.Error;
+        }
+
+        if (!decision.IsOwner && permissionsResult.Value.Any(p => !decision.Permissions.Contains(p)))
+        {
+            return ConfigurationErrors.TenantAccessDenied;
         }
 
         member.UpdateAccess(command.Role, permissionsResult.Value, command.Status);

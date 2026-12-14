@@ -42,6 +42,7 @@ import { tr, useTranslation } from '@/i18n/useTranslation';
 import {
   catalogDataTypeLabel,
   extractProblemMessage,
+  extractProblemMessageAsync,
   formatCurrency,
   productStatusLabel,
   resolveMediaUrl,
@@ -167,6 +168,7 @@ export function ProductsAttributesManagerPage() {
   }, [tenantId, search, categoryFilter, statusFilter]);
 
   const canViewCatalog = !accessLoading && !accessError && can(TENANT_PERMISSIONS.CatalogRead);
+  const canManageCatalog = !accessLoading && !accessError && can(TENANT_PERMISSIONS.CatalogManage);
   const canReadStudio = !accessLoading && !accessError && can(TENANT_PERMISSIONS.StudioRead);
 
   const categoriesQuery = useQuery({
@@ -474,7 +476,7 @@ export function ProductsAttributesManagerPage() {
         tr(locale, 'Məhsullar CSV ixrac edildi', 'Products exported to CSV', 'Товары экспортированы в CSV'),
       );
     } catch (err) {
-      toast.error(extractProblemMessage(err));
+      toast.error(await extractProblemMessageAsync(err));
     } finally {
       setExportingCsv(false);
     }
@@ -719,23 +721,7 @@ export function ProductsAttributesManagerPage() {
     const isOpen = inlineOptionAttrId === attr.id;
     const isSaving = inlineAttrSavingId === attr.id;
     if (!isOpen) {
-      if (!accessLoading && (accessError || !canViewCatalog)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+      return (
         <div style={{ marginTop: 6 }}>
           <Button
             type="button"
@@ -752,23 +738,7 @@ export function ProductsAttributesManagerPage() {
         </div>
       );
     }
-    if (!accessLoading && (accessError || !canViewCatalog)) {
     return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
       <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
         <div style={{ flex: 1 }}>
           <TextInput
@@ -812,23 +782,7 @@ export function ProductsAttributesManagerPage() {
     const current = draft?.attrValues[attr.key];
 
     if (attr.dataType === CatalogAttributeDataType.Select) {
-      if (!accessLoading && (accessError || !canViewCatalog)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+      return (
         <div>
           <Select
             value={typeof current === 'string' ? current : ''}
@@ -848,44 +802,12 @@ export function ProductsAttributesManagerPage() {
 
     if (attr.dataType === CatalogAttributeDataType.MultiSelect) {
       const selected = Array.isArray(current) ? current : [];
-      if (!accessLoading && (accessError || !canViewCatalog)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+      return (
         <div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {(attr.options ?? []).map((opt) => {
               const active = selected.includes(opt.value);
-              if (!accessLoading && (accessError || !canViewCatalog)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+              return (
                 <Button
                   key={opt.value}
                   size="sm"
@@ -915,23 +837,7 @@ export function ProductsAttributesManagerPage() {
       const numVal = hasNum ? Math.min(Math.max(current, min), max) : min;
       const pct = max > min ? ((numVal - min) / (max - min)) * 100 : 0;
       const outOfBounds = hasNum && (current < min || current > max);
-      if (!accessLoading && (accessError || !canViewCatalog)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+      return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <TextInput
             type="number"
@@ -974,23 +880,7 @@ export function ProductsAttributesManagerPage() {
 
     if (attr.dataType === CatalogAttributeDataType.Boolean) {
       const checked = current === true;
-      if (!accessLoading && (accessError || !canViewCatalog)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+      return (
         <Switch
           checked={checked}
           onChange={(next) => updateAttr(attr.key, next)}
@@ -999,23 +889,7 @@ export function ProductsAttributesManagerPage() {
       );
     }
 
-    if (!accessLoading && (accessError || !canViewCatalog)) {
     return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
       <TextInput
         type="text"
         value={typeof current === 'string' ? current : ''}
@@ -1067,61 +941,49 @@ export function ProductsAttributesManagerPage() {
   }
 
   const productColumns: TableColumn<ProductResponse>[] = [
-    {
-      key: 'select',
-      header: (
-        <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
-          <input
-            type="checkbox"
-            checked={allVisibleSelected}
-            ref={(el) => {
-              if (el) el.indeterminate = someVisibleSelected;
-            }}
-            onChange={toggleSelectVisible}
-            aria-label={tr(
-              locale,
-              'Səhifədəki bütün məhsulları seç',
-              'Select all visible products',
-              'Выбрать все товары на странице',
-            )}
-            style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--blue-600)' }}
-          />
-        </div>
-      ),
-      render: (product) => (
-        <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
-          <input
-            type="checkbox"
-            checked={selectedSet.has(product.id)}
-            onChange={() => toggleSelectProduct(product.id)}
-            aria-label={`${tr(locale, 'Seç', 'Select', 'Выбрать')}: ${product.title}`}
-            style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--blue-600)' }}
-          />
-        </div>
-      ),
-    },
+    ...(canManageCatalog
+      ? [
+          {
+            key: 'select',
+            header: (
+              <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someVisibleSelected;
+                  }}
+                  onChange={toggleSelectVisible}
+                  aria-label={tr(
+                    locale,
+                    'Səhifədəki bütün məhsulları seç',
+                    'Select all visible products',
+                    'Выбрать все товары на странице',
+                  )}
+                  style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--blue-600)' }}
+                />
+              </div>
+            ),
+            render: (product: ProductResponse) => (
+              <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
+                <input
+                  type="checkbox"
+                  checked={selectedSet.has(product.id)}
+                  onChange={() => toggleSelectProduct(product.id)}
+                  aria-label={`${tr(locale, 'Seç', 'Select', 'Выбрать')}: ${product.title}`}
+                  style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--blue-600)' }}
+                />
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'product',
       header: t.products.colProduct,
       render: (product) => {
         const thumb = product.imageUrls[0];
-        if (!accessLoading && (accessError || !canViewCatalog)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+        return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div
               style={{
@@ -1381,31 +1243,37 @@ export function ProductsAttributesManagerPage() {
           <p className="page-head__desc">{t.products.subtitle}</p>
         </div>
         <div className="page-head__actions">
-          <Button
-            variant="secondary"
-            disabled={exportingCsv}
-            leadingIcon={<Download size={18} />}
-            onClick={() => void handleExportCsv()}
-          >
-            {exportingCsv
-              ? tr(locale, 'İxrac edilir...', 'Exporting...', 'Экспорт...')
-              : tr(locale, 'CSV İxrac', 'Export CSV', 'Экспорт CSV')}
-          </Button>
-          <Button
-            variant="secondary"
-            leadingIcon={<FileSpreadsheet size={18} />}
-            onClick={() => setCsvOpen(true)}
-          >
-            {tr(locale, 'CSV İdxal', 'Import CSV', 'Импорт CSV')}
-          </Button>
-          <Button
-            variant="primary"
-            data-help-key="addProduct"
-            leadingIcon={<Plus size={18} />}
-            onClick={startNewProduct}
-          >
-            {t.products.addProduct}
-          </Button>
+          {canViewCatalog ? (
+            <Button
+              variant="secondary"
+              disabled={exportingCsv}
+              leadingIcon={<Download size={18} />}
+              onClick={() => void handleExportCsv()}
+            >
+              {exportingCsv
+                ? tr(locale, 'İxrac edilir...', 'Exporting...', 'Экспорт...')
+                : tr(locale, 'CSV İxrac', 'Export CSV', 'Экспорт CSV')}
+            </Button>
+          ) : null}
+          {canManageCatalog ? (
+            <>
+              <Button
+                variant="secondary"
+                leadingIcon={<FileSpreadsheet size={18} />}
+                onClick={() => setCsvOpen(true)}
+              >
+                {tr(locale, 'CSV İdxal', 'Import CSV', 'Импорт CSV')}
+              </Button>
+              <Button
+                variant="primary"
+                data-help-key="addProduct"
+                leadingIcon={<Plus size={18} />}
+                onClick={startNewProduct}
+              >
+                {t.products.addProduct}
+              </Button>
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -1479,7 +1347,7 @@ export function ProductsAttributesManagerPage() {
             </div>
           </div>
 
-          {selectedIds.length > 0 ? (
+          {canManageCatalog && selectedIds.length > 0 ? (
             <Panel
               style={{
                 position: 'sticky',
@@ -1708,7 +1576,7 @@ export function ProductsAttributesManagerPage() {
                     >
                       {t.storefront.clearFilters}
                     </Button>
-                  ) : (
+                  ) : canManageCatalog ? (
                     <Button
                       variant="primary"
                       leadingIcon={<Plus size={18} />}
@@ -1716,7 +1584,7 @@ export function ProductsAttributesManagerPage() {
                     >
                       {t.products.addProduct}
                     </Button>
-                  )
+                  ) : undefined
                 }
               />
               {!accessLoading && !productsQuery.isLoading && totalCount > 0 ? (
@@ -2106,23 +1974,7 @@ export function ProductsAttributesManagerPage() {
                   attr.categoryScope.some((s) => s.toLowerCase() === selectedCategorySlug),
               );
 
-              if (!accessLoading && (accessError || !canViewCatalog)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
-            'Viewing products and attributes requires store ownership or catalog.read permission.',
-            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+              return (
                 <FormSection
                   title={`${t.products.dynamicAttributes} (${applicableAttributes.length})`}
                   columns={2}

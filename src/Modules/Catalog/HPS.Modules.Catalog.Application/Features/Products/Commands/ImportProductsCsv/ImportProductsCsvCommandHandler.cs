@@ -64,6 +64,14 @@ public sealed class ImportProductsCsvCommandHandler(
                 "CSV header must include 'Sku', 'Title', and 'Price' columns.");
         }
 
+        var columns = new CsvHeaderColumns(
+            HasSlug: headerMap.ContainsKey(ProductCsvHelper.SlugColumn),
+            HasCategory: headerMap.ContainsKey(ProductCsvHelper.CategorySlugColumn),
+            HasCompareAtPrice: headerMap.ContainsKey(ProductCsvHelper.CompareAtPriceColumn),
+            HasCurrency: headerMap.ContainsKey(ProductCsvHelper.CurrencyColumn),
+            HasStockQuantity: headerMap.ContainsKey(ProductCsvHelper.StockQuantityColumn),
+            HasDescription: headerMap.ContainsKey(ProductCsvHelper.DescriptionColumn));
+
         var categories = await categoryRepository.GetByTenantAsync(command.TenantId, cancellationToken);
         var categoriesBySlug = new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase);
         foreach (var category in categories)
@@ -114,6 +122,7 @@ public sealed class ImportProductsCsvCommandHandler(
                 row,
                 rowNumber,
                 headerMap,
+                columns,
                 categoriesBySlug,
                 firstActiveCategory,
                 out var parsedRow,
@@ -132,8 +141,6 @@ public sealed class ImportProductsCsvCommandHandler(
                 continue;
             }
 
-            var normalizedSlug = parsedRow.Slug.ToUpperInvariant();
-
             if (productsBySku.TryGetValue(normalizedSku, out var existingProduct))
             {
                 if (!command.UpdateExistingBySku)
@@ -143,29 +150,45 @@ public sealed class ImportProductsCsvCommandHandler(
                     continue;
                 }
 
-                if (slugToProductId.TryGetValue(normalizedSlug, out var ownerProductId)
+                var targetSlug = columns.HasSlug ? parsedRow.Slug! : existingProduct.Slug;
+                var targetNormalizedSlug = targetSlug.ToUpperInvariant();
+
+                if (slugToProductId.TryGetValue(targetNormalizedSlug, out var ownerProductId)
                     && ownerProductId != existingProduct.Id)
                 {
                     skippedCount++;
-                    AddError(errors, $"Row {rowNumber}: Slug '{parsedRow.Slug}' is already used by another product.");
+                    AddError(errors, $"Row {rowNumber}: Slug '{targetSlug}' is already used by another product.");
                     continue;
                 }
 
+                var targetCategoryId = columns.HasCategory ? parsedRow.CategoryId!.Value : existingProduct.CategoryId;
+                var targetCompareAtPrice = columns.HasCompareAtPrice ? parsedRow.CompareAtPrice : existingProduct.CompareAtPrice;
+                var targetCurrency = columns.HasCurrency ? parsedRow.Currency! : existingProduct.Currency;
+                var targetStockQuantity = columns.HasStockQuantity ? parsedRow.StockQuantity!.Value : existingProduct.StockQuantity;
+                var targetDescription = columns.HasDescription ? parsedRow.Description : existingProduct.Description;
+
+                var previousNormalizedSlug = existingProduct.NormalizedSlug;
+
                 existingProduct.UpdateDetails(
-                    parsedRow.CategoryId,
+                    targetCategoryId,
                     parsedRow.Sku,
                     parsedRow.Title,
-                    parsedRow.Slug,
-                    parsedRow.Description,
+                    targetSlug,
+                    targetDescription,
                     parsedRow.Price,
-                    parsedRow.Currency,
-                    parsedRow.StockQuantity,
+                    targetCurrency,
+                    targetStockQuantity,
                     existingProduct.ImageUrlsJson,
-                    parsedRow.CompareAtPrice);
+                    targetCompareAtPrice);
 
                 if (parsedRow.Status.HasValue)
                 {
                     existingProduct.SetStatus(parsedRow.Status.Value);
+                }
+
+                if (!string.Equals(previousNormalizedSlug, existingProduct.NormalizedSlug, StringComparison.OrdinalIgnoreCase))
+                {
+                    slugToProductId.Remove(previousNormalizedSlug);
                 }
 
                 slugToProductId[existingProduct.NormalizedSlug] = existingProduct.Id;
@@ -173,26 +196,49 @@ public sealed class ImportProductsCsvCommandHandler(
             }
             else
             {
-                if (slugToProductId.ContainsKey(normalizedSlug))
+                var targetSlug = columns.HasSlug
+                    ? parsedRow.Slug!
+                    : GenerateFallbackSlug(parsedRow.Title, parsedRow.Sku);
+
+                if (!columns.HasSlug && !IsValidSlug(targetSlug))
                 {
                     skippedCount++;
-                    AddError(errors, $"Row {rowNumber}: Slug '{parsedRow.Slug}' is already used by another product.");
+                    AddError(errors, $"Row {rowNumber}: Slug '{targetSlug}' is invalid.");
+                    continue;
+                }
+
+                var targetCategoryId = columns.HasCategory
+                    ? parsedRow.CategoryId
+                    : firstActiveCategory?.Id;
+
+                if (!targetCategoryId.HasValue)
+                {
+                    skippedCount++;
+                    AddError(errors, $"Row {rowNumber}: CategorySlug is empty and no active category exists in this store.");
+                    continue;
+                }
+
+                var targetNormalizedSlug = targetSlug.ToUpperInvariant();
+                if (slugToProductId.ContainsKey(targetNormalizedSlug))
+                {
+                    skippedCount++;
+                    AddError(errors, $"Row {rowNumber}: Slug '{targetSlug}' is already used by another product.");
                     continue;
                 }
 
                 var created = Product.Create(
                     command.TenantId,
-                    parsedRow.CategoryId,
+                    targetCategoryId.Value,
                     parsedRow.Sku,
                     parsedRow.Title,
-                    parsedRow.Slug,
-                    parsedRow.Description,
+                    targetSlug,
+                    columns.HasDescription ? parsedRow.Description : null,
                     parsedRow.Price,
-                    parsedRow.Currency,
-                    parsedRow.StockQuantity,
+                    columns.HasCurrency ? parsedRow.Currency! : DefaultCurrency,
+                    columns.HasStockQuantity ? parsedRow.StockQuantity!.Value : 0,
                     imageUrlsJson: null,
                     status: parsedRow.Status ?? ProductStatus.Draft,
-                    compareAtPrice: parsedRow.CompareAtPrice);
+                    compareAtPrice: columns.HasCompareAtPrice ? parsedRow.CompareAtPrice : null);
 
                 productRepository.Add(created);
                 productsBySku[created.NormalizedSku] = created;
@@ -240,6 +286,7 @@ public sealed class ImportProductsCsvCommandHandler(
         IReadOnlyList<string> row,
         int rowNumber,
         IReadOnlyDictionary<string, int> headerMap,
+        CsvHeaderColumns columns,
         IReadOnlyDictionary<string, Category> categoriesBySlug,
         Category? firstActiveCategory,
         out ParsedCsvProductRow? parsedRow,
@@ -262,38 +309,42 @@ public sealed class ImportProductsCsvCommandHandler(
             return false;
         }
 
-        var rawSlug = GetCell(row, headerMap, ProductCsvHelper.SlugColumn).Trim().ToLowerInvariant();
-        var slug = string.IsNullOrEmpty(rawSlug)
-            ? ProductCsvHelper.Slugify(title)
-            : rawSlug;
-        if (string.IsNullOrEmpty(slug) && string.IsNullOrEmpty(rawSlug))
+        string? slug = null;
+        if (columns.HasSlug)
         {
-            slug = ProductCsvHelper.Slugify(sku);
-        }
+            var rawSlug = GetCell(row, headerMap, ProductCsvHelper.SlugColumn).Trim().ToLowerInvariant();
+            slug = string.IsNullOrEmpty(rawSlug)
+                ? GenerateFallbackSlug(title, sku)
+                : rawSlug;
 
-        if (string.IsNullOrEmpty(slug)
-            || slug.Length > CatalogApplicationConstants.SlugMaxLength
-            || !Regex.IsMatch(slug, CatalogApplicationConstants.SlugPattern))
-        {
-            error = $"Row {rowNumber}: Slug '{slug}' is invalid.";
-            return false;
-        }
-
-        var categorySlug = GetCell(row, headerMap, ProductCsvHelper.CategorySlugColumn).Trim();
-        Category? resolvedCategory;
-        if (string.IsNullOrEmpty(categorySlug))
-        {
-            resolvedCategory = firstActiveCategory;
-            if (resolvedCategory is null)
+            if (!IsValidSlug(slug))
             {
-                error = $"Row {rowNumber}: CategorySlug is empty and no active category exists in this store.";
+                error = $"Row {rowNumber}: Slug '{slug}' is invalid.";
                 return false;
             }
         }
-        else if (!categoriesBySlug.TryGetValue(categorySlug, out resolvedCategory))
+
+        Guid? categoryId = null;
+        if (columns.HasCategory)
         {
-            error = $"Row {rowNumber}: CategorySlug '{categorySlug}' was not found in this store.";
-            return false;
+            var categorySlug = GetCell(row, headerMap, ProductCsvHelper.CategorySlugColumn).Trim();
+            Category? resolvedCategory;
+            if (string.IsNullOrEmpty(categorySlug))
+            {
+                resolvedCategory = firstActiveCategory;
+                if (resolvedCategory is null)
+                {
+                    error = $"Row {rowNumber}: CategorySlug is empty and no active category exists in this store.";
+                    return false;
+                }
+            }
+            else if (!categoriesBySlug.TryGetValue(categorySlug, out resolvedCategory))
+            {
+                error = $"Row {rowNumber}: CategorySlug '{categorySlug}' was not found in this store.";
+                return false;
+            }
+
+            categoryId = resolvedCategory.Id;
         }
 
         var rawPrice = GetCell(row, headerMap, ProductCsvHelper.PriceColumn).Trim();
@@ -311,43 +362,59 @@ public sealed class ImportProductsCsvCommandHandler(
         }
 
         decimal? compareAtPrice = null;
-        var rawCompareAtPrice = GetCell(row, headerMap, ProductCsvHelper.CompareAtPriceColumn).Trim();
-        if (!string.IsNullOrEmpty(rawCompareAtPrice))
+        if (columns.HasCompareAtPrice)
         {
-            if (!decimal.TryParse(rawCompareAtPrice, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedCompareAt)
-                || parsedCompareAt < 0m)
+            var rawCompareAtPrice = GetCell(row, headerMap, ProductCsvHelper.CompareAtPriceColumn).Trim();
+            if (!string.IsNullOrEmpty(rawCompareAtPrice))
             {
-                error = $"Row {rowNumber}: CompareAtPrice '{rawCompareAtPrice}' must be a non-negative number.";
-                return false;
-            }
+                if (!decimal.TryParse(rawCompareAtPrice, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedCompareAt)
+                    || parsedCompareAt < 0m)
+                {
+                    error = $"Row {rowNumber}: CompareAtPrice '{rawCompareAtPrice}' must be a non-negative number.";
+                    return false;
+                }
 
-            var roundedCompareAt = Math.Round(parsedCompareAt, 2, MidpointRounding.AwayFromZero);
-            if (roundedCompareAt > MaxDecimalPrice)
-            {
-                error = $"Row {rowNumber}: CompareAtPrice '{rawCompareAtPrice}' must be at most {MaxDecimalPrice}.";
-                return false;
-            }
+                var roundedCompareAt = Math.Round(parsedCompareAt, 2, MidpointRounding.AwayFromZero);
+                if (roundedCompareAt > MaxDecimalPrice)
+                {
+                    error = $"Row {rowNumber}: CompareAtPrice '{rawCompareAtPrice}' must be at most {MaxDecimalPrice}.";
+                    return false;
+                }
 
-            compareAtPrice = roundedCompareAt;
+                compareAtPrice = roundedCompareAt;
+            }
         }
 
-        var rawCurrency = GetCell(row, headerMap, ProductCsvHelper.CurrencyColumn).Trim().ToUpperInvariant();
-        var currency = string.IsNullOrEmpty(rawCurrency) ? DefaultCurrency : rawCurrency;
-        if (!Regex.IsMatch(currency, CatalogApplicationConstants.CurrencyPattern))
+        string? currency = null;
+        if (columns.HasCurrency)
         {
-            error = $"Row {rowNumber}: Currency '{currency}' must be a 3-letter uppercase ISO code.";
-            return false;
+            var rawCurrency = GetCell(row, headerMap, ProductCsvHelper.CurrencyColumn).Trim().ToUpperInvariant();
+            currency = string.IsNullOrEmpty(rawCurrency) ? DefaultCurrency : rawCurrency;
+            if (!Regex.IsMatch(currency, CatalogApplicationConstants.CurrencyPattern))
+            {
+                error = $"Row {rowNumber}: Currency '{currency}' must be a 3-letter uppercase ISO code.";
+                return false;
+            }
         }
 
-        var rawStock = GetCell(row, headerMap, ProductCsvHelper.StockQuantityColumn).Trim();
-        var stockQuantity = 0;
-        if (!string.IsNullOrEmpty(rawStock))
+        int? stockQuantity = null;
+        if (columns.HasStockQuantity)
         {
-            if (!int.TryParse(rawStock, NumberStyles.Integer, CultureInfo.InvariantCulture, out stockQuantity)
-                || stockQuantity < 0)
+            var rawStock = GetCell(row, headerMap, ProductCsvHelper.StockQuantityColumn).Trim();
+            if (string.IsNullOrEmpty(rawStock))
             {
-                error = $"Row {rowNumber}: StockQuantity '{rawStock}' must be a non-negative integer.";
-                return false;
+                stockQuantity = 0;
+            }
+            else
+            {
+                if (!int.TryParse(rawStock, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedStock)
+                    || parsedStock < 0)
+                {
+                    error = $"Row {rowNumber}: StockQuantity '{rawStock}' must be a non-negative integer.";
+                    return false;
+                }
+
+                stockQuantity = parsedStock;
             }
         }
 
@@ -365,14 +432,18 @@ public sealed class ImportProductsCsvCommandHandler(
             status = parsedStatus;
         }
 
-        var rawDescription = UnescapeExportedFormulaGuard(GetCell(row, headerMap, ProductCsvHelper.DescriptionColumn).Trim());
-        var description = string.IsNullOrEmpty(rawDescription) ? null : rawDescription;
+        string? description = null;
+        if (columns.HasDescription)
+        {
+            var rawDescription = UnescapeExportedFormulaGuard(GetCell(row, headerMap, ProductCsvHelper.DescriptionColumn).Trim());
+            description = string.IsNullOrEmpty(rawDescription) ? null : rawDescription;
+        }
 
         parsedRow = new ParsedCsvProductRow(
             sku,
             title,
             slug,
-            resolvedCategory.Id,
+            categoryId,
             price,
             compareAtPrice,
             currency,
@@ -382,6 +453,19 @@ public sealed class ImportProductsCsvCommandHandler(
 
         return true;
     }
+
+    private static string GenerateFallbackSlug(string title, string sku)
+    {
+        var slug = ProductCsvHelper.Slugify(title);
+        return string.IsNullOrEmpty(slug)
+            ? ProductCsvHelper.Slugify(sku)
+            : slug;
+    }
+
+    private static bool IsValidSlug(string slug) =>
+        !string.IsNullOrEmpty(slug)
+        && slug.Length <= CatalogApplicationConstants.SlugMaxLength
+        && Regex.IsMatch(slug, CatalogApplicationConstants.SlugPattern);
 
     private static string UnescapeExportedFormulaGuard(string value) =>
         value.Length >= 2
@@ -411,15 +495,23 @@ public sealed class ImportProductsCsvCommandHandler(
         }
     }
 
+    private sealed record CsvHeaderColumns(
+        bool HasSlug,
+        bool HasCategory,
+        bool HasCompareAtPrice,
+        bool HasCurrency,
+        bool HasStockQuantity,
+        bool HasDescription);
+
     private sealed record ParsedCsvProductRow(
         string Sku,
         string Title,
-        string Slug,
-        Guid CategoryId,
+        string? Slug,
+        Guid? CategoryId,
         decimal Price,
         decimal? CompareAtPrice,
-        string Currency,
-        int StockQuantity,
+        string? Currency,
+        int? StockQuantity,
         ProductStatus? Status,
         string? Description);
 }

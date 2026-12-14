@@ -275,7 +275,8 @@ public sealed class CheckoutCartCommandHandler(
                 shippingMethodName,
                 shippingFee,
                 storeCustomerId,
-                cart.Id);
+                cart.Id,
+                appliedCampaign?.Id);
 
             if (appliedCampaign is not null)
             {

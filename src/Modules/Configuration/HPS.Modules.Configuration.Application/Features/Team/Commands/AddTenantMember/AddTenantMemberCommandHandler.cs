@@ -62,6 +62,11 @@ public sealed class AddTenantMemberCommandHandler(
             return ConfigurationErrors.TenantMemberTargetUserNotFound;
         }
 
+        if (!targetUser.IsActive)
+        {
+            return ConfigurationErrors.TenantMemberTargetUserInactive;
+        }
+
         if (targetUser.Id == tenant.OwnerUserId)
         {
             return ConfigurationErrors.TenantMemberCannotModifyOwner;
@@ -81,6 +86,11 @@ public sealed class AddTenantMemberCommandHandler(
         if (permissionsResult.IsFailure)
         {
             return permissionsResult.Error;
+        }
+
+        if (!decision.IsOwner && permissionsResult.Value.Any(p => !decision.Permissions.Contains(p)))
+        {
+            return ConfigurationErrors.TenantAccessDenied;
         }
 
         var member = TenantMember.Create(

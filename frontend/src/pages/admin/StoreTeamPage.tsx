@@ -518,7 +518,7 @@ export function StoreTeamPage() {
             )}
           </p>
         </div>
-        {tab === 'members' ? (
+        {tab === 'members' && hasTeamPermission ? (
           <Button
             variant="primary"
             leadingIcon={<UserPlus size={16} />}
@@ -687,6 +687,7 @@ export function StoreTeamPage() {
       <Modal
         open={modalOpen}
         onClose={() => {
+          if (addMutation.isPending || updateMutation.isPending) return;
           setModalOpen(false);
           setEditingMember(null);
         }}
@@ -706,7 +707,9 @@ export function StoreTeamPage() {
           <>
             <Button
               variant="secondary"
+              disabled={addMutation.isPending || updateMutation.isPending}
               onClick={() => {
+                if (addMutation.isPending || updateMutation.isPending) return;
                 setModalOpen(false);
                 setEditingMember(null);
               }}

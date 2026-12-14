@@ -95,10 +95,10 @@ public sealed class AnalyticsOrdersReader(OrdersDbContext dbContext) : IAnalytic
 
         var convertedCount = await cartsQuery.CountAsync(c => c.Status == CartStatus.Converted, cancellationToken);
         var abandonedCount = await cartsQuery.CountAsync(
-            c => c.Status == CartStatus.Active && c.ExpiresAtUtc < toUtc,
+            c => c.Items.Any() && (c.Status == CartStatus.Abandoned || (c.Status == CartStatus.Active && c.ExpiresAtUtc < toUtc)),
             cancellationToken);
         var activeCount = await cartsQuery.CountAsync(
-            c => c.Status == CartStatus.Active && c.ExpiresAtUtc >= toUtc,
+            c => c.Items.Any() && c.Status == CartStatus.Active && c.ExpiresAtUtc >= toUtc,
             cancellationToken);
 
         var registeredCustomersTotal = await dbContext.StoreCustomers

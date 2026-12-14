@@ -16,6 +16,8 @@ public sealed class UpdateOrderStatusCommandHandler(
     ICurrentUserContext currentUserContext,
     ICatalogCheckoutService catalogCheckoutService,
     IOrderRepository orderRepository,
+    ICampaignRepository campaignRepository,
+    IDateTimeProvider dateTimeProvider,
     ITenantAuditLogger auditLogger,
     IOrdersUnitOfWork ordersUnitOfWork,
     ISharedTransactionCoordinator sharedTransactionCoordinator)
@@ -90,6 +92,16 @@ public sealed class UpdateOrderStatusCommandHandler(
                 await catalogCheckoutService.ReleaseVariantStockAsync(
                     command.TenantId,
                     quantitiesByVariantId,
+                    cancellationToken);
+            }
+
+            if (order.CampaignId.HasValue && order.DiscountAmount > 0m)
+            {
+                await campaignRepository.RevertUsageAtomicAsync(
+                    command.TenantId,
+                    order.CampaignId.Value,
+                    order.DiscountAmount,
+                    dateTimeProvider.UtcNow,
                     cancellationToken);
             }
         }

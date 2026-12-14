@@ -21,6 +21,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Property(o => o.CartId);
 
+        builder.Property(o => o.CampaignId);
+
         builder.HasIndex(o => o.CartId)
             .IsUnique()
             .HasFilter("[CartId] IS NOT NULL")

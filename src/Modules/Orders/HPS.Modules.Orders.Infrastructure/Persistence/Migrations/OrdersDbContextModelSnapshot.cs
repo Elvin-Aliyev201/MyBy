@@ -245,6 +245,9 @@ namespace HPS.Modules.Orders.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CampaignId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("CartId")
                         .HasColumnType("uniqueidentifier");
 

@@ -68,6 +68,10 @@ public static class ConfigurationErrors
         "Configuration.TenantMemberTargetUserNotFound",
         "No platform user exists with the provided email address.");
 
+    public static readonly Error TenantMemberTargetUserInactive = Error.Conflict(
+        "Configuration.TenantMemberTargetUserInactive",
+        "The target user account is inactive and cannot be added to a store team.");
+
     public static readonly Error TenantMemberCannotModifyOwner = Error.Validation(
         "Configuration.TenantMemberCannotModifyOwner",
         "The store owner already holds full access and cannot be modified as a staff member.");

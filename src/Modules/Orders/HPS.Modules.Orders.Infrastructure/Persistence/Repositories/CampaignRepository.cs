@@ -83,4 +83,26 @@ internal sealed class CampaignRepository(OrdersDbContext dbContext)
 
         return affected > 0;
     }
+
+    public async Task RevertUsageAtomicAsync(
+        Guid tenantId,
+        Guid campaignId,
+        decimal discountAmount,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        var roundedDiscount = Math.Round(Math.Max(0m, discountAmount), 2, MidpointRounding.AwayFromZero);
+        await DbSet
+            .Where(c => c.Id == campaignId && c.TenantId == tenantId)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        c => c.AppliedOrdersCount,
+                        c => c.AppliedOrdersCount > 0 ? c.AppliedOrdersCount - 1 : 0)
+                    .SetProperty(
+                        c => c.TotalDiscountGiven,
+                        c => c.TotalDiscountGiven > roundedDiscount ? c.TotalDiscountGiven - roundedDiscount : 0m)
+                    .SetProperty(c => c.UpdatedAtUtc, utcNow),
+                cancellationToken);
+    }
 }

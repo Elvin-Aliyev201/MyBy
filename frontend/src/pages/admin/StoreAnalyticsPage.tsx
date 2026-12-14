@@ -39,6 +39,7 @@ import type { Locale } from '@/i18n/types';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import {
   extractProblemMessage,
+  extractProblemMessageAsync,
   formatCurrency,
   formatDateTime,
   formatNumber,
@@ -253,7 +254,7 @@ export function StoreAnalyticsPage() {
         ),
       );
     } catch (error) {
-      toast.error(extractProblemMessage(error));
+      toast.error(await extractProblemMessageAsync(error));
     } finally {
       setIsExporting(false);
     }

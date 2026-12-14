@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HPS.Api.Services;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.Modules.Catalog.Domain.Enums;
 using HPS.Modules.Catalog.Infrastructure.Persistence;
 using HPS.Modules.Configuration.Domain.Entities;
@@ -50,9 +51,24 @@ public sealed class PilotMetricsController(
             return Unauthorized();
         }
 
-        var accessibleTenantIds = await tenantAccessService.GetAccessibleTenantIdsAsync(
+        var rawAccessibleTenantIds = await tenantAccessService.GetAccessibleTenantIdsAsync(
             userId.Value,
             cancellationToken);
+
+        var accessibleTenantIds = new List<Guid>(rawAccessibleTenantIds.Count);
+        foreach (var tenantId in rawAccessibleTenantIds)
+        {
+            var accessDecision = await tenantAccessService.CheckAccessAsync(
+                tenantId,
+                userId.Value,
+                TenantPermissions.AnalyticsView,
+                cancellationToken);
+
+            if (accessDecision.HasAccess)
+            {
+                accessibleTenantIds.Add(tenantId);
+            }
+        }
 
         var tenants = accessibleTenantIds.Count == 0
             ? []

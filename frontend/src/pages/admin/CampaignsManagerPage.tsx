@@ -70,6 +70,7 @@ export function CampaignsManagerPage() {
   const [priority, setPriority] = useState('10');
 
   const canViewCampaigns = !accessLoading && !accessError && can(TENANT_PERMISSIONS.OrdersRead);
+  const canManageCampaigns = !accessLoading && !accessError && can(TENANT_PERMISSIONS.OrdersManage);
 
   const campaignsQuery = useQuery({
     queryKey: ['campaigns', tenantId],
@@ -78,21 +79,29 @@ export function CampaignsManagerPage() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (payload: UpsertCampaignRequest) => {
-      if (editingCampaign) {
-        return growthApi.updateCampaign(tenantId!, editingCampaign.id, payload);
+    mutationFn: ({
+      payload,
+      campaignId,
+    }: {
+      payload: UpsertCampaignRequest;
+      campaignId: string | null;
+      isEdit: boolean;
+    }) => {
+      if (campaignId) {
+        return growthApi.updateCampaign(tenantId!, campaignId, payload);
       }
       return growthApi.createCampaign(tenantId!, payload);
     },
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       toast.success(
-        editingCampaign
+        vars.isEdit
           ? tr(locale, 'Kampaniya yeniləndi', 'Campaign updated', 'Кампания обновлена')
           : tr(locale, 'Kampaniya yaradıldı', 'Campaign created', 'Кампания создана'),
       );
       queryClient.invalidateQueries({ queryKey: ['campaigns', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['storefront', 'campaigns'] });
-      closeModal();
+      setModalOpen(false);
+      setEditingCampaign(null);
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -162,6 +171,7 @@ export function CampaignsManagerPage() {
   }
 
   function closeModal() {
+    if (saveMutation.isPending) return;
     setModalOpen(false);
     setEditingCampaign(null);
   }
@@ -270,17 +280,21 @@ export function CampaignsManagerPage() {
     }
 
     saveMutation.mutate({
-      name: name.trim(),
-      description: description.trim() || null,
-      badgeText: badgeText.trim() || null,
-      discountType,
-      discountValue: parsedDiscount,
-      minOrderAmount: parsedMinOrder,
-      startsAtUtc: startsDate.toISOString(),
-      endsAtUtc: endsDate.toISOString(),
-      isFlashSale,
-      isActive,
-      priority: parsedPriority,
+      payload: {
+        name: name.trim(),
+        description: description.trim() || null,
+        badgeText: badgeText.trim() || null,
+        discountType,
+        discountValue: parsedDiscount,
+        minOrderAmount: parsedMinOrder,
+        startsAtUtc: startsDate.toISOString(),
+        endsAtUtc: endsDate.toISOString(),
+        isFlashSale,
+        isActive,
+        priority: parsedPriority,
+      },
+      campaignId: editingCampaign?.id ?? null,
+      isEdit: Boolean(editingCampaign),
     });
   }
 
@@ -339,91 +353,27 @@ export function CampaignsManagerPage() {
       render: (campaign) => {
         const state = getCampaignLifecycle(campaign);
         if (state === 'live') {
-          if (!accessLoading && (accessError || !canViewCampaigns)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Kampaniyaları görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
-            'Viewing campaigns requires store ownership or orders.read permission.',
-            'Для просмотра кампаний требуется роль владельца или право orders.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+          return (
             <Badge tone="success" dot>
               {tr(locale, 'Canlı / Live', 'Live', 'Активна')}
             </Badge>
           );
         }
         if (state === 'scheduled') {
-          if (!accessLoading && (accessError || !canViewCampaigns)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Kampaniyaları görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
-            'Viewing campaigns requires store ownership or orders.read permission.',
-            'Для просмотра кампаний требуется роль владельца или право orders.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+          return (
             <Badge tone="info" dot>
               {tr(locale, 'Planlaşdırılıb', 'Scheduled', 'Запланирована')}
             </Badge>
           );
         }
         if (state === 'ended') {
-          if (!accessLoading && (accessError || !canViewCampaigns)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Kampaniyaları görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
-            'Viewing campaigns requires store ownership or orders.read permission.',
-            'Для просмотра кампаний требуется роль владельца или право orders.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+          return (
             <Badge tone="warning" dot>
               {tr(locale, 'Bitib', 'Ended', 'Завершена')}
             </Badge>
           );
         }
-        if (!accessLoading && (accessError || !canViewCampaigns)) {
-    return (
-      <div className="page">
-        <ErrorState
-          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
-          description={tr(
-            locale,
-            'Kampaniyaları görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
-            'Viewing campaigns requires store ownership or orders.read permission.',
-            'Для просмотра кампаний требуется роль владельца или право orders.read.',
-          )}
-        />
-      </div>
-    );
-  }
-
-  return (
+        return (
           <Badge tone="neutral" dot>
             {tr(locale, 'Deaktiv', 'Inactive', 'Отключена')}
           </Badge>
@@ -501,13 +451,14 @@ export function CampaignsManagerPage() {
             role="switch"
             aria-checked={campaign.isActive}
             aria-label={`${tr(locale, 'Kampaniyanı dəyiş', 'Toggle campaign', 'Переключить кампанию')} ${campaign.name}`}
-            disabled={toggleActiveMutation.isPending}
-            onClick={() =>
+            disabled={!canManageCampaigns || toggleActiveMutation.isPending}
+            onClick={() => {
+              if (!canManageCampaigns) return;
               toggleActiveMutation.mutate({
                 campaignId: campaign.id,
                 nextActive: !campaign.isActive,
-              })
-            }
+              });
+            }}
             className={cn('switch', campaign.isActive && 'is-on')}
           >
             <span className="switch__thumb" />
@@ -515,34 +466,38 @@ export function CampaignsManagerPage() {
         </div>
       ),
     },
-    {
-      key: 'actions',
-      header: t.common.actions,
-      align: 'right',
-      render: (campaign) => (
-        <div
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => openEdit(campaign)}
-            aria-label={`${t.common.edit} ${campaign.name}`}
-            title={t.common.edit}
-            leadingIcon={<Pencil size={15} />}
-          />
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={() => setDeletingCampaign(campaign)}
-            aria-label={`${tr(locale, 'Sil', 'Delete', 'Удалить')} ${campaign.name}`}
-            title={tr(locale, 'Sil', 'Delete', 'Удалить')}
-            leadingIcon={<Trash2 size={15} />}
-          />
-        </div>
-      ),
-    },
+    ...(canManageCampaigns
+      ? [
+          {
+            key: 'actions',
+            header: t.common.actions,
+            align: 'right' as const,
+            render: (campaign: CampaignResponse) => (
+              <div
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openEdit(campaign)}
+                  aria-label={`${t.common.edit} ${campaign.name}`}
+                  title={t.common.edit}
+                  leadingIcon={<Pencil size={15} />}
+                />
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => setDeletingCampaign(campaign)}
+                  aria-label={`${tr(locale, 'Sil', 'Delete', 'Удалить')} ${campaign.name}`}
+                  title={tr(locale, 'Sil', 'Delete', 'Удалить')}
+                  leadingIcon={<Trash2 size={15} />}
+                />
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   if (!accessLoading && (accessError || !canViewCampaigns)) {
@@ -585,11 +540,13 @@ export function CampaignsManagerPage() {
             )}
           </p>
         </div>
-        <div className="page-head__actions">
-          <Button variant="primary" leadingIcon={<Plus size={18} />} onClick={openCreate}>
-            {tr(locale, 'Yeni Kampaniya', 'New Campaign', 'Новая кампания')}
-          </Button>
-        </div>
+        {canManageCampaigns ? (
+          <div className="page-head__actions">
+            <Button variant="primary" leadingIcon={<Plus size={18} />} onClick={openCreate}>
+              {tr(locale, 'Yeni Kampaniya', 'New Campaign', 'Новая кампания')}
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <div className="filter-bar">
@@ -640,7 +597,7 @@ export function CampaignsManagerPage() {
             data={filteredCampaigns}
             rowKey={(c) => c.id}
             loading={accessLoading || campaignsQuery.isLoading}
-            onRowClick={openEdit}
+            onRowClick={canManageCampaigns ? openEdit : undefined}
             emptyTitle={tr(locale, 'Hələ kampaniya yoxdur', 'No campaigns yet', 'Кампаний пока нет')}
             emptyDescription={tr(
               locale,
@@ -650,9 +607,11 @@ export function CampaignsManagerPage() {
             )}
             emptyActions={
               campaigns.length === 0 ? (
-                <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={openCreate}>
-                  {tr(locale, 'İlk Kampaniyanı Yarat', 'Create First Campaign', 'Создать кампанию')}
-                </Button>
+                canManageCampaigns ? (
+                  <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={openCreate}>
+                    {tr(locale, 'İlk Kampaniyanı Yarat', 'Create First Campaign', 'Создать кампанию')}
+                  </Button>
+                ) : undefined
               ) : (
                 <Button
                   variant="secondary"
