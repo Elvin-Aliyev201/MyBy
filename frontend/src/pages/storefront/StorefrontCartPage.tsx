@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { tr, useTranslation } from '@/i18n/useTranslation';
+import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
+import { StorefrontBrandMark } from '@/components/storefront/StorefrontNavItems';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import {
   themeConfigToTokens,
@@ -69,7 +71,12 @@ export function StorefrontCartPage() {
   const sfStyle = themeToCssVars(sfTokens);
   const sfAttrs = themeDataAttributes(sfTokens);
   const storeName = configQuery.data?.storeName ?? slug ?? '';
-  const storeInitial = storeName.trim().charAt(0).toUpperCase() || 'M';
+
+  useStorefrontBranding(
+    configQuery.data?.storeName,
+    configQuery.data?.faviconUrl,
+    configQuery.data?.logoUrl,
+  );
 
   return (
     <div
@@ -80,9 +87,7 @@ export function StorefrontCartPage() {
       <header className="sf-header">
         <div className="sf-header__bar">
           <Link to={`/s/${slug}`} className="sf-brand">
-            <span className="sf-mark" aria-hidden>
-              {storeInitial}
-            </span>
+            <StorefrontBrandMark name={storeName} logoUrl={configQuery.data?.logoUrl} />
             <span className="sf-brand__name">{storeName}</span>
           </Link>
 

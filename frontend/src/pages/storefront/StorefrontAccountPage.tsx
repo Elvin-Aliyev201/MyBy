@@ -16,8 +16,10 @@ import { storefrontApi } from '@/api/storefrontApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
+import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
+import { StorefrontBrandMark } from '@/components/storefront/StorefrontNavItems';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
@@ -274,15 +276,22 @@ export function StorefrontAccountPage() {
   const sfAttrs = themeDataAttributes(themeTokens);
   const storeDisplayName = configQuery.data?.storeName ?? slug ?? 'Store';
 
+  useStorefrontBranding(
+    configQuery.data?.storeName,
+    configQuery.data?.faviconUrl,
+    configQuery.data?.logoUrl,
+  );
+
   return (
     <div className="sf sf--live min-h-screen flex flex-col" style={sfStyle} {...sfAttrs}>
       <header className="sf-header">
         <div className="sf-header__bar justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <Link to={`/s/${slug}`} className="sf-brand">
-              <span className="sf-mark" aria-hidden="true">
-                {storeDisplayName.trim().charAt(0).toUpperCase() || 'M'}
-              </span>
+              <StorefrontBrandMark
+                name={storeDisplayName}
+                logoUrl={configQuery.data?.logoUrl}
+              />
               <span className="sf-brand__name">{storeDisplayName}</span>
             </Link>
             <Link

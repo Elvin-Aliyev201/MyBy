@@ -23,7 +23,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { cn } from '@/lib/cn';
-import { formatDateTime, tenantStatusLabel } from '@/lib/format';
+import { formatDateTime, resolveMediaUrl, tenantStatusLabel } from '@/lib/format';
 import { TenantStatus, type TenantResponse } from '@/types/api';
 
 type StatusFilter = 'all' | 'active' | 'suspended';
@@ -230,10 +230,21 @@ export function StoresDashboardPage() {
                 <header className="store-card__head">
                   <div
                     className="store-cover"
-                    style={{ background: COVER_GRADIENTS[idx % COVER_GRADIENTS.length] }}
+                    style={{
+                      background: COVER_GRADIENTS[idx % COVER_GRADIENTS.length],
+                      overflow: 'hidden',
+                    }}
                     aria-hidden="true"
                   >
-                    <Store size={32} />
+                    {tenant.logoUrl ? (
+                      <img
+                        src={resolveMediaUrl(tenant.logoUrl)}
+                        alt=""
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    ) : (
+                      <Store size={32} />
+                    )}
                   </div>
                   <div className="store-card__titles">
                     <h2 className="store-card__name">{tenant.name}</h2>

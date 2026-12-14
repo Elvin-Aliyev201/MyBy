@@ -1,6 +1,41 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { resolveMediaUrl } from '@/lib/format';
 import { sanitizeHref } from '@/lib/safeUrl';
 import type { NavigationItemConfig } from '@/types/api';
+
+interface StorefrontBrandMarkProps {
+  name: string;
+  logoUrl?: string | null;
+}
+
+export function StorefrontBrandMark({ name, logoUrl }: StorefrontBrandMarkProps) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [logoUrl]);
+
+  const resolved = logoUrl ? resolveMediaUrl(logoUrl) : '';
+  const initial = name.trim().charAt(0).toUpperCase() || 'M';
+
+  if (resolved && !imgError) {
+    return (
+      <img
+        src={resolved}
+        alt={name}
+        className="sf-mark sf-mark--img"
+        onError={() => setImgError(true)}
+      />
+    );
+  }
+
+  return (
+    <span className="sf-mark" aria-hidden="true">
+      {initial}
+    </span>
+  );
+}
 
 interface StorefrontNavItemsProps {
   slug: string;

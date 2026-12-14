@@ -15,7 +15,9 @@ internal static class ConfigurationMappingExtensions
             tenant.Status,
             tenant.ActiveConfigVersionId,
             tenant.CreatedAtUtc,
-            tenant.UpdatedAtUtc);
+            tenant.UpdatedAtUtc,
+            tenant.LogoUrl,
+            tenant.FaviconUrl);
     }
 
     public static StoreConfigVersionResponse ToStoreConfigVersionResponse(this StoreConfigVersion version)

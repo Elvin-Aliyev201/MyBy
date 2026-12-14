@@ -8,4 +8,6 @@ public sealed record StorefrontConfigResponse(
     string StoreName,
     int VersionNumber,
     DateTime? PublishedAtUtc,
-    StoreConfigDocument Config);
+    StoreConfigDocument Config,
+    string? LogoUrl = null,
+    string? FaviconUrl = null);

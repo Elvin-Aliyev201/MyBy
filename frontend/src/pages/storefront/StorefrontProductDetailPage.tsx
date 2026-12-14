@@ -20,10 +20,12 @@ import { useCartUiStore } from '@/stores/cartUiStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
+import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
 import { StorefrontSemanticFooter } from '@/components/storefront/StorefrontSemanticFooter';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
+import { StorefrontBrandMark } from '@/components/storefront/StorefrontNavItems';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { resolveSemanticLayout } from '@/lib/semanticLayout';
 import {
@@ -166,7 +168,12 @@ export function StorefrontProductDetailPage() {
   const sfStyle = themeToCssVars(sfTokens);
   const sfAttrs = themeDataAttributes(sfTokens);
   const storeName = configQuery.data?.storeName ?? slug ?? '';
-  const storeInitial = storeName.trim().charAt(0).toUpperCase() || 'M';
+
+  useStorefrontBranding(
+    configQuery.data?.storeName,
+    configQuery.data?.faviconUrl,
+    configQuery.data?.logoUrl,
+  );
 
   const semantic = useMemo(
     () => resolveSemanticLayout(configQuery.data?.config, storeName),
@@ -766,9 +773,7 @@ export function StorefrontProductDetailPage() {
       <header className="sf-header">
         <div className="sf-header__bar">
           <Link to={`/s/${slug}`} className="sf-brand">
-            <span className="sf-mark" aria-hidden>
-              {storeInitial}
-            </span>
+            <StorefrontBrandMark name={storeName} logoUrl={configQuery.data?.logoUrl} />
             <span className="sf-brand__name">{storeName}</span>
           </Link>
 

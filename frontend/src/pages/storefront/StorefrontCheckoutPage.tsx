@@ -11,6 +11,8 @@ import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
+import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
+import { StorefrontBrandMark } from '@/components/storefront/StorefrontNavItems';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import {
   themeConfigToTokens,
@@ -212,7 +214,12 @@ export function StorefrontCheckoutPage() {
   const sfStyle = themeToCssVars(sfTokens);
   const sfAttrs = themeDataAttributes(sfTokens);
   const storeName = configQuery.data?.storeName ?? slug ?? '';
-  const storeInitial = storeName.trim().charAt(0).toUpperCase() || 'M';
+
+  useStorefrontBranding(
+    configQuery.data?.storeName,
+    configQuery.data?.faviconUrl,
+    configQuery.data?.logoUrl,
+  );
 
   const inputClass =
     'w-full px-3.5 py-2.5 rounded-[var(--sf-radius-control)] border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[14px] text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)] focus:border-[var(--sf-primary)] focus:outline-none';
@@ -226,9 +233,7 @@ export function StorefrontCheckoutPage() {
       <header className="sf-header">
         <div className="sf-header__bar">
           <Link to={`/s/${slug}`} className="sf-brand">
-            <span className="sf-mark" aria-hidden>
-              {storeInitial}
-            </span>
+            <StorefrontBrandMark name={storeName} logoUrl={configQuery.data?.logoUrl} />
             <span className="sf-brand__name">{storeName}</span>
           </Link>
 

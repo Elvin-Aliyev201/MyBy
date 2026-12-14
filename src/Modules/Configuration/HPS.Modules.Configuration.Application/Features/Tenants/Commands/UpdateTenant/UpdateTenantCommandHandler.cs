@@ -30,6 +30,7 @@ public sealed class UpdateTenantCommandHandler(
 
         var tenant = tenantResult.Value;
         tenant.Rename(command.Name);
+        tenant.UpdateBranding(command.LogoUrl, command.FaviconUrl);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return tenant.ToTenantResponse();

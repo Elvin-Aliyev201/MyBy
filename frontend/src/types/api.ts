@@ -101,6 +101,8 @@ export interface TenantResponse {
   name: string;
   status: TenantStatusValue;
   activeConfigVersionId: string | null;
+  logoUrl?: string | null;
+  faviconUrl?: string | null;
   createdAtUtc: string;
   updatedAtUtc: string | null;
 }
@@ -410,6 +412,8 @@ export interface StorefrontConfigResponse {
   versionNumber: number;
   publishedAtUtc: string | null;
   config: StoreConfigDocument;
+  logoUrl?: string | null;
+  faviconUrl?: string | null;
 }
 
 export interface CategoryResponse {
