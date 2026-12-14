@@ -1,6 +1,7 @@
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Application.Data;
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Orders.Application.Abstractions;
 using HPS.Modules.Orders.Application.Contracts;
@@ -15,10 +16,14 @@ public sealed class UpdateOrderStatusCommandHandler(
     ICurrentUserContext currentUserContext,
     ICatalogCheckoutService catalogCheckoutService,
     IOrderRepository orderRepository,
+    ITenantAuditLogger auditLogger,
     IOrdersUnitOfWork ordersUnitOfWork,
     ISharedTransactionCoordinator sharedTransactionCoordinator)
     : ICommandHandler<UpdateOrderStatusCommand, OrderResponse>
 {
+    private const string AuditActionOrderStatusChanged = "order.status_changed";
+    private const string AuditEntityOrder = "Order";
+
     public async Task<Result<OrderResponse>> HandleAsync(
         UpdateOrderStatusCommand command,
         CancellationToken cancellationToken)
@@ -27,7 +32,8 @@ public sealed class UpdateOrderStatusCommandHandler(
             tenantLookupService,
             currentUserContext,
             command.TenantId,
-            cancellationToken);
+            cancellationToken,
+            TenantPermissions.OrdersManage);
 
         if (authResult.IsFailure)
         {
@@ -89,6 +95,19 @@ public sealed class UpdateOrderStatusCommandHandler(
         }
 
         await transaction.CommitAsync(cancellationToken);
+
+        if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)
+        {
+            await auditLogger.LogAsync(
+                command.TenantId,
+                actorUserId,
+                AuditActionOrderStatusChanged,
+                AuditEntityOrder,
+                order.Id.ToString(),
+                $"{order.OrderNumber} -> {command.Status}",
+                cancellationToken);
+        }
+
         return order.ToOrderResponse();
     }
 }

@@ -18,10 +18,11 @@ import {
   Store,
   TicketPercent,
   Truck,
+  UserCog,
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import type { ModulesConfig } from '@/types/api';
+import { TENANT_PERMISSIONS, type ModulesConfig } from '@/types/api';
 import type { Locale } from '@/i18n/types';
 import { tr } from '@/i18n/useTranslation';
 
@@ -159,16 +160,23 @@ export function buildStudioSidebarNav(tenantId: string, locale: Locale): ShellNa
   ];
 }
 
+export interface StoreAccessFilter {
+  isOwner: boolean;
+  can: (permission: string) => boolean;
+}
+
 export function buildStoreAdminSidebarNav(
   tenantId: string,
   modules: ModulesConfig | null,
   locale: Locale,
+  access?: StoreAccessFilter,
 ): ShellNavItem[] {
   const base = `/admin/stores/${tenantId}`;
   const isOn = (key: keyof ModulesConfig) => (modules ? Boolean(modules[key]) : true);
+  const can = (permission: string) => (!access || access.isOwner ? true : access.can(permission));
 
   return [
-    ...(isOn('products')
+    ...(isOn('products') && can(TENANT_PERMISSIONS.CatalogRead)
       ? [
           {
             id: 'products',
@@ -178,7 +186,7 @@ export function buildStoreAdminSidebarNav(
           },
         ]
       : []),
-    ...(isOn('orders')
+    ...(isOn('orders') && can(TENANT_PERMISSIONS.OrdersRead)
       ? [
           {
             id: 'orders',
@@ -188,7 +196,7 @@ export function buildStoreAdminSidebarNav(
           },
         ]
       : []),
-    ...(isOn('categories')
+    ...(isOn('categories') && can(TENANT_PERMISSIONS.CatalogRead)
       ? [
           {
             id: 'categories',
@@ -198,7 +206,7 @@ export function buildStoreAdminSidebarNav(
           },
         ]
       : []),
-    ...(isOn('brands')
+    ...(isOn('brands') && can(TENANT_PERMISSIONS.CatalogRead)
       ? [
           {
             id: 'brands',
@@ -208,7 +216,7 @@ export function buildStoreAdminSidebarNav(
           },
         ]
       : []),
-    ...(isOn('coupons')
+    ...(isOn('coupons') && can(TENANT_PERMISSIONS.OrdersRead)
       ? [
           {
             id: 'coupons',
@@ -218,7 +226,7 @@ export function buildStoreAdminSidebarNav(
           },
         ]
       : []),
-    ...(isOn('reviews')
+    ...(isOn('reviews') && can(TENANT_PERMISSIONS.CatalogRead)
       ? [
           {
             id: 'reviews',
@@ -228,7 +236,7 @@ export function buildStoreAdminSidebarNav(
           },
         ]
       : []),
-    ...(isOn('customers')
+    ...(isOn('customers') && can(TENANT_PERMISSIONS.OrdersRead)
       ? [
           {
             id: 'customers',
@@ -238,17 +246,35 @@ export function buildStoreAdminSidebarNav(
           },
         ]
       : []),
-    {
-      id: 'shipping-support',
-      to: `${base}/shipping-support`,
-      label: tr(locale, 'Çatdırılma və dəstək', 'Shipping & Support', 'Доставка и поддержка'),
-      icon: Truck,
-    },
-    {
-      id: 'settings',
-      to: `${base}/settings`,
-      label: tr(locale, 'Mağaza ayarları', 'Store Settings', 'Настройки магазина'),
-      icon: Settings,
-    },
+    ...(can(TENANT_PERMISSIONS.SettingsManage)
+      ? [
+          {
+            id: 'shipping-support',
+            to: `${base}/shipping-support`,
+            label: tr(locale, 'Çatdırılma və dəstək', 'Shipping & Support', 'Доставка и поддержка'),
+            icon: Truck,
+          },
+        ]
+      : []),
+    ...(can(TENANT_PERMISSIONS.TeamManage)
+      ? [
+          {
+            id: 'team',
+            to: `${base}/team`,
+            label: tr(locale, 'Komanda və icazələr', 'Team & Permissions', 'Команда и права'),
+            icon: UserCog,
+          },
+        ]
+      : []),
+    ...(can(TENANT_PERMISSIONS.SettingsManage)
+      ? [
+          {
+            id: 'settings',
+            to: `${base}/settings`,
+            label: tr(locale, 'Mağaza ayarları', 'Store Settings', 'Настройки магазина'),
+            icon: Settings,
+          },
+        ]
+      : []),
   ];
 }

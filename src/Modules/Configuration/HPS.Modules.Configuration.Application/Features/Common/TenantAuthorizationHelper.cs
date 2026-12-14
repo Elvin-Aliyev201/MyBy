@@ -10,8 +10,10 @@ internal static class TenantAuthorizationHelper
 {
     public static async Task<Result<Tenant>> GetAuthorizedTenantAsync(
         ITenantRepository tenantRepository,
+        ITenantAccessService tenantAccessService,
         ICurrentUserContext currentUserContext,
         Guid tenantId,
+        string requiredPermission,
         bool trackChanges,
         CancellationToken cancellationToken)
     {
@@ -21,6 +23,22 @@ internal static class TenantAuthorizationHelper
             return ConfigurationApplicationConstants.UnauthorizedError;
         }
 
+        var decision = await tenantAccessService.CheckAccessAsync(
+            tenantId,
+            userId.Value,
+            requiredPermission,
+            cancellationToken);
+
+        if (!decision.TenantExists)
+        {
+            return ConfigurationErrors.TenantNotFound;
+        }
+
+        if (!decision.HasAccess)
+        {
+            return ConfigurationErrors.TenantAccessDenied;
+        }
+
         var tenant = trackChanges
             ? await tenantRepository.GetByIdAsync(tenantId, cancellationToken)
             : await tenantRepository.GetByIdAsNoTrackingAsync(tenantId, cancellationToken);
@@ -28,11 +46,6 @@ internal static class TenantAuthorizationHelper
         if (tenant is null)
         {
             return ConfigurationErrors.TenantNotFound;
-        }
-
-        if (tenant.OwnerUserId != userId.Value)
-        {
-            return ConfigurationErrors.TenantAccessDenied;
         }
 
         return tenant;

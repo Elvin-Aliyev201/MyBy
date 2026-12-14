@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Catalog.Application.Abstractions;
@@ -27,7 +28,8 @@ public sealed class CreateProductCommandHandler(
             tenantLookupService,
             currentUserContext,
             command.TenantId,
-            cancellationToken);
+            cancellationToken,
+            TenantPermissions.CatalogManage);
         if (tenantResult.IsFailure)
         {
             return tenantResult.Error;

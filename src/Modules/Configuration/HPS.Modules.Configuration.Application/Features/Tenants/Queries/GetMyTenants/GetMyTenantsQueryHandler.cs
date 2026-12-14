@@ -22,7 +22,7 @@ public sealed class GetMyTenantsQueryHandler(
             return ConfigurationApplicationConstants.UnauthorizedError;
         }
 
-        var tenants = await tenantRepository.GetByOwnerUserIdAsync(userId.Value, cancellationToken);
+        var tenants = await tenantRepository.GetAccessibleByUserIdAsync(userId.Value, cancellationToken);
         IReadOnlyList<TenantResponse> response = tenants
             .Select(t => t.ToTenantResponse())
             .ToList();

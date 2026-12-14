@@ -44,6 +44,39 @@ export const OrderStatus = {
 } as const;
 export type OrderStatusValue = (typeof OrderStatus)[keyof typeof OrderStatus];
 
+export const TenantMemberRole = {
+  Manager: 1,
+  Editor: 2,
+  OrderOperator: 3,
+  Analyst: 4,
+  Custom: 5,
+} as const;
+export type TenantMemberRoleValue =
+  (typeof TenantMemberRole)[keyof typeof TenantMemberRole];
+
+export const TenantMemberStatus = {
+  Active: 1,
+  Suspended: 2,
+} as const;
+export type TenantMemberStatusValue =
+  (typeof TenantMemberStatus)[keyof typeof TenantMemberStatus];
+
+export const TENANT_PERMISSIONS = {
+  CatalogRead: 'catalog.read',
+  CatalogManage: 'catalog.manage',
+  OrdersRead: 'orders.read',
+  OrdersManage: 'orders.manage',
+  StudioRead: 'studio.read',
+  StudioManage: 'studio.manage',
+  SettingsManage: 'settings.manage',
+  TeamManage: 'team.manage',
+  AnalyticsView: 'analytics.view',
+  PaymentsManage: 'payments.manage',
+} as const;
+
+export type TenantPermissionKey =
+  (typeof TENANT_PERMISSIONS)[keyof typeof TENANT_PERMISSIONS];
+
 export type ConfigAttributeDataType =
   | 'select'
   | 'multi-select'
@@ -826,4 +859,58 @@ export interface AdminCustomerSummaryResponse {
   defaultAddress: string | null;
   ordersCount: number;
   createdAtUtc: string;
+}
+
+export interface TenantAccessResponse {
+  tenantId: string;
+  isOwner: boolean;
+  role: string;
+  permissions: string[];
+}
+
+export interface TenantMemberResponse {
+  id: string;
+  tenantId: string;
+  userId: string;
+  email: string;
+  fullName: string;
+  avatarUrl: string | null;
+  role: string;
+  status: string;
+  isOwner: boolean;
+  permissions: string[];
+  createdAtUtc: string;
+}
+
+export interface AddTenantMemberRequest {
+  email: string;
+  role: TenantMemberRoleValue;
+  permissions?: string[] | null;
+}
+
+export interface UpdateTenantMemberRequest {
+  role: TenantMemberRoleValue;
+  permissions: string[];
+  status: TenantMemberStatusValue;
+}
+
+export interface TenantAuditLogResponse {
+  id: string;
+  tenantId: string;
+  actorUserId: string;
+  actorEmail: string;
+  actorFullName: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string | null;
+  createdAtUtc: string;
+}
+
+export interface PagedAuditLogsResponse {
+  items: TenantAuditLogResponse[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }

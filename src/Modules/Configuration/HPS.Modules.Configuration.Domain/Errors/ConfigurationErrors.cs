@@ -56,6 +56,26 @@ public static class ConfigurationErrors
         "Configuration.TenantAccessDenied",
         "You do not have permission to manage this tenant.");
 
+    public static readonly Error TenantMemberNotFound = Error.NotFound(
+        "Configuration.TenantMemberNotFound",
+        "The requested team member was not found.");
+
+    public static readonly Error TenantMemberAlreadyExists = Error.Conflict(
+        "Configuration.TenantMemberAlreadyExists",
+        "This user is already a member of this store.");
+
+    public static readonly Error TenantMemberTargetUserNotFound = Error.NotFound(
+        "Configuration.TenantMemberTargetUserNotFound",
+        "No platform user exists with the provided email address.");
+
+    public static readonly Error TenantMemberCannotModifyOwner = Error.Validation(
+        "Configuration.TenantMemberCannotModifyOwner",
+        "The store owner already holds full access and cannot be modified as a staff member.");
+
+    public static Error InvalidPermissionKey(string permission) => Error.Validation(
+        "Configuration.InvalidPermissionKey",
+        $"Permission key '{permission}' is not supported.");
+
     public static readonly Error ConfigVersionNotFound = Error.NotFound(
         "Configuration.ConfigVersionNotFound",
         "The requested configuration version was not found.");

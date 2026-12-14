@@ -14,6 +14,7 @@ import { authApi } from '@/api/authApi';
 import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useLiveTourStore } from '@/stores/liveTourStore';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { AppShell } from '@/components/shell/AppShell';
 import {
@@ -28,6 +29,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { configStatusLabel, safeParseJson } from '@/lib/format';
 import {
   ConfigVersionStatus,
+  TENANT_PERMISSIONS,
   type ModulesConfig,
   type StoreConfigDocument,
 } from '@/types/api';
@@ -88,6 +90,7 @@ export function AdminLayout() {
   const tenants = tenantsQuery.data ?? [];
   const resolvedTenantId = routeTenantId ?? activeTenantId ?? tenants[0]?.id ?? null;
   const activeTenant = tenants.find((item) => item.id === resolvedTenantId) ?? null;
+  const { isOwner, can } = useTenantAccess(resolvedTenantId);
 
   useEffect(() => {
     if (routeTenantId && routeTenantId !== activeTenantId) {
@@ -100,7 +103,8 @@ export function AdminLayout() {
   const versionsQuery = useQuery({
     queryKey: ['configs', activeTenant?.id],
     queryFn: () => configApi.getVersions(activeTenant!.id),
-    enabled: Boolean(activeTenant?.id),
+    enabled: Boolean(activeTenant?.id) && can(TENANT_PERMISSIONS.StudioRead),
+    retry: false,
   });
 
   const publishedConfig = useMemo(
@@ -192,10 +196,13 @@ export function AdminLayout() {
       return buildStudioSidebarNav(resolvedTenantId, locale);
     }
     if (mode === 'storeAdmin' && resolvedTenantId) {
-      return buildStoreAdminSidebarNav(resolvedTenantId, activeModules, locale);
+      return buildStoreAdminSidebarNav(resolvedTenantId, activeModules, locale, {
+        isOwner,
+        can,
+      });
     }
     return buildPlatformSidebarNav(resolvedTenantId, locale);
-  }, [mode, resolvedTenantId, activeModules, locale]);
+  }, [mode, resolvedTenantId, activeModules, locale, isOwner, can]);
 
   const displayFullName = meQuery.data?.fullName ?? user?.fullName;
   const userName =
