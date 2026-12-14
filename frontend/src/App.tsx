@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
 import { HelpOverlay } from '@/components/help/HelpOverlay';
+import { LiveSiteTourOverlay } from '@/components/guide/LiveSiteTourOverlay';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { useGlassPointer } from '@/lib/useGlassPointer';
 
@@ -117,6 +118,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <HelpOverlay />
+        <LiveSiteTourOverlay />
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<RootRedirect />} />
