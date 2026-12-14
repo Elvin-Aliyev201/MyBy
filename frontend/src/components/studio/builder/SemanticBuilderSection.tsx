@@ -38,6 +38,7 @@ import { Field, Select, TextInput } from '@/components/ui/Field';
 import { Panel, PanelSection } from '@/components/ui/Panel';
 import { useBuilderHistory } from '@/hooks/useBuilderHistory';
 import { cn } from '@/lib/cn';
+import { resolveMediaUrl } from '@/lib/format';
 import {
   ALLOWED_FOOTER_TONES,
   ALLOWED_HEADER_HEIGHTS,
@@ -107,6 +108,116 @@ const HEADER_SUBZONES: readonly {
 
 function getCatalogMeta(type: string): SemanticBlockCatalogItem | undefined {
   return SEMANTIC_BLOCK_CATALOG.find((item) => item.type === type);
+}
+
+interface BlockFieldVisibility {
+  title: boolean;
+  subtitle: boolean;
+  badgeText: boolean;
+  bodyText: boolean;
+  ctaLabel: boolean;
+  ctaUrl: boolean;
+  imageUrl: boolean;
+  variantStyle: boolean;
+  columns: boolean;
+  thresholdAmount: boolean;
+  slides: boolean;
+}
+
+const NO_EXTRA_FIELDS: BlockFieldVisibility = {
+  title: false,
+  subtitle: false,
+  badgeText: false,
+  bodyText: false,
+  ctaLabel: false,
+  ctaUrl: false,
+  imageUrl: false,
+  variantStyle: false,
+  columns: false,
+  thresholdAmount: false,
+  slides: false,
+};
+
+function fields(overrides: Partial<BlockFieldVisibility>): BlockFieldVisibility {
+  return { ...NO_EXTRA_FIELDS, ...overrides };
+}
+
+const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
+  logo: fields({ title: true, imageUrl: true }),
+  catalog_button: fields({ ctaLabel: true }),
+  search_bar: fields({ subtitle: true }),
+  cta_button: fields({ ctaLabel: true, ctaUrl: true, variantStyle: true }),
+  nav_links: NO_EXTRA_FIELDS,
+  header_filters: NO_EXTRA_FIELDS,
+  help_trigger: NO_EXTRA_FIELDS,
+  language_switcher: NO_EXTRA_FIELDS,
+  account_trigger: NO_EXTRA_FIELDS,
+  wishlist_trigger: NO_EXTRA_FIELDS,
+  cart_trigger: NO_EXTRA_FIELDS,
+
+  hero_slider: fields({ slides: true }),
+  hero_banner: fields({
+    title: true,
+    subtitle: true,
+    badgeText: true,
+    bodyText: true,
+    ctaLabel: true,
+    ctaUrl: true,
+    imageUrl: true,
+  }),
+  promo_split: fields({
+    title: true,
+    subtitle: true,
+    badgeText: true,
+    bodyText: true,
+    ctaLabel: true,
+    ctaUrl: true,
+    imageUrl: true,
+  }),
+  category_bento: fields({ title: true, subtitle: true, columns: true }),
+  brand_marquee: fields({ title: true }),
+  trust_badges: fields({ title: true, subtitle: true, columns: true }),
+  featured_products: fields({ title: true, subtitle: true, columns: true }),
+  catalog_explorer: fields({ columns: true }),
+  faq_accordion: fields({ title: true, subtitle: true }),
+  newsletter_cta: fields({ title: true, subtitle: true, badgeText: true, ctaLabel: true }),
+
+  breadcrumb_trail: NO_EXTRA_FIELDS,
+  product_summary: NO_EXTRA_FIELDS,
+  variant_selector: fields({ title: true }),
+  buy_actions: fields({ ctaLabel: true }),
+  trust_strip: fields({ title: true, subtitle: true }),
+  spec_table: fields({ title: true }),
+  usage_guide: fields({ title: true, subtitle: true, bodyText: true }),
+  reviews_section: NO_EXTRA_FIELDS,
+  related_products: fields({ title: true }),
+
+  sidebar_search: fields({ title: true, subtitle: true }),
+  filter_group: NO_EXTRA_FIELDS,
+  sidebar_promo_card: fields({
+    title: true,
+    subtitle: true,
+    badgeText: true,
+    bodyText: true,
+    ctaLabel: true,
+    ctaUrl: true,
+    imageUrl: true,
+  }),
+
+  cart_free_shipping_bar: fields({ thresholdAmount: true }),
+  cart_items_list: NO_EXTRA_FIELDS,
+  cart_coupon_hint: fields({ title: true, subtitle: true }),
+  cart_upsell_strip: fields({ title: true }),
+  cart_summary_footer: NO_EXTRA_FIELDS,
+
+  brand_about_column: fields({ title: true, subtitle: true, bodyText: true }),
+  footer_nav_column: fields({ title: true }),
+  contact_hours_column: fields({ title: true, bodyText: true }),
+  payment_badges_column: fields({ title: true, bodyText: true }),
+};
+
+function getBlockFieldVisibility(type: string): BlockFieldVisibility {
+  return BLOCK_FIELD_VISIBILITY[type] ?? NO_EXTRA_FIELDS;
 }
 
 function getZoneBlockList(
@@ -305,7 +416,12 @@ export function SemanticBuilderSection({
   const [canvasMode, setCanvasMode] = useState<'focus' | 'full'>('focus');
   const [viewport, setViewport] = useState<ViewportSize>('desktop');
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [targetHeaderSubZone, setTargetHeaderSubZone] = useState<HeaderSubZone>('centerBlocks');
+
+  useEffect(() => {
+    setActiveSlideIndex(0);
+  }, [selectedBlockId]);
 
   const semantic = useMemo(
     () => resolveSemanticLayout(doc, storeName, locale),
@@ -711,43 +827,79 @@ export function SemanticBuilderSection({
 
     if (block.type === 'hero_slider') {
       const slides = block.slides ?? [];
-      const firstSlide = slides[0];
+      const isSelectedSlider = selectedBlockId === block.id;
+      const safeSlideIdx =
+        isSelectedSlider && activeSlideIndex >= 0 && activeSlideIndex < slides.length
+          ? activeSlideIndex
+          : 0;
+      const currentSlide = slides[safeSlideIdx];
+      const slideImage = resolveMediaUrl(currentSlide?.imageUrl);
       return (
         <div className="builder-sf-section-card builder-sf-section-card--hero">
           <div className="flex items-center justify-between gap-2 w-full">
             <Badge tone="info">
-              {firstSlide?.badgeText?.trim() ||
+              {currentSlide?.badgeText?.trim() ||
                 tr(locale, 'SLAYDER', 'SLIDER', 'СЛАЙДЕР')}
             </Badge>
             <span className="text-[11px] opacity-75">
-              {slides.length}{' '}
-              {tr(locale, 'slayd', slides.length === 1 ? 'slide' : 'slides', 'слайд.')}
+              {slides.length > 0
+                ? `${safeSlideIdx + 1}/${slides.length}`
+                : `0 ${tr(locale, 'slayd', 'slides', 'слайд.')}`}
             </span>
           </div>
-          <strong className="text-[16px] leading-snug">
-            {firstSlide?.title?.trim() || title}
-          </strong>
-          {firstSlide?.subtitle ? (
-            <p className="text-[12px] opacity-80">{firstSlide.subtitle}</p>
-          ) : null}
+          <div className="flex items-start justify-between gap-3 w-full">
+            <div className="flex-1 min-w-0 flex flex-col gap-1">
+              <strong className="text-[16px] leading-snug">
+                {currentSlide?.title?.trim() || title}
+              </strong>
+              {currentSlide?.subtitle ? (
+                <p className="text-[12px] opacity-80">{currentSlide.subtitle}</p>
+              ) : null}
+            </div>
+            {slideImage ? (
+              <img
+                src={slideImage}
+                alt={currentSlide?.title?.trim() || title}
+                style={{
+                  width: 68,
+                  height: 48,
+                  objectFit: 'cover',
+                  borderRadius: 'var(--r-small)',
+                  border: '1px solid var(--border)',
+                  flexShrink: 0,
+                }}
+              />
+            ) : null}
+          </div>
           <div className="flex items-center justify-between gap-2 w-full pt-1">
-            {firstSlide?.ctaLabel ? (
+            {currentSlide?.ctaLabel ? (
               <span className="builder-sf-pill builder-sf-pill--primary">
-                {firstSlide.ctaLabel}
+                {currentSlide.ctaLabel}
               </span>
             ) : (
               <span />
             )}
-            <div className="flex items-center gap-1" aria-hidden>
-              {slides.slice(0, 6).map((s, idx) => (
-                <span
+            <div className="flex items-center gap-1.5">
+              {slides.slice(0, 10).map((s, idx) => (
+                <button
                   key={s.id}
+                  type="button"
+                  aria-label={`${tr(locale, 'Slayd', 'Slide', 'Слайд')} ${idx + 1}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSelectFromCanvas('main', block.id);
+                    setActiveSlideIndex(idx);
+                  }}
                   style={{
-                    width: idx === 0 ? 14 : 6,
-                    height: 6,
+                    width: idx === safeSlideIdx ? 16 : 7,
+                    height: 7,
                     borderRadius: 999,
+                    border: 'none',
+                    padding: 0,
+                    cursor: 'pointer',
                     background: 'currentColor',
-                    opacity: idx === 0 ? 0.9 : 0.35,
+                    opacity: idx === safeSlideIdx ? 0.95 : 0.35,
+                    transition: 'width 160ms ease, opacity 160ms ease',
                   }}
                 />
               ))}
@@ -1808,396 +1960,476 @@ export function SemanticBuilderSection({
                     label={tr(locale, 'Blok Aktivdir', 'Block Enabled', 'Блок включен')}
                   />
 
-                  <Field label={tr(locale, 'Başlıq', 'Title', 'Заголовок')}>
-                    {(id) => (
-                      <TextInput
-                        id={id}
-                        value={selectedEntry.block.title ?? ''}
-                        onChange={(e) =>
-                          handleUpdateSelectedBlock({ title: e.target.value || null })
-                        }
-                      />
-                    )}
-                  </Field>
+                  {(() => {
+                    const fieldVis = getBlockFieldVisibility(selectedEntry.block.type);
+                    const slidesArr = selectedEntry.block.slides ?? [];
+                    const clampedSlideIdx =
+                      slidesArr.length > 0
+                        ? Math.min(Math.max(0, activeSlideIndex), slidesArr.length - 1)
+                        : 0;
+                    const activeSlide = slidesArr[clampedSlideIdx];
 
-                  <Field label={tr(locale, 'Alt Başlıq', 'Subtitle', 'Подзаголовок')}>
-                    {(id) => (
-                      <TextInput
-                        id={id}
-                        value={selectedEntry.block.subtitle ?? ''}
-                        onChange={(e) =>
-                          handleUpdateSelectedBlock({ subtitle: e.target.value || null })
-                        }
-                      />
-                    )}
-                  </Field>
+                    const updateSlide = (slideId: string, patch: Partial<SemanticSlideConfig>) => {
+                      handleUpdateSelectedBlock({
+                        slides: slidesArr.map((s) =>
+                          s.id === slideId ? { ...s, ...patch } : s,
+                        ),
+                      });
+                    };
 
-                  <Field label={tr(locale, 'Nişan (Badge)', 'Badge Text', 'Текст бейджа')}>
-                    {(id) => (
-                      <TextInput
-                        id={id}
-                        value={selectedEntry.block.badgeText ?? ''}
-                        onChange={(e) =>
-                          handleUpdateSelectedBlock({ badgeText: e.target.value || null })
-                        }
-                      />
-                    )}
-                  </Field>
+                    const moveSlide = (sIdx: number, delta: number) => {
+                      const targetIdx = sIdx + delta;
+                      if (targetIdx < 0 || targetIdx >= slidesArr.length) return;
+                      const copy = [...slidesArr];
+                      const [moved] = copy.splice(sIdx, 1);
+                      copy.splice(targetIdx, 0, moved);
+                      handleUpdateSelectedBlock({ slides: copy });
+                      setActiveSlideIndex(targetIdx);
+                    };
 
-                  <Field label={tr(locale, 'Mətn', 'Body Text', 'Текст')}>
-                    {(id) => (
-                      <textarea
-                        id={id}
-                        className="builder-textarea"
-                        value={selectedEntry.block.bodyText ?? ''}
-                        onChange={(e) =>
-                          handleUpdateSelectedBlock({ bodyText: e.target.value || null })
-                        }
-                      />
-                    )}
-                  </Field>
+                    const removeSlide = (sIdx: number, slideId: string) => {
+                      handleUpdateSelectedBlock({
+                        slides: slidesArr.filter((s) => s.id !== slideId),
+                      });
+                      setActiveSlideIndex(Math.max(0, Math.min(sIdx, slidesArr.length - 2)));
+                    };
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <Field label={tr(locale, 'CTA Düymə', 'CTA Label', 'Кнопка CTA')}>
-                      {(id) => (
-                        <TextInput
-                          id={id}
-                          value={selectedEntry.block.ctaLabel ?? ''}
-                          onChange={(e) =>
-                            handleUpdateSelectedBlock({ ctaLabel: e.target.value || null })
-                          }
-                        />
-                      )}
-                    </Field>
-                    <Field label={tr(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
-                      {(id) => (
-                        <TextInput
-                          id={id}
-                          value={selectedEntry.block.ctaUrl ?? ''}
-                          onChange={(e) =>
-                            handleUpdateSelectedBlock({ ctaUrl: e.target.value || null })
-                          }
-                        />
-                      )}
-                    </Field>
-                  </div>
-
-                  <Field label={tr(locale, 'Şəkil URL', 'Image URL', 'URL изображения')}>
-                    {(id) => (
-                      <TextInput
-                        id={id}
-                        value={selectedEntry.block.imageUrl ?? ''}
-                        onChange={(e) =>
-                          handleUpdateSelectedBlock({ imageUrl: e.target.value || null })
-                        }
-                      />
-                    )}
-                  </Field>
-
-                  {selectedEntry.block.type === 'cart_free_shipping_bar' ? (
-                    <Field
-                      label={tr(
-                        locale,
-                        'Pulsuz Çatdırılma Hədəfi (AZN)',
-                        'Free Shipping Threshold (AZN)',
-                        'Порог бесплатной доставки (AZN)',
-                      )}
-                    >
-                      {(id) => (
-                        <TextInput
-                          id={id}
-                          type="number"
-                          min={0}
-                          step={1}
-                          value={
-                            selectedEntry.block.thresholdAmount !== null &&
-                            selectedEntry.block.thresholdAmount !== undefined
-                              ? String(selectedEntry.block.thresholdAmount)
-                              : ''
-                          }
-                          onChange={(e) => {
-                            const raw = e.target.value.trim();
-                            handleUpdateSelectedBlock({
-                              thresholdAmount: raw === '' ? null : Math.max(0, Number(raw) || 0),
-                            });
-                          }}
-                        />
-                      )}
-                    </Field>
-                  ) : null}
-
-                  {selectedEntry.block.type === 'hero_slider' ? (
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 10,
-                        padding: 10,
-                        borderRadius: 'var(--r-control)',
-                        border: '1px solid var(--border)',
-                        background: 'var(--surface-2)',
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <strong style={{ fontSize: 'var(--fs-13)', color: 'var(--text)' }}>
-                          {tr(locale, 'Slaydlar', 'Slides', 'Слайды')} (
-                          {(selectedEntry.block.slides ?? []).length}/10)
-                        </strong>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={(selectedEntry.block.slides ?? []).length >= 10}
-                          leadingIcon={<Plus size={14} />}
-                          onClick={() => {
-                            const existing = selectedEntry.block.slides ?? [];
-                            const nextIdx = existing.length + 1;
-                            const newSlide: SemanticSlideConfig = {
-                              id: `${selectedEntry.block.id}-slide-${Date.now().toString(36)}`,
-                              badgeText: tr(locale, 'YENİ', 'NEW', 'НОВОЕ'),
-                              title: tr(
-                                locale,
-                                `Slayd ${nextIdx}`,
-                                `Slide ${nextIdx}`,
-                                `Слайд ${nextIdx}`,
-                              ),
-                              subtitle: tr(
-                                locale,
-                                'Qısa kampaniya təsviri əlavə edin.',
-                                'Add a short campaign description.',
-                                'Добавьте краткое описание акции.',
-                              ),
-                              ctaLabel: tr(locale, 'Kataloqa Bax', 'Browse', 'В каталог'),
-                              ctaUrl: '#catalog',
-                              imageUrl: null,
-                            };
-                            handleUpdateSelectedBlock({
-                              slides: [...existing, newSlide],
-                            });
-                          }}
-                        >
-                          {tr(locale, 'Slayd əlavə et', 'Add slide', 'Добавить слайд')}
-                        </Button>
-                      </div>
-
-                      <Field label={tr(locale, 'Avto-keçid sürəti', 'Autoplay interval', 'Автопрокрутка')}>
-                        {(id) => (
-                          <Select
-                            id={id}
-                            value={String(selectedEntry.block.autoplayIntervalMs ?? 5000)}
-                            options={[
-                              { value: '0', label: tr(locale, 'Söndürülüb', 'Off', 'Выкл.') },
-                              { value: '3000', label: tr(locale, '3 saniyə', '3 seconds', '3 секунды') },
-                              { value: '5000', label: tr(locale, '5 saniyə', '5 seconds', '5 секунд') },
-                              { value: '8000', label: tr(locale, '8 saniyə', '8 seconds', '8 секунд') },
-                              { value: '12000', label: tr(locale, '12 saniyə', '12 seconds', '12 секунд') },
-                            ]}
-                            onChange={(e) =>
-                              handleUpdateSelectedBlock({
-                                autoplayIntervalMs: Number(e.target.value),
-                              })
-                            }
-                          />
-                        )}
-                      </Field>
-
-                      {(selectedEntry.block.slides ?? []).map((slide, sIdx) => {
-                        const slidesArr = selectedEntry.block.slides ?? [];
-                        const updateSlide = (patch: Partial<SemanticSlideConfig>) => {
-                          handleUpdateSelectedBlock({
-                            slides: slidesArr.map((s) =>
-                              s.id === slide.id ? { ...s, ...patch } : s,
-                            ),
-                          });
-                        };
-                        const moveSlide = (delta: number) => {
-                          const targetIdx = sIdx + delta;
-                          if (targetIdx < 0 || targetIdx >= slidesArr.length) return;
-                          const copy = [...slidesArr];
-                          const [moved] = copy.splice(sIdx, 1);
-                          copy.splice(targetIdx, 0, moved);
-                          handleUpdateSelectedBlock({ slides: copy });
-                        };
-                        const removeSlide = () => {
-                          handleUpdateSelectedBlock({
-                            slides: slidesArr.filter((s) => s.id !== slide.id),
-                          });
-                        };
-                        return (
+                    return (
+                      <>
+                        {fieldVis.slides ? (
                           <div
-                            key={slide.id}
                             style={{
                               display: 'flex',
                               flexDirection: 'column',
-                              gap: 8,
+                              gap: 10,
                               padding: 10,
-                              borderRadius: 'var(--r-small)',
+                              borderRadius: 'var(--r-control)',
                               border: '1px solid var(--border)',
-                              background: 'var(--surface)',
+                              background: 'var(--surface-2)',
                             }}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--text)' }}>
-                                #{sIdx + 1} {slide.title?.trim() || tr(locale, 'Slayd', 'Slide', 'Слайд')}
-                              </span>
-                              <div className="flex items-center gap-1">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  disabled={sIdx === 0}
-                                  onClick={() => moveSlide(-1)}
-                                  aria-label={tr(locale, 'Yuxarı', 'Move up', 'Вверх')}
-                                  leadingIcon={<ArrowUp size={13} />}
-                                />
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  disabled={sIdx === slidesArr.length - 1}
-                                  onClick={() => moveSlide(1)}
-                                  aria-label={tr(locale, 'Aşağı', 'Move down', 'Вниз')}
-                                  leadingIcon={<ArrowDown size={13} />}
-                                />
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  disabled={slidesArr.length <= 1}
-                                  onClick={removeSlide}
-                                  aria-label={tr(locale, 'Slaydı sil', 'Remove slide', 'Удалить слайд')}
-                                  leadingIcon={<Trash2 size={13} />}
-                                />
-                              </div>
+                              <strong style={{ fontSize: 'var(--fs-13)', color: 'var(--text)' }}>
+                                {tr(locale, 'Slaydlar', 'Slides', 'Слайды')} ({slidesArr.length}/10)
+                              </strong>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={slidesArr.length >= 10}
+                                leadingIcon={<Plus size={14} />}
+                                onClick={() => {
+                                  const nextIdx = slidesArr.length + 1;
+                                  const newSlide: SemanticSlideConfig = {
+                                    id: `${selectedEntry.block.id}-slide-${Date.now().toString(36)}`,
+                                    badgeText: tr(locale, 'YENİ', 'NEW', 'НОВОЕ'),
+                                    title: tr(
+                                      locale,
+                                      `Slayd ${nextIdx}`,
+                                      `Slide ${nextIdx}`,
+                                      `Слайд ${nextIdx}`,
+                                    ),
+                                    subtitle: tr(
+                                      locale,
+                                      'Qısa kampaniya təsviri əlavə edin.',
+                                      'Add a short campaign description.',
+                                      'Добавьте краткое описание акции.',
+                                    ),
+                                    ctaLabel: tr(locale, 'Kataloqa Bax', 'Browse', 'В каталог'),
+                                    ctaUrl: '#catalog',
+                                    imageUrl: null,
+                                  };
+                                  handleUpdateSelectedBlock({
+                                    slides: [...slidesArr, newSlide],
+                                  });
+                                  setActiveSlideIndex(slidesArr.length);
+                                }}
+                              >
+                                {tr(locale, 'Slayd əlavə et', 'Add slide', 'Добавить слайд')}
+                              </Button>
                             </div>
-                            <Field label={tr(locale, 'Nişan (Badge)', 'Badge', 'Бейдж')}>
+
+                            <Field label={tr(locale, 'Avto-keçid sürəti', 'Autoplay interval', 'Автопрокрутка')}>
                               {(id) => (
-                                <TextInput
+                                <Select
                                   id={id}
-                                  value={slide.badgeText ?? ''}
-                                  onChange={(e) => updateSlide({ badgeText: e.target.value || null })}
+                                  value={String(selectedEntry.block.autoplayIntervalMs ?? 5000)}
+                                  options={[
+                                    { value: '0', label: tr(locale, 'Söndürülüb', 'Off', 'Выкл.') },
+                                    { value: '3000', label: tr(locale, '3 saniyə', '3 seconds', '3 секунды') },
+                                    { value: '5000', label: tr(locale, '5 saniyə', '5 seconds', '5 секунд') },
+                                    { value: '8000', label: tr(locale, '8 saniyə', '8 seconds', '8 секунд') },
+                                    { value: '12000', label: tr(locale, '12 saniyə', '12 seconds', '12 секунд') },
+                                  ]}
+                                  onChange={(e) =>
+                                    handleUpdateSelectedBlock({
+                                      autoplayIntervalMs: Number(e.target.value),
+                                    })
+                                  }
                                 />
                               )}
                             </Field>
-                            <Field label={tr(locale, 'Slayd Başlığı', 'Slide Title', 'Заголовок слайда')}>
-                              {(id) => (
-                                <TextInput
-                                  id={id}
-                                  value={slide.title ?? ''}
-                                  onChange={(e) => updateSlide({ title: e.target.value || null })}
-                                />
-                              )}
-                            </Field>
-                            <Field label={tr(locale, 'Alt Başlıq', 'Subtitle', 'Подзаголовок')}>
-                              {(id) => (
-                                <TextInput
-                                  id={id}
-                                  value={slide.subtitle ?? ''}
-                                  onChange={(e) => updateSlide({ subtitle: e.target.value || null })}
-                                />
-                              )}
-                            </Field>
-                            <Field label={tr(locale, 'Şəkil URL', 'Image URL', 'URL картинки')}>
-                              {(id) => (
-                                <TextInput
-                                  id={id}
-                                  value={slide.imageUrl ?? ''}
-                                  onChange={(e) => updateSlide({ imageUrl: e.target.value || null })}
-                                />
-                              )}
-                            </Field>
-                            <div className="grid grid-cols-2 gap-2">
-                              <Field label={tr(locale, 'CTA Mətn', 'CTA Label', 'Текст CTA')}>
+
+                            {slidesArr.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5" role="tablist">
+                                {slidesArr.map((s, sIdx) => {
+                                  const isSelectedTab = sIdx === clampedSlideIdx;
+                                  return (
+                                    <Button
+                                      key={s.id}
+                                      type="button"
+                                      size="sm"
+                                      role="tab"
+                                      aria-selected={isSelectedTab}
+                                      variant={isSelectedTab ? 'primary' : 'secondary'}
+                                      onClick={() => setActiveSlideIndex(sIdx)}
+                                    >
+                                      #{sIdx + 1}
+                                    </Button>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
+
+                            {activeSlide ? (
+                              <div
+                                key={activeSlide.id}
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: 8,
+                                  padding: 10,
+                                  borderRadius: 'var(--r-small)',
+                                  border: '1px solid var(--border)',
+                                  background: 'var(--surface)',
+                                }}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span style={{ fontSize: 'var(--fs-12)', fontWeight: 700, color: 'var(--text)' }}>
+                                    #{clampedSlideIdx + 1}{' '}
+                                    {activeSlide.title?.trim() || tr(locale, 'Slayd', 'Slide', 'Слайд')}
+                                  </span>
+                                  <div className="flex items-center gap-1">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      disabled={clampedSlideIdx === 0}
+                                      onClick={() => moveSlide(clampedSlideIdx, -1)}
+                                      aria-label={tr(locale, 'Yuxarı', 'Move up', 'Вверх')}
+                                      leadingIcon={<ArrowUp size={13} />}
+                                    />
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      disabled={clampedSlideIdx === slidesArr.length - 1}
+                                      onClick={() => moveSlide(clampedSlideIdx, 1)}
+                                      aria-label={tr(locale, 'Aşağı', 'Move down', 'Вниз')}
+                                      leadingIcon={<ArrowDown size={13} />}
+                                    />
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      disabled={slidesArr.length <= 1}
+                                      onClick={() => removeSlide(clampedSlideIdx, activeSlide.id)}
+                                      aria-label={tr(locale, 'Slaydı sil', 'Remove slide', 'Удалить слайд')}
+                                      leadingIcon={<Trash2 size={13} />}
+                                    />
+                                  </div>
+                                </div>
+                                <Field label={tr(locale, 'Nişan (Badge)', 'Badge', 'Бейдж')}>
+                                  {(id) => (
+                                    <TextInput
+                                      id={id}
+                                      value={activeSlide.badgeText ?? ''}
+                                      onChange={(e) =>
+                                        updateSlide(activeSlide.id, { badgeText: e.target.value || null })
+                                      }
+                                    />
+                                  )}
+                                </Field>
+                                <Field label={tr(locale, 'Slayd Başlığı', 'Slide Title', 'Заголовок слайда')}>
+                                  {(id) => (
+                                    <TextInput
+                                      id={id}
+                                      value={activeSlide.title ?? ''}
+                                      onChange={(e) =>
+                                        updateSlide(activeSlide.id, { title: e.target.value || null })
+                                      }
+                                    />
+                                  )}
+                                </Field>
+                                <Field label={tr(locale, 'Alt Başlıq', 'Subtitle', 'Подзаголовок')}>
+                                  {(id) => (
+                                    <TextInput
+                                      id={id}
+                                      value={activeSlide.subtitle ?? ''}
+                                      onChange={(e) =>
+                                        updateSlide(activeSlide.id, { subtitle: e.target.value || null })
+                                      }
+                                    />
+                                  )}
+                                </Field>
+                                <Field label={tr(locale, 'Şəkil URL', 'Image URL', 'URL картинки')}>
+                                  {(id) => (
+                                    <TextInput
+                                      id={id}
+                                      value={activeSlide.imageUrl ?? ''}
+                                      onChange={(e) =>
+                                        updateSlide(activeSlide.id, { imageUrl: e.target.value || null })
+                                      }
+                                    />
+                                  )}
+                                </Field>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <Field label={tr(locale, 'CTA Mətn', 'CTA Label', 'Текст CTA')}>
+                                    {(id) => (
+                                      <TextInput
+                                        id={id}
+                                        value={activeSlide.ctaLabel ?? ''}
+                                        onChange={(e) =>
+                                          updateSlide(activeSlide.id, { ctaLabel: e.target.value || null })
+                                        }
+                                      />
+                                    )}
+                                  </Field>
+                                  <Field label={tr(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
+                                    {(id) => (
+                                      <TextInput
+                                        id={id}
+                                        value={activeSlide.ctaUrl ?? ''}
+                                        onChange={(e) =>
+                                          updateSlide(activeSlide.id, { ctaUrl: e.target.value || null })
+                                        }
+                                      />
+                                    )}
+                                  </Field>
+                                </div>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+
+                        {fieldVis.title ? (
+                          <Field label={tr(locale, 'Başlıq', 'Title', 'Заголовок')}>
+                            {(id) => (
+                              <TextInput
+                                id={id}
+                                value={selectedEntry.block.title ?? ''}
+                                onChange={(e) =>
+                                  handleUpdateSelectedBlock({ title: e.target.value || null })
+                                }
+                              />
+                            )}
+                          </Field>
+                        ) : null}
+
+                        {fieldVis.subtitle ? (
+                          <Field label={tr(locale, 'Alt Başlıq', 'Subtitle', 'Подзаголовок')}>
+                            {(id) => (
+                              <TextInput
+                                id={id}
+                                value={selectedEntry.block.subtitle ?? ''}
+                                onChange={(e) =>
+                                  handleUpdateSelectedBlock({ subtitle: e.target.value || null })
+                                }
+                              />
+                            )}
+                          </Field>
+                        ) : null}
+
+                        {fieldVis.badgeText ? (
+                          <Field label={tr(locale, 'Nişan (Badge)', 'Badge Text', 'Текст бейджа')}>
+                            {(id) => (
+                              <TextInput
+                                id={id}
+                                value={selectedEntry.block.badgeText ?? ''}
+                                onChange={(e) =>
+                                  handleUpdateSelectedBlock({ badgeText: e.target.value || null })
+                                }
+                              />
+                            )}
+                          </Field>
+                        ) : null}
+
+                        {fieldVis.bodyText ? (
+                          <Field label={tr(locale, 'Mətn', 'Body Text', 'Текст')}>
+                            {(id) => (
+                              <textarea
+                                id={id}
+                                className="builder-textarea"
+                                value={selectedEntry.block.bodyText ?? ''}
+                                onChange={(e) =>
+                                  handleUpdateSelectedBlock({ bodyText: e.target.value || null })
+                                }
+                              />
+                            )}
+                          </Field>
+                        ) : null}
+
+                        {fieldVis.ctaLabel || fieldVis.ctaUrl ? (
+                          <div className={fieldVis.ctaLabel && fieldVis.ctaUrl ? 'grid grid-cols-2 gap-2' : undefined}>
+                            {fieldVis.ctaLabel ? (
+                              <Field label={tr(locale, 'CTA Düymə', 'CTA Label', 'Кнопка CTA')}>
                                 {(id) => (
                                   <TextInput
                                     id={id}
-                                    value={slide.ctaLabel ?? ''}
-                                    onChange={(e) => updateSlide({ ctaLabel: e.target.value || null })}
+                                    value={selectedEntry.block.ctaLabel ?? ''}
+                                    onChange={(e) =>
+                                      handleUpdateSelectedBlock({ ctaLabel: e.target.value || null })
+                                    }
                                   />
                                 )}
                               </Field>
+                            ) : null}
+                            {fieldVis.ctaUrl ? (
                               <Field label={tr(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
                                 {(id) => (
                                   <TextInput
                                     id={id}
-                                    value={slide.ctaUrl ?? ''}
-                                    onChange={(e) => updateSlide({ ctaUrl: e.target.value || null })}
+                                    value={selectedEntry.block.ctaUrl ?? ''}
+                                    onChange={(e) =>
+                                      handleUpdateSelectedBlock({ ctaUrl: e.target.value || null })
+                                    }
                                   />
                                 )}
                               </Field>
-                            </div>
+                            ) : null}
                           </div>
-                        );
-                      })}
-                    </div>
-                  ) : null}
+                        ) : null}
 
-                  <Field label={tr(locale, 'Stil Variantı', 'Variant Style', 'Вариант стиля')}>
-                    {(id) => (
-                      <TextInput
-                        id={id}
-                        placeholder="default / highlighted / compact"
-                        value={selectedEntry.block.variantStyle ?? ''}
-                        onChange={(e) =>
-                          handleUpdateSelectedBlock({ variantStyle: e.target.value || null })
-                        }
-                      />
-                    )}
-                  </Field>
+                        {fieldVis.imageUrl ? (
+                          <Field label={tr(locale, 'Şəkil URL', 'Image URL', 'URL изображения')}>
+                            {(id) => (
+                              <TextInput
+                                id={id}
+                                value={selectedEntry.block.imageUrl ?? ''}
+                                onChange={(e) =>
+                                  handleUpdateSelectedBlock({ imageUrl: e.target.value || null })
+                                }
+                              />
+                            )}
+                          </Field>
+                        ) : null}
 
-                  <div className="builder-inspector__grid">
-                    <Field label={tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}>
-                      {(id) => (
-                        <Select
-                          id={id}
-                          value={String(selectedEntry.block.columnsDesktop)}
-                          options={[1, 2, 3, 4].map((n) => ({
-                            value: String(n),
-                            label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
-                          }))}
-                          onChange={(e) =>
-                            handleUpdateSelectedBlock({
-                              columnsDesktop: Number(e.target.value),
-                            })
-                          }
-                        />
-                      )}
-                    </Field>
-                    <Field label={tr(locale, 'Planşet', 'Tablet', 'Планшет')}>
-                      {(id) => (
-                        <Select
-                          id={id}
-                          value={String(selectedEntry.block.columnsTablet)}
-                          options={[1, 2].map((n) => ({
-                            value: String(n),
-                            label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
-                          }))}
-                          onChange={(e) =>
-                            handleUpdateSelectedBlock({
-                              columnsTablet: Number(e.target.value),
-                            })
-                          }
-                        />
-                      )}
-                    </Field>
-                    <Field label={tr(locale, 'Mobil', 'Mobile', 'Моб.')}>
-                      {(id) => (
-                        <Select
-                          id={id}
-                          value={String(selectedEntry.block.columnsMobile)}
-                          options={[1, 2].map((n) => ({
-                            value: String(n),
-                            label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
-                          }))}
-                          onChange={(e) =>
-                            handleUpdateSelectedBlock({
-                              columnsMobile: Number(e.target.value),
-                            })
-                          }
-                        />
-                      )}
-                    </Field>
-                  </div>
+                        {fieldVis.variantStyle ? (
+                          <Field label={tr(locale, 'Düymə Stili', 'Button Style', 'Стиль кнопки')}>
+                            {(id) => (
+                              <Select
+                                id={id}
+                                value={selectedEntry.block.variantStyle === 'primary' ? 'primary' : ''}
+                                options={[
+                                  {
+                                    value: '',
+                                    label: tr(locale, 'Kontur (Standart)', 'Outline (Default)', 'Контур (по умолч.)'),
+                                  },
+                                  {
+                                    value: 'primary',
+                                    label: tr(locale, 'Əsas (Dolğu)', 'Primary (Filled)', 'Основная (заливка)'),
+                                  },
+                                ]}
+                                onChange={(e) =>
+                                  handleUpdateSelectedBlock({
+                                    variantStyle: e.target.value || null,
+                                  })
+                                }
+                              />
+                            )}
+                          </Field>
+                        ) : null}
+
+                        {fieldVis.thresholdAmount ? (
+                          <Field
+                            label={tr(
+                              locale,
+                              'Pulsuz Çatdırılma Hədəfi (AZN)',
+                              'Free Shipping Threshold (AZN)',
+                              'Порог бесплатной доставки (AZN)',
+                            )}
+                          >
+                            {(id) => (
+                              <TextInput
+                                id={id}
+                                type="number"
+                                min={0}
+                                step={1}
+                                value={
+                                  selectedEntry.block.thresholdAmount !== null &&
+                                  selectedEntry.block.thresholdAmount !== undefined
+                                    ? String(selectedEntry.block.thresholdAmount)
+                                    : ''
+                                }
+                                onChange={(e) => {
+                                  const raw = e.target.value.trim();
+                                  handleUpdateSelectedBlock({
+                                    thresholdAmount: raw === '' ? null : Math.max(0, Number(raw) || 0),
+                                  });
+                                }}
+                              />
+                            )}
+                          </Field>
+                        ) : null}
+
+                        {fieldVis.columns ? (
+                          <div className="builder-inspector__grid">
+                            <Field label={tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}>
+                              {(id) => (
+                                <Select
+                                  id={id}
+                                  value={String(selectedEntry.block.columnsDesktop)}
+                                  options={[1, 2, 3, 4].map((n) => ({
+                                    value: String(n),
+                                    label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
+                                  }))}
+                                  onChange={(e) =>
+                                    handleUpdateSelectedBlock({
+                                      columnsDesktop: Number(e.target.value),
+                                    })
+                                  }
+                                />
+                              )}
+                            </Field>
+                            <Field label={tr(locale, 'Planşet', 'Tablet', 'Планшет')}>
+                              {(id) => (
+                                <Select
+                                  id={id}
+                                  value={String(selectedEntry.block.columnsTablet)}
+                                  options={[1, 2].map((n) => ({
+                                    value: String(n),
+                                    label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
+                                  }))}
+                                  onChange={(e) =>
+                                    handleUpdateSelectedBlock({
+                                      columnsTablet: Number(e.target.value),
+                                    })
+                                  }
+                                />
+                              )}
+                            </Field>
+                            <Field label={tr(locale, 'Mobil', 'Mobile', 'Моб.')}>
+                              {(id) => (
+                                <Select
+                                  id={id}
+                                  value={String(selectedEntry.block.columnsMobile)}
+                                  options={[1, 2].map((n) => ({
+                                    value: String(n),
+                                    label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
+                                  }))}
+                                  onChange={(e) =>
+                                    handleUpdateSelectedBlock({
+                                      columnsMobile: Number(e.target.value),
+                                    })
+                                  }
+                                />
+                              )}
+                            </Field>
+                          </div>
+                        ) : null}
+                      </>
+                    );
+                  })()}
 
                   <Switch
                     checked={selectedEntry.block.visibleDesktop}
