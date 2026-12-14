@@ -36,6 +36,7 @@ import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Controls';
 import { Field, Select, TextInput } from '@/components/ui/Field';
 import { Panel, PanelSection } from '@/components/ui/Panel';
+import { toast } from 'sonner';
 import { useBuilderHistory } from '@/hooks/useBuilderHistory';
 import { cn } from '@/lib/cn';
 import { resolveMediaUrl } from '@/lib/format';
@@ -299,7 +300,8 @@ function SortableLayerCard({
   });
 
   const catalogItem = getCatalogMeta(block.type);
-  const label = block.title?.trim() || (catalogItem ? catalogItem[locale].title : block.type);
+  const typeTitle = catalogItem ? catalogItem[locale].title : block.type;
+  const label = block.title?.trim() || typeTitle;
   const isRequired = Boolean(catalogItem?.required);
 
   const style: CSSProperties = {
@@ -336,9 +338,12 @@ function SortableLayerCard({
         >
           <span className="builder-layer__title">{label}</span>
           <span className="builder-layer__meta">
-            <span className="font-mono">{block.type}</span>
+            {label !== typeTitle ? <span>{typeTitle}</span> : null}
             {isRequired ? (
               <Badge tone="info">{tr(locale, 'Əsas', 'Core', 'Базовый')}</Badge>
+            ) : null}
+            {!block.enabled ? (
+              <Badge tone="neutral">{tr(locale, 'Gizlidir', 'Hidden', 'Скрыт')}</Badge>
             ) : null}
           </span>
         </button>
@@ -642,6 +647,18 @@ export function SemanticBuilderSection({
     scrollCanvasToTarget({ blockId: String(active.id), zone }, true);
   }
 
+  function getZoneLabel(zone: SemanticZoneKey): string {
+    return ZONE_TABS.find((z) => z.key === zone)?.[locale] ?? zone;
+  }
+
+  function getHeaderSubZoneLabel(subZone: HeaderSubZone): string {
+    return HEADER_SUBZONES.find((h) => h.key === subZone)?.[locale] ?? subZone;
+  }
+
+  function getBlockHumanTitle(block: SemanticBlockConfig): string {
+    return block.title?.trim() || getCatalogMeta(block.type)?.[locale].title || block.type;
+  }
+
   function handleMoveHeaderBlock(blockId: string, from: HeaderSubZone, to: HeaderSubZone) {
     if (from === to) return;
     const moving = semantic.header[from].find((b) => b.id === blockId);
@@ -656,7 +673,16 @@ export function SemanticBuilderSection({
       },
     });
     setSelectedBlockId(blockId);
+    setTargetHeaderSubZone(to);
     scrollCanvasToTarget({ blockId, zone: 'header' }, true);
+    toast.success(
+      tr(
+        locale,
+        `«${getBlockHumanTitle(moving)}» → Header (${getHeaderSubZoneLabel(to)})`,
+        `Moved "${getBlockHumanTitle(moving)}" to Header (${getHeaderSubZoneLabel(to)})`,
+        `«${getBlockHumanTitle(moving)}» → Шапка (${getHeaderSubZoneLabel(to)})`,
+      ),
+    );
   }
 
   function handleToggleBlock(
@@ -688,29 +714,66 @@ export function SemanticBuilderSection({
       setSelectedBlockId(null);
     }
     scrollCanvasToTarget({ zone });
+    toast.info(
+      tr(
+        locale,
+        `«${getBlockHumanTitle(block)}» ${getZoneLabel(zone)} zonasından silindi`,
+        `Removed "${getBlockHumanTitle(block)}" from ${getZoneLabel(zone)}`,
+        `«${getBlockHumanTitle(block)}» удалён из зоны «${getZoneLabel(zone)}»`,
+      ),
+      {
+        action: {
+          label: tr(locale, 'Geri al', 'Undo', 'Отменить'),
+          onClick: () => history.undo(),
+        },
+      },
+    );
   }
 
-  function handleAddBlock(type: string) {
+  function handleAddBlock(type: string, zoneOverride?: SemanticZoneKey) {
+    const targetZone = zoneOverride ?? activeZone;
     const catalog = getCatalogMeta(type);
-    const zoneBlocks = getZoneBlockList(semantic, activeZone);
+    const zoneBlocks = getZoneBlockList(semantic, targetZone);
     if (catalog?.singleton && zoneBlocks.some((b) => b.type === type)) {
       return;
     }
 
+    if (zoneOverride && zoneOverride !== activeZone) {
+      setActiveZone(zoneOverride);
+    }
+
     const newBlock = createSemanticBlock(type, undefined, locale);
-    if (activeZone === 'header') {
+    if (targetZone === 'header') {
       updateZoneBlocks(
         'header',
         (blocks) => [...blocks, newBlock],
         targetHeaderSubZone,
       );
-    } else if (activeZone === 'main' && (type === 'hero_slider' || type === 'hero_banner')) {
+    } else if (targetZone === 'main' && (type === 'hero_slider' || type === 'hero_banner')) {
       updateZoneBlocks('main', (blocks) => [newBlock, ...blocks]);
     } else {
-      updateZoneBlocks(activeZone, (blocks) => [...blocks, newBlock]);
+      updateZoneBlocks(targetZone, (blocks) => [...blocks, newBlock]);
     }
     setSelectedBlockId(newBlock.id);
-    scrollCanvasToTarget({ blockId: newBlock.id, zone: activeZone }, true);
+    scrollCanvasToTarget({ blockId: newBlock.id, zone: targetZone }, true);
+    const destLabel =
+      targetZone === 'header'
+        ? `${getZoneLabel('header')} (${getHeaderSubZoneLabel(targetHeaderSubZone)})`
+        : getZoneLabel(targetZone);
+    toast.success(
+      tr(
+        locale,
+        `«${getBlockHumanTitle(newBlock)}» əlavə edildi → ${destLabel}`,
+        `Added "${getBlockHumanTitle(newBlock)}" → ${destLabel}`,
+        `Добавлено «${getBlockHumanTitle(newBlock)}» → ${destLabel}`,
+      ),
+      {
+        action: {
+          label: tr(locale, 'Geri al', 'Undo', 'Отменить'),
+          onClick: () => history.undo(),
+        },
+      },
+    );
   }
 
   function handleUpdateSelectedBlock(patch: Partial<SemanticBlockConfig>) {
@@ -767,7 +830,9 @@ export function SemanticBuilderSection({
         !block.enabled && 'is-muted',
       )}
     >
-      <span className="builder-sf-block__tag">{block.type}</span>
+      <span className="builder-sf-block__tag">
+        {getCatalogMeta(block.type)?.[locale].title ?? block.type}
+      </span>
       {content}
     </div>
   );
@@ -775,12 +840,35 @@ export function SemanticBuilderSection({
   const renderHeaderPillContent = (block: SemanticBlockConfig) => {
     const label = block.title?.trim() || getCatalogMeta(block.type)?.[locale].title || block.type;
     if (block.type === 'logo') {
+      const logoImg = resolveMediaUrl(block.imageUrl);
+      const brandText = block.title?.trim() || storeName || doc.storeId;
       return (
         <span className="inline-flex items-center gap-2 font-bold">
-          <span className="builder-sf-pill builder-sf-pill--primary">
-            {storeName.slice(0, 1).toUpperCase() || 'H'}
-          </span>
-          <span>{storeName || doc.storeId}</span>
+          {logoImg ? (
+            <img
+              src={logoImg}
+              alt={brandText}
+              style={{
+                width: 22,
+                height: 22,
+                objectFit: 'cover',
+                borderRadius: 'var(--r-small)',
+                border: '1px solid var(--sf-border)',
+              }}
+            />
+          ) : (
+            <span className="builder-sf-pill builder-sf-pill--primary">
+              {brandText.slice(0, 1).toUpperCase() || 'H'}
+            </span>
+          )}
+          <span>{brandText}</span>
+        </span>
+      );
+    }
+    if (block.type === 'catalog_button') {
+      return (
+        <span className="builder-sf-pill">
+          {block.ctaLabel?.trim() || label}
         </span>
       );
     }
@@ -970,7 +1058,14 @@ export function SemanticBuilderSection({
         onClick={(e) => e.stopPropagation()}
       >
         <span className="builder-canvas-quickadd__label">
-          {tr(locale, '+ Bu zonaya əlavə et:', '+ Add to this zone:', '+ Добавить в зону:')}
+          {zone === 'header'
+            ? tr(
+                locale,
+                `+ Header (${getHeaderSubZoneLabel(targetHeaderSubZone)}) zonasına əlavə et:`,
+                `+ Add to Header (${getHeaderSubZoneLabel(targetHeaderSubZone)}):`,
+                `+ Добавить в Шапку (${getHeaderSubZoneLabel(targetHeaderSubZone)}):`,
+              )
+            : tr(locale, `+ ${getZoneLabel(zone)} zonasına əlavə et:`, `+ Add to ${getZoneLabel(zone)}:`, `+ Добавить в «${getZoneLabel(zone)}»:`)}
         </span>
         <div className="builder-palette">
           {zoneTypes.map((type) => {
@@ -984,19 +1079,7 @@ export function SemanticBuilderSection({
                 className="builder-palette__chip"
                 disabled={isDisabled}
                 title={meta ? meta[locale].description : type}
-                onClick={() => {
-                  setActiveZone(zone);
-                  const newBlock = createSemanticBlock(type, undefined, locale);
-                  if (zone === 'header') {
-                    updateZoneBlocks('header', (blocks) => [...blocks, newBlock], targetHeaderSubZone);
-                  } else if (zone === 'main' && (type === 'hero_slider' || type === 'hero_banner')) {
-                    updateZoneBlocks('main', (blocks) => [newBlock, ...blocks]);
-                  } else {
-                    updateZoneBlocks(zone, (blocks) => [...blocks, newBlock]);
-                  }
-                  setSelectedBlockId(newBlock.id);
-                  scrollCanvasToTarget({ blockId: newBlock.id, zone }, true);
-                }}
+                onClick={() => handleAddBlock(type, zone)}
               >
                 <Plus size={13} aria-hidden />
                 <span>{meta ? meta[locale].title : type}</span>
@@ -1474,6 +1557,31 @@ export function SemanticBuilderSection({
             <PanelSection
               title={tr(locale, '+ Blok Əlavə Et', '+ Add Block', '+ Добавить блок')}
             >
+              <div className="builder-target-banner" role="status">
+                <span>
+                  {activeZone === 'header'
+                    ? tr(
+                        locale,
+                        `Hədəf zona: Header & Nav → ${getHeaderSubZoneLabel(targetHeaderSubZone)}`,
+                        `Target zone: Header & Nav → ${getHeaderSubZoneLabel(targetHeaderSubZone)}`,
+                        `Целевая зона: Шапка → ${getHeaderSubZoneLabel(targetHeaderSubZone)}`,
+                      )
+                    : activeZone === 'main'
+                      ? tr(
+                          locale,
+                          `Hədəf zona: ${getZoneLabel(activeZone)} (Hero yuxarıya, digərləri aşağıya)`,
+                          `Target zone: ${getZoneLabel(activeZone)} (Hero top, others bottom)`,
+                          `Целевая зона: ${getZoneLabel(activeZone)} (Hero вверх, остальное вниз)`,
+                        )
+                      : tr(
+                          locale,
+                          `Hədəf zona: ${getZoneLabel(activeZone)}`,
+                          `Target zone: ${getZoneLabel(activeZone)}`,
+                          `Целевая зона: ${getZoneLabel(activeZone)}`,
+                        )}
+                </span>
+              </div>
+
               {activeZone === 'header' ? (
                 <div className="mb-3">
                   <Field label={tr(locale, 'Hədəf Header Zonası', 'Target Header Slot', 'Целевая зона шапки')}>
@@ -1682,21 +1790,36 @@ export function SemanticBuilderSection({
                             semantic.header.height === 'tall' && 'builder-sf-header__bar--tall',
                           )}
                         >
-                          <div className="builder-sf-header__slot">
-                            {semantic.header.leftBlocks.map((b) =>
-                              renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
-                            )}
-                          </div>
-                          <div className="builder-sf-header__slot builder-sf-header__slot--center">
-                            {semantic.header.centerBlocks.map((b) =>
-                              renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
-                            )}
-                          </div>
-                          <div className="builder-sf-header__slot">
-                            {semantic.header.rightBlocks.map((b) =>
-                              renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
-                            )}
-                          </div>
+                          {HEADER_SUBZONES.map((sz) => {
+                            const isTarget = activeZone === 'header' && targetHeaderSubZone === sz.key;
+                            const slotBlocks = semantic.header[sz.key];
+                            return (
+                              <div
+                                key={sz.key}
+                                className={cn(
+                                  'builder-sf-header__slot',
+                                  sz.key === 'centerBlocks' && 'builder-sf-header__slot--center',
+                                  activeZone === 'header' && 'builder-sf-header__slot--editable',
+                                  isTarget && 'is-subzone-target',
+                                )}
+                                onClick={(e) => {
+                                  if (activeZone !== 'header') return;
+                                  e.stopPropagation();
+                                  setActiveZone('header');
+                                  setTargetHeaderSubZone(sz.key);
+                                }}
+                              >
+                                {activeZone === 'header' ? (
+                                  <span className="builder-sf-header__slot-label">
+                                    {tr(locale, sz.shortAz, sz.shortEn, sz.shortRu)}
+                                  </span>
+                                ) : null}
+                                {slotBlocks.map((b) =>
+                                  renderCanvasBlock(b, 'header', renderHeaderPillContent(b)),
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
 
                         {semantic.header.showCategoryRibbon ? (
@@ -1933,13 +2056,47 @@ export function SemanticBuilderSection({
             title={tr(locale, 'Blok Xüsusiyyətləri', 'Block Inspector', 'Свойства блока')}
             actions={
               selectedEntry ? (
-                <Badge tone="info">{selectedEntry.block.type}</Badge>
+                <Badge tone="info">
+                  {selectedCatalog?.[locale].title ?? selectedEntry.block.type}
+                </Badge>
               ) : null
             }
           >
             {selectedEntry ? (
               <PanelSection>
                 <div className="builder-options-stack">
+                  <div className="builder-inspector__location">
+                    <strong>{getBlockHumanTitle(selectedEntry.block)}</strong>
+                    <span>
+                      {selectedEntry.zone === 'header' && selectedEntry.subZone
+                        ? `${getZoneLabel('header')} · ${getHeaderSubZoneLabel(selectedEntry.subZone)}`
+                        : getZoneLabel(selectedEntry.zone)}
+                    </span>
+                  </div>
+
+                  {selectedEntry.zone === 'header' && selectedEntry.subZone ? (
+                    <Field label={tr(locale, 'Header Zolağı', 'Header Position', 'Позиция в шапке')}>
+                      {(id) => (
+                        <Select
+                          id={id}
+                          value={selectedEntry.subZone}
+                          options={HEADER_SUBZONES.map((sz) => ({
+                            value: sz.key,
+                            label: sz[locale],
+                          }))}
+                          onChange={(e) => {
+                            if (!selectedEntry.subZone) return;
+                            handleMoveHeaderBlock(
+                              selectedEntry.block.id,
+                              selectedEntry.subZone,
+                              e.target.value as HeaderSubZone,
+                            );
+                          }}
+                        />
+                      )}
+                    </Field>
+                  ) : null}
+
                   {selectedCatalog?.required ? (
                     <div className="builder-required-note">
                       <Lock size={14} aria-hidden />
