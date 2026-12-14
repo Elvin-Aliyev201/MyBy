@@ -19,6 +19,7 @@ import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import { sanitizeHref } from '@/lib/safeUrl';
 import { useTranslation } from '@/i18n/useTranslation';
 import { StorefrontBannerSlot } from '@/components/storefront/StorefrontBannerSlot';
+import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
 import type {
   BannerWidgetConfig,
   BrandResponse,
@@ -45,6 +46,7 @@ interface StorefrontMainSectionProps {
   onSelectCategory: (categorySlug: string | null) => void;
   onSelectBrand: (brandName: string) => void;
   onAddToCart: (productId: string) => void;
+  tr?: DynamicTranslateFn;
 }
 
 function resolveSafeCta(
@@ -148,6 +150,7 @@ export function StorefrontMainSection({
   onSelectCategory,
   onSelectBrand,
   onAddToCart,
+  tr = identityTranslate,
 }: StorefrontMainSectionProps) {
   const { locale, t } = useTranslation();
   const isEn = locale === 'en';
@@ -165,32 +168,43 @@ export function StorefrontMainSection({
       const hasTopBarBanners =
         bannersEnabled && banners.some((b) => b.enabled && b.placementSlot === 'top_bar');
       if (hasTopBarBanners) {
+        const translatedBanners = banners.map((b) => ({
+          ...b,
+          title: tr(b.title),
+          subtitle: b.subtitle ? tr(b.subtitle) : b.subtitle,
+          badgeText: b.badgeText ? tr(b.badgeText) : b.badgeText,
+          ctaLabel: b.ctaLabel ? tr(b.ctaLabel) : b.ctaLabel,
+        }));
         return (
           <div className={cn('sf-section', vis)}>
-            <StorefrontBannerSlot banners={banners} slotKey="top_bar" />
+            <StorefrontBannerSlot banners={translatedBanners} slotKey="top_bar" />
           </div>
         );
       }
 
       const imageSrc = resolveMediaUrl(block.imageUrl);
+      const heroTitle = tr(block.title);
       return (
         <section className={cn('sf-hero', vis)}>
           <div className="sf-hero__copy">
             {block.badgeText?.trim() ? (
               <span className="sf-chip sf-hero__badge">
                 <Sparkles size={12} aria-hidden="true" />
-                <span>{block.badgeText}</span>
+                <span>{tr(block.badgeText)}</span>
               </span>
             ) : null}
-            {block.title?.trim() ? <h1 className="sf-hero__title">{block.title}</h1> : null}
-            {block.subtitle?.trim() ? <p className="sf-hero__text">{block.subtitle}</p> : null}
-            {block.bodyText?.trim() ? <p className="sf-hero__text">{block.bodyText}</p> : null}
-            <CtaButton label={block.ctaLabel} url={block.ctaUrl} />
+            {block.title?.trim() ? <h1 className="sf-hero__title">{heroTitle}</h1> : null}
+            {block.subtitle?.trim() ? <p className="sf-hero__text">{tr(block.subtitle)}</p> : null}
+            {block.bodyText?.trim() ? <p className="sf-hero__text">{tr(block.bodyText)}</p> : null}
+            <CtaButton
+              label={block.ctaLabel?.trim() ? tr(block.ctaLabel) : block.ctaLabel}
+              url={block.ctaUrl}
+            />
           </div>
 
           {imageSrc ? (
             <div className="sf-hero__media">
-              <img src={imageSrc} alt={block.title || ''} className="sf-visual sf-visual--image" />
+              <img src={imageSrc} alt={heroTitle || ''} className="sf-visual sf-visual--image" />
             </div>
           ) : (
             <div className="sf-hero__art" aria-hidden="true">
@@ -217,26 +231,30 @@ export function StorefrontMainSection({
 
     case 'promo_split': {
       const imageSrc = resolveMediaUrl(block.imageUrl);
+      const promoTitle = tr(block.title);
       return (
         <section className={cn('sf-section sf-promo-split', vis)}>
           <div className="sf-promo-split__copy">
             {block.badgeText?.trim() ? (
               <span className="sf-chip sf-promo-split__badge">
                 <Sparkles size={12} aria-hidden="true" />
-                <span>{block.badgeText}</span>
+                <span>{tr(block.badgeText)}</span>
               </span>
             ) : null}
             {block.title?.trim() ? (
-              <h2 className="sf-section__title">{block.title}</h2>
+              <h2 className="sf-section__title">{promoTitle}</h2>
             ) : null}
             {block.subtitle?.trim() ? (
-              <p className="sf-section__subtitle">{block.subtitle}</p>
+              <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
             ) : null}
             {block.bodyText?.trim() ? (
-              <p className="sf-section__subtitle">{block.bodyText}</p>
+              <p className="sf-section__subtitle">{tr(block.bodyText)}</p>
             ) : null}
             <div className="sf-promo-split__cta">
-              <CtaButton label={block.ctaLabel} url={block.ctaUrl} />
+              <CtaButton
+                label={block.ctaLabel?.trim() ? tr(block.ctaLabel) : block.ctaLabel}
+                url={block.ctaUrl}
+              />
             </div>
           </div>
 
@@ -244,7 +262,7 @@ export function StorefrontMainSection({
             {imageSrc ? (
               <img
                 src={imageSrc}
-                alt={block.title || ''}
+                alt={promoTitle || ''}
                 className="sf-visual sf-visual--image"
                 loading="lazy"
               />
@@ -264,9 +282,9 @@ export function StorefrontMainSection({
         <section className={cn('sf-section', vis)}>
           {block.title?.trim() || block.subtitle?.trim() ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{block.title}</h2> : null}
+              {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
               {block.subtitle?.trim() ? (
-                <p className="sf-section__subtitle">{block.subtitle}</p>
+                <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
@@ -284,7 +302,7 @@ export function StorefrontMainSection({
                 <span className="sf-bento-card__icon" aria-hidden="true">
                   <Layers size={18} />
                 </span>
-                <span className="sf-bento-card__label">{cat.displayName}</span>
+                <span className="sf-bento-card__label">{tr(cat.displayName)}</span>
                 <ArrowRight size={15} className="sf-bento-card__arrow" aria-hidden="true" />
               </button>
             ))}
@@ -299,7 +317,7 @@ export function StorefrontMainSection({
         <section className={cn('sf-card sf-brand-strip', vis)}>
           <div className="sf-brand-strip__label">
             <Award size={14} aria-hidden="true" />
-            <span>{block.title?.trim() || (isEn ? 'Brands' : 'Brendlər')}</span>
+            <span>{block.title?.trim() ? tr(block.title) : isEn ? 'Brands' : 'Brendlər'}</span>
           </div>
           <div className="sf-brand-strip__items">
             {activeBrands.map((brand) => {
@@ -385,9 +403,9 @@ export function StorefrontMainSection({
         <section className={cn('sf-section', vis)}>
           {block.title?.trim() || block.subtitle?.trim() ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{block.title}</h2> : null}
+              {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
               {block.subtitle?.trim() ? (
-                <p className="sf-section__subtitle">{block.subtitle}</p>
+                <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
@@ -416,14 +434,15 @@ export function StorefrontMainSection({
       return (
         <section className={cn('sf-section', vis)}>
           <header className="sf-section__head">
-            {block.title?.trim() ? <h2 className="sf-section__title">{block.title}</h2> : null}
+            {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
             {block.subtitle?.trim() ? (
-              <p className="sf-section__subtitle">{block.subtitle}</p>
+              <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
             ) : null}
           </header>
           <div className="sf-semantic-grid" style={gridColsVars(block)}>
             {visibleProducts.map((product) => {
               const thumb = resolveMediaUrl(product.imageUrls[0]);
+              const productTitle = tr(product.title);
               const hasDiscount = Boolean(
                 product.compareAtPrice && product.compareAtPrice > product.price,
               );
@@ -443,7 +462,7 @@ export function StorefrontMainSection({
                       {thumb ? (
                         <img
                           src={thumb}
-                          alt={product.title}
+                          alt={productTitle}
                           className="sf-visual sf-visual--image"
                           loading="lazy"
                         />
@@ -461,7 +480,7 @@ export function StorefrontMainSection({
                   </div>
                   <div className="sf-card__body">
                     <h3 className="sf-card__title">
-                      <Link to={`/s/${slug}/p/${product.slug}`}>{product.title}</Link>
+                      <Link to={`/s/${slug}/p/${product.slug}`}>{productTitle}</Link>
                     </h3>
                     <div className="sf-card__meta">
                       <p className="sf-price tabular">
@@ -546,9 +565,9 @@ export function StorefrontMainSection({
         <section className={cn('sf-section', vis)}>
           {block.title?.trim() || block.subtitle?.trim() ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{block.title}</h2> : null}
+              {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
               {block.subtitle?.trim() ? (
-                <p className="sf-section__subtitle">{block.subtitle}</p>
+                <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
@@ -556,10 +575,10 @@ export function StorefrontMainSection({
             {faqs.map((faq) => (
               <details key={faq.id} className="sf-faq-item">
                 <summary className="sf-faq-item__q">
-                  <span>{faq.question}</span>
+                  <span>{tr(faq.question)}</span>
                   <ChevronDown size={16} aria-hidden="true" className="sf-faq-item__chev" />
                 </summary>
-                <div className="sf-faq-item__a">{faq.answer}</div>
+                <div className="sf-faq-item__a">{tr(faq.answer)}</div>
               </details>
             ))}
           </div>
@@ -587,12 +606,12 @@ export function StorefrontMainSection({
             {block.badgeText?.trim() ? (
               <span className="sf-chip sf-newsletter__badge">
                 <Mail size={12} aria-hidden="true" />
-                <span>{block.badgeText}</span>
+                <span>{tr(block.badgeText)}</span>
               </span>
             ) : null}
-            {block.title?.trim() ? <h2 className="sf-section__title">{block.title}</h2> : null}
+            {block.title?.trim() ? <h2 className="sf-section__title">{tr(block.title)}</h2> : null}
             {block.subtitle?.trim() ? (
-              <p className="sf-section__subtitle">{block.subtitle}</p>
+              <p className="sf-section__subtitle">{tr(block.subtitle)}</p>
             ) : null}
           </div>
           <form className="sf-newsletter__form" onSubmit={handleSubscribe}>
@@ -609,7 +628,7 @@ export function StorefrontMainSection({
               className="sf-newsletter__input"
             />
             <button type="submit" className="sf-btn sf-btn--primary">
-              <span>{block.ctaLabel?.trim() || (isEn ? 'Subscribe' : 'Abunə Ol')}</span>
+              <span>{block.ctaLabel?.trim() ? tr(block.ctaLabel) : isEn ? 'Subscribe' : 'Abunə Ol'}</span>
               <ArrowRight size={15} aria-hidden="true" />
             </button>
             {subscribed ? (

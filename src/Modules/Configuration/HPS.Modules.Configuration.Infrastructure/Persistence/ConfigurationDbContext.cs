@@ -17,6 +17,7 @@ public sealed class ConfigurationDbContext : DbContext
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<StoreConfigVersion> StoreConfigVersions => Set<StoreConfigVersion>();
     public DbSet<LayoutSlot> LayoutSlots => Set<LayoutSlot>();
+    public DbSet<TranslationEntry> TranslationEntries => Set<TranslationEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -14,14 +14,15 @@ import { IconButton } from '@/components/ui/Button';
 import { Menu } from '@/components/ui/Menu';
 import { Logo } from './Logo';
 import type { ShellNavItem } from './nav';
+import type { Locale } from '@/i18n/types';
 
 export interface TopBarProps {
   onOpenNav: () => void;
   navItems: ShellNavItem[];
   searchValue: string;
   onSearchChange: (value: string) => void;
-  locale: 'az' | 'en';
-  onChangeLocale: (next: 'az' | 'en') => void;
+  locale: Locale;
+  onChangeLocale: (next: Locale) => void;
   userName: string;
   userEmail: string;
   userInitials: string;
@@ -129,7 +130,7 @@ export function TopBar({
           {rightExtras}
 
           <div className="lang-switch" role="group" aria-label="İnterfeys dili">
-            {(['az', 'en'] as const).map((code) => (
+            {(['az', 'en', 'ru'] as const).map((code) => (
               <button
                 key={code}
                 type="button"

@@ -1,6 +1,6 @@
 import type { ConfigPlacementSlot } from '@/types/api';
 
-export type Locale = 'az' | 'en';
+export type Locale = 'az' | 'en' | 'ru';
 
 export interface Dictionary {
   common: {

@@ -3,6 +3,7 @@ using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.Persistence;
 using HPS.Modules.Configuration.Application.Abstractions;
 using HPS.Modules.Configuration.Infrastructure.Constants;
+using HPS.Modules.Configuration.Infrastructure.Options;
 using HPS.Modules.Configuration.Infrastructure.Persistence;
 using HPS.Modules.Configuration.Infrastructure.Persistence.Repositories;
 using HPS.Modules.Configuration.Infrastructure.Services;
@@ -45,6 +46,11 @@ public static class ConfigurationInfrastructureExtensions
         services.AddScoped<IConfigurationUnitOfWork, ConfigurationUnitOfWork>();
         services.AddScoped<ITenantLookupService, TenantLookupService>();
         services.AddScoped<IStoreConfigReader, StoreConfigReader>();
+        services.AddMemoryCache();
+        services.Configure<TranslationOptions>(configuration.GetSection(TranslationOptions.SectionName));
+        services.AddScoped<ITranslationEntryRepository, TranslationEntryRepository>();
+        services.AddSingleton<ITranslationMemoryCache, MemoryTranslationCache>();
+        services.AddSingleton<ITranslationProvider, CompositeTranslationProvider>();
 
         return services;
     }

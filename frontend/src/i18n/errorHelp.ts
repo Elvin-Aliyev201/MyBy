@@ -7,10 +7,7 @@ export interface ErrorGuidance {
   fix: string;
 }
 
-interface BilingualGuidance {
-  az: ErrorGuidance;
-  en: ErrorGuidance;
-}
+type LocalizedGuidance = Record<Locale, ErrorGuidance>;
 
 export function getErrorHelpLabels(locale?: Locale): {
   fixLabel: string;
@@ -23,13 +20,19 @@ export function getErrorHelpLabels(locale?: Locale): {
       technicalDetailLabel: 'Technical detail',
     };
   }
+  if (active === 'ru') {
+    return {
+      fixLabel: 'Как исправить',
+      technicalDetailLabel: 'Технические детали',
+    };
+  }
   return {
     fixLabel: 'Necə həll etməli',
     technicalDetailLabel: 'Texniki detal',
   };
 }
 
-const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
+const ERROR_REGISTRY: Record<string, LocalizedGuidance> = {
   'VAL-SCHEMA-001': {
     az: {
       title: 'Konfiqurasiya sxeması oxunmadı',
@@ -40,6 +43,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Invalid configuration JSON structure',
       summary: 'The configuration JSON is malformed or missing required root sections (modules, layout, etc.).',
       fix: 'Validate JSON syntax in "Raw JSON" mode or click "Load Sample Schema" to restore a clean baseline.',
+    },
+    ru: {
+      title: 'Некорректная структура JSON конфигурации',
+      summary: 'JSON конфигурации поврежден или отсутствуют обязательные корневые разделы (modules, layout и т. д.).',
+      fix: 'Проверьте синтаксис в режиме «Raw JSON» или нажмите «Загрузить пример схемы».',
     },
   },
   'VAL-SCHEMA-002': {
@@ -53,6 +61,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The current platform only supports schemaVersion "1.0".',
       fix: 'Set "schemaVersion": "1.0" inside "Raw JSON" and save again.',
     },
+    ru: {
+      title: 'Неподдерживаемая версия схемы',
+      summary: 'Текущая версия платформы поддерживает только совместимую версию schemaVersion.',
+      fix: 'Установите корректное значение "schemaVersion" в «Raw JSON» и сохраните заново.',
+    },
   },
   'VAL-MOD-001': {
     az: {
@@ -64,6 +77,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Required module dependency is disabled',
       summary: 'An enabled module depends on another module (e.g., Orders requires Cart; Filters/Attributes require Products).',
       fix: 'Enable the required parent module in the left "Module Toggles" panel.',
+    },
+    ru: {
+      title: 'Зависимый модуль отключен',
+      summary: 'Включенный модуль требует активации базового модуля (например, Заказы требуют Корзину; Фильтры/Атрибуты — Товары).',
+      fix: 'Включите требуемый родительский модуль в левой панели «Переключатели модулей».',
     },
   },
   'VAL-MOD-002': {
@@ -77,6 +95,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'A module is turned off, but one or more active widgets (Filter, Search, etc.) still rely on it.',
       fix: 'Either re-enable the module in the left panel or delete the referencing widget from its slot.',
     },
+    ru: {
+      title: 'Виджет ссылается на отключенный модуль',
+      summary: 'Модуль выключен, но один или несколько активных виджетов (Фильтр, Поиск и т. д.) продолжают его использовать.',
+      fix: 'Либо включите модуль в левой панели, либо удалите соответствующий виджет из слота.',
+    },
   },
   'VAL-ATTR-001': {
     az: {
@@ -88,6 +111,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Insufficient attribute options',
       summary: 'Attributes of type "select" or "multi-select" must define at least 2 unique options.',
       fix: 'Recreate the attribute with at least 2 distinct comma-separated options (e.g., 8gb:8 GB, 16gb:16 GB).',
+    },
+    ru: {
+      title: 'Недостаточно вариантов выбора у атрибута',
+      summary: 'Атрибуты типа «select» или «multi-select» должны содержать минимум 2 уникальных варианта.',
+      fix: 'Пересоздайте атрибут, указав минимум 2 разных варианта через запятую (напр.: 8gb:8 GB, 16gb:16 GB).',
     },
   },
   'VAL-ATTR-002': {
@@ -101,6 +129,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'A "range" attribute requires min < max and step > 0.',
       fix: 'Recreate the attribute ensuring Min < Max and Step > 0 (e.g., Min 0, Max 5000, Step 10).',
     },
+    ru: {
+      title: 'Некорректные границы диапазона (range)',
+      summary: 'Для атрибута типа «range» требуется Мин < Макс и Шаг > 0.',
+      fix: 'Пересоздайте атрибут с условием Мин < Макс и Шаг > 0 (напр.: Мин 0, Макс 5000, Шаг 10).',
+    },
   },
   'VAL-ATTR-003': {
     az: {
@@ -112,6 +145,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Duplicate attribute key',
       summary: 'Two custom attributes share the exact same key.',
       fix: 'Remove one of the duplicate attributes from the left "Custom Attributes" panel or use a unique key.',
+    },
+    ru: {
+      title: 'Дублирующийся ключ атрибута',
+      summary: 'Два пользовательских атрибута имеют одинаковый ключ (key).',
+      fix: 'Удалите дубликат из панели «Пользовательские атрибуты» или задайте уникальный ключ.',
     },
   },
   'VAL-ATTR-004': {
@@ -125,6 +163,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Attribute keys must match lowercase alphanumeric/underscore rules and have a non-empty display name.',
       fix: 'Recreate the attribute using a simple lowercase key like "ram_gb" and a clear display name.',
     },
+    ru: {
+      title: 'Неверный ключ или название атрибута',
+      summary: 'Ключ должен состоять только из строчных латинских букв, цифр и «_», а отображаемое имя не должно быть пустым.',
+      fix: 'Пересоздайте атрибут с простым ключом (напр. «ram_gb») и понятным названием.',
+    },
   },
   'VAL-FLT-001': {
     az: {
@@ -136,6 +179,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Filter targets a missing attribute',
       summary: 'The filter widget references an attribute key not found in built-in fields or Custom Attributes.',
       fix: 'Create the missing attribute in the left panel first, or remove this filter and recreate it for an existing attribute.',
+    },
+    ru: {
+      title: 'Фильтр привязан к несуществующему атрибуту',
+      summary: 'Ключ целевого атрибута не найден ни среди встроенных полей, ни среди пользовательских атрибутов.',
+      fix: 'Сначала создайте этот атрибут в левой панели или удалите фильтр и создайте его для существующего атрибута.',
     },
   },
   'VAL-FLT-002': {
@@ -149,6 +197,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The referenced attribute has filterable set to false.',
       fix: 'Set "filterable": true on the attribute in "Raw JSON" mode or remove this filter widget.',
     },
+    ru: {
+      title: 'Атрибут недоступен для фильтрации',
+      summary: 'У целевого атрибута отключено свойство «filterable» (false).',
+      fix: 'Установите "filterable": true для атрибута в режиме «Raw JSON» или удалите этот виджет фильтра.',
+    },
   },
   'VAL-FLT-003': {
     az: {
@@ -160,6 +213,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Incompatible filterType for attribute dataType',
       summary: 'The selected filterType does not support the target attribute type (for example, numeric/range attributes like built_in:price only support "range_slider").',
       fix: 'Delete this filter widget, click "+ Add Widget", select the target attribute, and choose one of the auto-filtered compatible filter types.',
+    },
+    ru: {
+      title: 'Тип фильтра несовместим с типом атрибута',
+      summary: 'Выбранный тип отображения (filterType) не поддерживается типом атрибута (например, built_in:price и range поддерживают только «range_slider»).',
+      fix: 'Удалите этот виджет фильтра, нажмите «Добавить виджет», выберите атрибут и подходящий тип фильтра.',
     },
   },
   'VAL-FLT-004': {
@@ -173,6 +231,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'A filter with filterType "color_swatch" requires valid #RRGGBB meta.hex metadata on every option of the target attribute.',
       fix: 'Add "meta": { "hex": "#0A0A0B" } to each option in "Raw JSON", or switch the filterType to "pill_select" or "checkbox".',
     },
+    ru: {
+      title: 'Для палитры цветов (color_swatch) отсутствует HEX-код',
+      summary: 'Виджет «color_swatch» требует корректный #RRGGBB в meta.hex для каждого варианта целевого атрибута.',
+      fix: 'Добавьте "meta": { "hex": "#0A0A0B" } к каждому варианту в «Raw JSON» или смените тип на «pill_select» / «checkbox».',
+    },
   },
   'VAL-SRC-001': {
     az: {
@@ -184,6 +247,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Invalid search widget target attribute',
       summary: 'Search widgets can only target existing searchable attributes or built-in text fields (not built_in:price), and require minChars >= 1.',
       fix: 'Delete this search widget and recreate it without built_in:price—use built-in text fields (title/sku/description) or a searchable custom attribute.',
+    },
+    ru: {
+      title: 'Неверный целевой атрибут виджета поиска',
+      summary: 'Поиск может использовать только текстовые/выборные поля с поддержкой поиска или встроенные текстовые поля (не built_in:price), и minChars >= 1.',
+      fix: 'Удалите виджет поиска и пересоздайте его для встроенных полей (title/sku/description) или подходящего атрибута.',
     },
   },
   'VAL-LAY-001': {
@@ -197,6 +265,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The target slot is either disabled or does not permit this widget type.',
       fix: 'Activate the slot in the studio canvas or move the widget to a compatible slot such as left_sidebar or top_bar.',
     },
+    ru: {
+      title: 'Виджет размещен в отключенном или неподходящем слоте',
+      summary: 'Целевой слот отключен либо не поддерживает данный тип виджета.',
+      fix: 'Активируйте слот в студии или переместите виджет в подходящий слот (например, left_sidebar или top_bar).',
+    },
   },
   'VAL-LAY-002': {
     az: {
@@ -208,6 +281,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Slot maximum widget limit exceeded',
       summary: 'This storefront slot contains more widgets than its configured maxWidgets limit allows.',
       fix: 'Move an extra widget to another slot using its slot dropdown or remove one widget.',
+    },
+    ru: {
+      title: 'Превышен лимит виджетов в слоте',
+      summary: 'В этом слоте размещено больше виджетов, чем допускает ограничение maxWidgets.',
+      fix: 'Перенесите лишний виджет в другой слот через выпадающий список или удалите один из виджетов.',
     },
   },
   'VAL-LAY-003': {
@@ -221,6 +299,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'A widget is duplicated or the header slot placement limit is exceeded.',
       fix: 'Remove the duplicate widget or relocate extra controls to top_bar or a sidebar slot.',
     },
+    ru: {
+      title: 'Дубликат размещения или лимит шапки превышен',
+      summary: 'Виджет дублируется или превышен лимит элементов в слоте header.',
+      fix: 'Удалите дублирующий виджет или перенесите лишние элементы в top_bar или боковую панель.',
+    },
   },
   'VAL-LAY-004': {
     az: {
@@ -232,6 +315,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Semantic layout zone or required core block is invalid',
       summary: 'A semantic zone option (header height, PDP gallery layout, sidebar position, footer tone/columns), block column span, or threshold is invalid, or a required core block (e.g., logo, cart_trigger, catalog_explorer, product_summary, buy_actions, cart_items_list, cart_summary_footer) is missing or disabled.',
       fix: 'Use allowed zone enum values, ensure every block has a non-empty id and valid responsive column counts, and keep required core blocks enabled.',
+    },
+    ru: {
+      title: 'Нарушены правила семантической зоны или обязательных блоков',
+      summary: 'Недопустимый параметр зоны (высота шапки, макет PDP, позиция сайдбара, тон/колонки футера), число колонок, порог или отключен обязательный базовый блок.',
+      fix: 'Проверьте допустимые значения зон, непустые ID блоков и оставьте включенными обязательные базовые блоки.',
     },
   },
   'VAL-SAFE-001': {
@@ -245,6 +333,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'You cannot delete or change the data type of an in-use attribute, remove an option assigned to products, or narrow range bounds past existing product values. Shipping fees/thresholds also allow at most 2 decimals, and unsafe URLs or HTML/script markup are blocked.',
       fix: 'Update affected products before removing options or narrowing bounds, keep shipping prices/thresholds non-negative with at most 2 decimal places, and remove unsafe URLs or markup.',
     },
+    ru: {
+      title: 'Нарушено правило безопасности или целостности данных',
+      summary: 'Нельзя удалить или сменить тип используемого в товарах атрибута, удалить выбранный вариант или сузить диапазон меньше значений товаров. Тарифы доставки допускают до 2 знаков, небезопасные URL и HTML заблокированы.',
+      fix: 'Сначала обновите затронутые товары, проверьте стоимость доставки (≥ 0, до 2 знаков) и уберите небезопасные URL/теги.',
+    },
   },
   'VAL-THM-001': {
     az: {
@@ -256,6 +349,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Insufficient theme contrast (WCAG AA)',
       summary: 'The contrast ratio between foreground and background theme colors is below the required 4.5:1 threshold (e.g., onPrimary/primary or textPrimary/background/surface).',
       fix: 'Open "Theme & Design" and click "Auto-fix Contrast" or pick a higher-contrast color pair.',
+    },
+    ru: {
+      title: 'Недостаточный контраст темы (WCAG AA)',
+      summary: 'Коэффициент контрастности между текстом и фоном ниже минимальных 4.5:1 (напр. onPrimary/primary или textPrimary/background/surface).',
+      fix: 'Откройте «Тема и дизайн» и нажмите «Исправить контраст» либо выберите более контрастные цвета.',
     },
   },
   'VAL-THM-002': {
@@ -269,6 +367,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'One or more theme palette tokens are missing or not formatted as a 6-digit #RRGGBB hex color.',
       fix: 'Ensure every color token in "Theme & Design" uses a valid #RRGGBB value (e.g., #0A0A0B).',
     },
+    ru: {
+      title: 'Неверный формат HEX-цвета темы',
+      summary: 'Один или несколько цветовых токенов отсутствуют или не соответствуют 6-значному формату #RRGGBB.',
+      fix: 'Проверьте, что все цвета в «Тема и дизайн» заданы в формате #RRGGBB (например, #0A0A0B).',
+    },
   },
   'VAL-THM-003': {
     az: {
@@ -280,6 +383,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Theme font is not allowed',
       summary: 'A configured font family is outside the platform’s curated font whitelist.',
       fix: 'Select a font pairing or individual font from the allowed list in "Theme & Design".',
+    },
+    ru: {
+      title: 'Выбранный шрифт темы не разрешен',
+      summary: 'Указанный шрифт не входит в утвержденный список шрифтов платформы.',
+      fix: 'Выберите шрифтовую пару или шрифт из списка доступных в разделе «Тема и дизайн».',
     },
   },
   'VAL-THM-004': {
@@ -293,6 +401,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'An invalid option was supplied for card style, corner radius, image ratio, button variant, or badge style.',
       fix: 'Pick a supported option under Global Component Controls in "Theme & Design" or apply a preset.',
     },
+    ru: {
+      title: 'Неподдерживаемый стиль компонента темы',
+      summary: 'Указано недопустимое значение для стиля карточки, радиуса углов, пропорций фото, кнопки или бейджа.',
+      fix: 'Выберите поддерживаемый вариант в «Глобальные стили компонентов» или примените готовый шаблон.',
+    },
   },
   'Configuration.TenantSlugAlreadyExists': {
     az: {
@@ -304,6 +417,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Store slug already exists',
       summary: 'Another storefront already uses this URL slug.',
       fix: 'Choose a different unique slug for your store (e.g., "tech-store-2").',
+    },
+    ru: {
+      title: 'Этот URL (slug) магазина уже занят',
+      summary: 'Другая витрина уже использует указанный URL-идентификатор.',
+      fix: 'Укажите другой уникальный slug для магазина (например, «tech-store-2»).',
     },
   },
   'Configuration.TenantNotFound': {
@@ -317,6 +435,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The requested store does not exist.',
       fix: 'Return to the Stores dashboard and select a valid store.',
     },
+    ru: {
+      title: 'Магазин не найден',
+      summary: 'Запрошенный магазин не существует или был удален.',
+      fix: 'Вернитесь в список магазинов и выберите существующую витрину.',
+    },
   },
   'Configuration.TenantAccessDenied': {
     az: {
@@ -328,6 +451,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Store access denied',
       summary: 'Your account does not own this store.',
       fix: 'Sign in with the store owner account or switch to one of your own stores.',
+    },
+    ru: {
+      title: 'Доступ к магазину запрещен',
+      summary: 'Ваш аккаунт не является владельцем этого магазина.',
+      fix: 'Войдите под аккаунтом владельца или выберите один из своих магазинов.',
     },
   },
   'Configuration.ConfigVersionNotFound': {
@@ -341,6 +469,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The requested configuration version does not exist.',
       fix: 'Refresh the page and pick an existing version from Version History.',
     },
+    ru: {
+      title: 'Версия конфигурации не найдена',
+      summary: 'Выбранная версия конфигурации отсутствует в базе данных.',
+      fix: 'Обновите страницу и выберите актуальную версию из истории версий.',
+    },
   },
   'Configuration.ConfigVersionNotEditable': {
     az: {
@@ -352,6 +485,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Version is read-only',
       summary: 'Only Draft versions can be edited directly.',
       fix: 'Click "Save Draft" to create a fresh editable draft version.',
+    },
+    ru: {
+      title: 'Версия доступна только для чтения',
+      summary: 'Напрямую редактировать можно только версии со статусом «Черновик» (Draft).',
+      fix: 'Нажмите «Сохранить черновик» — система создаст новую редактируемую версию.',
     },
   },
   'Configuration.ConfigVersionNotValidated': {
@@ -365,6 +503,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'A version cannot be published until it has passed all VAL-* checks.',
       fix: 'Resolve all VAL-* errors, click "Validate", and then click "Publish Live".',
     },
+    ru: {
+      title: 'Перед публикацией требуется проверка',
+      summary: 'Конфигурация не может быть опубликована, пока не пройдет все проверки VAL-*.',
+      fix: 'Исправьте ошибки VAL-*, нажмите «Проверить», а затем «Опубликовать».',
+    },
   },
   'Configuration.PublishConflict': {
     az: {
@@ -376,6 +519,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Configuration publish conflict',
       summary: 'Another publish operation is already in progress or this version was modified concurrently.',
       fix: 'Reload the studio versions list to sync the latest state and retry publishing.',
+    },
+    ru: {
+      title: 'Конфликт при публикации конфигурации',
+      summary: 'Одновременно выполняется другая публикация или эта версия была изменена параллельно.',
+      fix: 'Обновите список версий, проверьте статус и повторите публикацию.',
     },
   },
   'Configuration.NoActiveConfigPublished': {
@@ -389,6 +537,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'This store has no published configuration version yet.',
       fix: 'Open Configuration Studio, load or build a schema, Validate, and Publish Live.',
     },
+    ru: {
+      title: 'Нет активной опубликованной конфигурации',
+      summary: 'Для этого магазина еще не опубликована ни одна версия конфигурации.',
+      fix: 'Откройте Визуальную студию, загрузите или настройте схему, нажмите «Проверить» и «Опубликовать».',
+    },
   },
   'Configuration.InvalidConfigJson': {
     az: {
@@ -400,6 +553,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Invalid configuration JSON',
       summary: 'The submitted configuration string is not valid JSON.',
       fix: 'Check quotes, brackets, and commas in the Raw JSON editor.',
+    },
+    ru: {
+      title: 'Некорректный JSON конфигурации',
+      summary: 'Переданная конфигурация не является валидным JSON.',
+      fix: 'Проверьте кавычки, скобки и запятые в редакторе «Raw JSON».',
     },
   },
   'Identity.EmailAlreadyExists': {
@@ -413,6 +571,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'An account with this email address already exists.',
       fix: 'Sign in on the Login page or register with a different email address.',
     },
+    ru: {
+      title: 'Этот email уже зарегистрирован',
+      summary: 'Пользователь с таким адресом электронной почты уже существует.',
+      fix: 'Войдите в существующий аккаунт или используйте другой email для регистрации.',
+    },
   },
   'Identity.InvalidCredentials': {
     az: {
@@ -424,6 +587,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Invalid email or password',
       summary: 'The email or password you entered is incorrect.',
       fix: 'Verify your email spelling and Caps Lock state, then try again.',
+    },
+    ru: {
+      title: 'Неверный email или пароль',
+      summary: 'Введенные учетные данные не совпадают.',
+      fix: 'Проверьте правильность email, раскладку и Caps Lock, затем попробуйте снова.',
     },
   },
   'Identity.UserSuspended': {
@@ -437,6 +605,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'This user account has been suspended.',
       fix: 'Contact your platform administrator to reactivate the account.',
     },
+    ru: {
+      title: 'Аккаунт приостановлен',
+      summary: 'Эта учетная запись временно заблокирована.',
+      fix: 'Обратитесь к администратору платформы для восстановления доступа.',
+    },
   },
   'Identity.UserNotFound': {
     az: {
@@ -448,6 +621,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'User not found',
       summary: 'No matching user account exists.',
       fix: 'Sign in again or register a new account.',
+    },
+    ru: {
+      title: 'Пользователь не найден',
+      summary: 'Учетная запись не найдена в системе.',
+      fix: 'Выполните вход снова или зарегистрируйте новый аккаунт.',
     },
   },
   'Identity.InvalidRefreshToken': {
@@ -461,6 +639,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Your session token could not be verified.',
       fix: 'Sign out and sign back in with your credentials.',
     },
+    ru: {
+      title: 'Недействительный токен сессии',
+      summary: 'Не удалось подтвердить вашу текущую сессию.',
+      fix: 'Выйдите и авторизуйтесь повторно с вашими учетными данными.',
+    },
   },
   'Identity.RefreshTokenExpired': {
     az: {
@@ -472,6 +655,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Session expired',
       summary: 'Your session has expired for security reasons.',
       fix: 'Please sign in again.',
+    },
+    ru: {
+      title: 'Срок действия сессии истек',
+      summary: 'В целях безопасности ваша сессия была завершена.',
+      fix: 'Пожалуйста, войдите в систему повторно.',
     },
   },
   'Identity.RefreshTokenRevoked': {
@@ -485,6 +673,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'This session token was revoked.',
       fix: 'Please sign in again.',
     },
+    ru: {
+      title: 'Сессия отозвана',
+      summary: 'Этот токен сессии был отозван (после выхода или смены пароля).',
+      fix: 'Пожалуйста, выполните вход заново.',
+    },
   },
   'Identity.ExternalProviderNotSupported': {
     az: {
@@ -496,6 +689,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'External provider not supported',
       summary: 'The selected external login provider is not enabled.',
       fix: 'Use standard email and password authentication.',
+    },
+    ru: {
+      title: 'Внешний провайдер входа не поддерживается',
+      summary: 'Выбранный провайдер OAuth сейчас не активирован.',
+      fix: 'Используйте стандартный вход по email и паролю.',
     },
   },
   'Identity.ExternalLoginAlreadyLinked': {
@@ -509,6 +707,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'This external account is already linked to another user.',
       fix: 'Sign in with the linked account.',
     },
+    ru: {
+      title: 'Внешний аккаунт уже привязан',
+      summary: 'Этот аккаунт OAuth уже связан с другим профилем.',
+      fix: 'Войдите с помощью привязанного аккаунта.',
+    },
   },
   'Catalog.TenantNotFound': {
     az: {
@@ -520,6 +723,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Catalog store not found',
       summary: 'The target store could not be found.',
       fix: 'Select a valid store from the Stores dashboard.',
+    },
+    ru: {
+      title: 'Магазин в каталоге не найден',
+      summary: 'Выбранный магазин не найден в сервисе каталога.',
+      fix: 'Выберите действующий магазин в панели «Мои магазины».',
     },
   },
   'Catalog.TenantAccessDenied': {
@@ -533,6 +741,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'You do not have permission to edit this store catalog.',
       fix: 'Sign in as the store owner.',
     },
+    ru: {
+      title: 'Нет прав на изменение каталога',
+      summary: 'У вас нет полномочий редактировать товары и категории этого магазина.',
+      fix: 'Авторизуйтесь под аккаунтом владельца магазина.',
+    },
   },
   'Catalog.CategoryNotFound': {
     az: {
@@ -544,6 +757,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Category not found',
       summary: 'The requested category does not exist.',
       fix: 'Refresh the categories list and choose an existing category.',
+    },
+    ru: {
+      title: 'Категория не найдена',
+      summary: 'Указанная категория не существует или была удалена.',
+      fix: 'Обновите список категорий и выберите существующую.',
     },
   },
   'Catalog.CategorySlugAlreadyExists': {
@@ -557,6 +775,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Another category in this store already uses this slug.',
       fix: 'Enter a unique slug for this category.',
     },
+    ru: {
+      title: 'Такой slug категории уже существует',
+      summary: 'В этом магазине уже есть другая категория с таким URL slug.',
+      fix: 'Задайте уникальный slug для этой категории.',
+    },
   },
   'Catalog.CategoryParentNotFound': {
     az: {
@@ -568,6 +791,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Parent category not found',
       summary: 'The selected parent category does not exist.',
       fix: 'Choose an existing parent category or leave it as top-level.',
+    },
+    ru: {
+      title: 'Родительская категория не найдена',
+      summary: 'Выбранная родительская категория не существует.',
+      fix: 'Выберите существующую категорию или оставьте ее на верхнем уровне.',
     },
   },
   'Catalog.CategoryCycleDetected': {
@@ -581,6 +809,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'A category cannot be placed under itself or one of its descendants.',
       fix: 'Select a different parent category or make it a root category.',
     },
+    ru: {
+      title: 'Циклическая зависимость в категориях',
+      summary: 'Категорию нельзя поместить внутрь себя или своих подкатегорий.',
+      fix: 'Выберите другую родительскую категорию или сделайте ее корневой.',
+    },
   },
   'Catalog.AttributeKeyAlreadyExists': {
     az: {
@@ -592,6 +825,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Attribute key already exists',
       summary: 'An attribute definition with this key already exists in the catalog.',
       fix: 'Use a different attribute key or update the existing definition.',
+    },
+    ru: {
+      title: 'Такой ключ атрибута уже существует',
+      summary: 'Атрибут с таким техническим ключом уже создан в каталоге.',
+      fix: 'Используйте другой ключ атрибута или обновите существующий.',
     },
   },
   'Catalog.AttributeNotFound': {
@@ -605,6 +843,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The requested attribute does not exist.',
       fix: 'Refresh or create the attribute definition first.',
     },
+    ru: {
+      title: 'Определение атрибута не найдено',
+      summary: 'Запрошенный атрибут отсутствует в каталоге.',
+      fix: 'Обновите страницу или сначала создайте атрибут.',
+    },
   },
   'Catalog.ProductNotFound': {
     az: {
@@ -616,6 +859,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Product not found',
       summary: 'The requested product no longer exists.',
       fix: 'Refresh the products list.',
+    },
+    ru: {
+      title: 'Товар не найден',
+      summary: 'Запрашиваемый товар удален или не существует.',
+      fix: 'Обновите список товаров.',
     },
   },
   'Catalog.ProductSkuAlreadyExists': {
@@ -629,6 +877,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Another product in this store already has this SKU.',
       fix: 'Enter a unique SKU for the product.',
     },
+    ru: {
+      title: 'Такой артикул (SKU) уже используется',
+      summary: 'В этом магазине уже есть другой товар с таким SKU.',
+      fix: 'Укажите уникальный артикул SKU для товара.',
+    },
   },
   'Catalog.ProductSlugAlreadyExists': {
     az: {
@@ -640,6 +893,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Product slug already exists',
       summary: 'Another product in this store already uses this slug.',
       fix: 'Change the product slug to a unique value.',
+    },
+    ru: {
+      title: 'Такой slug товара уже существует',
+      summary: 'Другой товар в этом магазине уже использует этот URL slug.',
+      fix: 'Измените slug товара на уникальное значение.',
     },
   },
   'Catalog.UnknownAttributeKey': {
@@ -653,6 +911,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'One of the submitted product attributes is not defined for this store.',
       fix: 'Create the attribute definition first (or publish your studio schema) and retry.',
     },
+    ru: {
+      title: 'Неизвестный атрибут товара',
+      summary: 'Один из переданных атрибутов не определен для данного магазина.',
+      fix: 'Сначала создайте атрибут (или опубликуйте схему в студии) и повторите попытку.',
+    },
   },
   'Catalog.RequiredAttributeMissing': {
     az: {
@@ -664,6 +927,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Required attribute value missing',
       summary: 'A required store attribute was not provided for this product.',
       fix: 'Fill in values for all required attribute fields before saving.',
+    },
+    ru: {
+      title: 'Не заполнено обязательное поле атрибута',
+      summary: 'Для товара не указано значение обязательного атрибута магазина.',
+      fix: 'Заполните все обязательные поля атрибутов перед сохранением.',
     },
   },
   'Catalog.InvalidAttributeValue': {
@@ -677,6 +945,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The entered value does not match the attribute data type or allowed options.',
       fix: 'Enter a valid numeric value for range attributes or a defined option for select attributes.',
     },
+    ru: {
+      title: 'Некорректное значение атрибута',
+      summary: 'Введенное значение не соответствует типу данных или допустимым вариантам атрибута.',
+      fix: 'Введите число для числовых атрибутов (range) или выберите вариант из списка.',
+    },
   },
   'Discovery.StoreNotFound': {
     az: {
@@ -688,6 +961,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Storefront not found',
       summary: 'No active store exists at this address.',
       fix: 'Check the store URL slug or open it via "View Live Store" in Admin.',
+    },
+    ru: {
+      title: 'Витрина не найдена',
+      summary: 'По указанному адресу нет активного магазина.',
+      fix: 'Проверьте slug магазина в URL или откройте его через «Открыть витрину» в админ-панели.',
     },
   },
   'Discovery.StoreConfigNotPublished': {
@@ -701,6 +979,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'This store has not published an active configuration yet.',
       fix: 'Open Configuration Studio, click Validate, and then click Publish Live.',
     },
+    ru: {
+      title: 'Конфигурация магазина еще не опубликована',
+      summary: 'У этого магазина пока нет активной опубликованной конфигурации.',
+      fix: 'Откройте Визуальную студию, нажмите «Проверить» и затем «Опубликовать».',
+    },
   },
   'Discovery.FiltersModuleDisabled': {
     az: {
@@ -712,6 +995,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Filters module is disabled',
       summary: 'Filtering is turned off in this store configuration.',
       fix: 'Enable the Filters module in Configuration Studio and publish live.',
+    },
+    ru: {
+      title: 'Модуль фильтров отключен',
+      summary: 'Фильтрация отключена в конфигурации этого магазина.',
+      fix: 'Включите модуль фильтров в Визуальной студии и опубликуйте изменения.',
     },
   },
   'Discovery.SearchModuleDisabled': {
@@ -725,6 +1013,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Search is turned off in this store configuration.',
       fix: 'Enable the Search module in Configuration Studio and publish live.',
     },
+    ru: {
+      title: 'Модуль поиска отключен',
+      summary: 'Поиск отключен в конфигурации этого магазина.',
+      fix: 'Включите модуль «Поиск» в Визуальной студии и опубликуйте изменения.',
+    },
   },
   'Discovery.UnknownOrDisabledFilter': {
     az: {
@@ -736,6 +1029,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Filter not found or disabled',
       summary: 'The requested filter does not exist in the active store configuration.',
       fix: 'Reload the storefront to sync with the latest published filters.',
+    },
+    ru: {
+      title: 'Фильтр не найден или отключен',
+      summary: 'Запрошенный фильтр отсутствует в опубликованной конфигурации магазина.',
+      fix: 'Обновите страницу витрины для синхронизации с актуальными фильтрами.',
     },
   },
   'Discovery.UnknownOrDisabledSearch': {
@@ -749,6 +1047,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The search widget is not enabled in the published configuration.',
       fix: 'Refresh the storefront or inspect search widgets in Configuration Studio.',
     },
+    ru: {
+      title: 'Виджет поиска не найден или отключен',
+      summary: 'Этот виджет поиска не активен в опубликованной конфигурации.',
+      fix: 'Обновите витрину или проверьте виджеты поиска в Визуальной студии.',
+    },
   },
   'Discovery.SearchTermTooShort': {
     az: {
@@ -760,6 +1063,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Search query is too short',
       summary: 'Your search term is shorter than the minimum character requirement.',
       fix: 'Enter at least 2–3 characters and try searching again.',
+    },
+    ru: {
+      title: 'Поисковый запрос слишком короткий',
+      summary: 'Введено меньше символов, чем требуется виджетом поиска.',
+      fix: 'Введите минимум 2–3 символа и повторите поиск.',
     },
   },
   'Discovery.InvalidFilterValue': {
@@ -773,6 +1081,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'One of the applied filter values has an invalid format or range.',
       fix: 'Reset filters and enter valid range bounds or options.',
     },
+    ru: {
+      title: 'Некорректное значение фильтра',
+      summary: 'Одно из выбранных значений фильтра имеет неверный формат или диапазон.',
+      fix: 'Сбросьте фильтры и укажите корректные границы или варианты.',
+    },
   },
   'Discovery.InvalidSortOption': {
     az: {
@@ -784,6 +1097,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Invalid sort option',
       summary: 'The requested sort option is not supported.',
       fix: 'Pick a standard option from the sort dropdown.',
+    },
+    ru: {
+      title: 'Неверный вариант сортировки',
+      summary: 'Указанный способ сортировки не поддерживается магазином.',
+      fix: 'Выберите один из стандартных вариантов в списке сортировки.',
     },
   },
   'Orders.TenantNotFound': {
@@ -797,6 +1115,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The target store was not found.',
       fix: 'Verify the store URL and try again.',
     },
+    ru: {
+      title: 'Магазин для заказов не найден',
+      summary: 'Указанный магазин не существует.',
+      fix: 'Проверьте адрес магазина и повторите попытку.',
+    },
   },
   'Orders.TenantAccessDenied': {
     az: {
@@ -808,6 +1131,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Orders access denied',
       summary: 'You do not have permission to manage orders for this store.',
       fix: 'Sign in with the store owner account.',
+    },
+    ru: {
+      title: 'Нет доступа к заказам',
+      summary: 'У вас нет прав на управление заказами этого магазина.',
+      fix: 'Войдите под аккаунтом владельца магазина.',
     },
   },
   'Orders.CartModuleDisabled': {
@@ -821,6 +1149,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Shopping cart functionality is turned off for this store.',
       fix: 'Enable the Cart module in Configuration Studio and publish live.',
     },
+    ru: {
+      title: 'Модуль корзины отключен',
+      summary: 'Функция корзины выключена в настройках этого магазина.',
+      fix: 'Включите модуль «Корзина» в Визуальной студии и опубликуйте изменения.',
+    },
   },
   'Orders.OrdersModuleDisabled': {
     az: {
@@ -832,6 +1165,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Orders module is disabled',
       summary: 'Order placement is disabled in this store configuration.',
       fix: 'Enable the Orders module in Configuration Studio and publish live.',
+    },
+    ru: {
+      title: 'Модуль заказов отключен',
+      summary: 'Оформление заказов отключено в конфигурации этого магазина.',
+      fix: 'Включите модуль «Заказы» в Визуальной студии и опубликуйте изменения.',
     },
   },
   'Orders.CartNotFound': {
@@ -845,6 +1183,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Your shopping cart session is empty or expired.',
       fix: 'Add a product to your cart from the storefront.',
     },
+    ru: {
+      title: 'Корзина не найдена',
+      summary: 'Сессия вашей корзины пуста или истекла.',
+      fix: 'Добавьте нужный товар в корзину со страницы витрины.',
+    },
   },
   'Orders.CartEmpty': {
     az: {
@@ -856,6 +1199,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Your cart is empty',
       summary: 'You need at least one item in your cart to place an order.',
       fix: 'Return to the storefront and add a product to your cart.',
+    },
+    ru: {
+      title: 'Ваша корзина пуста',
+      summary: 'Для оформления заказа в корзине должен быть хотя бы один товар.',
+      fix: 'Вернитесь на витрину и добавьте товар в корзину.',
     },
   },
   'Orders.CartItemNotFound': {
@@ -869,6 +1217,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'This item is no longer in your cart.',
       fix: 'Refresh your cart view.',
     },
+    ru: {
+      title: 'Товар не найден в корзине',
+      summary: 'Позиция, которую вы пытаетесь обновить, уже удалена из корзины.',
+      fix: 'Обновите страницу корзины.',
+    },
   },
   'Orders.ProductNotFoundOrInactive': {
     az: {
@@ -880,6 +1233,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Product unavailable or inactive',
       summary: 'This product does not exist or is not marked Active.',
       fix: 'Set the product status to Active in Admin -> Products.',
+    },
+    ru: {
+      title: 'Товар недоступен или неактивен',
+      summary: 'Товар удален или не имеет статус «Активен» (находится в черновике/архиве).',
+      fix: 'Установите статус товара «Активен» в разделе Админ -> Товары.',
     },
   },
   'Orders.InsufficientStock': {
@@ -893,6 +1251,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The requested quantity exceeds available inventory.',
       fix: 'Reduce the item quantity or increase stock in Admin -> Products.',
     },
+    ru: {
+      title: 'Недостаточно товара на складе',
+      summary: 'Запрашиваемое количество превышает доступный остаток.',
+      fix: 'Уменьшите количество или увеличьте остаток в разделе Админ -> Товары.',
+    },
   },
   'Orders.CurrencyMismatch': {
     az: {
@@ -904,6 +1267,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Currency mismatch',
       summary: 'Cart item currencies do not match.',
       fix: 'Clear your cart and re-add the items.',
+    },
+    ru: {
+      title: 'Несовпадение валют',
+      summary: 'Валюта товаров в корзине не совпадает с валютой магазина.',
+      fix: 'Очистите корзину и добавьте товары заново.',
     },
   },
   'Orders.OrderNotFound': {
@@ -917,6 +1285,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'No order matched the entered order number and phone number.',
       fix: 'Double-check your order number (e.g., HPS-...) and checkout phone number.',
     },
+    ru: {
+      title: 'Заказ не найден',
+      summary: 'Не найдено заказов по указанному номеру заказа и телефону.',
+      fix: 'Проверьте номер заказа (например, HPS-...) и телефон, указанный при оформлении.',
+    },
   },
   'Orders.InvalidOrderStatusTransition': {
     az: {
@@ -928,6 +1301,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Invalid order status transition',
       summary: 'This status change violates the order lifecycle rules.',
       fix: 'Follow valid transitions: Pending -> Confirmed -> Completed or Cancelled.',
+    },
+    ru: {
+      title: 'Недопустимая смена статуса заказа',
+      summary: 'Завершенный или отмененный заказ нельзя перевести в предыдущий статус.',
+      fix: 'Используйте допустимую последовательность: В ожидании -> Подтвержден -> Завершен или Отменен.',
     },
   },
   'Orders.OrderConcurrencyConflict': {
@@ -941,6 +1319,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'This order was updated by another request at the same time.',
       fix: 'Reload the order to see its latest status before trying again.',
     },
+    ru: {
+      title: 'Заказ изменен параллельно',
+      summary: 'Статус заказа был одновременно обновлен другим запросом или пользователем.',
+      fix: 'Обновите страницу, чтобы увидеть актуальный статус заказа, и повторите действие.',
+    },
   },
   'Orders.CheckoutConcurrencyConflict': {
     az: {
@@ -952,6 +1335,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Checkout concurrency conflict',
       summary: 'This cart is already being checked out or has already been converted into an order.',
       fix: 'Check your order confirmation or refresh the cart before retrying.',
+    },
+    ru: {
+      title: 'Конфликт при оформлении заказа',
+      summary: 'Эта корзина уже оформляется или была преобразована в заказ другим запросом.',
+      fix: 'Проверьте список заказов или обновите корзину перед повторной попыткой.',
     },
   },
   'Orders.NoShippingMethodsConfigured': {
@@ -965,6 +1353,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Shipping is enabled for this store, but no active shipping methods are configured.',
       fix: 'Add and enable at least one shipping method in Configuration Studio -> Shipping & Support, then publish live.',
     },
+    ru: {
+      title: 'Нет активных способов доставки',
+      summary: 'Модуль доставки включен, но не добавлен ни один активный тариф доставки.',
+      fix: 'Добавьте и включите хотя бы один способ доставки в Студии -> Доставка и поддержка, затем опубликуйте.',
+    },
   },
   'Orders.VariantsModuleDisabled': {
     az: {
@@ -976,6 +1369,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Variants module is disabled',
       summary: 'Product variants are turned off in this store configuration.',
       fix: 'Enable the Product Variants module in Configuration Studio and publish live.',
+    },
+    ru: {
+      title: 'Модуль вариантов товара отключен',
+      summary: 'Варианты товаров (размер, цвет и т. д.) отключены в настройках магазина.',
+      fix: 'Включите модуль «Варианты товаров» в Визуальной студии и опубликуйте изменения.',
     },
   },
   'Orders.ShippingModuleDisabled': {
@@ -989,6 +1387,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Shipping methods are turned off in this store configuration.',
       fix: 'Enable the Shipping module in Configuration Studio and publish live.',
     },
+    ru: {
+      title: 'Модуль доставки отключен',
+      summary: 'Тарифы доставки отключены в конфигурации этого магазина.',
+      fix: 'Включите модуль «Способы доставки» в Визуальной студии и опубликуйте изменения.',
+    },
   },
   'Catalog.BrandNotFound': {
     az: {
@@ -1000,6 +1403,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Brand not found',
       summary: 'The requested brand does not exist or has been deleted.',
       fix: 'Refresh the brands list and select a valid brand.',
+    },
+    ru: {
+      title: 'Бренд не найден',
+      summary: 'Выбранный бренд отсутствует в каталоге или был удален.',
+      fix: 'Обновите список брендов и выберите существующий.',
     },
   },
   'Catalog.BrandSlugAlreadyExists': {
@@ -1013,6 +1421,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Another brand in this store already uses this URL slug.',
       fix: 'Enter a unique slug for the brand (e.g., "apple-pro").',
     },
+    ru: {
+      title: 'Такой slug бренда уже существует',
+      summary: 'В этом магазине уже зарегистрирован другой бренд с таким URL slug.',
+      fix: 'Введите уникальный slug для бренда (например, «apple-pro»).',
+    },
   },
   'Orders.CouponsModuleDisabled': {
     az: {
@@ -1024,6 +1437,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Coupons module is disabled',
       summary: 'Promo codes and discount coupons are turned off for this store.',
       fix: 'Enable the Coupons & Discounts module in Configuration Studio and publish live.',
+    },
+    ru: {
+      title: 'Модуль купонов отключен',
+      summary: 'Промокоды и купоны на скидку отключены в настройках этого магазина.',
+      fix: 'Включите модуль «Купоны и скидки» в Визуальной студии и опубликуйте изменения.',
     },
   },
   'Orders.CouponNotFound': {
@@ -1037,6 +1455,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'No coupon matches the entered promo code.',
       fix: 'Verify the code spelling and try again.',
     },
+    ru: {
+      title: 'Промокод не найден',
+      summary: 'Введенный код купона не существует.',
+      fix: 'Проверьте правильность написания кода и попробуйте снова.',
+    },
   },
   'Orders.CouponCodeAlreadyExists': {
     az: {
@@ -1048,6 +1471,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Coupon code already exists',
       summary: 'Another coupon in this store already uses this promo code.',
       fix: 'Enter a unique promo code (e.g., "SUMMER25").',
+    },
+    ru: {
+      title: 'Такой код купона уже существует',
+      summary: 'В магазине уже создан другой купон с этим промокодом.',
+      fix: 'Введите уникальный промокод (например, «SUMMER25»).',
     },
   },
   'Orders.CouponInactive': {
@@ -1061,6 +1489,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'This promo code has been deactivated by the store.',
       fix: 'Use another active promo code or re-enable this coupon in Admin -> Coupons.',
     },
+    ru: {
+      title: 'Купон неактивен',
+      summary: 'Этот промокод был отключен магазином.',
+      fix: 'Используйте другой активный промокод или включите его в Админ -> Купоны.',
+    },
   },
   'Orders.CouponExpired': {
     az: {
@@ -1072,6 +1505,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Coupon has expired',
       summary: 'The expiration date for this promo code has already passed.',
       fix: 'Use a valid promo code that has not expired.',
+    },
+    ru: {
+      title: 'Срок действия купона истек',
+      summary: 'Срок использования данного промокода уже закончился.',
+      fix: 'Введите действующий промокод с актуальным сроком.',
     },
   },
   'Orders.CouponUsageLimitReached': {
@@ -1085,6 +1523,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'This promo code has reached its maximum redemption count.',
       fix: 'Try a different promo code or create a new coupon in Admin.',
     },
+    ru: {
+      title: 'Лимит использований купона исчерпан',
+      summary: 'Этот промокод уже использован максимально разрешенное количество раз.',
+      fix: 'Попробуйте другой промокод или создайте новый купон в админ-панели.',
+    },
   },
   'Orders.CouponMinOrderNotMet': {
     az: {
@@ -1096,6 +1539,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Minimum order amount not met',
       summary: 'Your cart subtotal is below the minimum spend required for this coupon.',
       fix: 'Add more items to your cart to meet the minimum threshold and reapply.',
+    },
+    ru: {
+      title: 'Не достигнута минимальная сумма заказа',
+      summary: 'Сумма товаров в корзине меньше минимального порога для применения купона.',
+      fix: 'Добавьте еще товаров в корзину и примените промокод заново.',
     },
   },
   'Orders.InvalidShippingMethod': {
@@ -1109,6 +1557,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The selected shipping method is disabled or missing from the published store config.',
       fix: 'Refresh the checkout page and select an active shipping method.',
     },
+    ru: {
+      title: 'Неверный способ доставки',
+      summary: 'Выбранный тариф доставки отключен или отсутствует в опубликованной конфигурации.',
+      fix: 'Обновите страницу оформления и выберите активный способ доставки.',
+    },
   },
   'Catalog.VariantNotFound': {
     az: {
@@ -1120,6 +1573,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Product variant not found',
       summary: 'The requested product variant no longer exists.',
       fix: 'Refresh the product view and choose an active variant.',
+    },
+    ru: {
+      title: 'Вариант товара не найден',
+      summary: 'Выбранный вариант товара удален или больше не существует.',
+      fix: 'Обновите страницу товара и выберите доступный вариант.',
     },
   },
   'Catalog.VariantSkuAlreadyExists': {
@@ -1133,6 +1591,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Another product or variant in this store already uses this SKU.',
       fix: 'Enter a unique SKU code for this variant.',
     },
+    ru: {
+      title: 'Такой SKU варианта уже используется',
+      summary: 'В этом магазине уже есть товар или вариант с таким артикулом SKU.',
+      fix: 'Укажите уникальный код SKU для этого варианта.',
+    },
   },
   'Orders.CustomersModuleDisabled': {
     az: {
@@ -1144,6 +1607,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Customer accounts module is disabled',
       summary: 'Customer registration and account portal are turned off for this store.',
       fix: 'Enable the Customer Accounts module in Configuration Studio and publish live.',
+    },
+    ru: {
+      title: 'Модуль аккаунтов покупателей отключен',
+      summary: 'Регистрация и личный кабинет покупателя отключены в настройках магазина.',
+      fix: 'Включите модуль «Аккаунты покупателей» в Визуальной студии и опубликуйте изменения.',
     },
   },
   'Orders.CustomerEmailAlreadyExists': {
@@ -1157,6 +1625,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'An account with this email address already exists in this store.',
       fix: 'Sign in with your existing account or register using another email.',
     },
+    ru: {
+      title: 'Покупатель с таким email уже существует',
+      summary: 'В этом магазине уже есть аккаунт с указанным адресом электронной почты.',
+      fix: 'Войдите в существующий аккаунт или используйте другой email.',
+    },
   },
   'Orders.CustomerInvalidCredentials': {
     az: {
@@ -1168,6 +1641,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Invalid customer credentials',
       summary: 'The email or password you entered is incorrect.',
       fix: 'Double-check your email and password, then try signing in again.',
+    },
+    ru: {
+      title: 'Неверный email или пароль покупателя',
+      summary: 'Введенный адрес почты или пароль неверны.',
+      fix: 'Проверьте правильность email и пароля и повторите вход.',
     },
   },
   'Orders.CustomerSessionInvalid': {
@@ -1181,6 +1659,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Your shopper session token has expired or is no longer valid.',
       fix: 'Sign out and sign back in to your customer account.',
     },
+    ru: {
+      title: 'Сессия покупателя недействительна',
+      summary: 'Токен вашей покупательской сессии истек или недействителен.',
+      fix: 'Выйдите из аккаунта и авторизуйтесь повторно.',
+    },
   },
   HTTP_400: {
     az: {
@@ -1192,6 +1675,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Invalid request data',
       summary: 'One or more submitted fields failed validation.',
       fix: 'Check all required inputs and try submitting again.',
+    },
+    ru: {
+      title: 'Некорректные данные запроса',
+      summary: 'Некоторые поля формы не соответствуют требованиям сервера.',
+      fix: 'Проверьте заполнение всех обязательных полей и попробуйте снова.',
     },
   },
   HTTP_401: {
@@ -1205,6 +1693,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'Your session has expired or you are signed out.',
       fix: 'Sign in again on the Login page.',
     },
+    ru: {
+      title: 'Требуется авторизация',
+      summary: 'Ваша сессия истекла или вы не вошли в систему.',
+      fix: 'Выполните вход снова на странице авторизации.',
+    },
   },
   HTTP_403: {
     az: {
@@ -1216,6 +1709,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Access forbidden',
       summary: 'You do not have permission to perform this action.',
       fix: 'Ensure you are signed in with the owner account.',
+    },
+    ru: {
+      title: 'Доступ запрещен',
+      summary: 'У вас недостаточно прав для выполнения этого действия.',
+      fix: 'Убедитесь, что вы вошли под аккаунтом с необходимыми правами.',
     },
   },
   HTTP_404: {
@@ -1229,6 +1727,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The requested resource could not be found.',
       fix: 'Refresh the page or verify the address.',
     },
+    ru: {
+      title: 'Ресурс не найден',
+      summary: 'Запрашиваемый ресурс отсутствует на сервере.',
+      fix: 'Обновите страницу или проверьте правильность адреса.',
+    },
   },
   HTTP_409: {
     az: {
@@ -1240,6 +1743,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Conflict detected',
       summary: 'A record with the same unique identifier already exists.',
       fix: 'Use a different unique slug, SKU, or name.',
+    },
+    ru: {
+      title: 'Обнаружен конфликт данных',
+      summary: 'Запись с таким уникальным идентификатором (slug, SKU или именем) уже существует.',
+      fix: 'Укажите другой уникальный slug, артикул или название.',
     },
   },
   HTTP_422: {
@@ -1253,6 +1761,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'The submitted data violates a domain rule.',
       fix: 'Review the error details and update the conflicting field.',
     },
+    ru: {
+      title: 'Ошибка бизнес-валидации',
+      summary: 'Переданные данные нарушают бизнес-правила системы.',
+      fix: 'Изучите технические детали и исправьте соответствующее поле.',
+    },
   },
   HTTP_429: {
     az: {
@@ -1264,6 +1777,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Too many requests',
       summary: 'Rate limit exceeded for repeated requests.',
       fix: 'Wait a few seconds before trying again.',
+    },
+    ru: {
+      title: 'Слишком много запросов',
+      summary: 'Превышен лимит частоты запросов за короткое время.',
+      fix: 'Подождите несколько секунд и повторите попытку.',
     },
   },
   HTTP_500: {
@@ -1277,6 +1795,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       summary: 'An unexpected technical error happened on the backend.',
       fix: 'Verify the backend API (http://localhost:5095) and database connection are running.',
     },
+    ru: {
+      title: 'Внутренняя ошибка сервера',
+      summary: 'На стороне сервера произошла непредвиденная техническая ошибка.',
+      fix: 'Проверьте, запущен ли сервер API (http://localhost:5095) и подключение к SQL Server.',
+    },
   },
   NETWORK_ERROR: {
     az: {
@@ -1288,6 +1811,11 @@ const ERROR_REGISTRY: Record<string, BilingualGuidance> = {
       title: 'Cannot reach backend server',
       summary: 'Failed to connect to the backend API (http://localhost:5095).',
       fix: 'Make sure HPS.Api is running on http://localhost:5095.',
+    },
+    ru: {
+      title: 'Нет соединения с сервером',
+      summary: 'Не удалось подключиться к серверу API (http://localhost:5095).',
+      fix: 'Убедитесь, что проект HPS.Api запущен на http://localhost:5095.',
     },
   },
 };
@@ -1302,17 +1830,17 @@ export function getErrorGuidance(
     const trimmed = code.trim();
     const match = ERROR_REGISTRY[trimmed];
     if (match) {
-      return active === 'en' ? match.en : match.az;
+      return match[active] ?? match.en;
     }
   }
   if (httpStatus) {
     const httpKey = `HTTP_${httpStatus}`;
     const httpMatch = ERROR_REGISTRY[httpKey];
     if (httpMatch) {
-      return active === 'en' ? httpMatch.en : httpMatch.az;
+      return httpMatch[active] ?? httpMatch.en;
     }
     if (httpStatus >= 500) {
-      return active === 'en' ? ERROR_REGISTRY.HTTP_500.en : ERROR_REGISTRY.HTTP_500.az;
+      return ERROR_REGISTRY.HTTP_500[active] ?? ERROR_REGISTRY.HTTP_500.en;
     }
   }
   return null;

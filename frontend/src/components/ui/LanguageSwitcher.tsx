@@ -8,6 +8,7 @@ export function LanguageSwitcher() {
   const options: { value: Locale; label: string }[] = [
     { value: 'az', label: 'AZ' },
     { value: 'en', label: 'EN' },
+    { value: 'ru', label: 'RU' },
   ];
 
   return (
