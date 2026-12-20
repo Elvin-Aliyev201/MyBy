@@ -22,6 +22,7 @@ import {
   buildPlatformTopNav,
   buildStoreAdminSidebarNav,
   buildStudioSidebarNav,
+  getDefaultStoreAdminRoute,
 } from '@/components/shell/nav';
 import type { ShellStoreSummary } from '@/components/shell/Sidebar';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
@@ -90,7 +91,12 @@ export function AdminLayout() {
   const tenants = tenantsQuery.data ?? [];
   const resolvedTenantId = routeTenantId ?? activeTenantId ?? tenants[0]?.id ?? null;
   const activeTenant = tenants.find((item) => item.id === resolvedTenantId) ?? null;
-  const { isOwner, can } = useTenantAccess(resolvedTenantId);
+  const {
+    isOwner,
+    can,
+    isLoading: accessLoading,
+    isError: accessError,
+  } = useTenantAccess(resolvedTenantId);
 
   useEffect(() => {
     if (routeTenantId && routeTenantId !== activeTenantId) {
@@ -103,7 +109,11 @@ export function AdminLayout() {
   const versionsQuery = useQuery({
     queryKey: ['configs', activeTenant?.id],
     queryFn: () => configApi.getVersions(activeTenant!.id),
-    enabled: Boolean(activeTenant?.id) && can(TENANT_PERMISSIONS.StudioRead),
+    enabled:
+      Boolean(activeTenant?.id) &&
+      !accessLoading &&
+      !accessError &&
+      can(TENANT_PERMISSIONS.StudioRead),
     retry: false,
   });
 
@@ -153,8 +163,15 @@ export function AdminLayout() {
       navigate(`/admin/stores/${nextTenantId}/studio${suffix}`);
     } else if (mode === 'storeAdmin' && routeTenantId) {
       navigate(location.pathname.replace(routeTenantId, nextTenantId));
+    } else if (nextTenantId === resolvedTenantId && !accessLoading && !accessError) {
+      navigate(
+        getDefaultStoreAdminRoute(nextTenantId, activeModules, locale, {
+          isOwner,
+          can,
+        }),
+      );
     } else {
-      navigate(`/admin/stores/${nextTenantId}/products`);
+      navigate(`/admin/stores/${nextTenantId}`);
     }
   }
 
@@ -201,7 +218,10 @@ export function AdminLayout() {
         can,
       });
     }
-    return buildPlatformSidebarNav(resolvedTenantId, locale);
+    return buildPlatformSidebarNav(resolvedTenantId, locale, activeModules, {
+      isOwner,
+      can,
+    });
   }, [mode, resolvedTenantId, activeModules, locale, isOwner, can]);
 
   const displayFullName = meQuery.data?.fullName ?? user?.fullName;
@@ -216,6 +236,9 @@ export function AdminLayout() {
     [displayFullName, userEmail],
   );
 
+  const canReadStudio =
+    !accessLoading && !accessError && can(TENANT_PERMISSIONS.StudioRead);
+
   const footerCard =
     mode === 'platform' ? (
       <div className="plan-card glass glass--dark" data-glass-pointer>
@@ -228,7 +251,7 @@ export function AdminLayout() {
           <div className="plan-card__plan">{activeTenant.name}</div>
         ) : null}
       </div>
-    ) : mode === 'storeAdmin' && activeTenant && hiddenModuleCount > 0 ? (
+    ) : mode === 'storeAdmin' && activeTenant && canReadStudio && hiddenModuleCount > 0 ? (
       <div className="plan-card glass glass--dark" data-glass-pointer>
         <div className="plan-card__plan">
           {tr(
@@ -252,7 +275,10 @@ export function AdminLayout() {
   return (
     <AppShell
       topBar={{
-        navItems: buildPlatformTopNav(resolvedTenantId, locale),
+        navItems: buildPlatformTopNav(resolvedTenantId, locale, activeModules, {
+          isOwner,
+          can,
+        }),
         locale,
         onChangeLocale: setLocale,
         userName,
@@ -321,7 +347,10 @@ export function AdminLayout() {
       }}
       mobilePlatformNav={{
         variant: 'platform',
-        items: buildPlatformSidebarNav(resolvedTenantId, locale),
+        items: buildPlatformSidebarNav(resolvedTenantId, locale, activeModules, {
+          isOwner,
+          can,
+        }),
         stores: storeSummaries,
         activeStore: activeStoreSummary,
         onSelectStore: handleStoreSwitch,

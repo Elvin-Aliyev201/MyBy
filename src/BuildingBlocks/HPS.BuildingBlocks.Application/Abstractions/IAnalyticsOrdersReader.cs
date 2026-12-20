@@ -42,5 +42,6 @@ public interface IAnalyticsOrdersReader
         Guid tenantId,
         DateTime? fromUtc,
         DateTime toUtc,
+        bool exclusiveUpperBound = false,
         CancellationToken cancellationToken = default);
 }

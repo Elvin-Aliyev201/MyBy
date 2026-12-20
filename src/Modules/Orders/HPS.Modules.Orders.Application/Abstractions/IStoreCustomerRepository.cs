@@ -27,7 +27,17 @@ public interface IStoreCustomerRepository : IRepository<StoreCustomer>
         DateTime utcNow,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<(StoreCustomer Customer, int OrdersCount)>> GetWithOrdersCountByTenantAsNoTrackingAsync(
+    Task<StoreCustomer?> GetByIdForTenantAsync(
+        Guid tenantId,
+        Guid customerId,
+        CancellationToken cancellationToken = default);
+
+    Task<StoreCustomer?> GetByIdForTenantAsNoTrackingAsync(
+        Guid tenantId,
+        Guid customerId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<(StoreCustomer Customer, int OrdersCount, decimal TotalSpent, DateTime? LastOrderAtUtc)>> GetWithOrdersCountByTenantAsNoTrackingAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default);
 }

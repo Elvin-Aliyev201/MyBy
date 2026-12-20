@@ -858,6 +858,9 @@ export interface AdminCustomerSummaryResponse {
   phone: string;
   defaultAddress: string | null;
   ordersCount: number;
+  totalSpent: number;
+  tags: string[];
+  lastOrderAtUtc: string | null;
   createdAtUtc: string;
 }
 

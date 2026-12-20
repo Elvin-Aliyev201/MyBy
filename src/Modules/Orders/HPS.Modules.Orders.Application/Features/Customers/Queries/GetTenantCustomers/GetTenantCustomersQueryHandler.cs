@@ -35,7 +35,10 @@ public sealed class GetTenantCustomersQueryHandler(
             cancellationToken);
 
         IReadOnlyList<AdminCustomerSummaryResponse> response = rows
-            .Select(row => row.Customer.ToAdminCustomerSummaryResponse(row.OrdersCount))
+            .Select(row => row.Customer.ToAdminCustomerSummaryResponse(
+                row.OrdersCount,
+                row.TotalSpent,
+                row.LastOrderAtUtc))
             .ToList();
 
         return Result.Success(response);

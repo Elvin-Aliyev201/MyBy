@@ -15,3 +15,7 @@ public sealed record UpdateStoreCustomerMeRequest(
     string FullName,
     string Phone,
     string? DefaultAddress);
+
+public sealed record UpdateCustomerCrmRequest(
+    IReadOnlyList<string>? Tags,
+    string? AdminNotes);

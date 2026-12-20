@@ -1,8 +1,18 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
+import { useTranslation } from '@/i18n/useTranslation';
+import { getDefaultStoreAdminRoute } from '@/components/shell/nav';
+import { safeParseJson } from '@/lib/format';
+import {
+  ConfigVersionStatus,
+  TENANT_PERMISSIONS,
+  type StoreConfigDocument,
+} from '@/types/api';
 import { HelpOverlay } from '@/components/help/HelpOverlay';
 import { LiveSiteTourOverlay } from '@/components/guide/LiveSiteTourOverlay';
 import { AdminLayout } from '@/layouts/AdminLayout';
@@ -45,6 +55,9 @@ const BrandsManagerPage = lazy(() =>
 );
 const CouponsManagerPage = lazy(() =>
   import('@/pages/admin/CouponsManagerPage').then((m) => ({ default: m.CouponsManagerPage })),
+);
+const CampaignsManagerPage = lazy(() =>
+  import('@/pages/admin/CampaignsManagerPage').then((m) => ({ default: m.CampaignsManagerPage })),
 );
 const ReviewsManagementPage = lazy(() =>
   import('@/pages/admin/ReviewsManagementPage').then((m) => ({ default: m.ReviewsManagementPage })),
@@ -102,6 +115,45 @@ function RootRedirect() {
   return <Navigate to={accessToken ? '/admin/stores' : '/login'} replace />;
 }
 
+function AbandonedCartsRedirect() {
+  const { tenantId } = useParams<{ tenantId: string }>();
+  return <Navigate to={`/admin/stores/${tenantId}/analytics?tab=abandoned-carts`} replace />;
+}
+
+function StoreAdminIndexRedirect() {
+  const { tenantId } = useParams<{ tenantId: string }>();
+  const { locale } = useTranslation();
+  const { isOwner, can, isLoading: accessLoading } = useTenantAccess(tenantId);
+
+  const canReadStudio = !accessLoading && can(TENANT_PERMISSIONS.StudioRead);
+  const versionsQuery = useQuery({
+    queryKey: ['configs', tenantId],
+    queryFn: () => configApi.getVersions(tenantId!),
+    enabled: Boolean(tenantId) && canReadStudio,
+    retry: false,
+  });
+
+  if (!tenantId) {
+    return <Navigate to="/admin/stores" replace />;
+  }
+
+  if (accessLoading || (canReadStudio && versionsQuery.isLoading)) {
+    return <RouteFallback />;
+  }
+
+  const published = (versionsQuery.data ?? []).find(
+    (v) => v.status === ConfigVersionStatus.Published,
+  );
+  const parsed = published?.configJson
+    ? safeParseJson<StoreConfigDocument | null>(published.configJson, null)
+    : null;
+  const target = getDefaultStoreAdminRoute(tenantId, parsed?.modules ?? null, locale, {
+    isOwner,
+    can,
+  });
+  return <Navigate to={target} replace />;
+}
+
 function RouteFallback() {
   return (
     <div className="min-h-screen flex items-center justify-center px-6">
@@ -144,6 +196,7 @@ export function App() {
               <Route path="stores" element={<StoresDashboardPage />} />
               <Route path="metrics" element={<PilotMetricsPage />} />
               <Route path="security" element={<AccountSecurityPage />} />
+              <Route path="stores/:tenantId" element={<StoreAdminIndexRedirect />} />
               <Route path="stores/:tenantId/studio" element={<VisualConfigurationStudioPage />} />
               <Route path="stores/:tenantId/analytics" element={<StoreAnalyticsPage />} />
               <Route path="stores/:tenantId/categories" element={<CategoriesManagerPage />} />
@@ -152,6 +205,8 @@ export function App() {
               <Route path="stores/:tenantId/orders" element={<OrdersManagementPage />} />
               <Route path="stores/:tenantId/customers" element={<CustomersManagerPage />} />
               <Route path="stores/:tenantId/coupons" element={<CouponsManagerPage />} />
+              <Route path="stores/:tenantId/campaigns" element={<CampaignsManagerPage />} />
+              <Route path="stores/:tenantId/abandoned-carts" element={<AbandonedCartsRedirect />} />
               <Route path="stores/:tenantId/reviews" element={<ReviewsManagementPage />} />
               <Route path="stores/:tenantId/shipping-support" element={<StoreOperationsPage />} />
               <Route path="stores/:tenantId/team" element={<StoreTeamPage />} />

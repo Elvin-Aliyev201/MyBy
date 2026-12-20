@@ -4,6 +4,11 @@ namespace HPS.Modules.Configuration.Domain.Entities;
 
 public sealed class TenantAuditLog : Entity
 {
+    private const int MaxActionLength = 80;
+    private const int MaxEntityTypeLength = 64;
+    private const int MaxEntityIdLength = 128;
+    private const int MaxSummaryLength = 500;
+
     private TenantAuditLog()
     {
     }
@@ -58,21 +63,26 @@ public sealed class TenantAuditLog : Entity
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         ArgumentException.ThrowIfNullOrWhiteSpace(entityType);
 
-        var trimmedEntityId = string.IsNullOrWhiteSpace(entityId) ? null : entityId.Trim();
-        var trimmedSummary = string.IsNullOrWhiteSpace(summary) ? null : summary.Trim();
-        if (trimmedSummary is { Length: > 500 })
-        {
-            trimmedSummary = trimmedSummary[..500];
-        }
+        var normalizedAction = Truncate(action.Trim(), MaxActionLength);
+        var normalizedEntityType = Truncate(entityType.Trim(), MaxEntityTypeLength);
+        var trimmedEntityId = string.IsNullOrWhiteSpace(entityId)
+            ? null
+            : Truncate(entityId.Trim(), MaxEntityIdLength);
+        var trimmedSummary = string.IsNullOrWhiteSpace(summary)
+            ? null
+            : Truncate(summary.Trim(), MaxSummaryLength);
 
         return new TenantAuditLog(
             Guid.NewGuid(),
             tenantId,
             actorUserId,
-            action.Trim(),
-            entityType.Trim(),
+            normalizedAction,
+            normalizedEntityType,
             trimmedEntityId,
             trimmedSummary,
             createdAtUtc);
     }
+
+    private static string Truncate(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
 }

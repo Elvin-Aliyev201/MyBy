@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { brandsApi } from '@/api/brandsApi';
+import { growthApi } from '@/api/growthApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
@@ -38,6 +39,7 @@ import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { WishlistDrawer } from '@/components/storefront/WishlistDrawer';
 import { CompareBarAndModal } from '@/components/storefront/CompareBarAndModal';
 import { StorefrontBannerSlot } from '@/components/storefront/StorefrontBannerSlot';
+import { StorefrontCampaignBanner } from '@/components/storefront/StorefrontCampaignBanner';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
 import { StorefrontSemanticHeader } from '@/components/storefront/StorefrontSemanticHeader';
@@ -255,6 +257,13 @@ export function StorefrontDiscoveryPage() {
     enabled: Boolean(slug && brandsEnabled),
     retry: false,
   });
+
+  const activeCampaignsQuery = useQuery({
+    queryKey: ['storefront', 'campaigns', slug],
+    queryFn: () => growthApi.getStorefrontActiveCampaigns(slug!),
+    enabled: Boolean(slug && configQuery.data && modules?.orders !== false),
+    retry: false,
+  });
   const activeBrands = (brandsQuery.data ?? []).filter((b) => b.isActive);
   const wishlistItems = slug ? (wishlistBySlug[slug] ?? []) : [];
   const compareItems = slug ? (compareBySlug[slug] ?? []) : [];
@@ -377,6 +386,10 @@ export function StorefrontDiscoveryPage() {
       list.push(p.title, p.description);
     }
 
+    for (const c of activeCampaignsQuery.data ?? []) {
+      list.push(c.name, c.description, c.badgeText);
+    }
+
     return list;
   }, [
     configQuery.data?.config,
@@ -390,6 +403,7 @@ export function StorefrontDiscoveryPage() {
     searchData,
     featuredQuery.data?.products,
     categoriesQuery.data,
+    activeCampaignsQuery.data,
   ]);
 
   const { tr: trDyn } = useDynamicTranslations(dynamicTexts, Boolean(configQuery.data));
@@ -1186,6 +1200,20 @@ export function StorefrontDiscoveryPage() {
             : {}),
         } as CSSProperties}
       >
+        {configQuery.data &&
+        modules?.orders !== false &&
+        (activeCampaignsQuery.data ?? []).length > 0 ? (
+          <StorefrontCampaignBanner
+            campaigns={activeCampaignsQuery.data ?? []}
+            currency={
+              searchData?.products[0]?.currency ??
+              featuredProducts[0]?.currency ??
+              'AZN'
+            }
+            trDyn={trDyn}
+          />
+        ) : null}
+
         {semantic.main.sections.map((section) => {
           if (!section.enabled || (!section.visibleDesktop && !section.visibleMobile)) {
             return null;

@@ -1,9 +1,18 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using HPS.BuildingBlocks.Domain.Primitives;
 
 namespace HPS.Modules.Orders.Domain.Entities;
 
 public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
 {
+    private const int MaxTagsJsonLength = 1000;
+
+    private static readonly JsonSerializerOptions CrmTagsJsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private StoreCustomer()
     {
     }
@@ -30,6 +39,7 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
         DefaultAddress = defaultAddress;
         SessionToken = sessionToken;
         SessionTokenExpiresAtUtc = sessionTokenExpiresAtUtc;
+        TagsJson = "[]";
     }
 
     public Guid TenantId { get; private set; }
@@ -39,6 +49,8 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
     public string Phone { get; private set; } = string.Empty;
     public string PasswordHash { get; private set; } = string.Empty;
     public string? DefaultAddress { get; private set; }
+    public string TagsJson { get; private set; } = "[]";
+    public string? AdminNotes { get; private set; }
     public string SessionToken { get; private set; } = string.Empty;
     public DateTime SessionTokenExpiresAtUtc { get; private set; }
     public DateTime CreatedAtUtc { get; set; }
@@ -113,5 +125,49 @@ public sealed class StoreCustomer : AggregateRoot, IAuditableEntity
     {
         SessionToken = string.Empty;
         SessionTokenExpiresAtUtc = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
+    }
+
+    public void UpdateCrmProfile(IReadOnlyCollection<string> tags, string? adminNotes)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+
+        var cleanedTags = tags
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => t.Trim())
+            .Where(t => t.Length <= 40)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(20)
+            .ToList();
+
+        var serializedTags = JsonSerializer.Serialize(cleanedTags, CrmTagsJsonOptions);
+        while (serializedTags.Length > MaxTagsJsonLength && cleanedTags.Count > 0)
+        {
+            cleanedTags.RemoveAt(cleanedTags.Count - 1);
+            serializedTags = JsonSerializer.Serialize(cleanedTags, CrmTagsJsonOptions);
+        }
+
+        TagsJson = serializedTags;
+        AdminNotes = string.IsNullOrWhiteSpace(adminNotes)
+            ? null
+            : adminNotes.Trim().Length > 2000
+                ? adminNotes.Trim()[..2000]
+                : adminNotes.Trim();
+    }
+
+    public IReadOnlyList<string> GetTags()
+    {
+        if (string.IsNullOrWhiteSpace(TagsJson))
+        {
+            return [];
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<string[]>(TagsJson) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 }

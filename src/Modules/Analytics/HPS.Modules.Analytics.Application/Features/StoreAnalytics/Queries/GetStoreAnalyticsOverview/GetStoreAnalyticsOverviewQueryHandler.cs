@@ -69,7 +69,8 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
             query.TenantId,
             queryFromUtc,
             dateRange.ToUtc,
-            cancellationToken);
+            exclusiveUpperBound: false,
+            cancellationToken: cancellationToken);
 
         AnalyticsOrdersSnapshot? previousOrdersSnapshot = null;
         if (dateRange is { PreviousFromUtc: { } prevFromUtc, PreviousToUtc: { } prevToUtc })
@@ -78,7 +79,8 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
                 query.TenantId,
                 prevFromUtc,
                 prevToUtc,
-                cancellationToken);
+                exclusiveUpperBound: true,
+                cancellationToken: cancellationToken);
         }
 
         var catalogSnapshot = await catalogReader.GetCatalogSnapshotAsync(
@@ -92,19 +94,30 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
             currentOrdersSnapshot.Orders);
 
         var allOrders = currentOrdersSnapshot.Orders;
+        var currency = ResolveCurrency(allOrders, catalogSnapshot.Products);
         var nonCancelledOrders = allOrders.Where(o => !IsCancelled(o.Status)).ToList();
         var completedOrders = nonCancelledOrders.Where(o => IsCompleted(o.Status)).ToList();
         var cancelledOrders = allOrders.Where(o => IsCancelled(o.Status)).ToList();
 
-        var grossRevenue = nonCancelledOrders.Sum(o => o.TotalAmount);
-        var completedRevenue = completedOrders.Sum(o => o.TotalAmount);
-        var cancelledRevenue = cancelledOrders.Sum(o => o.TotalAmount);
-        var netSubtotal = nonCancelledOrders.Sum(o => o.SubtotalAmount);
-        var totalDiscounts = nonCancelledOrders.Sum(o => o.DiscountAmount);
-        var shippingRevenue = nonCancelledOrders.Sum(o => o.ShippingFee);
+        var primaryNonCancelledOrders = nonCancelledOrders
+            .Where(o => IsMatchingCurrency(o.Currency, currency))
+            .ToList();
+        var primaryCompletedOrders = completedOrders
+            .Where(o => IsMatchingCurrency(o.Currency, currency))
+            .ToList();
+        var primaryCancelledOrders = cancelledOrders
+            .Where(o => IsMatchingCurrency(o.Currency, currency))
+            .ToList();
+
+        var grossRevenue = primaryNonCancelledOrders.Sum(o => o.TotalAmount);
+        var completedRevenue = primaryCompletedOrders.Sum(o => o.TotalAmount);
+        var cancelledRevenue = primaryCancelledOrders.Sum(o => o.TotalAmount);
+        var netSubtotal = primaryNonCancelledOrders.Sum(o => o.SubtotalAmount);
+        var totalDiscounts = primaryNonCancelledOrders.Sum(o => o.DiscountAmount);
+        var shippingRevenue = primaryNonCancelledOrders.Sum(o => o.ShippingFee);
         var totalOrders = nonCancelledOrders.Count;
-        var averageOrderValue = totalOrders > 0
-            ? Math.Round(grossRevenue / totalOrders, 2, MidpointRounding.AwayFromZero)
+        var averageOrderValue = primaryNonCancelledOrders.Count > 0
+            ? Math.Round(grossRevenue / primaryNonCancelledOrders.Count, 2, MidpointRounding.AwayFromZero)
             : 0m;
 
         decimal? revenueChangePct = null;
@@ -114,9 +127,14 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
         if (previousOrdersSnapshot is not null)
         {
             var prevNonCancelled = previousOrdersSnapshot.Orders.Where(o => !IsCancelled(o.Status)).ToList();
-            var prevGrossRevenue = prevNonCancelled.Sum(o => o.TotalAmount);
+            var prevPrimaryNonCancelled = prevNonCancelled
+                .Where(o => IsMatchingCurrency(o.Currency, currency))
+                .ToList();
+            var prevGrossRevenue = prevPrimaryNonCancelled.Sum(o => o.TotalAmount);
             var prevTotalOrders = prevNonCancelled.Count;
-            var prevAov = prevTotalOrders > 0 ? prevGrossRevenue / prevTotalOrders : 0m;
+            var prevAov = prevPrimaryNonCancelled.Count > 0
+                ? Math.Round(prevGrossRevenue / prevPrimaryNonCancelled.Count, 2, MidpointRounding.AwayFromZero)
+                : 0m;
 
             revenueChangePct = AnalyticsMetricsCalculator.CalculateChangePct(grossRevenue, prevGrossRevenue);
             ordersChangePct = AnalyticsMetricsCalculator.CalculateChangePct(totalOrders, prevTotalOrders);
@@ -138,21 +156,21 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
             ? Math.Round(repeatCustomersCount * 100m / periodUniqueCustomers, 1, MidpointRounding.AwayFromZero)
             : 0m;
 
-        var currency = ResolveCurrency(allOrders, catalogSnapshot.Products);
         var catalogProductsById = catalogSnapshot.Products.ToDictionary(p => p.ProductId);
 
         var revenueTrend = BuildRevenueTrend(
             nonCancelledOrders,
+            currency,
             effectiveFromUtc,
             dateRange.ToUtc,
             dateRange.UseWeeklyBuckets);
 
-        var statusBreakdown = BuildStatusBreakdown(allOrders);
-        var paymentMethods = BuildPaymentBreakdown(nonCancelledOrders);
-        var topCoupons = BuildTopCoupons(nonCancelledOrders);
-        var topProducts = BuildTopProducts(nonCancelledOrders, catalogProductsById);
-        var categoryPerformance = BuildCategoryPerformance(nonCancelledOrders, catalogProductsById);
-        var inventory = BuildInventoryHealth(catalogSnapshot);
+        var statusBreakdown = BuildStatusBreakdown(allOrders, currency);
+        var paymentMethods = BuildPaymentBreakdown(nonCancelledOrders, currency);
+        var topCoupons = BuildTopCoupons(nonCancelledOrders, currency);
+        var topProducts = BuildTopProducts(nonCancelledOrders, catalogProductsById, currency);
+        var categoryPerformance = BuildCategoryPerformance(nonCancelledOrders, catalogProductsById, currency);
+        var inventory = BuildInventoryHealth(catalogSnapshot, currency);
         var lowStockProducts = BuildLowStockProducts(catalogSnapshot.Products);
         var recentOrders = BuildRecentOrders(allOrders);
 
@@ -229,18 +247,26 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
 
         if (!string.IsNullOrWhiteSpace(orderCurrency))
         {
-            return orderCurrency;
+            return orderCurrency.Trim().ToUpperInvariant();
         }
 
         var productCurrency = products
             .Select(p => p.Currency)
             .FirstOrDefault(c => !string.IsNullOrWhiteSpace(c));
 
-        return !string.IsNullOrWhiteSpace(productCurrency) ? productCurrency : DefaultCurrency;
+        return !string.IsNullOrWhiteSpace(productCurrency)
+            ? productCurrency.Trim().ToUpperInvariant()
+            : DefaultCurrency;
     }
+
+    private static bool IsMatchingCurrency(string? candidateCurrency, string primaryCurrency) =>
+        string.IsNullOrWhiteSpace(primaryCurrency) ||
+        string.IsNullOrWhiteSpace(candidateCurrency) ||
+        string.Equals(candidateCurrency.Trim(), primaryCurrency, StringComparison.OrdinalIgnoreCase);
 
     private static IReadOnlyList<AnalyticsTimePoint> BuildRevenueTrend(
         IReadOnlyList<AnalyticsOrderRecord> nonCancelledOrders,
+        string primaryCurrency,
         DateTime fromUtc,
         DateTime toUtc,
         bool useWeeklyBuckets)
@@ -257,8 +283,12 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
         for (var cursor = startBucket; cursor <= endBucket; cursor = cursor.AddDays(stepDays))
         {
             var bucketOrders = groupedByBucket.GetValueOrDefault(cursor);
-            var revenue = bucketOrders?.Sum(o => o.TotalAmount) ?? 0m;
-            var completedRevenue = bucketOrders?.Where(o => IsCompleted(o.Status)).Sum(o => o.TotalAmount) ?? 0m;
+            var revenue = bucketOrders?
+                .Where(o => IsMatchingCurrency(o.Currency, primaryCurrency))
+                .Sum(o => o.TotalAmount) ?? 0m;
+            var completedRevenue = bucketOrders?
+                .Where(o => IsMatchingCurrency(o.Currency, primaryCurrency) && IsCompleted(o.Status))
+                .Sum(o => o.TotalAmount) ?? 0m;
             var ordersCount = bucketOrders?.Count ?? 0;
             var unitsSold = bucketOrders?.Sum(o => o.Items.Sum(i => i.Quantity)) ?? 0;
 
@@ -287,7 +317,8 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
     }
 
     private static IReadOnlyList<AnalyticsStatusBreakdownItem> BuildStatusBreakdown(
-        IReadOnlyList<AnalyticsOrderRecord> allOrders)
+        IReadOnlyList<AnalyticsOrderRecord> allOrders,
+        string primaryCurrency)
     {
         var totalCount = allOrders.Count;
         if (totalCount == 0)
@@ -300,7 +331,9 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
             .Select(g =>
             {
                 var count = g.Count();
-                var revenue = g.Sum(o => o.TotalAmount);
+                var revenue = g
+                    .Where(o => IsMatchingCurrency(o.Currency, primaryCurrency))
+                    .Sum(o => o.TotalAmount);
                 var sharePct = Math.Round(count * 100m / totalCount, 1, MidpointRounding.AwayFromZero);
                 return new AnalyticsStatusBreakdownItem(g.First().Status, count, revenue, sharePct);
             })
@@ -310,7 +343,8 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
     }
 
     private static IReadOnlyList<AnalyticsPaymentBreakdownItem> BuildPaymentBreakdown(
-        IReadOnlyList<AnalyticsOrderRecord> nonCancelledOrders)
+        IReadOnlyList<AnalyticsOrderRecord> nonCancelledOrders,
+        string primaryCurrency)
     {
         var totalCount = nonCancelledOrders.Count;
         if (totalCount == 0)
@@ -323,7 +357,9 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
             .Select(g =>
             {
                 var count = g.Count();
-                var revenue = g.Sum(o => o.TotalAmount);
+                var revenue = g
+                    .Where(o => IsMatchingCurrency(o.Currency, primaryCurrency))
+                    .Sum(o => o.TotalAmount);
                 var sharePct = Math.Round(count * 100m / totalCount, 1, MidpointRounding.AwayFromZero);
                 return new AnalyticsPaymentBreakdownItem(g.First().PaymentMethod, count, revenue, sharePct);
             })
@@ -333,16 +369,19 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
     }
 
     private static IReadOnlyList<AnalyticsCouponPerformanceItem> BuildTopCoupons(
-        IReadOnlyList<AnalyticsOrderRecord> nonCancelledOrders)
+        IReadOnlyList<AnalyticsOrderRecord> nonCancelledOrders,
+        string primaryCurrency)
     {
         return nonCancelledOrders
-            .Where(o => !string.IsNullOrWhiteSpace(o.CouponCode))
+            .Where(o =>
+                !string.IsNullOrWhiteSpace(o.CouponCode) &&
+                !o.CouponCode.TrimStart().StartsWith("AUTO:", StringComparison.OrdinalIgnoreCase))
             .GroupBy(o => o.CouponCode!.Trim(), StringComparer.OrdinalIgnoreCase)
             .Select(g => new AnalyticsCouponPerformanceItem(
                 g.Key,
                 g.Count(),
-                g.Sum(o => o.DiscountAmount),
-                g.Sum(o => o.TotalAmount)))
+                g.Where(o => IsMatchingCurrency(o.Currency, primaryCurrency)).Sum(o => o.DiscountAmount),
+                g.Where(o => IsMatchingCurrency(o.Currency, primaryCurrency)).Sum(o => o.TotalAmount)))
             .OrderByDescending(c => c.OrdersCount)
             .ThenByDescending(c => c.RevenueTotal)
             .Take(TopCouponsLimit)
@@ -351,26 +390,33 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
 
     private static IReadOnlyList<AnalyticsTopProductItem> BuildTopProducts(
         IReadOnlyList<AnalyticsOrderRecord> nonCancelledOrders,
-        IReadOnlyDictionary<Guid, AnalyticsProductRecord> catalogProductsById)
+        IReadOnlyDictionary<Guid, AnalyticsProductRecord> catalogProductsById,
+        string primaryCurrency)
     {
-        var items = nonCancelledOrders.SelectMany(o => o.Items).ToList();
+        var items = nonCancelledOrders
+            .SelectMany(o => o.Items.Select(item => (OrderCurrency: o.Currency, Item: item)))
+            .ToList();
         if (items.Count == 0)
         {
             return [];
         }
 
-        var totalItemsRevenue = items.Sum(i => i.LineTotal);
+        var totalItemsRevenue = items
+            .Where(x => IsMatchingCurrency(x.OrderCurrency, primaryCurrency))
+            .Sum(x => x.Item.LineTotal);
 
         return items
-            .GroupBy(i => i.ProductId)
+            .GroupBy(x => x.Item.ProductId)
             .Select(g =>
             {
                 catalogProductsById.TryGetValue(g.Key, out var product);
-                var firstItem = g.First();
+                var firstItem = g.First().Item;
                 var title = !string.IsNullOrWhiteSpace(product?.Title) ? product.Title : firstItem.ProductTitle;
                 var sku = !string.IsNullOrWhiteSpace(product?.Sku) ? product.Sku : firstItem.Sku;
-                var unitsSold = g.Sum(i => i.Quantity);
-                var revenue = g.Sum(i => i.LineTotal);
+                var unitsSold = g.Sum(x => x.Item.Quantity);
+                var revenue = g
+                    .Where(x => IsMatchingCurrency(x.OrderCurrency, primaryCurrency))
+                    .Sum(x => x.Item.LineTotal);
                 var sharePct = totalItemsRevenue > 0m
                     ? Math.Round(revenue * 100m / totalItemsRevenue, 1, MidpointRounding.AwayFromZero)
                     : 0m;
@@ -393,31 +439,38 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
 
     private static IReadOnlyList<AnalyticsCategoryPerformanceItem> BuildCategoryPerformance(
         IReadOnlyList<AnalyticsOrderRecord> nonCancelledOrders,
-        IReadOnlyDictionary<Guid, AnalyticsProductRecord> catalogProductsById)
+        IReadOnlyDictionary<Guid, AnalyticsProductRecord> catalogProductsById,
+        string primaryCurrency)
     {
-        var items = nonCancelledOrders.SelectMany(o => o.Items).ToList();
+        var items = nonCancelledOrders
+            .SelectMany(o => o.Items.Select(item => (OrderCurrency: o.Currency, Item: item)))
+            .ToList();
         if (items.Count == 0)
         {
             return [];
         }
 
-        var totalItemsRevenue = items.Sum(i => i.LineTotal);
+        var totalItemsRevenue = items
+            .Where(x => IsMatchingCurrency(x.OrderCurrency, primaryCurrency))
+            .Sum(x => x.Item.LineTotal);
 
         return items
-            .Select(item =>
+            .Select(x =>
             {
-                catalogProductsById.TryGetValue(item.ProductId, out var product);
+                catalogProductsById.TryGetValue(x.Item.ProductId, out var product);
                 var categoryId = product?.CategoryId ?? Guid.Empty;
                 var categoryName = !string.IsNullOrWhiteSpace(product?.CategoryName)
                     ? product.CategoryName
                     : FallbackCategoryName;
-                return (CategoryId: categoryId, CategoryName: categoryName, Item: item);
+                return (x.OrderCurrency, CategoryId: categoryId, CategoryName: categoryName, x.Item);
             })
             .GroupBy(x => x.CategoryId)
             .Select(g =>
             {
                 var unitsSold = g.Sum(x => x.Item.Quantity);
-                var revenue = g.Sum(x => x.Item.LineTotal);
+                var revenue = g
+                    .Where(x => IsMatchingCurrency(x.OrderCurrency, primaryCurrency))
+                    .Sum(x => x.Item.LineTotal);
                 var sharePct = totalItemsRevenue > 0m
                     ? Math.Round(revenue * 100m / totalItemsRevenue, 1, MidpointRounding.AwayFromZero)
                     : 0m;
@@ -434,7 +487,9 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
             .ToList();
     }
 
-    private static AnalyticsInventoryHealth BuildInventoryHealth(AnalyticsCatalogSnapshot catalogSnapshot)
+    private static AnalyticsInventoryHealth BuildInventoryHealth(
+        AnalyticsCatalogSnapshot catalogSnapshot,
+        string primaryCurrency)
     {
         var products = catalogSnapshot.Products;
         var reviews = catalogSnapshot.Reviews;
@@ -442,10 +497,15 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
         var activeCount = products.Count(p => string.Equals(p.Status, ActiveProductStatus, StringComparison.OrdinalIgnoreCase));
         var draftCount = products.Count(p => string.Equals(p.Status, DraftProductStatus, StringComparison.OrdinalIgnoreCase));
         var archivedCount = products.Count(p => string.Equals(p.Status, ArchivedProductStatus, StringComparison.OrdinalIgnoreCase));
-        var outOfStockCount = products.Count(p => p.StockQuantity <= 0);
-        var lowStockCount = products.Count(p => p.StockQuantity > 0 && p.StockQuantity <= LowStockThreshold);
-        var totalUnits = products.Sum(p => Math.Max(0, p.StockQuantity));
-        var totalValue = products.Sum(p => p.Price * Math.Max(0, p.StockQuantity));
+        var nonArchivedProducts = products
+            .Where(p => !string.Equals(p.Status, ArchivedProductStatus, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var outOfStockCount = nonArchivedProducts.Count(p => p.StockQuantity <= 0);
+        var lowStockCount = nonArchivedProducts.Count(p => p.StockQuantity > 0 && p.StockQuantity <= LowStockThreshold);
+        var totalUnits = nonArchivedProducts.Sum(p => Math.Max(0, p.StockQuantity));
+        var totalValue = nonArchivedProducts
+            .Where(p => IsMatchingCurrency(p.Currency, primaryCurrency))
+            .Sum(p => p.Price * Math.Max(0, p.StockQuantity));
         var approvedReviewsCount = Math.Max(0, reviews.TotalCount - reviews.PendingCount);
         var averageRating = Math.Round(reviews.AverageRating, 2, MidpointRounding.AwayFromZero);
 
@@ -467,7 +527,9 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
         IReadOnlyList<AnalyticsProductRecord> products)
     {
         return products
-            .Where(p => p.StockQuantity <= LowStockThreshold)
+            .Where(p =>
+                !string.Equals(p.Status, ArchivedProductStatus, StringComparison.OrdinalIgnoreCase) &&
+                p.StockQuantity <= LowStockThreshold)
             .OrderBy(p => p.StockQuantity)
             .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
             .Take(LowStockLimit)

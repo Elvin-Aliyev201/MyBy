@@ -180,6 +180,36 @@ public sealed class Product : AggregateRoot, IAuditableEntity
         Status = status;
     }
 
+    public void SetCategory(Guid categoryId)
+    {
+        if (categoryId == Guid.Empty)
+        {
+            throw new ArgumentException("Category id cannot be empty.", nameof(categoryId));
+        }
+
+        CategoryId = categoryId;
+    }
+
+    public void SetPrice(decimal price)
+    {
+        if (price < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(price));
+        }
+
+        Price = price;
+    }
+
+    public void SetStockQuantity(int stockQuantity)
+    {
+        if (stockQuantity < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stockQuantity));
+        }
+
+        StockQuantity = stockQuantity;
+    }
+
     public Result DeductStock(int quantity)
     {
         if (quantity <= 0 || StockQuantity < quantity)

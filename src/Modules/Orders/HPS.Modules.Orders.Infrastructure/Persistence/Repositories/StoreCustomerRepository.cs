@@ -2,6 +2,7 @@ using HPS.BuildingBlocks.Infrastructure.Persistence;
 using HPS.Modules.Orders.Application.Abstractions;
 using HPS.Modules.Orders.Application.Features.Common;
 using HPS.Modules.Orders.Domain.Entities;
+using HPS.Modules.Orders.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HPS.Modules.Orders.Infrastructure.Persistence.Repositories;
@@ -75,7 +76,30 @@ internal sealed class StoreCustomerRepository(OrdersDbContext dbContext)
                 cancellationToken);
     }
 
-    public async Task<IReadOnlyList<(StoreCustomer Customer, int OrdersCount)>> GetWithOrdersCountByTenantAsNoTrackingAsync(
+    public async Task<StoreCustomer?> GetByIdForTenantAsync(
+        Guid tenantId,
+        Guid customerId,
+        CancellationToken cancellationToken = default)
+    {
+        return await DbSet
+            .FirstOrDefaultAsync(
+                c => c.TenantId == tenantId && c.Id == customerId,
+                cancellationToken);
+    }
+
+    public async Task<StoreCustomer?> GetByIdForTenantAsNoTrackingAsync(
+        Guid tenantId,
+        Guid customerId,
+        CancellationToken cancellationToken = default)
+    {
+        return await DbSet
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                c => c.TenantId == tenantId && c.Id == customerId,
+                cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<(StoreCustomer Customer, int OrdersCount, decimal TotalSpent, DateTime? LastOrderAtUtc)>> GetWithOrdersCountByTenantAsNoTrackingAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default)
     {
@@ -89,12 +113,27 @@ internal sealed class StoreCustomerRepository(OrdersDbContext dbContext)
                 Customer = c,
                 OrdersCount = DbContext.Orders.Count(o =>
                     o.TenantId == tenantId &&
-                    o.StoreCustomerId == c.Id)
+                    o.StoreCustomerId == c.Id),
+                TotalSpent = DbContext.Orders
+                    .Where(o =>
+                        o.TenantId == tenantId &&
+                        o.StoreCustomerId == c.Id &&
+                        o.Status != OrderStatus.Cancelled)
+                    .Sum(o => (decimal?)o.TotalAmount) ?? 0m,
+                LastOrderAtUtc = DbContext.Orders
+                    .Where(o =>
+                        o.TenantId == tenantId &&
+                        o.StoreCustomerId == c.Id)
+                    .Max(o => (DateTime?)o.CreatedAtUtc)
             })
             .ToListAsync(cancellationToken);
 
         return rows
-            .Select(r => (r.Customer, r.OrdersCount))
+            .Select(r => (
+                r.Customer,
+                r.OrdersCount,
+                Math.Round(r.TotalSpent, 2, MidpointRounding.AwayFromZero),
+                r.LastOrderAtUtc))
             .ToList();
     }
 }

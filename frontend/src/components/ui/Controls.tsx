@@ -15,7 +15,7 @@ interface SliderProps {
 
 export function Slider({ label, value, min, max, step = 1, unit = '', onChange }: SliderProps) {
   const id = useId();
-  const pct = ((value - min) / (max - min)) * 100;
+  const pct = max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0;
   return (
     <div className="slider">
       <div className="slider__row">

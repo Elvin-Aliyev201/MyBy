@@ -28,6 +28,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         Guid tenantId,
         Guid? storeCustomerId,
         Guid? cartId,
+        Guid? campaignId,
         string orderNumber,
         string customerName,
         string customerPhone,
@@ -41,6 +42,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         TenantId = tenantId;
         StoreCustomerId = storeCustomerId;
         CartId = cartId;
+        CampaignId = campaignId;
         OrderNumber = orderNumber;
         CustomerName = customerName;
         CustomerPhone = customerPhone;
@@ -55,6 +57,7 @@ public sealed class Order : AggregateRoot, IAuditableEntity
     public Guid TenantId { get; private set; }
     public Guid? StoreCustomerId { get; private set; }
     public Guid? CartId { get; private set; }
+    public Guid? CampaignId { get; private set; }
     public string OrderNumber { get; private set; } = string.Empty;
     public string CustomerName { get; private set; } = string.Empty;
     public string CustomerPhone { get; private set; } = string.Empty;
@@ -92,7 +95,8 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         string? shippingMethodName = null,
         decimal shippingFee = 0m,
         Guid? storeCustomerId = null,
-        Guid? cartId = null)
+        Guid? cartId = null,
+        Guid? campaignId = null)
     {
         if (tenantId == Guid.Empty)
         {
@@ -110,12 +114,14 @@ public sealed class Order : AggregateRoot, IAuditableEntity
 
         var normalizedCustomerId = storeCustomerId == Guid.Empty ? null : storeCustomerId;
         var normalizedCartId = cartId == Guid.Empty ? null : cartId;
+        var normalizedCampaignId = campaignId == Guid.Empty ? null : campaignId;
 
         var order = new Order(
             Guid.NewGuid(),
             tenantId,
             normalizedCustomerId,
             normalizedCartId,
+            normalizedCampaignId,
             orderNumber.Trim(),
             customerName.Trim(),
             customerPhone.Trim(),

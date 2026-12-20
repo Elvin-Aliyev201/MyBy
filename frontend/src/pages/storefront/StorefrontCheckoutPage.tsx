@@ -4,9 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, CheckCircle2, ShoppingBag, TicketPercent, Truck, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Flame, ShoppingBag, TicketPercent, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { couponsApi } from '@/api/couponsApi';
+import { growthApi } from '@/api/growthApi';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
@@ -19,8 +20,9 @@ import {
   themeDataAttributes,
   themeToCssVars,
 } from '@/lib/themeVars';
-import { extractProblemMessage, formatCurrency } from '@/lib/format';
+import { extractProblemMessage, formatCurrency, parseUtcDate } from '@/lib/format';
 import {
+  CouponDiscountType,
   PaymentMethod,
   type CouponValidationResponse,
   type PaymentMethodValue,
@@ -70,6 +72,13 @@ export function StorefrontCheckoutPage() {
     queryKey: ['cart', slug],
     queryFn: () => ordersApi.getCart(slug!),
     enabled: Boolean(slug && cartEnabled && ordersEnabled),
+    retry: false,
+  });
+
+  const activeCampaignsQuery = useQuery({
+    queryKey: ['storefront', 'campaigns', slug],
+    queryFn: () => growthApi.getStorefrontActiveCampaigns(slug!),
+    enabled: Boolean(slug && modules?.orders !== false),
     retry: false,
   });
   const enabledShippingMethods = useMemo(
@@ -142,7 +151,49 @@ export function StorefrontCheckoutPage() {
       : selectedShipping.price
     : 0;
 
-  const discountAmount = appliedCoupon?.discountAmount ?? 0;
+  const bestCampaign = useMemo(() => {
+    if (appliedCoupon || subtotal <= 0) return null;
+    const campaigns = activeCampaignsQuery.data ?? [];
+    const nowMs = Date.now();
+    const eligible = campaigns
+      .filter((c) => {
+        if (!c.isActive) return false;
+        const startMs = parseUtcDate(c.startsAtUtc).getTime();
+        const endMs = parseUtcDate(c.endsAtUtc).getTime();
+        if (!Number.isNaN(startMs) && startMs > nowMs) return false;
+        if (!Number.isNaN(endMs) && endMs < nowMs) return false;
+        if (c.minOrderAmount != null && subtotal < c.minOrderAmount) return false;
+        return true;
+      })
+      .map((c) => {
+        const raw =
+          c.discountType === CouponDiscountType.Percentage
+            ? subtotal * (c.discountValue / 100)
+            : c.discountValue;
+        const capped = Math.min(subtotal, Math.max(0, raw));
+        const computed = Math.round(capped * 100) / 100;
+        return { campaign: c, discountAmount: computed };
+      })
+      .filter((x) => x.discountAmount > 0)
+      .sort((a, b) => {
+        if (b.discountAmount !== a.discountAmount) {
+          return b.discountAmount - a.discountAmount;
+        }
+        if (b.campaign.priority !== a.campaign.priority) {
+          return b.campaign.priority - a.campaign.priority;
+        }
+        return (
+          parseUtcDate(a.campaign.endsAtUtc).getTime() -
+          parseUtcDate(b.campaign.endsAtUtc).getTime()
+        );
+      });
+
+    return eligible[0] ?? null;
+  }, [appliedCoupon, activeCampaignsQuery.data, subtotal]);
+
+  const discountAmount = appliedCoupon
+    ? appliedCoupon.discountAmount
+    : (bestCampaign?.discountAmount ?? 0);
   const finalTotal = Math.max(0, subtotal - discountAmount + shippingFee);
 
   useEffect(() => {
@@ -199,6 +250,15 @@ export function StorefrontCheckoutPage() {
       toast.success(`${order.orderNumber} ${t.checkout.orderPlacedToast}`);
       queryClient.invalidateQueries({ queryKey: ['cart', slug] });
       queryClient.invalidateQueries({ queryKey: ['storefront', 'customer-me', slug] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['abandoned-carts'] });
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-customers'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-customer-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      queryClient.invalidateQueries({ queryKey: ['storefront', 'search', slug] });
+      queryClient.invalidateQueries({ queryKey: ['storefront', 'featured', slug] });
       navigate(
         `/s/${slug}/orders/${encodeURIComponent(order.orderNumber)}?phone=${encodeURIComponent(
           order.customerPhone,
@@ -591,6 +651,23 @@ export function StorefrontCheckoutPage() {
                     </span>
                     <span className="text-[var(--sf-primary)] font-semibold tabular-nums">
                       -{formatCurrency(discountAmount, currency)}
+                    </span>
+                  </div>
+                ) : bestCampaign ? (
+                  <div className="flex items-center justify-between text-[13px] gap-2">
+                    <span className="text-[var(--sf-text-muted)] inline-flex items-center gap-1.5 min-w-0 truncate">
+                      <Flame className="w-3.5 h-3.5 text-[var(--sf-primary)] shrink-0" aria-hidden />
+                      <span className="truncate">
+                        {tr(
+                          locale,
+                          `Kampaniya endirimi (${bestCampaign.campaign.name})`,
+                          `Campaign discount (${bestCampaign.campaign.name})`,
+                          `Скидка по акции (${bestCampaign.campaign.name})`,
+                        )}
+                      </span>
+                    </span>
+                    <span className="text-[var(--sf-primary)] font-semibold tabular-nums shrink-0">
+                      -{formatCurrency(bestCampaign.discountAmount, currency)}
                     </span>
                   </div>
                 ) : null}

@@ -19,6 +19,12 @@ internal static class OrdersApplicationConstants
     public const int ShippingAddressMaxLength = 500;
     public const int NotesMaxLength = 1000;
     public const int CouponCodeMaxLength = 64;
+    public const int CampaignNameMaxLength = 160;
+    public const int CampaignDescriptionMaxLength = 500;
+    public const int CampaignBadgeTextMaxLength = 60;
+    public const int CustomerCrmTagMaxLength = 40;
+    public const int CustomerCrmMaxTags = 20;
+    public const int CustomerAdminNotesMaxLength = 2000;
     public const int ShippingMethodIdMaxLength = 120;
     public const int MaxPage = 10_000;
     public const int MaxPageSize = 100;

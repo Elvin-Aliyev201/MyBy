@@ -19,6 +19,7 @@ public sealed class CheckoutCartCommandHandler(
     ICartRepository cartRepository,
     IOrderRepository orderRepository,
     ICouponRepository couponRepository,
+    ICampaignRepository campaignRepository,
     IStoreCustomerRepository storeCustomerRepository,
     IOrdersUnitOfWork ordersUnitOfWork,
     ISharedTransactionCoordinator sharedTransactionCoordinator,
@@ -111,6 +112,7 @@ public sealed class CheckoutCartCommandHandler(
         var subtotal = Math.Round(orderItems.Sum(i => Math.Round(i.UnitPrice, 2, MidpointRounding.AwayFromZero) * i.Quantity), 2, MidpointRounding.AwayFromZero);
 
         Coupon? appliedCoupon = null;
+        Campaign? appliedCampaign = null;
         var discountAmount = 0m;
         string? appliedCouponCode = null;
 
@@ -140,6 +142,30 @@ public sealed class CheckoutCartCommandHandler(
 
             discountAmount = discountResult.Value;
             appliedCouponCode = appliedCoupon.Code;
+        }
+        else
+        {
+            var liveCampaigns = await campaignRepository.GetLiveByTenantAsNoTrackingAsync(
+                tenantId,
+                utcNow,
+                cancellationToken);
+
+            var bestMatch = liveCampaigns
+                .Select(c => new { Campaign = c, Discount = c.CalculateDiscount(subtotal) })
+                .Where(x => x.Discount > 0m)
+                .OrderByDescending(x => x.Discount)
+                .ThenByDescending(x => x.Campaign.Priority)
+                .ThenBy(x => x.Campaign.EndsAtUtc)
+                .ThenBy(x => x.Campaign.CreatedAtUtc)
+                .ThenBy(x => x.Campaign.Id)
+                .FirstOrDefault();
+
+            if (bestMatch is not null)
+            {
+                appliedCampaign = bestMatch.Campaign;
+                discountAmount = bestMatch.Discount;
+                appliedCouponCode = FormatCampaignCode(appliedCampaign);
+            }
         }
 
         string? shippingMethodName = null;
@@ -249,7 +275,24 @@ public sealed class CheckoutCartCommandHandler(
                 shippingMethodName,
                 shippingFee,
                 storeCustomerId,
-                cart.Id);
+                cart.Id,
+                appliedCampaign?.Id);
+
+            if (appliedCampaign is not null)
+            {
+                var campaignRecorded = await campaignRepository.TryRecordUsageAtomicAsync(
+                    tenantId,
+                    appliedCampaign.Id,
+                    discountAmount,
+                    utcNow,
+                    cancellationToken);
+
+                if (!campaignRecorded)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    return OrdersErrors.CampaignNoLongerActive;
+                }
+            }
 
             orderRepository.Add(order);
             cart.MarkConverted();
@@ -375,6 +418,18 @@ public sealed class CheckoutCartCommandHandler(
         }
 
         return (orderCurrency!, quantitiesByProductId, quantitiesByVariantId, orderItems);
+    }
+
+    private static string FormatCampaignCode(Campaign campaign)
+    {
+        const string autoPrefix = "AUTO:";
+        var label = string.IsNullOrWhiteSpace(campaign.BadgeText)
+            ? campaign.Name
+            : campaign.BadgeText;
+        var formatted = $"{autoPrefix}{label.Trim()}";
+        return formatted.Length > OrdersApplicationConstants.CouponCodeMaxLength
+            ? formatted[..OrdersApplicationConstants.CouponCodeMaxLength]
+            : formatted;
     }
 
     private static string GenerateOrderNumber(DateTime utcNow)

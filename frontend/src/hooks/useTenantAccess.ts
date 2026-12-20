@@ -19,7 +19,7 @@ export function useTenantAccess(tenantId: string | null | undefined) {
 
   const can = useCallback(
     (permission: string): boolean => {
-      if (!accessQuery.data) return true;
+      if (!accessQuery.data) return false;
       if (accessQuery.data.isOwner) return true;
       if (permissionsSet.has(permission)) return true;
 
@@ -39,10 +39,11 @@ export function useTenantAccess(tenantId: string | null | undefined) {
 
   return {
     access: accessQuery.data ?? null,
-    isOwner: accessQuery.data?.isOwner ?? true,
-    role: accessQuery.data?.role ?? 'Owner',
+    isOwner: Boolean(accessQuery.data?.isOwner),
+    role: accessQuery.data?.role ?? '',
     permissions: accessQuery.data?.permissions ?? [],
     can,
     isLoading: accessQuery.isLoading,
+    isError: accessQuery.isError,
   };
 }

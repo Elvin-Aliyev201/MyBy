@@ -152,12 +152,22 @@ public sealed class StoreAnalyticsController(ISender sender) : ApiControllerBase
             return string.Empty;
         }
 
-        var requiresQuotes = value.IndexOfAny([',', '"', '\r', '\n']) >= 0;
+        var isNumeric = decimal.TryParse(
+            value,
+            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture,
+            out _);
+
+        var neutralized = !isNumeric && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r'
+            ? $"'{value}"
+            : value;
+
+        var requiresQuotes = neutralized.IndexOfAny([',', '"', '\r', '\n']) >= 0;
         if (!requiresQuotes)
         {
-            return value;
+            return neutralized;
         }
 
-        return $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
+        return $"\"{neutralized.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
     }
 }

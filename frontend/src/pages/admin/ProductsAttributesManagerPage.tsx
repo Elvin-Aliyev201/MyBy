@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CloudUpload,
   Copy,
+  Download,
   FileSpreadsheet,
   Layers,
   Package,
@@ -16,7 +17,9 @@ import {
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
 import { configApi } from '@/api/configApi';
+import { growthApi } from '@/api/growthApi';
 import { variantsApi } from '@/api/variantsApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import {
   AttributeEditorModal,
   normalizeOptionValue,
@@ -39,6 +42,7 @@ import { tr, useTranslation } from '@/i18n/useTranslation';
 import {
   catalogDataTypeLabel,
   extractProblemMessage,
+  extractProblemMessageAsync,
   formatCurrency,
   productStatusLabel,
   resolveMediaUrl,
@@ -48,6 +52,7 @@ import {
 import {
   CatalogAttributeDataType,
   ProductStatus,
+  TENANT_PERMISSIONS,
   type AttributeDefinitionResponse,
   type ProductAttributeInput,
   type ProductResponse,
@@ -55,6 +60,7 @@ import {
   type ProductVariantResponse,
   type StoreConfigDocument,
 } from '@/types/api';
+import type { BulkProductActionRequest, BulkProductActionType } from '@/types/growth';
 
 type AttributeFormValue = string | number | boolean | string[] | null;
 type ManagerTab = 'products' | 'attributes';
@@ -115,9 +121,11 @@ export function ProductsAttributesManagerPage() {
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
 
   const [activeTab, setActiveTab] = useState<ManagerTab>('products');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -131,6 +139,14 @@ export function ProductsAttributesManagerPage() {
   const [inlineAttrSavingId, setInlineAttrSavingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState<BulkProductActionType>('SetStatus');
+  const [bulkStatus, setBulkStatus] = useState<ProductStatusValue>(ProductStatus.Active);
+  const [bulkPricePercent, setBulkPricePercent] = useState('10');
+  const [bulkCategoryId, setBulkCategoryId] = useState('');
+  const [bulkStockQuantity, setBulkStockQuantity] = useState('0');
+  const [bulkStockDelta, setBulkStockDelta] = useState('5');
 
   const [variantFormOpen, setVariantFormOpen] = useState(false);
   const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
@@ -140,34 +156,57 @@ export function ProductsAttributesManagerPage() {
   const [variantCompareAt, setVariantCompareAt] = useState('');
   const [variantStock, setVariantStock] = useState('10');
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [tenantId, search, categoryFilter, statusFilter]);
+
+  const canViewCatalog = !accessLoading && !accessError && can(TENANT_PERMISSIONS.CatalogRead);
+  const canManageCatalog = !accessLoading && !accessError && can(TENANT_PERMISSIONS.CatalogManage);
+  const canReadStudio = !accessLoading && !accessError && can(TENANT_PERMISSIONS.StudioRead);
+
   const categoriesQuery = useQuery({
     queryKey: ['categories', tenantId],
     queryFn: () => catalogApi.getCategories(tenantId!),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && canViewCatalog,
   });
 
   const attributesQuery = useQuery({
     queryKey: ['attributes', tenantId],
     queryFn: () => catalogApi.getAttributes(tenantId!),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && canViewCatalog,
   });
 
   const productsQuery = useQuery({
-    queryKey: ['products', tenantId],
-    queryFn: () => catalogApi.getProducts(tenantId!, { page: 1, pageSize: 50 }),
-    enabled: Boolean(tenantId),
+    queryKey: ['products', tenantId, page, categoryFilter, statusFilter, debouncedSearch],
+    queryFn: () =>
+      catalogApi.getProducts(tenantId!, {
+        page,
+        pageSize: PAGE_SIZE,
+        categoryId: categoryFilter === 'all' ? undefined : categoryFilter,
+        status: statusFilter === 'all' ? undefined : (Number(statusFilter) as ProductStatusValue),
+        search: debouncedSearch || undefined,
+      }),
+    enabled: Boolean(tenantId) && canViewCatalog,
+    placeholderData: keepPreviousData,
   });
 
   const variantsQuery = useQuery({
     queryKey: ['product-variants', tenantId, draft?.id],
     queryFn: () => variantsApi.getAdminVariants(tenantId!, draft!.id!),
-    enabled: Boolean(tenantId && draft?.id),
+    enabled: Boolean(tenantId && draft?.id && canViewCatalog),
   });
 
   const activeConfigQuery = useQuery({
     queryKey: ['config', 'active', tenantId],
     queryFn: () => configApi.getActiveConfig(tenantId!),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && canReadStudio,
     retry: false,
   });
 
@@ -310,6 +349,7 @@ export function ProductsAttributesManagerPage() {
       toast.success(`"${saved.title}" ${t.products.savedToast}`);
       setDraft(toDraftFromProduct(saved));
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -380,10 +420,9 @@ export function ProductsAttributesManagerPage() {
       catalogApi.changeProductStatus(tenantId!, productId, status),
     onSuccess: (updated) => {
       toast.success(`${updated.title}: ${productStatusLabel(updated.status)}`);
-      if (draft?.id === updated.id) {
-        setDraft({ ...draft, status: updated.status });
-      }
+      setDraft((prev) => (prev?.id === updated.id ? { ...prev, status: updated.status } : prev));
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -399,6 +438,115 @@ export function ProductsAttributesManagerPage() {
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
+
+  const bulkActionMutation = useMutation({
+    mutationFn: (payload: BulkProductActionRequest) =>
+      growthApi.bulkProductAction(tenantId!, payload),
+    onSuccess: (res, vars) => {
+      const requested = vars.productIds.length;
+      toast.success(
+        tr(
+          locale,
+          `Toplu əməliyyat tamamlandı (${res.updatedCount}/${requested} məhsul yeniləndi)`,
+          `Bulk action applied (${res.updatedCount}/${requested} products updated)`,
+          `Массовое действие выполнено (${res.updatedCount}/${requested} товаров обновлено)`,
+        ),
+      );
+      setSelectedIds([]);
+      queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  async function handleExportCsv() {
+    if (!tenantId || exportingCsv) return;
+    setExportingCsv(true);
+    try {
+      const blob = await growthApi.exportProductsCsv(tenantId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `products-${tenantId}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success(
+        tr(locale, 'Məhsullar CSV ixrac edildi', 'Products exported to CSV', 'Товары экспортированы в CSV'),
+      );
+    } catch (err) {
+      toast.error(await extractProblemMessageAsync(err));
+    } finally {
+      setExportingCsv(false);
+    }
+  }
+
+  function handleApplyBulkAction() {
+    if (selectedIds.length === 0 || bulkActionMutation.isPending) return;
+
+    const payload: BulkProductActionRequest = {
+      productIds: selectedIds,
+      action: bulkAction,
+    };
+
+    if (bulkAction === 'SetStatus') {
+      payload.status = bulkStatus;
+    } else if (bulkAction === 'AdjustPricePercent') {
+      const pct = Number(bulkPricePercent);
+      if (!Number.isFinite(pct) || pct === 0 || pct < -90 || pct > 500) {
+        toast.error(
+          tr(
+            locale,
+            'Qiymət dəyişimi -90% ilə +500% arasında sıfırdan fərqli ədəd olmalıdır',
+            'Price percent delta must be a non-zero number between -90% and +500%',
+            'Процент изменения цены должен быть ненулевым числом от -90% до +500%',
+          ),
+        );
+        return;
+      }
+      payload.percent = pct;
+    } else if (bulkAction === 'SetCategory') {
+      const targetCat = bulkCategoryId || categories[0]?.id || '';
+      if (!targetCat) {
+        toast.error(
+          tr(locale, 'Kateqoriya seçin', 'Select a category', 'Выберите категорию'),
+        );
+        return;
+      }
+      payload.categoryId = targetCat;
+    } else if (bulkAction === 'SetStock') {
+      const qty = Number(bulkStockQuantity);
+      if (!Number.isInteger(qty) || qty < 0) {
+        toast.error(
+          tr(
+            locale,
+            'Stok sayı 0 və ya müsbət tam ədəd olmalıdır',
+            'Stock quantity must be a non-negative integer',
+            'Количество остатка должно быть неотрицательным целым числом',
+          ),
+        );
+        return;
+      }
+      payload.stockQuantity = qty;
+    } else if (bulkAction === 'AdjustStockDelta') {
+      const delta = Number(bulkStockDelta);
+      if (!Number.isInteger(delta) || delta === 0) {
+        toast.error(
+          tr(
+            locale,
+            'Stok dəyişimi sıfırdan fərqli tam ədəd olmalıdır',
+            'Stock delta must be a non-zero integer',
+            'Изменение остатка должно быть ненулевым целым числом',
+          ),
+        );
+        return;
+      }
+      payload.stockDelta = delta;
+    }
+
+    bulkActionMutation.mutate(payload);
+  }
 
   function duplicateProduct(product: ProductResponse) {
     resetVariantForm();
@@ -762,27 +910,74 @@ export function ProductsAttributesManagerPage() {
     return map;
   }, [categories]);
 
-  const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return products.filter((p) => {
-      if (categoryFilter !== 'all' && p.categoryId !== categoryFilter) return false;
-      if (statusFilter !== 'all' && String(p.status) !== statusFilter) return false;
-      if (q && !`${p.title} ${p.sku} ${p.slug}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [products, search, categoryFilter, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const totalCount = productsQuery.data?.totalCount ?? 0;
+  const totalPages = Math.max(1, productsQuery.data?.totalPages ?? 1);
   const safePage = Math.min(page, totalPages);
-  const pagedProducts = useMemo(
-    () => filteredProducts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
-    [filteredProducts, safePage],
-  );
+  const pagedProducts = products;
 
   const hasActiveFilters =
     search.trim().length > 0 || categoryFilter !== 'all' || statusFilter !== 'all';
 
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const visibleIds = useMemo(() => pagedProducts.map((p) => p.id), [pagedProducts]);
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
+  const someVisibleSelected =
+    visibleIds.some((id) => selectedSet.has(id)) && !allVisibleSelected;
+
+  function toggleSelectVisible() {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleIds);
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  }
+
+  function toggleSelectProduct(productId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId],
+    );
+  }
+
   const productColumns: TableColumn<ProductResponse>[] = [
+    ...(canManageCatalog
+      ? [
+          {
+            key: 'select',
+            header: (
+              <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someVisibleSelected;
+                  }}
+                  onChange={toggleSelectVisible}
+                  aria-label={tr(
+                    locale,
+                    'Səhifədəki bütün məhsulları seç',
+                    'Select all visible products',
+                    'Выбрать все товары на странице',
+                  )}
+                  style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--blue-600)' }}
+                />
+              </div>
+            ),
+            render: (product: ProductResponse) => (
+              <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
+                <input
+                  type="checkbox"
+                  checked={selectedSet.has(product.id)}
+                  onChange={() => toggleSelectProduct(product.id)}
+                  aria-label={`${tr(locale, 'Seç', 'Select', 'Выбрать')}: ${product.title}`}
+                  style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--blue-600)' }}
+                />
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'product',
       header: t.products.colProduct,
@@ -1024,6 +1219,22 @@ export function ProductsAttributesManagerPage() {
     },
   ];
 
+  if (!accessLoading && (accessError || !canViewCatalog)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Məhsulları və atributları görmək üçün mağaza sahibi və ya catalog.read icazəsi tələb olunur.',
+            'Viewing products and attributes requires store ownership or catalog.read permission.',
+            'Для просмотра товаров и атрибутов требуется роль владельца или право catalog.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <div className="page-head">
@@ -1032,21 +1243,37 @@ export function ProductsAttributesManagerPage() {
           <p className="page-head__desc">{t.products.subtitle}</p>
         </div>
         <div className="page-head__actions">
-          <Button
-            variant="secondary"
-            leadingIcon={<FileSpreadsheet size={18} />}
-            onClick={() => setCsvOpen(true)}
-          >
-            {tr(locale, 'CSV Yüklə', 'Import CSV', 'Импорт CSV')}
-          </Button>
-          <Button
-            variant="primary"
-            data-help-key="addProduct"
-            leadingIcon={<Plus size={18} />}
-            onClick={startNewProduct}
-          >
-            {t.products.addProduct}
-          </Button>
+          {canViewCatalog ? (
+            <Button
+              variant="secondary"
+              disabled={exportingCsv}
+              leadingIcon={<Download size={18} />}
+              onClick={() => void handleExportCsv()}
+            >
+              {exportingCsv
+                ? tr(locale, 'İxrac edilir...', 'Exporting...', 'Экспорт...')
+                : tr(locale, 'CSV İxrac', 'Export CSV', 'Экспорт CSV')}
+            </Button>
+          ) : null}
+          {canManageCatalog ? (
+            <>
+              <Button
+                variant="secondary"
+                leadingIcon={<FileSpreadsheet size={18} />}
+                onClick={() => setCsvOpen(true)}
+              >
+                {tr(locale, 'CSV İdxal', 'Import CSV', 'Импорт CSV')}
+              </Button>
+              <Button
+                variant="primary"
+                data-help-key="addProduct"
+                leadingIcon={<Plus size={18} />}
+                onClick={startNewProduct}
+              >
+                {t.products.addProduct}
+              </Button>
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -1058,7 +1285,7 @@ export function ProductsAttributesManagerPage() {
           {
             value: 'products',
             label: tr(locale, 'Məhsullar', 'Products', 'Товары'),
-            badge: products.length,
+            badge: totalCount,
           },
           {
             value: 'attributes',
@@ -1120,6 +1347,188 @@ export function ProductsAttributesManagerPage() {
             </div>
           </div>
 
+          {canManageCatalog && selectedIds.length > 0 ? (
+            <Panel
+              style={{
+                position: 'sticky',
+                top: 12,
+                zIndex: 20,
+                borderColor: 'var(--blue-500)',
+                background: 'var(--surface)',
+                boxShadow: 'var(--shadow-raised)',
+                padding: '14px 18px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <Badge tone="info" dot>
+                    <span className="tabular">
+                      {selectedIds.length}{' '}
+                      {tr(locale, 'seçilib', 'selected', 'выбрано')}
+                    </span>
+                  </Badge>
+                  <span style={{ fontSize: 'var(--fs-13)', fontWeight: 650, color: 'var(--text)' }}>
+                    {tr(
+                      locale,
+                      'Toplu Əməliyyat Paneli',
+                      'Bulk Actions',
+                      'Массовые действия',
+                    )}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ minWidth: 185 }}>
+                    <Select
+                      value={bulkAction}
+                      onChange={(e) => setBulkAction(e.target.value as BulkProductActionType)}
+                      aria-label={tr(
+                        locale,
+                        'Toplu əməliyyat növü',
+                        'Bulk action type',
+                        'Тип массового действия',
+                      )}
+                      options={[
+                        {
+                          value: 'SetStatus',
+                          label: tr(locale, 'Status dəyiş', 'Change status', 'Изменить статус'),
+                        },
+                        {
+                          value: 'AdjustPricePercent',
+                          label: tr(locale, 'Qiymət % (+/-)', 'Adjust price % (+/-)', 'Цена % (+/-)'),
+                        },
+                        {
+                          value: 'SetCategory',
+                          label: tr(locale, 'Kateqoriya dəyiş', 'Change category', 'Сменить категорию'),
+                        },
+                        {
+                          value: 'SetStock',
+                          label: tr(locale, 'Stok təyin et', 'Set stock', 'Установить остаток'),
+                        },
+                        {
+                          value: 'AdjustStockDelta',
+                          label: tr(locale, 'Stok +/-', 'Adjust stock +/-', 'Остаток +/-'),
+                        },
+                      ]}
+                    />
+                  </div>
+
+                  {bulkAction === 'SetStatus' ? (
+                    <div style={{ minWidth: 150 }}>
+                      <Select
+                        value={String(bulkStatus)}
+                        onChange={(e) =>
+                          setBulkStatus(Number(e.target.value) as ProductStatusValue)
+                        }
+                        aria-label={t.common.status}
+                        options={[
+                          { value: String(ProductStatus.Active), label: t.statuses.active },
+                          { value: String(ProductStatus.Draft), label: t.statuses.draft },
+                          { value: String(ProductStatus.Archived), label: t.statuses.archived },
+                        ]}
+                      />
+                    </div>
+                  ) : null}
+
+                  {bulkAction === 'AdjustPricePercent' ? (
+                    <div style={{ width: 140 }}>
+                      <TextInput
+                        type="number"
+                        step="0.1"
+                        value={bulkPricePercent}
+                        onChange={(e) => setBulkPricePercent(e.target.value)}
+                        trailing="%"
+                        placeholder="+10 / -15"
+                        aria-label={tr(
+                          locale,
+                          'Qiymət faiz dəyişimi',
+                          'Price percent delta',
+                          'Процент изменения цены',
+                        )}
+                      />
+                    </div>
+                  ) : null}
+
+                  {bulkAction === 'SetCategory' ? (
+                    <div style={{ minWidth: 185 }}>
+                      <Select
+                        value={bulkCategoryId || categories[0]?.id || ''}
+                        onChange={(e) => setBulkCategoryId(e.target.value)}
+                        aria-label={t.products.category}
+                        options={categories.map((c) => ({
+                          value: c.id,
+                          label: c.displayName,
+                        }))}
+                      />
+                    </div>
+                  ) : null}
+
+                  {bulkAction === 'SetStock' ? (
+                    <div style={{ width: 130 }}>
+                      <TextInput
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={bulkStockQuantity}
+                        onChange={(e) => setBulkStockQuantity(e.target.value)}
+                        aria-label={t.products.stock}
+                      />
+                    </div>
+                  ) : null}
+
+                  {bulkAction === 'AdjustStockDelta' ? (
+                    <div style={{ width: 130 }}>
+                      <TextInput
+                        type="number"
+                        step="1"
+                        value={bulkStockDelta}
+                        onChange={(e) => setBulkStockDelta(e.target.value)}
+                        placeholder="+5 / -2"
+                        aria-label={tr(locale, 'Stok fərqi', 'Stock delta', 'Дельта остатка')}
+                      />
+                    </div>
+                  ) : null}
+
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={bulkActionMutation.isPending}
+                    onClick={handleApplyBulkAction}
+                  >
+                    {bulkActionMutation.isPending
+                      ? t.common.saving
+                      : tr(locale, 'Tətbiq et', 'Apply', 'Применить')}
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={bulkActionMutation.isPending}
+                    onClick={() => setSelectedIds([])}
+                    leadingIcon={<X size={14} />}
+                  >
+                    {tr(locale, 'Seçimi təmizlə', 'Clear selection', 'Сбросить выбор')}
+                  </Button>
+                </div>
+              </div>
+            </Panel>
+          ) : null}
+
           {productsQuery.isError ? (
             <ErrorState
               title={tr(
@@ -1143,7 +1552,7 @@ export function ProductsAttributesManagerPage() {
                 columns={productColumns}
                 data={pagedProducts}
                 rowKey={(p) => p.id}
-                loading={productsQuery.isLoading}
+                loading={accessLoading || productsQuery.isLoading}
                 onRowClick={(product) => {
                   resetVariantForm();
                   setDraft(toDraftFromProduct(product));
@@ -1167,7 +1576,7 @@ export function ProductsAttributesManagerPage() {
                     >
                       {t.storefront.clearFilters}
                     </Button>
-                  ) : (
+                  ) : canManageCatalog ? (
                     <Button
                       variant="primary"
                       leadingIcon={<Plus size={18} />}
@@ -1175,20 +1584,20 @@ export function ProductsAttributesManagerPage() {
                     >
                       {t.products.addProduct}
                     </Button>
-                  )
+                  ) : undefined
                 }
               />
-              {!productsQuery.isLoading && filteredProducts.length > 0 ? (
+              {!accessLoading && !productsQuery.isLoading && totalCount > 0 ? (
                 <Pagination
                   page={safePage}
                   totalPages={totalPages}
-                  totalCount={filteredProducts.length}
+                  totalCount={totalCount}
                   onPageChange={setPage}
                   label={tr(
                     locale,
-                    `Səhifə ${safePage} / ${totalPages} · Cəmi ${filteredProducts.length}`,
-                    `Page ${safePage} / ${totalPages} · Total ${filteredProducts.length}`,
-                    `Страница ${safePage} / ${totalPages} · Всего ${filteredProducts.length}`,
+                    `Səhifə ${safePage} / ${totalPages} · Cəmi ${totalCount}`,
+                    `Page ${safePage} / ${totalPages} · Total ${totalCount}`,
+                    `Страница ${safePage} / ${totalPages} · Всего ${totalCount}`,
                   )}
                 />
               ) : null}
@@ -1239,7 +1648,7 @@ export function ProductsAttributesManagerPage() {
               columns={attributeColumns}
               data={attributes}
               rowKey={(attr) => attr.id}
-              loading={attributesQuery.isLoading}
+              loading={accessLoading || attributesQuery.isLoading}
               onRowClick={(attr) => {
                 setEditingAttribute(attr);
                 setAttrEditorOpen(true);
@@ -1907,8 +2316,10 @@ export function ProductsAttributesManagerPage() {
         onClose={() => setCsvOpen(false)}
         tenantId={tenantId!}
         categories={categories}
-        attributes={attributes}
-        onImported={() => queryClient.invalidateQueries({ queryKey: ['products', tenantId] })}
+        onImported={() => {
+          queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+          queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
+        }}
       />
     </div>
   );

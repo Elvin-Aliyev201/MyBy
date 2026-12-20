@@ -6,6 +6,7 @@ import {
   Box,
   CheckCircle2,
   Code2,
+  Flame,
   FolderTree,
   LayoutGrid,
   MessageSquareText,
@@ -37,7 +38,16 @@ export interface ShellNavItem {
   end?: boolean;
 }
 
-export function buildPlatformTopNav(tenantId: string | null, locale: Locale): ShellNavItem[] {
+export function buildPlatformTopNav(
+  tenantId: string | null,
+  locale: Locale,
+  modules: ModulesConfig | null = null,
+  access?: StoreAccessFilter,
+): ShellNavItem[] {
+  const defaultStoreRoute = tenantId
+    ? getDefaultStoreAdminRoute(tenantId, modules, locale, access)
+    : '/admin/stores';
+
   return [
     {
       id: 'stores',
@@ -55,18 +65,10 @@ export function buildPlatformTopNav(tenantId: string | null, locale: Locale): Sh
     },
     {
       id: 'admin',
-      to: tenantId ? `/admin/stores/${tenantId}/products` : '/admin/stores',
+      to: defaultStoreRoute,
       label: tr(locale, 'Admin Panel', 'Admin Panel', 'Админ-панель'),
       icon: Box,
-      matchFn: (pathname) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$)|analytics(?:\/|$))/.test(pathname),
-    },
-    {
-      id: 'analytics',
-      to: tenantId ? `/admin/stores/${tenantId}/analytics` : '/admin/metrics',
-      label: tr(locale, 'Analitika', 'Analytics', 'Аналитика'),
-      icon: BarChart3,
-      match: '/analytics',
-      matchFn: (pathname) => pathname.includes('/analytics') || pathname === '/admin/metrics',
+      matchFn: (pathname) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$))/.test(pathname),
     },
     {
       id: 'about',
@@ -77,7 +79,16 @@ export function buildPlatformTopNav(tenantId: string | null, locale: Locale): Sh
   ];
 }
 
-export function buildPlatformSidebarNav(tenantId: string | null, locale: Locale): ShellNavItem[] {
+export function buildPlatformSidebarNav(
+  tenantId: string | null,
+  locale: Locale,
+  modules: ModulesConfig | null = null,
+  access?: StoreAccessFilter,
+): ShellNavItem[] {
+  const defaultStoreRoute = tenantId
+    ? getDefaultStoreAdminRoute(tenantId, modules, locale, access)
+    : '/admin/stores';
+
   return [
     {
       id: 'stores',
@@ -103,7 +114,7 @@ export function buildPlatformSidebarNav(tenantId: string | null, locale: Locale)
           },
           {
             id: 'store-admin',
-            to: `/admin/stores/${tenantId}/products`,
+            to: defaultStoreRoute,
             label: tr(locale, 'Mağaza Admini', 'Store Admin', 'Админка магазина'),
             icon: Package,
             matchFn: (pathname: string) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$))/.test(pathname),
@@ -178,7 +189,7 @@ export function buildStoreAdminSidebarNav(
   const can = (permission: string) => (!access || access.isOwner ? true : access.can(permission));
 
   return [
-    ...(can(TENANT_PERMISSIONS.AnalyticsView)
+    ...(can(TENANT_PERMISSIONS.AnalyticsView) || can(TENANT_PERMISSIONS.OrdersRead)
       ? [
           {
             id: 'analytics',
@@ -238,6 +249,16 @@ export function buildStoreAdminSidebarNav(
           },
         ]
       : []),
+    ...(can(TENANT_PERMISSIONS.OrdersRead)
+      ? [
+          {
+            id: 'campaigns',
+            to: `${base}/campaigns`,
+            label: tr(locale, 'Kampaniyalar', 'Campaigns', 'Кампании'),
+            icon: Flame,
+          },
+        ]
+      : []),
     ...(isOn('reviews') && can(TENANT_PERMISSIONS.CatalogRead)
       ? [
           {
@@ -289,4 +310,14 @@ export function buildStoreAdminSidebarNav(
         ]
       : []),
   ];
+}
+
+export function getDefaultStoreAdminRoute(
+  tenantId: string,
+  modules: ModulesConfig | null,
+  locale: Locale,
+  access?: StoreAccessFilter,
+): string {
+  const items = buildStoreAdminSidebarNav(tenantId, modules, locale, access);
+  return items[0]?.to ?? '/admin/stores';
 }

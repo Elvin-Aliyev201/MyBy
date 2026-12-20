@@ -133,6 +133,7 @@ public sealed class SharedDbConnectionScope : ISharedTransactionCoordinator, IAs
 
             await transaction.CommitAsync(cancellationToken);
             _completed = true;
+            await owner.DetachAndClearTransactionAsync();
         }
 
         public async Task RollbackAsync(CancellationToken cancellationToken = default)
@@ -142,8 +143,15 @@ public sealed class SharedDbConnectionScope : ISharedTransactionCoordinator, IAs
                 return;
             }
 
-            await transaction.RollbackAsync(cancellationToken);
-            _completed = true;
+            try
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+            finally
+            {
+                _completed = true;
+                await owner.DetachAndClearTransactionAsync();
+            }
         }
 
         public async ValueTask DisposeAsync()

@@ -40,6 +40,14 @@ internal sealed class StoreCustomerConfiguration : IEntityTypeConfiguration<Stor
         builder.Property(c => c.DefaultAddress)
             .HasMaxLength(500);
 
+        builder.Property(c => c.TagsJson)
+            .IsRequired()
+            .HasMaxLength(1024)
+            .HasDefaultValue("[]");
+
+        builder.Property(c => c.AdminNotes)
+            .HasMaxLength(2000);
+
         builder.Property(c => c.SessionToken)
             .IsRequired()
             .HasMaxLength(128);

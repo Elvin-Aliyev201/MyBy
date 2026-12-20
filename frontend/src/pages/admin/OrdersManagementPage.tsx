@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -24,7 +25,12 @@ import {
   paymentMethodLabel,
   safeParseJson,
 } from '@/lib/format';
-import { OrderStatus, type OrderResponse, type OrderStatusValue } from '@/types/api';
+import {
+  OrderStatus,
+  TENANT_PERMISSIONS,
+  type OrderResponse,
+  type OrderStatusValue,
+} from '@/types/api';
 
 const PAGE_SIZE = 15;
 
@@ -32,11 +38,14 @@ export function OrdersManagementPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
 
   const [statusFilter, setStatusFilter] = useState<OrderStatusValue | 'all'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null);
+
+  const canViewOrders = !accessLoading && !accessError && can(TENANT_PERMISSIONS.OrdersRead);
 
   const ordersQuery = useQuery({
     queryKey: ['orders', tenantId, statusFilter],
@@ -46,7 +55,7 @@ export function OrdersManagementPage() {
         page: 1,
         pageSize: 50,
       }),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && canViewOrders,
   });
 
   const statusMutation = useMutation({
@@ -57,6 +66,10 @@ export function OrdersManagementPage() {
       setSelectedOrder(updated);
       queryClient.invalidateQueries({ queryKey: ['orders', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-customers', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-customer-detail', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns', tenantId] });
     },
     onError: (err) => {
       toast.error(extractProblemMessage(err));
@@ -184,6 +197,22 @@ export function OrdersManagementPage() {
     'Поиск по № заказа, клиенту или телефону...',
   );
 
+  if (!accessLoading && (accessError || !canViewOrders)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Sifarişləri görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
+            'Viewing orders requires store ownership or orders.read permission.',
+            'Для просмотра заказов требуется роль владельца или право orders.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <div className="page-head">
@@ -245,7 +274,7 @@ export function OrdersManagementPage() {
             columns={columns}
             data={pagedOrders}
             rowKey={(order) => order.id}
-            loading={ordersQuery.isLoading}
+            loading={accessLoading || ordersQuery.isLoading}
             onRowClick={(order) => setSelectedOrder(order)}
             emptyTitle={t.orders.emptyTitle}
             emptyDescription={t.orders.emptyDesc}
@@ -312,7 +341,23 @@ export function OrdersManagementPage() {
                       item.attributesSnapshotJson,
                       {},
                     );
-                    return (
+                    if (!accessLoading && (accessError || !canViewOrders)) {
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr(locale, 'Bu bölməyə icazəniz yoxdur', 'Access Denied', 'Нет доступа к разделу')}
+          description={tr(
+            locale,
+            'Sifarişləri görmək üçün mağaza sahibi və ya orders.read icazəsi tələb olunur.',
+            'Viewing orders requires store ownership or orders.read permission.',
+            'Для просмотра заказов требуется роль владельца или право orders.read.',
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
                       <div
                         key={item.id}
                         style={{

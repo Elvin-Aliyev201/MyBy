@@ -1,5 +1,6 @@
 using HPS.Modules.Orders.Application.Contracts;
 using HPS.Modules.Orders.Domain.Entities;
+using HPS.Modules.Orders.Domain.Enums;
 using CartEntity = HPS.Modules.Orders.Domain.Entities.Cart;
 using OrderEntity = HPS.Modules.Orders.Domain.Entities.Order;
 
@@ -150,7 +151,9 @@ internal static class OrdersMappingExtensions
 
     public static AdminCustomerSummaryResponse ToAdminCustomerSummaryResponse(
         this StoreCustomer customer,
-        int ordersCount)
+        int ordersCount,
+        decimal totalSpent,
+        DateTime? lastOrderAtUtc)
     {
         return new AdminCustomerSummaryResponse(
             customer.Id,
@@ -159,6 +162,107 @@ internal static class OrdersMappingExtensions
             customer.Phone,
             customer.DefaultAddress,
             ordersCount,
-            customer.CreatedAtUtc);
+            customer.CreatedAtUtc,
+            Math.Round(totalSpent, 2, MidpointRounding.AwayFromZero),
+            customer.GetTags(),
+            lastOrderAtUtc);
+    }
+
+    public static AdminCustomerDetailResponse ToAdminCustomerDetailResponse(
+        this StoreCustomer customer,
+        IReadOnlyList<OrderEntity> orders)
+    {
+        var nonCancelledOrders = orders
+            .Where(o => o.Status != OrderStatus.Cancelled)
+            .ToList();
+
+        var totalSpent = Math.Round(
+            nonCancelledOrders.Sum(o => o.TotalAmount),
+            2,
+            MidpointRounding.AwayFromZero);
+
+        var averageOrderValue = nonCancelledOrders.Count > 0
+            ? Math.Round(totalSpent / nonCancelledOrders.Count, 2, MidpointRounding.AwayFromZero)
+            : 0m;
+
+        var completedOrdersCount = orders.Count(o => o.Status == OrderStatus.Completed);
+        var cancelledOrdersCount = orders.Count(o => o.Status == OrderStatus.Cancelled);
+        var lastOrderAtUtc = orders.Count > 0 ? orders.Max(o => o.CreatedAtUtc) : (DateTime?)null;
+        var orderResponses = orders.Select(o => o.ToOrderResponse()).ToList();
+
+        return new AdminCustomerDetailResponse(
+            customer.Id,
+            customer.FullName,
+            customer.Email,
+            customer.Phone,
+            customer.DefaultAddress,
+            customer.GetTags(),
+            customer.AdminNotes,
+            orders.Count,
+            completedOrdersCount,
+            cancelledOrdersCount,
+            totalSpent,
+            averageOrderValue,
+            lastOrderAtUtc,
+            customer.CreatedAtUtc,
+            orderResponses);
+    }
+
+    public static AbandonedCartSummaryItem ToAbandonedCartSummaryItem(
+        this CartEntity cart,
+        DateTime utcNow)
+    {
+        var items = cart.Items
+            .OrderBy(i => i.ProductTitleSnapshot)
+            .ThenBy(i => i.Id)
+            .Select(i => new AbandonedCartItemSummary(
+                i.ProductId,
+                i.ProductTitleSnapshot,
+                i.SkuSnapshot,
+                i.VariantNameSnapshot,
+                i.Quantity,
+                i.UnitPriceSnapshot,
+                Math.Round(i.UnitPriceSnapshot * i.Quantity, 2, MidpointRounding.AwayFromZero)))
+            .ToList();
+
+        var itemsCount = cart.Items.Sum(i => i.Quantity);
+        var totalAmount = Math.Round(cart.TotalAmount, 2, MidpointRounding.AwayFromZero);
+        var status = cart.ExpiresAtUtc < utcNow ? "Expired" : "Active";
+
+        return new AbandonedCartSummaryItem(
+            cart.Id,
+            status,
+            itemsCount,
+            totalAmount,
+            cart.Currency ?? string.Empty,
+            cart.CreatedAtUtc,
+            cart.UpdatedAtUtc,
+            cart.ExpiresAtUtc,
+            items);
+    }
+
+    public static CampaignResponse ToCampaignResponse(
+        this Campaign campaign,
+        DateTime utcNow)
+    {
+        return new CampaignResponse(
+            campaign.Id,
+            campaign.TenantId,
+            campaign.Name,
+            campaign.Description,
+            campaign.BadgeText,
+            campaign.DiscountType,
+            campaign.DiscountValue,
+            campaign.MinOrderAmount,
+            campaign.StartsAtUtc,
+            campaign.EndsAtUtc,
+            campaign.IsFlashSale,
+            campaign.IsActive,
+            campaign.Priority,
+            campaign.AppliedOrdersCount,
+            campaign.TotalDiscountGiven,
+            campaign.IsLiveAt(utcNow),
+            campaign.CreatedAtUtc,
+            campaign.UpdatedAtUtc);
     }
 }

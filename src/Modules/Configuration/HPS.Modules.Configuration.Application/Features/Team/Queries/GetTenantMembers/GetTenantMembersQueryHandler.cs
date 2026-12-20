@@ -79,6 +79,11 @@ public sealed class GetTenantMembersQueryHandler(
 
         foreach (var member in members)
         {
+            if (member.UserId == tenant.OwnerUserId)
+            {
+                continue;
+            }
+
             usersById.TryGetValue(member.UserId, out var userInfo);
             result.Add(new TenantMemberResponse(
                 member.Id,

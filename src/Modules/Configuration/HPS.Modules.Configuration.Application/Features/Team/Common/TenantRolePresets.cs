@@ -55,9 +55,7 @@ internal static class TenantRolePresets
         TenantMemberRole role,
         IReadOnlyList<string>? requestedPermissions)
     {
-        var source = requestedPermissions is { Count: > 0 }
-            ? requestedPermissions
-            : GetDefaultPermissions(role);
+        var source = requestedPermissions ?? GetDefaultPermissions(role);
 
         var normalized = new List<string>(source.Count);
         var seen = new HashSet<string>(StringComparer.Ordinal);
