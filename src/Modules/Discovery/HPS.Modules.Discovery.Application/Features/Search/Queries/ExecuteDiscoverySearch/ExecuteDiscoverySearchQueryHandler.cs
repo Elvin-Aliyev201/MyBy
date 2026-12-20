@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Discovery.Application.Abstractions;
@@ -13,9 +16,11 @@ namespace HPS.Modules.Discovery.Application.Features.Search.Queries.ExecuteDisco
 public sealed class ExecuteDiscoverySearchQueryHandler(
     IStoreConfigReader storeConfigReader,
     IDiscoveryConfigParser discoveryConfigParser,
-    IDiscoveryCatalogReader discoveryCatalogReader)
+    IDiscoveryCatalogReader discoveryCatalogReader,
+    ICacheService cacheService)
     : IQueryHandler<ExecuteDiscoverySearchQuery, DiscoverySearchResponse>
 {
+    private static readonly TimeSpan SearchCacheDuration = TimeSpan.FromMinutes(2);
     public async Task<Result<DiscoverySearchResponse>> HandleAsync(
         ExecuteDiscoverySearchQuery query,
         CancellationToken cancellationToken)
@@ -72,6 +77,30 @@ public sealed class ExecuteDiscoverySearchQueryHandler(
 
         var (filterCriteria, appliedFilters) = filterResolution.Value;
 
+        var canonicalKey = BuildCanonicalQueryKey(
+            normalizedCategorySlug,
+            query.SearchId,
+            trimmedSearchTerm,
+            sortBy,
+            query.Page,
+            query.PageSize,
+            filterCriteria);
+        var queryHash = CacheKeys.ComputeShortHash(canonicalKey);
+        var catalogVersion = await cacheService.GetNamespaceVersionAsync(
+            CacheKeys.CatalogNamespace(snapshot.TenantId),
+            cancellationToken);
+        var cacheKey = CacheKeys.DiscoverySearch(
+            snapshot.TenantId,
+            snapshot.VersionNumber,
+            catalogVersion,
+            queryHash);
+
+        var cached = await cacheService.GetAsync<DiscoverySearchResponse>(cacheKey, cancellationToken);
+        if (cached is not null)
+        {
+            return cached;
+        }
+
         var applicableFilters = DiscoveryFacetBuilder.GetApplicableFilters(config, normalizedCategorySlug);
         var facetRequests = DiscoveryFacetBuilder.BuildFacetRequests(applicableFilters, attributesByKey);
 
@@ -99,7 +128,7 @@ public sealed class ExecuteDiscoverySearchQueryHandler(
 
         var totalPages = (int)Math.Ceiling(catalogResult.TotalCount / (double)query.PageSize);
 
-        return new DiscoverySearchResponse(
+        var response = new DiscoverySearchResponse(
             snapshot.TenantId,
             snapshot.Slug,
             normalizedCategorySlug,
@@ -112,6 +141,46 @@ public sealed class ExecuteDiscoverySearchQueryHandler(
             appliedFilters,
             facets,
             products);
+
+        await cacheService.SetAsync(cacheKey, response, SearchCacheDuration, cancellationToken);
+
+        return response;
+    }
+
+    private static string BuildCanonicalQueryKey(
+        string? normalizedCategorySlug,
+        string? searchId,
+        string? trimmedSearchTerm,
+        string sortBy,
+        int page,
+        int pageSize,
+        IReadOnlyList<DiscoveryFilterCriterion> filterCriteria)
+    {
+        var builder = new StringBuilder();
+        builder.Append(normalizedCategorySlug ?? string.Empty).Append('|')
+            .Append(searchId?.Trim().ToLowerInvariant() ?? string.Empty).Append('|')
+            .Append(trimmedSearchTerm ?? string.Empty).Append('|')
+            .Append(sortBy).Append('|')
+            .Append(page.ToString(CultureInfo.InvariantCulture)).Append('|')
+            .Append(pageSize.ToString(CultureInfo.InvariantCulture));
+
+        foreach (var criterion in filterCriteria.OrderBy(c => c.FilterId, StringComparer.OrdinalIgnoreCase))
+        {
+            builder.Append('|')
+                .Append(criterion.FilterId.ToLowerInvariant()).Append(':')
+                .Append(criterion.Min?.ToString(CultureInfo.InvariantCulture) ?? string.Empty).Append(',')
+                .Append(criterion.Max?.ToString(CultureInfo.InvariantCulture) ?? string.Empty).Append(',')
+                .Append(criterion.BoolValue?.ToString() ?? string.Empty).Append(',');
+
+            if (criterion.Values is { Count: > 0 })
+            {
+                var orderedValues = criterion.Values
+                    .OrderBy(v => v, StringComparer.OrdinalIgnoreCase);
+                builder.Append(string.Join(';', orderedValues));
+            }
+        }
+
+        return builder.ToString();
     }
 
     private static Result<DiscoverySearchCriterion> ResolveSearchCriterion(

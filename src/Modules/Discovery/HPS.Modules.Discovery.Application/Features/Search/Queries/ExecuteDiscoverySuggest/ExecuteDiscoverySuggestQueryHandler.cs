@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Discovery.Application.Abstractions;
@@ -10,9 +11,11 @@ namespace HPS.Modules.Discovery.Application.Features.Search.Queries.ExecuteDisco
 public sealed class ExecuteDiscoverySuggestQueryHandler(
     IStoreConfigReader storeConfigReader,
     IDiscoveryConfigParser discoveryConfigParser,
-    IDiscoveryCatalogReader discoveryCatalogReader)
+    IDiscoveryCatalogReader discoveryCatalogReader,
+    ICacheService cacheService)
     : IQueryHandler<ExecuteDiscoverySuggestQuery, DiscoverySuggestResponse>
 {
+    private static readonly TimeSpan SuggestCacheDuration = TimeSpan.FromMinutes(2);
     public async Task<Result<DiscoverySuggestResponse>> HandleAsync(
         ExecuteDiscoverySuggestQuery query,
         CancellationToken cancellationToken)
@@ -48,6 +51,22 @@ public sealed class ExecuteDiscoverySuggestQueryHandler(
         }
 
         var clampedLimit = Math.Clamp(query.Limit, 1, 10);
+        var normalizedTerm = trimmedTerm.ToLowerInvariant();
+        var catalogVersion = await cacheService.GetNamespaceVersionAsync(
+            CacheKeys.CatalogNamespace(snapshot.TenantId),
+            cancellationToken);
+        var cacheKey = CacheKeys.DiscoverySuggest(
+            snapshot.TenantId,
+            snapshot.VersionNumber,
+            catalogVersion,
+            normalizedTerm,
+            clampedLimit);
+
+        var cached = await cacheService.GetAsync<DiscoverySuggestResponse>(cacheKey, cancellationToken);
+        if (cached is not null)
+        {
+            return cached;
+        }
 
         var result = await discoveryCatalogReader.SuggestAsync(
             snapshot.TenantId,
@@ -77,6 +96,10 @@ public sealed class ExecuteDiscoverySuggestQueryHandler(
             .Select(b => new DiscoverySuggestBrandResponse(b.Id, b.Name, b.Slug, b.LogoUrl))
             .ToList();
 
-        return new DiscoverySuggestResponse(products, categories, brands);
+        var response = new DiscoverySuggestResponse(products, categories, brands);
+
+        await cacheService.SetAsync(cacheKey, response, SuggestCacheDuration, cancellationToken);
+
+        return response;
     }
 }

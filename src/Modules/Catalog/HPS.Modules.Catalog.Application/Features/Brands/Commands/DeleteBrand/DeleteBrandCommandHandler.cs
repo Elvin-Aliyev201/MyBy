@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
@@ -13,7 +14,8 @@ public sealed class DeleteBrandCommandHandler(
     ITenantLookupService tenantLookupService,
     ICurrentUserContext currentUserContext,
     IBrandRepository brandRepository,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<DeleteBrandCommand>
 {
     public async Task<Result> HandleAsync(
@@ -39,6 +41,7 @@ public sealed class DeleteBrandCommandHandler(
 
         brandRepository.Remove(brand);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
 
         return Result.Success();
     }

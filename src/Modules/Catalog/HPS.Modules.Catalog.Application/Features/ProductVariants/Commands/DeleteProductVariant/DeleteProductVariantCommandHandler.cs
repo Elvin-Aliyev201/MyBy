@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
@@ -14,7 +15,8 @@ public sealed class DeleteProductVariantCommandHandler(
     ICurrentUserContext currentUserContext,
     IProductRepository productRepository,
     IProductVariantRepository productVariantRepository,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<DeleteProductVariantCommand>
 {
     public async Task<Result> HandleAsync(
@@ -46,6 +48,7 @@ public sealed class DeleteProductVariantCommandHandler(
 
         productVariantRepository.Remove(variant);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
 
         return Result.Success();
     }

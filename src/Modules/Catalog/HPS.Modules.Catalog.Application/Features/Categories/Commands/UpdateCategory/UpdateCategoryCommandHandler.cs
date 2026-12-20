@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
@@ -13,7 +14,8 @@ public sealed class UpdateCategoryCommandHandler(
     ITenantLookupService tenantLookupService,
     ICurrentUserContext currentUserContext,
     ICategoryRepository categoryRepository,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<UpdateCategoryCommand, CategoryResponse>
 {
     public async Task<Result<CategoryResponse>> HandleAsync(
@@ -92,6 +94,7 @@ public sealed class UpdateCategoryCommandHandler(
             command.IsActive);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
 
         return category.ToCategoryResponse();
     }

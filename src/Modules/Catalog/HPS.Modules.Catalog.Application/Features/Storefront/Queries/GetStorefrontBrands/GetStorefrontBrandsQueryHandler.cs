@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Catalog.Application.Abstractions;
@@ -11,9 +12,12 @@ namespace HPS.Modules.Catalog.Application.Features.Storefront.Queries.GetStorefr
 public sealed class GetStorefrontBrandsQueryHandler(
     ITenantLookupService tenantLookupService,
     IStoreConfigReader storeConfigReader,
-    IBrandRepository brandRepository)
+    IBrandRepository brandRepository,
+    ICacheService cacheService)
     : IQueryHandler<GetStorefrontBrandsQuery, IReadOnlyList<BrandResponse>>
 {
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
+
     public async Task<Result<IReadOnlyList<BrandResponse>>> HandleAsync(
         GetStorefrontBrandsQuery query,
         CancellationToken cancellationToken)
@@ -35,12 +39,25 @@ public sealed class GetStorefrontBrandsQueryHandler(
             return CatalogErrors.BrandsModuleDisabled;
         }
 
-        var brands = await brandRepository.GetActiveByTenantAsync(tenant.Id, cancellationToken);
+        var catalogVersion = await cacheService.GetNamespaceVersionAsync(
+            CacheKeys.CatalogNamespace(tenant.Id),
+            cancellationToken);
+        var cacheKey = CacheKeys.StorefrontBrands(tenant.Id, catalogVersion);
 
-        return brands
-            .OrderBy(b => b.SortOrder)
-            .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(b => b.ToBrandResponse())
-            .ToList();
+        var response = await cacheService.GetOrCreateAsync(
+            cacheKey,
+            async ct =>
+            {
+                var brands = await brandRepository.GetActiveByTenantAsync(tenant.Id, ct);
+                return brands
+                    .OrderBy(b => b.SortOrder)
+                    .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(b => b.ToBrandResponse())
+                    .ToList();
+            },
+            CacheDuration,
+            cancellationToken);
+
+        return response;
     }
 }

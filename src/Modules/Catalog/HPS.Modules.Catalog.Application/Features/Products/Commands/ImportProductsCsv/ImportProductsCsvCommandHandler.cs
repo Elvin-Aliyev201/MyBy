@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
@@ -20,7 +21,8 @@ public sealed class ImportProductsCsvCommandHandler(
     ICategoryRepository categoryRepository,
     IProductRepository productRepository,
     ITenantAuditLogger auditLogger,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<ImportProductsCsvCommand, ProductCsvImportResponse>
 {
     private const int MaxErrors = 50;
@@ -250,6 +252,7 @@ public sealed class ImportProductsCsvCommandHandler(
         if (createdCount > 0 || updatedCount > 0)
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
+            await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
         }
 
         if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)
