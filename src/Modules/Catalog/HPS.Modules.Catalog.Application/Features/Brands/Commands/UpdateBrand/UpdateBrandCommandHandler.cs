@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
@@ -13,7 +14,8 @@ public sealed class UpdateBrandCommandHandler(
     ITenantLookupService tenantLookupService,
     ICurrentUserContext currentUserContext,
     IBrandRepository brandRepository,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<UpdateBrandCommand, BrandResponse>
 {
     public async Task<Result<BrandResponse>> HandleAsync(
@@ -56,6 +58,7 @@ public sealed class UpdateBrandCommandHandler(
             command.IsActive);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
 
         return brand.ToBrandResponse();
     }

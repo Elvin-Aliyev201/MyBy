@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Catalog.Domain.Entities;
 using HPS.Modules.Catalog.Domain.Enums;
@@ -11,7 +12,8 @@ namespace HPS.Modules.Catalog.Infrastructure.Services;
 
 public sealed class CatalogCheckoutService(
     CatalogDbContext dbContext,
-    IDateTimeProvider dateTimeProvider) : ICatalogCheckoutService
+    IDateTimeProvider dateTimeProvider,
+    ICacheService cacheService) : ICatalogCheckoutService
 {
     private const string ProductNotFoundOrInactiveCode = "Orders.ProductNotFoundOrInactive";
     private const string VariantNotFoundOrInactiveCode = "Orders.VariantNotFoundOrInactive";
@@ -181,6 +183,8 @@ public sealed class CatalogCheckoutService(
         {
             await localTransaction.CommitAsync(cancellationToken);
         }
+
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(tenantId), cancellationToken);
         return Result.Success();
     }
 
@@ -221,6 +225,8 @@ public sealed class CatalogCheckoutService(
         {
             await localTransaction.CommitAsync(cancellationToken);
         }
+
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(tenantId), cancellationToken);
     }
 
     public async Task<Result> ReserveVariantStockAsync(
@@ -299,6 +305,8 @@ public sealed class CatalogCheckoutService(
         {
             await localTransaction.CommitAsync(cancellationToken);
         }
+
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(tenantId), cancellationToken);
         return Result.Success();
     }
 
@@ -339,6 +347,8 @@ public sealed class CatalogCheckoutService(
         {
             await localTransaction.CommitAsync(cancellationToken);
         }
+
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(tenantId), cancellationToken);
     }
 
     private async Task<IReadOnlyDictionary<Guid, AttributeDefinitionSnapshot>> LoadAttributeDefinitionsAsync(

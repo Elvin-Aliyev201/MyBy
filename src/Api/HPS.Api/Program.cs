@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using HPS.Api.Extensions;
 using HPS.Api.Middlewares;
 using HPS.Api.Services;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
 using HPS.Modules.Analytics.Application.DependencyInjection;
@@ -41,7 +42,7 @@ DotEnvLoader.Load();
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddBuildingBlocksApplication();
-builder.Services.AddBuildingBlocksInfrastructure();
+builder.Services.AddBuildingBlocksInfrastructure(builder.Configuration);
 builder.Services.AddIdentityApplication();
 builder.Services.AddIdentityInfrastructure(builder.Configuration);
 builder.Services.AddConfigurationApplication();
@@ -187,5 +188,6 @@ if (app.Environment.IsDevelopment())
 
 app.MapControllers();
 app.MapHealthChecks(HealthEndpointPath);
+app.MapGet("/health/cache", (ICacheService cache) => Results.Ok(new { provider = cache.ProviderName })).AllowAnonymous();
 
 app.Run();

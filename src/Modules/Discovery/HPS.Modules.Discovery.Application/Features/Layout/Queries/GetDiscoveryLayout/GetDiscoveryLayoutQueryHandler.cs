@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Discovery.Application.Abstractions;
@@ -13,9 +14,11 @@ namespace HPS.Modules.Discovery.Application.Features.Layout.Queries.GetDiscovery
 public sealed class GetDiscoveryLayoutQueryHandler(
     IStoreConfigReader storeConfigReader,
     IDiscoveryConfigParser discoveryConfigParser,
-    IDiscoveryCatalogReader discoveryCatalogReader)
+    IDiscoveryCatalogReader discoveryCatalogReader,
+    ICacheService cacheService)
     : IQueryHandler<GetDiscoveryLayoutQuery, DiscoveryLayoutResponse>
 {
+    private static readonly TimeSpan LayoutCacheDuration = TimeSpan.FromMinutes(5);
     public async Task<Result<DiscoveryLayoutResponse>> HandleAsync(
         GetDiscoveryLayoutQuery query,
         CancellationToken cancellationToken)
@@ -34,6 +37,21 @@ public sealed class GetDiscoveryLayoutQueryHandler(
 
         var config = parseResult.Value;
         var normalizedCategorySlug = DiscoveryFacetBuilder.NormalizeOptionalSlug(query.CategorySlug);
+        var catalogVersion = await cacheService.GetNamespaceVersionAsync(
+            CacheKeys.CatalogNamespace(snapshot.TenantId),
+            cancellationToken);
+        var cacheKey = CacheKeys.DiscoveryLayout(
+            snapshot.TenantId,
+            snapshot.VersionNumber,
+            catalogVersion,
+            normalizedCategorySlug);
+
+        var cached = await cacheService.GetAsync<DiscoveryLayoutResponse>(cacheKey, cancellationToken);
+        if (cached is not null)
+        {
+            return cached;
+        }
+
         var attributesByKey = DiscoveryFacetBuilder.BuildAttributeLookup(config);
 
         var enabledFilters = DiscoveryFacetBuilder.GetApplicableFilters(config, normalizedCategorySlug);
@@ -75,13 +93,17 @@ public sealed class GetDiscoveryLayoutQueryHandler(
                 facetsByFilterId))
             .ToList();
 
-        return new DiscoveryLayoutResponse(
+        var response = new DiscoveryLayoutResponse(
             snapshot.TenantId,
             snapshot.Slug,
             snapshot.StoreName,
             snapshot.VersionNumber,
             normalizedCategorySlug,
             slots);
+
+        await cacheService.SetAsync(cacheKey, response, LayoutCacheDuration, cancellationToken);
+
+        return response;
     }
 
     private static DiscoverySlotResponse BuildSlotResponse(

@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Catalog.Application.Abstractions;
@@ -13,9 +14,12 @@ public sealed class GetStorefrontProductBySlugQueryHandler(
     IStoreConfigReader storeConfigReader,
     ICategoryRepository categoryRepository,
     IProductAttributeDefinitionRepository attributeDefinitionRepository,
-    IProductRepository productRepository)
+    IProductRepository productRepository,
+    ICacheService cacheService)
     : IQueryHandler<GetStorefrontProductBySlugQuery, ProductResponse>
 {
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(2);
+
     public async Task<Result<ProductResponse>> HandleAsync(
         GetStorefrontProductBySlugQuery query,
         CancellationToken cancellationToken)
@@ -36,6 +40,17 @@ public sealed class GetStorefrontProductBySlugQueryHandler(
         }
 
         var normalizedProductSlug = query.ProductSlug.Trim().ToLowerInvariant();
+        var catalogVersion = await cacheService.GetNamespaceVersionAsync(
+            CacheKeys.CatalogNamespace(tenant.Id),
+            cancellationToken);
+        var cacheKey = CacheKeys.StorefrontProductBySlug(tenant.Id, catalogVersion, normalizedProductSlug);
+
+        var cached = await cacheService.GetAsync<ProductResponse>(cacheKey, cancellationToken);
+        if (cached is not null)
+        {
+            return cached;
+        }
+
         var product = await productRepository.GetBySlugWithAttributesAsync(
             tenant.Id,
             normalizedProductSlug,
@@ -58,6 +73,9 @@ public sealed class GetStorefrontProductBySlugQueryHandler(
             tenant.Id,
             cancellationToken);
 
-        return product.ToProductResponse(definitions.ToDictionary(d => d.Id));
+        var response = product.ToProductResponse(definitions.ToDictionary(d => d.Id));
+        await cacheService.SetAsync(cacheKey, response, CacheDuration, cancellationToken);
+
+        return response;
     }
 }

@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
@@ -17,7 +18,8 @@ public sealed class BulkProductActionCommandHandler(
     ICategoryRepository categoryRepository,
     IProductRepository productRepository,
     ITenantAuditLogger auditLogger,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<BulkProductActionCommand, BulkProductActionResponse>
 {
     private const decimal MaxDecimalPrice = 9_999_999_999_999_999.99m;
@@ -76,6 +78,7 @@ public sealed class BulkProductActionCommandHandler(
         if (updatedIds.Count > 0)
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
+            await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
         }
 
         if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)

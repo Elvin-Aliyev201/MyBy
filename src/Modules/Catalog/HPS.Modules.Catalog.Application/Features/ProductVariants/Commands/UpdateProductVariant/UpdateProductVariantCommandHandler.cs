@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
@@ -14,7 +15,8 @@ public sealed class UpdateProductVariantCommandHandler(
     ICurrentUserContext currentUserContext,
     IProductRepository productRepository,
     IProductVariantRepository productVariantRepository,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<UpdateProductVariantCommand, ProductVariantResponse>
 {
     public async Task<Result<ProductVariantResponse>> HandleAsync(
@@ -69,6 +71,7 @@ public sealed class UpdateProductVariantCommandHandler(
             command.CostPrice);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
 
         return variant.ToProductVariantResponse();
     }

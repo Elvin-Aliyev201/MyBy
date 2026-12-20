@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Data;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Application.Security;
@@ -28,7 +29,8 @@ public sealed class PublishConfigVersionCommandHandler(
     IConfigurationUnitOfWork unitOfWork,
     ISharedTransactionCoordinator sharedTransactionCoordinator,
     ICurrentUserContext currentUserContext,
-    IDateTimeProvider dateTimeProvider)
+    IDateTimeProvider dateTimeProvider,
+    ICacheService cacheService)
     : ICommandHandler<PublishConfigVersionCommand, StoreConfigVersionResponse>
 {
     private const string AuditActionPublished = "config.published";
@@ -141,6 +143,10 @@ public sealed class PublishConfigVersionCommandHandler(
             cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
+
+        await cacheService.RemoveAsync(
+            CacheKeys.StoreConfigBySlug(tenant.NormalizedSlug),
+            cancellationToken);
 
         if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)
         {

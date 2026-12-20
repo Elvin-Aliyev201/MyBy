@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
@@ -13,7 +14,8 @@ public sealed class UpdateTenantCommandHandler(
     ITenantAccessService tenantAccessService,
     ITenantAuditLogger auditLogger,
     IConfigurationUnitOfWork unitOfWork,
-    ICurrentUserContext currentUserContext)
+    ICurrentUserContext currentUserContext,
+    ICacheService cacheService)
     : ICommandHandler<UpdateTenantCommand, TenantResponse>
 {
     private const string AuditActionUpdated = "tenant.updated";
@@ -37,9 +39,21 @@ public sealed class UpdateTenantCommandHandler(
         }
 
         var tenant = tenantResult.Value;
+        var previousNormalizedSlug = tenant.NormalizedSlug;
         tenant.Rename(command.Name);
         tenant.UpdateBranding(command.LogoUrl, command.FaviconUrl);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cacheService.RemoveAsync(
+            CacheKeys.StoreConfigBySlug(previousNormalizedSlug),
+            cancellationToken);
+
+        if (!string.Equals(previousNormalizedSlug, tenant.NormalizedSlug, StringComparison.Ordinal))
+        {
+            await cacheService.RemoveAsync(
+                CacheKeys.StoreConfigBySlug(tenant.NormalizedSlug),
+                cancellationToken);
+        }
 
         if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)
         {

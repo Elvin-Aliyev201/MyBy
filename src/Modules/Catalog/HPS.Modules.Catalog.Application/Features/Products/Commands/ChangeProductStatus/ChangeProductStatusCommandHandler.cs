@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
@@ -14,7 +15,8 @@ public sealed class ChangeProductStatusCommandHandler(
     ICurrentUserContext currentUserContext,
     IProductAttributeDefinitionRepository attributeDefinitionRepository,
     IProductRepository productRepository,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<ChangeProductStatusCommand, ProductResponse>
 {
     public async Task<Result<ProductResponse>> HandleAsync(
@@ -43,6 +45,7 @@ public sealed class ChangeProductStatusCommandHandler(
 
         product.SetStatus(command.Status);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
 
         var definitions = await attributeDefinitionRepository.GetByTenantAsync(
             command.TenantId,

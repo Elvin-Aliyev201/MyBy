@@ -1,5 +1,6 @@
 using System.Globalization;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
@@ -14,9 +15,11 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
     ICurrentUserContext currentUserContext,
     IDateTimeProvider dateTimeProvider,
     IAnalyticsOrdersReader ordersReader,
-    IAnalyticsCatalogReader catalogReader)
+    IAnalyticsCatalogReader catalogReader,
+    ICacheService cacheService)
     : IQueryHandler<GetStoreAnalyticsOverviewQuery, StoreAnalyticsOverviewResponse>
 {
+    private static readonly TimeSpan OverviewCacheDuration = TimeSpan.FromSeconds(60);
     private const string CancelledStatus = "Cancelled";
     private const string CompletedStatus = "Completed";
     private const string ActiveProductStatus = "Active";
@@ -59,6 +62,14 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
         if (!dateRange.IsValid)
         {
             return AnalyticsErrors.InvalidDateRange;
+        }
+
+        var rangeKey = dateRange.NormalizedRange;
+        var cacheKey = CacheKeys.AnalyticsOverview(query.TenantId, rangeKey);
+        var cached = await cacheService.GetAsync<StoreAnalyticsOverviewResponse>(cacheKey, cancellationToken);
+        if (cached is not null)
+        {
+            return Result.Success(cached);
         }
 
         DateTime? queryFromUtc = dateRange.NormalizedRange == AnalyticsMetricsCalculator.RangeAll
@@ -208,6 +219,8 @@ public sealed class GetStoreAnalyticsOverviewQueryHandler(
             inventory,
             lowStockProducts,
             recentOrders);
+
+        await cacheService.SetAsync(cacheKey, response, OverviewCacheDuration, cancellationToken);
 
         return Result.Success(response);
     }

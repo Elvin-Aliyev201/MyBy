@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
@@ -14,7 +15,8 @@ public sealed class ChangeTenantStatusCommandHandler(
     ITenantAccessService tenantAccessService,
     ITenantAuditLogger auditLogger,
     IConfigurationUnitOfWork unitOfWork,
-    ICurrentUserContext currentUserContext)
+    ICurrentUserContext currentUserContext,
+    ICacheService cacheService)
     : ICommandHandler<ChangeTenantStatusCommand, TenantResponse>
 {
     private const string AuditActionStatusChanged = "tenant.status_changed";
@@ -49,6 +51,10 @@ public sealed class ChangeTenantStatusCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cacheService.RemoveAsync(
+            CacheKeys.StoreConfigBySlug(tenant.NormalizedSlug),
+            cancellationToken);
 
         if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)
         {

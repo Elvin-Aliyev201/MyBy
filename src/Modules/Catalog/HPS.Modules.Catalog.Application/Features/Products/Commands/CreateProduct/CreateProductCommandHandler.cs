@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
@@ -17,7 +18,8 @@ public sealed class CreateProductCommandHandler(
     IProductAttributeDefinitionRepository attributeDefinitionRepository,
     IProductRepository productRepository,
     IAttributeValueValidator attributeValueValidator,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<CreateProductCommand, ProductResponse>
 {
     public async Task<Result<ProductResponse>> HandleAsync(
@@ -98,6 +100,7 @@ public sealed class CreateProductCommandHandler(
         product.SetAttributeValues(attributeResult.Value);
         productRepository.Add(product);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
 
         var definitionsById = definitions.ToDictionary(d => d.Id);
         return product.ToProductResponse(definitionsById);
