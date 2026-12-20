@@ -74,6 +74,14 @@ public sealed record SemanticSlideConfig
     public string? CtaUrl { get; init; }
 }
 
+public sealed record SemanticBlockStyleConfig
+{
+    public string? ColorSchemeId { get; init; }
+    public string? Width { get; init; }
+    public string? PaddingY { get; init; }
+    public int? OverlayOpacity { get; init; }
+}
+
 public sealed record SemanticBlockConfig
 {
     public string Id { get; init; } = string.Empty;
@@ -95,4 +103,5 @@ public sealed record SemanticBlockConfig
     public bool VisibleDesktop { get; init; } = true;
     public bool VisibleMobile { get; init; } = true;
     public bool Enabled { get; init; } = true;
+    public SemanticBlockStyleConfig? SectionStyle { get; init; }
 }

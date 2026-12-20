@@ -90,6 +90,12 @@ import {
   type SemanticBlockCatalogItem,
 } from '@/lib/semanticLayout';
 import { themeConfigToTokens, themeDataAttributes, themeToCssVars } from '@/lib/themeVars';
+import { loadThemeFonts } from '@/lib/googleFontLoader';
+import {
+  colorSchemeToCssVars,
+  findColorScheme,
+  resolveThemeColorSchemes,
+} from '@/lib/colorSchemes';
 import { tr } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import type {
@@ -1190,6 +1196,11 @@ export function SemanticBuilderSection({
   const themeTokens = useMemo(() => themeConfigToTokens(doc.theme), [doc.theme]);
   const themeVars = useMemo(() => themeToCssVars(themeTokens), [themeTokens]);
   const themeAttrs = useMemo(() => themeDataAttributes(themeTokens), [themeTokens]);
+  const colorSchemes = useMemo(() => resolveThemeColorSchemes(doc.theme), [doc.theme]);
+
+  useEffect(() => {
+    loadThemeFonts(doc.theme);
+  }, [doc.theme?.typography]);
 
   const activeZoneBlocks = getZoneBlockList(semantic, activeZone);
   const allowedZoneTypes = SEMANTIC_ZONE_BLOCK_TYPES[activeZone];
@@ -1752,6 +1763,30 @@ export function SemanticBuilderSection({
     const isRequired = Boolean(getCatalogMeta(block.type)?.required);
     const isSelected = selectedBlockId === block.id;
     const typeName = getCatalogMeta(block.type)?.[locale].title ?? block.type;
+    const secStyle = zone === 'main' ? block.sectionStyle : undefined;
+    const secScheme =
+      secStyle?.colorSchemeId ? findColorScheme(doc.theme, secStyle.colorSchemeId) : undefined;
+    const secOverlay =
+      secStyle &&
+      (block.type === 'hero_banner' ||
+        block.type === 'hero_slider' ||
+        block.type === 'promo_split')
+        ? typeof secStyle.overlayOpacity === 'number' && secStyle.overlayOpacity > 0
+          ? secStyle.overlayOpacity > 1
+            ? Math.min(0.9, secStyle.overlayOpacity / 100)
+            : Math.min(0.9, secStyle.overlayOpacity)
+          : 0
+        : 0;
+    const blockWrapperStyle: CSSProperties | undefined = secScheme
+      ? ({
+          ...colorSchemeToCssVars(secScheme),
+          backgroundColor: 'var(--sf-bg)',
+          color: 'var(--sf-text)',
+          position: secOverlay > 0 ? 'relative' : undefined,
+        } as CSSProperties)
+      : secOverlay > 0
+        ? { position: 'relative' }
+        : undefined;
 
     return (
       <div
@@ -1759,6 +1794,7 @@ export function SemanticBuilderSection({
         data-canvas-block-id={block.id}
         role="button"
         tabIndex={0}
+        style={blockWrapperStyle}
         onClick={(e) => {
           e.stopPropagation();
           handleSelectFromCanvas(zone, block.id);
@@ -1775,8 +1811,23 @@ export function SemanticBuilderSection({
           isSelected && 'is-selected',
           pulsedKey === block.id && 'is-focus-pulsed',
           !block.enabled && 'is-muted',
+          secStyle?.width && `sf-section--${secStyle.width}`,
+          secStyle?.paddingY && `sf-section--pad-${secStyle.paddingY}`,
         )}
       >
+        {secOverlay > 0 ? (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundColor: `rgba(0, 0, 0, ${secOverlay})`,
+              pointerEvents: 'none',
+              zIndex: 1,
+              borderRadius: 'inherit',
+            }}
+          />
+        ) : null}
         {isSelected ? (
           <div
             className="builder-sf-block__toolbar"
@@ -3366,8 +3417,203 @@ export function SemanticBuilderSection({
                           </div>
                         ) : null}
 
+                        {selectedEntry.zone === 'main' ? (
+                          <div
+                            className="flex flex-col gap-3 pt-2"
+                            style={{ borderTop: '1px solid var(--border)' }}
+                          >
+                            <span
+                              style={{
+                                fontSize: 'var(--fs-12)',
+                                fontWeight: 700,
+                                color: 'var(--text)',
+                              }}
+                            >
+                              {tr(locale, 'Bölmə Stili', 'Section Style', 'Стиль секции')}
+                            </span>
+
+                            <div className="flex flex-col gap-1.5">
+                              <span
+                                style={{
+                                  fontSize: 'var(--fs-11)',
+                                  fontWeight: 600,
+                                  color: 'var(--text-2)',
+                                }}
+                              >
+                                {tr(locale, 'Rəng sxemi', 'Color scheme', 'Цветовая схема')}
+                              </span>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  type="button"
+                                  className={cn(
+                                    'flex items-center gap-2 px-2 py-1.5 rounded border text-[11px] font-medium text-left transition-colors',
+                                    !selectedEntry.block.sectionStyle?.colorSchemeId &&
+                                      'ring-2 ring-[var(--blue-600)]',
+                                  )}
+                                  style={{
+                                    borderColor: 'var(--border)',
+                                    background: 'var(--surface)',
+                                    color: 'var(--text)',
+                                  }}
+                                  onClick={() => {
+                                    const nextStyle = {
+                                      ...(selectedEntry.block.sectionStyle ?? {}),
+                                      colorSchemeId: undefined,
+                                    };
+                                    handleUpdateSelectedBlock({ sectionStyle: nextStyle });
+                                  }}
+                                >
+                                  <span
+                                    className="w-3.5 h-3.5 rounded-full border shrink-0"
+                                    style={{
+                                      background: themeTokens.colors.background,
+                                      borderColor: themeTokens.colors.primary,
+                                    }}
+                                  />
+                                  <span className="truncate">
+                                    {tr(locale, 'Varsayılan', 'Default', 'По умолчанию')}
+                                  </span>
+                                </button>
+                                {colorSchemes.map((scheme) => {
+                                  const active =
+                                    selectedEntry.block.sectionStyle?.colorSchemeId === scheme.id;
+                                  return (
+                                    <button
+                                      key={scheme.id}
+                                      type="button"
+                                      className={cn(
+                                        'flex items-center gap-2 px-2 py-1.5 rounded border text-[11px] font-medium text-left transition-colors',
+                                        active && 'ring-2 ring-[var(--blue-600)]',
+                                      )}
+                                      style={{
+                                        borderColor: 'var(--border)',
+                                        background: scheme.background,
+                                        color: scheme.textPrimary,
+                                      }}
+                                      onClick={() => {
+                                        handleUpdateSelectedBlock({
+                                          sectionStyle: {
+                                            ...(selectedEntry.block.sectionStyle ?? {}),
+                                            colorSchemeId: scheme.id,
+                                          },
+                                        });
+                                      }}
+                                    >
+                                      <span
+                                        className="w-3.5 h-3.5 rounded-full border shrink-0"
+                                        style={{
+                                          background: scheme.primary,
+                                          borderColor: scheme.border,
+                                        }}
+                                      />
+                                      <span className="truncate">{scheme.name}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <Field label={tr(locale, 'Bölmə eni', 'Section width', 'Ширина секции')}>
+                              {(id) => (
+                                <Select
+                                  id={id}
+                                  value={selectedEntry.block.sectionStyle?.width ?? 'boxed'}
+                                  options={[
+                                    {
+                                      value: 'full',
+                                      label: tr(locale, 'Tam en', 'Full width', 'Полная ширина'),
+                                    },
+                                    {
+                                      value: 'boxed',
+                                      label: tr(locale, 'Konteyner', 'Boxed', 'Контейнер'),
+                                    },
+                                    {
+                                      value: 'narrow',
+                                      label: tr(locale, 'Dar', 'Narrow', 'Узкая'),
+                                    },
+                                  ]}
+                                  onChange={(e) =>
+                                    handleUpdateSelectedBlock({
+                                      sectionStyle: {
+                                        ...(selectedEntry.block.sectionStyle ?? {}),
+                                        width: e.target.value as 'full' | 'boxed' | 'narrow',
+                                      },
+                                    })
+                                  }
+                                />
+                              )}
+                            </Field>
+
+                            <Field label={tr(locale, 'Şaquli boşluq', 'Vertical padding', 'Вертикальный отступ')}>
+                              {(id) => (
+                                <Select
+                                  id={id}
+                                  value={selectedEntry.block.sectionStyle?.paddingY ?? 'md'}
+                                  options={[
+                                    { value: 'none', label: tr(locale, 'Yox', 'None', 'Нет') },
+                                    { value: 'sm', label: tr(locale, 'Kiçik', 'Small', 'Малый') },
+                                    { value: 'md', label: tr(locale, 'Orta', 'Medium', 'Средний') },
+                                    { value: 'lg', label: tr(locale, 'Böyük', 'Large', 'Большой') },
+                                    { value: 'xl', label: tr(locale, 'Geniş', 'Extra large', 'Очень большой') },
+                                  ]}
+                                  onChange={(e) =>
+                                    handleUpdateSelectedBlock({
+                                      sectionStyle: {
+                                        ...(selectedEntry.block.sectionStyle ?? {}),
+                                        paddingY: e.target.value as 'none' | 'sm' | 'md' | 'lg' | 'xl',
+                                      },
+                                    })
+                                  }
+                                />
+                              )}
+                            </Field>
+
+                            {(selectedEntry.block.type === 'hero_banner' ||
+                              selectedEntry.block.type === 'hero_slider' ||
+                              selectedEntry.block.type === 'promo_split') ? (
+                              <div className="builder-dim-control">
+                                <div className="builder-dim-control__head">
+                                  <span className="builder-dim-control__label">
+                                    {tr(locale, 'Overlay tündlüyü', 'Overlay darkness', 'Затемнение оверлея')}
+                                  </span>
+                                  <span className="builder-dim-unit tabular">
+                                    {Math.round(
+                                      ((selectedEntry.block.sectionStyle?.overlayOpacity ?? 0) > 1
+                                        ? selectedEntry.block.sectionStyle!.overlayOpacity!
+                                        : (selectedEntry.block.sectionStyle?.overlayOpacity ?? 0) * 100),
+                                    )}
+                                    %
+                                  </span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={0}
+                                  max={90}
+                                  step={5}
+                                  value={Math.round(
+                                    ((selectedEntry.block.sectionStyle?.overlayOpacity ?? 0) > 1
+                                      ? selectedEntry.block.sectionStyle!.overlayOpacity!
+                                      : (selectedEntry.block.sectionStyle?.overlayOpacity ?? 0) * 100),
+                                  )}
+                                  className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)]"
+                                  aria-label={tr(locale, 'Overlay tündlüyü', 'Overlay darkness', 'Затемнение оверлея')}
+                                  onChange={(e) =>
+                                    handleUpdateSelectedBlock({
+                                      sectionStyle: {
+                                        ...(selectedEntry.block.sectionStyle ?? {}),
+                                        overlayOpacity: Math.round(Number(e.target.value)),
+                                      },
+                                    })
+                                  }
+                                />
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+
                         {!fieldVis.variantStyle &&
                         !fieldVis.columns &&
+                        selectedEntry.zone !== 'main' &&
                         !(selectedEntry.zone === 'header' && selectedEntry.subZone) ? (
                           <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
                             {tr(

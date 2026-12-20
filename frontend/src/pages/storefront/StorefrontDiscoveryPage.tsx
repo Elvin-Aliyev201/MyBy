@@ -32,6 +32,8 @@ import {
   themeDataAttributes,
   themeToCssVars,
 } from '@/lib/themeVars';
+import { loadThemeFonts } from '@/lib/googleFontLoader';
+import { colorSchemeToCssVars, findColorScheme } from '@/lib/colorSchemes';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
 import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
@@ -274,6 +276,10 @@ export function StorefrontDiscoveryPage() {
   const themeTokens = themeConfigToTokens(configQuery.data?.config.theme);
   const sfStyle = themeToCssVars(themeTokens);
   const sfAttrs = themeDataAttributes(themeTokens);
+
+  useEffect(() => {
+    loadThemeFonts(configQuery.data?.config.theme);
+  }, [configQuery.data?.config.theme]);
 
   const storeTitle = layout?.storeName ?? configQuery.data?.storeName ?? slug ?? 'M';
   const storeInitial = storeTitle.trim().charAt(0).toUpperCase() || 'M';
@@ -1055,8 +1061,27 @@ export function StorefrontDiscoveryPage() {
       filtersOpen && 'sf-catalog--filters-open',
     );
 
+    const sectionStyle = section.sectionStyle;
+    const widthClass = sectionStyle?.width ? `sf-section--${sectionStyle.width}` : undefined;
+    const padClass = sectionStyle?.paddingY ? `sf-section--pad-${sectionStyle.paddingY}` : undefined;
+    const scheme = sectionStyle?.colorSchemeId
+      ? findColorScheme(configQuery.data?.config.theme, sectionStyle.colorSchemeId)
+      : undefined;
+    const schemeVars = scheme
+      ? ({
+          ...colorSchemeToCssVars(scheme),
+          backgroundColor: 'var(--sf-bg)',
+          color: 'var(--sf-text)',
+        } as CSSProperties)
+      : undefined;
+
     return (
-      <section key={section.id} id="catalog" className={cn('sf-catalog-section', vis)}>
+      <section
+        key={section.id}
+        id="catalog"
+        className={cn('sf-catalog-section', vis, widthClass, padClass)}
+        style={schemeVars}
+      >
         {bannersEnabled ? (
           <StorefrontBannerSlot banners={translatedBanners} slotKey="category_header" />
         ) : null}
@@ -1226,6 +1251,7 @@ export function StorefrontDiscoveryPage() {
               key={section.id}
               slug={slug ?? ''}
               block={section}
+              theme={configQuery.data?.config.theme}
               banners={banners}
               bannersEnabled={bannersEnabled}
               categories={categories}

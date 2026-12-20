@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
+import { colorSchemeToCssVars, findColorScheme } from '@/lib/colorSchemes';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import { sanitizeHref } from '@/lib/safeUrl';
 import { tr, useTranslation } from '@/i18n/useTranslation';
@@ -29,11 +30,13 @@ import type {
   DiscoveryProductResponse,
   SemanticBlockConfig,
   SupportConfig,
+  ThemeConfig,
 } from '@/types/api';
 
 interface StorefrontMainSectionProps {
   slug: string;
   block: SemanticBlockConfig;
+  theme?: ThemeConfig | null;
   banners: BannerWidgetConfig[];
   bannersEnabled: boolean;
   categories: CategoryResponse[];
@@ -132,6 +135,72 @@ function visibilityClass(block: SemanticBlockConfig): string {
   return cn(
     !block.visibleDesktop && 'sf-hide-desktop',
     !block.visibleMobile && 'sf-hide-mobile',
+  );
+}
+
+function normalizeOverlayOpacity(raw?: number | null): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return 0;
+  return raw > 1 ? Math.min(0.9, raw / 100) : Math.min(0.9, raw);
+}
+
+function wrapWithSectionStyle(
+  node: React.ReactNode,
+  block: SemanticBlockConfig,
+  theme?: ThemeConfig | null,
+): React.ReactNode {
+  if (!node) return null;
+  const styleCfg = block.sectionStyle;
+  if (!styleCfg) return node;
+
+  const widthClass = styleCfg.width ? `sf-section--${styleCfg.width}` : undefined;
+  const padClass = styleCfg.paddingY ? `sf-section--pad-${styleCfg.paddingY}` : undefined;
+  const scheme = styleCfg.colorSchemeId
+    ? findColorScheme(theme, styleCfg.colorSchemeId)
+    : undefined;
+  const overlayOpacity =
+    block.type === 'hero_banner' ||
+    block.type === 'hero_slider' ||
+    block.type === 'promo_split'
+      ? normalizeOverlayOpacity(styleCfg.overlayOpacity)
+      : 0;
+
+  if (!widthClass && !padClass && !scheme && overlayOpacity <= 0) {
+    return node;
+  }
+
+  const inlineStyle: CSSProperties = {
+    ...(scheme
+      ? {
+          ...colorSchemeToCssVars(scheme),
+          backgroundColor: 'var(--sf-bg)',
+          color: 'var(--sf-text)',
+        }
+      : {}),
+    ...(overlayOpacity > 0 ? { position: 'relative' } : {}),
+  };
+
+  return (
+    <div
+      className={cn('sf-section-wrap', widthClass, padClass)}
+      style={Object.keys(inlineStyle).length > 0 ? inlineStyle : undefined}
+    >
+      {overlayOpacity > 0 ? (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundColor: `rgba(0, 0, 0, ${overlayOpacity})`,
+            pointerEvents: 'none',
+            zIndex: 1,
+            borderRadius: 'inherit',
+          }}
+        />
+      ) : null}
+      <div style={overlayOpacity > 0 ? { position: 'relative', zIndex: 2 } : undefined}>
+        {node}
+      </div>
+    </div>
   );
 }
 
@@ -295,6 +364,7 @@ function HeroSliderSection({
 export function StorefrontMainSection({
   slug,
   block,
+  theme,
   banners,
   bannersEnabled,
   categories,
@@ -321,6 +391,7 @@ export function StorefrontMainSection({
 
   const vis = visibilityClass(block);
 
+  const renderSection = (): React.ReactNode => {
   switch (block.type) {
     case 'hero_slider':
       return <HeroSliderSection block={block} vis={vis} trDyn={trDyn} />;
@@ -822,4 +893,7 @@ export function StorefrontMainSection({
     default:
       return null;
   }
+  };
+
+  return wrapWithSectionStyle(renderSection(), block, theme);
 }

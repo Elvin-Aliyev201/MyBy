@@ -16,12 +16,14 @@ export type HoverEffect = 'none' | 'lift' | 'glow';
 
 export type ImageRatio = '1:1' | '4:5' | '4:3';
 
-export type FontFamilyId =
+export type KnownFontFamilyId =
   | 'Inter'
   | 'Plus Jakarta Sans'
   | 'Playfair Display'
   | 'Space Grotesk'
   | 'DM Sans';
+
+export type FontFamilyId = KnownFontFamilyId | (string & {});
 
 export interface ThemeColors {
   background: string;

@@ -291,6 +291,14 @@ export type ThemeButtonVariant =
 
 export type ThemeBadgeStyle = 'soft_pill' | 'solid_tag' | 'outline_mono';
 
+export type ThemeShadowPreset = 'none' | 'soft' | 'medium' | 'hard';
+
+export type ThemeDensity = 'compact' | 'default' | 'airy' | 'editorial';
+
+export type ThemeMotionPreset = 'none' | 'subtle' | 'smooth' | 'energetic';
+
+export type ThemeTextTransform = 'none' | 'uppercase' | 'capitalize';
+
 export interface ThemeColorsConfig {
   background: string;
   surface: string;
@@ -302,10 +310,42 @@ export interface ThemeColorsConfig {
   border: string;
 }
 
+export interface ThemeColorSchemeConfig {
+  id: string;
+  name: string;
+  background: string;
+  surface: string;
+  textPrimary: string;
+  textSecondary: string;
+  primary: string;
+  onPrimary: string;
+  border: string;
+  backgroundGradient?: string | null;
+}
+
+export interface ThemeShapeConfig {
+  buttonRadiusPx?: number | null;
+  cardRadiusPx?: number | null;
+  inputRadiusPx?: number | null;
+  badgeRadiusPx?: number | null;
+  borderWidthPx?: number | null;
+  shadowPreset?: ThemeShadowPreset | null;
+}
+
 export interface ThemeTypographyConfig {
   headingFont: string;
   bodyFont: string;
   monoFont: string;
+  labelFont?: string | null;
+  baseSizePx?: number | null;
+  scaleRatio?: number | null;
+  headingWeight?: number | null;
+  bodyWeight?: number | null;
+  labelWeight?: number | null;
+  headingLetterSpacingEm?: number | null;
+  labelLetterSpacingEm?: number | null;
+  headingTextTransform?: ThemeTextTransform | null;
+  labelTextTransform?: ThemeTextTransform | null;
 }
 
 export interface ThemeComponentsConfig {
@@ -326,6 +366,10 @@ export interface ThemeConfig {
   typography: ThemeTypographyConfig;
   components: ThemeComponentsConfig;
   effects?: ThemeEffectsConfig | null;
+  colorSchemes?: ThemeColorSchemeConfig[] | null;
+  shape?: ThemeShapeConfig | null;
+  density?: ThemeDensity | null;
+  motionPreset?: ThemeMotionPreset | null;
 }
 
 export type SemanticZoneKey = 'header' | 'main' | 'pdp' | 'sidebar' | 'cart_drawer' | 'footer';
@@ -342,6 +386,13 @@ export interface SemanticSlideConfig {
   imageUrl?: string | null;
   ctaLabel?: string | null;
   ctaUrl?: string | null;
+}
+
+export interface SemanticBlockStyleConfig {
+  colorSchemeId?: string | null;
+  width?: 'full' | 'boxed' | 'narrow' | null;
+  paddingY?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | null;
+  overlayOpacity?: number | null;
 }
 
 export interface SemanticBlockConfig {
@@ -361,6 +412,7 @@ export interface SemanticBlockConfig {
   variantStyle?: string | null;
   slides?: SemanticSlideConfig[] | null;
   autoplayIntervalMs?: number | null;
+  sectionStyle?: SemanticBlockStyleConfig | null;
   visibleDesktop: boolean;
   visibleMobile: boolean;
   enabled: boolean;

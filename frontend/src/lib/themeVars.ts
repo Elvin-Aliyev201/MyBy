@@ -1,7 +1,14 @@
 import type { CSSProperties } from 'react';
-import type { ThemeConfig, ThemeCardRadius } from '@/types/api';
+import type {
+  ThemeCardRadius,
+  ThemeConfig,
+  ThemeDensity,
+  ThemeMotionPreset,
+  ThemeShadowPreset,
+} from '@/types/api';
 import type { ButtonVariant, CardStyle, FontFamilyId, ThemeTokens } from '@/types/theme';
 import { contrastRatio, shade, withAlpha } from './color';
+import { isSafeFontFamily } from './googleFontLoader';
 
 const FONT_STACK: Record<string, string> = {
   Inter: "'Inter Variable', 'Inter', system-ui, sans-serif",
@@ -11,16 +18,54 @@ const FONT_STACK: Record<string, string> = {
   'DM Sans': "'DM Sans Variable', 'Inter Variable', system-ui, sans-serif",
 };
 
-const SUPPORTED_FONTS: readonly FontFamilyId[] = [
-  'Inter',
-  'Plus Jakarta Sans',
-  'Playfair Display',
-  'Space Grotesk',
-  'DM Sans',
+const SERIF_HINTS = [
+  'serif',
+  'playfair',
+  'merriweather',
+  'lora',
+  'georgia',
+  'garamond',
+  'baskerville',
+  'cormorant',
+  'fraunces',
+  'newsreader',
+  'crimson',
 ];
 
+const SHADOW_PRESETS: Record<ThemeShadowPreset, string> = {
+  none: 'none',
+  soft: '0 6px 20px -10px rgba(15, 23, 42, 0.14)',
+  medium: '0 14px 34px -14px rgba(15, 23, 42, 0.22)',
+  hard: '4px 4px 0 0 var(--sf-text)',
+};
+
+const DENSITY_FACTORS: Record<ThemeDensity, string> = {
+  compact: '0.8',
+  default: '1',
+  airy: '1.2',
+  editorial: '1.4',
+};
+
+const MOTION_DURATIONS_MS: Record<ThemeMotionPreset, string> = {
+  none: '0ms',
+  subtle: '120ms',
+  smooth: '200ms',
+  energetic: '280ms',
+};
+
+function isSerifFamily(family: string): boolean {
+  const lower = family.toLowerCase();
+  return SERIF_HINTS.some((hint) => lower.includes(hint));
+}
+
 export function fontStack(family: string): string {
-  return FONT_STACK[family] ?? FONT_STACK.Inter!;
+  const trimmed = family.trim();
+  if (FONT_STACK[trimmed]) return FONT_STACK[trimmed]!;
+  if (!isSafeFontFamily(trimmed)) return FONT_STACK.Inter!;
+  const fallback = isSerifFamily(trimmed)
+    ? "Georgia, 'Times New Roman', serif"
+    : "'Inter Variable', system-ui, sans-serif";
+  return `'${trimmed}', ${fallback}`;
 }
 
 export const OBSIDIAN_GLASS_TOKENS: ThemeTokens = {
@@ -55,8 +100,8 @@ const RADIUS_TO_PX: Record<ThemeCardRadius, number> = {
 };
 
 function normalizeFont(font: string | undefined | null, fallback: FontFamilyId): FontFamilyId {
-  if (font && (SUPPORTED_FONTS as readonly string[]).includes(font)) {
-    return font as FontFamilyId;
+  if (isSafeFontFamily(font)) {
+    return font.trim();
   }
   return fallback;
 }
@@ -125,9 +170,31 @@ const BUTTON_RADIUS: Record<ThemeTokens['components']['buttonVariant'], string> 
   glass_button: '12px',
 };
 
-export function themeToCssVars(theme: ThemeTokens): CSSProperties {
+export function themeToCssVars(theme: ThemeTokens, rawTheme?: ThemeConfig | null): CSSProperties {
   const { colors, typography, components } = theme;
   const darkSurface = contrastRatio('#FFFFFF', colors.surface) > 4.5;
+  const rawType = rawTheme?.typography;
+  const rawShape = rawTheme?.shape;
+
+  const cardRadiusPx = rawShape?.cardRadiusPx ?? components.cardRadius;
+  const buttonRadius =
+    rawShape?.buttonRadiusPx != null
+      ? `${rawShape.buttonRadiusPx}px`
+      : BUTTON_RADIUS[components.buttonVariant];
+  const borderWidthPx = rawShape?.borderWidthPx ?? components.borderWidth;
+  const inputRadiusPx =
+    rawShape?.inputRadiusPx ?? Math.min(12, Math.max(4, cardRadiusPx - 6));
+  const badgeRadiusPx = rawShape?.badgeRadiusPx ?? 999;
+  const shadowPreset: ThemeShadowPreset =
+    rawShape?.shadowPreset ??
+    (components.cardStyle === 'soft_shadow'
+      ? 'soft'
+      : components.cardStyle === 'flat_minimal'
+        ? 'none'
+        : 'soft');
+  const density: ThemeDensity = rawTheme?.density ?? 'default';
+  const motionPreset: ThemeMotionPreset = rawTheme?.motionPreset ?? 'smooth';
+
   const vars: Record<string, string> = {
     '--sf-bg': colors.background,
     '--sf-surface': colors.surface,
@@ -142,22 +209,54 @@ export function themeToCssVars(theme: ThemeTokens): CSSProperties {
     '--sf-text': colors.textPrimary,
     '--sf-text-muted': colors.textSecondary,
     '--sf-border': colors.border,
-    '--sf-border-width': `${components.borderWidth}px`,
-    '--sf-radius-card': `${components.cardRadius}px`,
-    '--sf-radius-media': `${Math.max(0, components.cardRadius - 6)}px`,
-    '--sf-radius-button': BUTTON_RADIUS[components.buttonVariant],
-    '--sf-radius-control': `${Math.min(12, Math.max(4, components.cardRadius - 6))}px`,
+    '--sf-border-width': `${borderWidthPx}px`,
+    '--sf-radius-card': `${cardRadiusPx}px`,
+    '--sf-radius-media': `${Math.max(0, cardRadiusPx - 6)}px`,
+    '--sf-radius-button': buttonRadius,
+    '--sf-radius-control': `${inputRadiusPx}px`,
+    '--sf-radius-input': `${inputRadiusPx}px`,
+    '--sf-radius-badge': `${badgeRadiusPx}px`,
     '--sf-font-heading': fontStack(typography.headingFont),
     '--sf-font-body': fontStack(typography.bodyFont),
+    '--sf-font-label': fontStack(rawType?.labelFont || typography.bodyFont),
+    '--sf-fs-base': `${rawType?.baseSizePx ?? 15}px`,
+    '--sf-type-scale': `${rawType?.scaleRatio ?? 1.25}`,
+    '--sf-fw-heading': `${rawType?.headingWeight ?? 700}`,
+    '--sf-fw-body': `${rawType?.bodyWeight ?? 400}`,
+    '--sf-fw-label': `${rawType?.labelWeight ?? 600}`,
+    '--sf-ls-heading': `${rawType?.headingLetterSpacingEm ?? -0.02}em`,
+    '--sf-ls-label': `${rawType?.labelLetterSpacingEm ?? 0.02}em`,
+    '--sf-tt-heading': rawType?.headingTextTransform ?? 'none',
+    '--sf-tt-label': rawType?.labelTextTransform ?? 'none',
+    '--sf-shadow-card': SHADOW_PRESETS[shadowPreset],
+    '--sf-density-factor': DENSITY_FACTORS[density],
+    '--sf-motion-ms': MOTION_DURATIONS_MS[motionPreset],
     '--sf-image-ratio': components.cardImageRatio.replace(':', ' / '),
   };
   return vars as CSSProperties;
 }
 
-export function themeDataAttributes(theme: ThemeTokens): Record<string, string> {
-  return {
+export function themeConfigToCssVars(theme?: ThemeConfig | null): CSSProperties {
+  return themeToCssVars(themeConfigToTokens(theme), theme);
+}
+
+export function themeDataAttributes(
+  theme: ThemeTokens,
+  rawTheme?: ThemeConfig | null,
+): Record<string, string> {
+  const attrs: Record<string, string> = {
     'data-card-style': theme.components.cardStyle,
     'data-button-variant': theme.components.buttonVariant,
     'data-hover': theme.components.buttonHoverEffect,
   };
+  if (rawTheme?.shape?.shadowPreset) {
+    attrs['data-shadow'] = rawTheme.shape.shadowPreset;
+  }
+  if (rawTheme?.density) {
+    attrs['data-density'] = rawTheme.density;
+  }
+  if (rawTheme?.motionPreset) {
+    attrs['data-motion'] = rawTheme.motionPreset;
+  }
+  return attrs;
 }
