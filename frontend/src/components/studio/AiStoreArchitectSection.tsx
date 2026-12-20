@@ -30,6 +30,7 @@ import { extractProblemMessage, formatDateTime, safeParseJson } from '@/lib/form
 interface AiStoreArchitectSectionProps {
   tenantId: string;
   locale: Locale;
+  compact?: boolean;
   onApplied?: (result: AiApplyPlanResponse) => void;
 }
 
@@ -138,6 +139,7 @@ function countSemanticSections(semanticLayout?: Record<string, unknown>): number
 export function AiStoreArchitectSection({
   tenantId,
   locale,
+  compact = false,
   onApplied,
 }: AiStoreArchitectSectionProps) {
   const queryClient = useQueryClient();
@@ -384,21 +386,49 @@ export function AiStoreArchitectSection({
 
   return (
     <div
-      className="flex flex-col gap-4"
-      style={{ maxWidth: '1440px', margin: '0 auto' }}
+      className={cn('flex flex-col', compact ? 'gap-3' : 'gap-4')}
+      style={compact ? undefined : { maxWidth: '1440px', margin: '0 auto' }}
     >
+      {compact ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2"
+          style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={isHealthy ? 'success' : 'danger'} dot>
+              {healthQuery.isLoading
+                ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
+                : isHealthy
+                  ? tr(locale, 'Rust AI Aktiv', 'Rust AI Active', 'Rust AI активен')
+                  : tr(locale, 'Offline', 'Offline', 'Офлайн')}
+            </Badge>
+            {healthQuery.data?.model ? (
+              <Badge tone="neutral">{healthQuery.data.model}</Badge>
+            ) : null}
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<MessageSquarePlus size={14} />}
+            disabled={createSessionMutation.isPending}
+            onClick={() => createSessionMutation.mutate(null)}
+          >
+            {tr(locale, 'Yeni', 'New', 'Новая')}
+          </Button>
+        </div>
+      ) : (
       <Panel
         title={
           <span className="inline-flex items-center gap-2">
             <Sparkles size={20} style={{ color: 'var(--accent, var(--blue-600))' }} aria-hidden />
-            <span>{tr(locale, 'AI Memar', 'AI Architect', 'AI Архитектор')}</span>
+            <span>{tr(locale, 'Memar', 'Memar', 'Мемар')}</span>
           </span>
         }
         description={tr(
           locale,
-          'Rust Gemini AI mühərriki ilə mağazanızı söhbət vasitəsilə qurun, dəyişiklikləri yoxlayın və bir kliklə yayımlayın.',
-          'Chat with the Rust Gemini AI engine to build or refine your storefront, review diffs and validations, and publish directly.',
-          'Создавайте и улучшайте магазин в диалоге с Rust Gemini AI, проверяйте изменения и публикуйте в один клик.',
+          'Memar — Rust Gemini AI mühərriki ilə mağazanızı söhbət vasitəsilə qurun, dəyişiklikləri yoxlayın və bir kliklə yayımlayın.',
+          'Memar — chat with the Rust Gemini AI engine to build or refine your storefront, review diffs and validations, and publish directly.',
+          'Мемар — создавайте и улучшайте магазин в диалоге с Rust Gemini AI, проверяйте изменения и публикуйте в один клик.',
         )}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -431,8 +461,10 @@ export function AiStoreArchitectSection({
           </div>
         }
       />
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className={cn('grid grid-cols-1 gap-4 items-start', compact ? '' : 'lg:grid-cols-12')}>
+        {compact ? null : (
         <div className="lg:col-span-3 flex flex-col gap-3">
           <Panel
             title={tr(locale, 'Sessiyalar', 'Sessions', 'Сессии')}
@@ -497,10 +529,11 @@ export function AiStoreArchitectSection({
             </PanelSection>
           </Panel>
         </div>
+        )}
 
-        <div className={cn('flex flex-col gap-4', previewData ? 'lg:col-span-5' : 'lg:col-span-9')}>
+        <div className={cn('flex flex-col gap-4', compact ? '' : previewData ? 'lg:col-span-5' : 'lg:col-span-9')}>
           <Panel
-            title={tr(locale, 'Memar Dialoqu', 'Architect Chat', 'Диалог с архитектором')}
+            title={tr(locale, 'Memar', 'Memar', 'Мемар')}
             description={
               sessionDetail?.title ??
               tr(

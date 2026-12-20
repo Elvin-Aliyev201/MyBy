@@ -1,10 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { useLocation, useParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { TopBar, type TopBarProps } from './TopBar';
 import { Sidebar, type SidebarProps } from './Sidebar';
+
+const MemarCompanionWidget = lazy(() => import('@/components/ai/MemarCompanionWidget'));
 
 export interface ShellContext {
   search: string;
@@ -43,6 +45,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const location = useLocation();
+  const { tenantId } = useParams<{ tenantId?: string }>();
   const { locale } = useTranslation();
   const [navOpen, setNavOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -148,6 +151,12 @@ export function AppShell({
           </div>
         </div>
       )}
+
+      {tenantId ? (
+        <Suspense fallback={null}>
+          <MemarCompanionWidget tenantId={tenantId} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
