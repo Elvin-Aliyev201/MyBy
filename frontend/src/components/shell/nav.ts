@@ -16,7 +16,6 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Store,
   TicketPercent,
   Truck,
@@ -164,12 +163,6 @@ export function buildStudioSidebarNav(tenantId: string, locale: Locale): ShellNa
       to: `${base}?section=versions`,
       label: tr(locale, 'Yoxlama və versiyalar', 'Validation & Versions', 'Проверка и версии'),
       icon: CheckCircle2,
-    },
-    {
-      id: 'ai_architect',
-      to: `${base}?section=ai_architect`,
-      label: tr(locale, 'AI Memar', 'AI Architect', 'AI Архитектор'),
-      icon: Sparkles,
     },
   ];
 }
