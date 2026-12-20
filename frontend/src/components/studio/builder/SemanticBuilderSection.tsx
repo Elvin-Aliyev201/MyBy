@@ -27,7 +27,6 @@ import {
   ArrowUp,
   Award,
   BookOpen,
-  ChevronDown,
   Clock,
   CreditCard,
   Eye,
@@ -148,7 +147,7 @@ const HEADER_SUBZONES: readonly {
   { key: 'rightBlocks', az: 'Sağ', en: 'Right', ru: 'Справа', shortAz: 'Sağ', shortEn: 'Right', shortRu: 'Прав.' },
 ];
 
-const MAX_WIDTH_PRESETS = [1200, 1280, 1440] as const;
+const MAX_WIDTH_PRESETS = [1200, 1280, 1440, 1920] as const;
 
 function getBlockIcon(type: string, size = 14): ReactNode {
   switch (type) {
@@ -592,7 +591,21 @@ function ZoneDimensionSlider({
   return (
     <div className="builder-dim-control">
       <div className="builder-dim-control__head">
-        <span className="builder-dim-control__label">{label}</span>
+        <span className="builder-dim-control__label-row">
+          <span className="builder-dim-control__label">{label}</span>
+          {isCustom ? (
+            <button
+              type="button"
+              onClick={() => onChange(null)}
+              title={tr(locale, 'Varsayılana qaytar', 'Reset to default', 'Сбросить')}
+              aria-label={tr(locale, 'Varsayılana qaytar', 'Reset to default', 'Сбросить')}
+              className="p-0.5 rounded hover:bg-[var(--surface-2)] transition-colors"
+              style={{ color: 'var(--text-2)', border: 0, background: 'transparent', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+            >
+              <RotateCcw size={11} aria-hidden />
+            </button>
+          ) : null}
+        </span>
         <div className="builder-dim-control__inputs">
           <input
             type="number"
@@ -610,18 +623,6 @@ function ZoneDimensionSlider({
             }}
           />
           <span className="builder-dim-unit">{unit}</span>
-          {isCustom ? (
-            <button
-              type="button"
-              onClick={() => onChange(null)}
-              title={tr(locale, 'Varsayılana qaytar', 'Reset to default', 'Сбросить')}
-              aria-label={tr(locale, 'Varsayılana qaytar', 'Reset to default', 'Сбросить')}
-              className="p-1 rounded hover:bg-[var(--surface-2)] transition-colors"
-              style={{ color: 'var(--text-2)', border: 0, background: 'transparent', cursor: 'pointer' }}
-            >
-              <RotateCcw size={11} aria-hidden />
-            </button>
-          ) : null}
         </div>
       </div>
       <input
@@ -2240,87 +2241,6 @@ export function SemanticBuilderSection({
             );
           })}
         </div>
-
-        <div className="builder-bar__tools">
-          <div
-            className="builder-device-group"
-            role="group"
-            aria-label={tr(locale, 'Ekran ölçüsü', 'Viewport size', 'Размер экрана')}
-          >
-            <button
-              type="button"
-              className={cn('builder-tool-btn', viewport === 'desktop' && 'is-active')}
-              onClick={() => setViewport('desktop')}
-              title={tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}
-              aria-label={tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}
-            >
-              <Monitor size={15} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className={cn('builder-tool-btn', viewport === 'tablet' && 'is-active')}
-              onClick={() => setViewport('tablet')}
-              title={tr(locale, 'Planşet (768px)', 'Tablet (768px)', 'Планшет (768px)')}
-              aria-label={tr(locale, 'Planşet (768px)', 'Tablet (768px)', 'Планшет (768px)')}
-            >
-              <Tablet size={15} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className={cn('builder-tool-btn', viewport === 'mobile' && 'is-active')}
-              onClick={() => setViewport('mobile')}
-              title={tr(locale, 'Mobil (390px)', 'Mobile (390px)', 'Моб. (390px)')}
-              aria-label={tr(locale, 'Mobil (390px)', 'Mobile (390px)', 'Моб. (390px)')}
-            >
-              <Smartphone size={15} aria-hidden />
-            </button>
-          </div>
-
-          <span className="builder-toolbar-divider" aria-hidden />
-
-          <div className="builder-history-group">
-            <button
-              type="button"
-              className="builder-tool-btn"
-              disabled={!history.canUndo}
-              onClick={history.undo}
-              title={tr(locale, 'Geri al (Ctrl+Z)', 'Undo (Ctrl+Z)', 'Отменить (Ctrl+Z)')}
-              aria-label={tr(locale, 'Geri al (Ctrl+Z)', 'Undo (Ctrl+Z)', 'Отменить (Ctrl+Z)')}
-            >
-              <Undo2 size={15} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="builder-tool-btn"
-              disabled={!history.canRedo}
-              onClick={history.redo}
-              title={tr(locale, 'İrəli al (Ctrl+Y)', 'Redo (Ctrl+Y)', 'Повторить (Ctrl+Y)')}
-              aria-label={tr(locale, 'İrəli al (Ctrl+Y)', 'Redo (Ctrl+Y)', 'Повторить (Ctrl+Y)')}
-            >
-              <Redo2 size={15} aria-hidden />
-            </button>
-          </div>
-
-          <span className="builder-toolbar-divider" aria-hidden />
-
-          <button
-            type="button"
-            className={cn('builder-tool-btn', canvasMode === 'focus' && 'is-active')}
-            onClick={() => setCanvasMode((prev) => (prev === 'focus' ? 'full' : 'focus'))}
-            title={
-              canvasMode === 'focus'
-                ? tr(locale, 'Fokus rejimi (Tam səhifəyə keç)', 'Focus mode (Switch to full page)', 'Режим фокуса (Вся страница)')
-                : tr(locale, 'Tam səhifə (Fokus rejiminə keç)', 'Full page (Switch to focus mode)', 'Вся страница (Режим фокуса)')
-            }
-          >
-            {canvasMode === 'focus' ? <Focus size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
-            <span>
-              {canvasMode === 'focus'
-                ? tr(locale, 'Fokus', 'Focus', 'Фокус')
-                : tr(locale, 'Tam səhifə', 'Full page', 'Вся страница')}
-            </span>
-          </button>
-        </div>
       </div>
 
       <div className="builder-layout">
@@ -2429,18 +2349,99 @@ export function SemanticBuilderSection({
             </button>
           </div>
 
-          <details className="builder-dimensions-accordion">
-            <summary>
-              <span>{tr(locale, 'Ölçülər', 'Dimensions', 'Размеры')}</span>
-              <ChevronDown size={15} className="builder-dimensions-accordion__chevron" aria-hidden />
-            </summary>
-            <div className="builder-dimensions-accordion__body">
-              {renderZoneSettingsContent()}
-            </div>
-          </details>
+          <div className="builder-left-footer">
+            <button
+              type="button"
+              className={cn('builder-zone-settings-btn', !selectedEntry && 'is-active')}
+              onClick={() => setSelectedBlockId(null)}
+            >
+              <SlidersHorizontal size={13} aria-hidden />
+              <span>{tr(locale, 'Zona ayarları', 'Zone settings', 'Настройки зоны')}</span>
+            </button>
+          </div>
         </aside>
 
         <div className="builder-center" ref={canvasRef} onClick={() => setSelectedBlockId(null)}>
+          <div className="builder-canvas-bar" onClick={(e) => e.stopPropagation()}>
+            <div
+              className="builder-device-group"
+              role="group"
+              aria-label={tr(locale, 'Ekran ölçüsü', 'Viewport size', 'Размер экрана')}
+            >
+              <button
+                type="button"
+                className={cn('builder-tool-btn', viewport === 'desktop' && 'is-active')}
+                onClick={() => setViewport('desktop')}
+                title={tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}
+                aria-label={tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}
+              >
+                <Monitor size={14} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className={cn('builder-tool-btn', viewport === 'tablet' && 'is-active')}
+                onClick={() => setViewport('tablet')}
+                title={tr(locale, 'Planşet (768px)', 'Tablet (768px)', 'Планшет (768px)')}
+                aria-label={tr(locale, 'Planşet (768px)', 'Tablet (768px)', 'Планшет (768px)')}
+              >
+                <Tablet size={14} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className={cn('builder-tool-btn', viewport === 'mobile' && 'is-active')}
+                onClick={() => setViewport('mobile')}
+                title={tr(locale, 'Mobil (390px)', 'Mobile (390px)', 'Моб. (390px)')}
+                aria-label={tr(locale, 'Mobil (390px)', 'Mobile (390px)', 'Моб. (390px)')}
+              >
+                <Smartphone size={14} aria-hidden />
+              </button>
+            </div>
+
+            <span className="builder-toolbar-divider" aria-hidden />
+
+            <div className="builder-history-group">
+              <button
+                type="button"
+                className="builder-tool-btn"
+                disabled={!history.canUndo}
+                onClick={history.undo}
+                title={tr(locale, 'Geri al (Ctrl+Z)', 'Undo (Ctrl+Z)', 'Отменить (Ctrl+Z)')}
+                aria-label={tr(locale, 'Geri al (Ctrl+Z)', 'Undo (Ctrl+Z)', 'Отменить (Ctrl+Z)')}
+              >
+                <Undo2 size={14} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="builder-tool-btn"
+                disabled={!history.canRedo}
+                onClick={history.redo}
+                title={tr(locale, 'İrəli al (Ctrl+Y)', 'Redo (Ctrl+Y)', 'Повторить (Ctrl+Y)')}
+                aria-label={tr(locale, 'İrəli al (Ctrl+Y)', 'Redo (Ctrl+Y)', 'Повторить (Ctrl+Y)')}
+              >
+                <Redo2 size={14} aria-hidden />
+              </button>
+            </div>
+
+            <span className="builder-toolbar-divider" aria-hidden />
+
+            <button
+              type="button"
+              className={cn('builder-tool-btn', canvasMode === 'focus' && 'is-active')}
+              onClick={() => setCanvasMode((prev) => (prev === 'focus' ? 'full' : 'focus'))}
+              title={
+                canvasMode === 'focus'
+                  ? tr(locale, 'Fokus rejimi (Tam səhifəyə keç)', 'Focus mode (Switch to full page)', 'Режим фокуса (Вся страница)')
+                  : tr(locale, 'Tam səhifə (Fokus rejiminə keç)', 'Full page (Switch to focus mode)', 'Вся страница (Режим фокуса)')
+              }
+            >
+              {canvasMode === 'focus' ? <Focus size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+              <span>
+                {canvasMode === 'focus'
+                  ? tr(locale, 'Fokus', 'Focus', 'Фокус')
+                  : tr(locale, 'Tam səhifə', 'Full page', 'Вся страница')}
+              </span>
+            </button>
+          </div>
           <div
             className={cn(
               'builder-canvas-frame',

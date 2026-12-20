@@ -34,8 +34,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 52px;
-  min-height: 52px;
+  height: 46px;
+  min-height: 46px;
   flex-shrink: 0;
   padding: 0 16px;
   background: var(--surface);
