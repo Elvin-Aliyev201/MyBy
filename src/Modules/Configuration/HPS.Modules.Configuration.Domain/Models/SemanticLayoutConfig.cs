@@ -97,6 +97,8 @@ public sealed record SemanticBlockConfig
     public string? BodyText { get; init; }
     public string? ImageUrl { get; init; }
     public string? VideoUrl { get; init; }
+    public string? IconId { get; init; }
+    public string? LottieUrl { get; init; }
     public string? CtaLabel { get; init; }
     public string? CtaUrl { get; init; }
     public int ColumnsDesktop { get; init; } = 1;

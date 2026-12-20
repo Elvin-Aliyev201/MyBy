@@ -1444,6 +1444,23 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 $"Semantic block '{blockId}' in '{zoneName}' has an unsafe videoUrl '{block.VideoUrl}'."));
         }
 
+        if (!string.IsNullOrWhiteSpace(block.IconId))
+        {
+            var trimmedIconId = block.IconId.Trim();
+            if (trimmedIconId.Length > StoreConfigValidationRules.MaxIconIdLength ||
+                !StoreConfigValidationRules.IconIdRegex().IsMatch(trimmedIconId))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Semantic block '{blockId}' in '{zoneName}' has an invalid iconId '{block.IconId}'."));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(block.LottieUrl) && !IsSafeUrl(block.LottieUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe lottieUrl '{block.LottieUrl}'."));
+        }
+
         if (!string.IsNullOrWhiteSpace(block.CtaUrl) && !IsSafeUrl(block.CtaUrl))
         {
             errors.Add(ConfigurationErrors.UnsafeConfigurationValue(

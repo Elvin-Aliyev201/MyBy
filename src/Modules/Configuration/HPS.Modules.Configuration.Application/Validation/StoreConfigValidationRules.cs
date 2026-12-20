@@ -419,6 +419,7 @@ internal static partial class StoreConfigValidationRules
     };
 
     public const string SafeFragmentPattern = "^#[a-zA-Z][a-zA-Z0-9_-]{0,63}$";
+    public const int MaxIconIdLength = 80;
 
     [GeneratedRegex(ThemeHexColorPattern, RegexOptions.CultureInvariant)]
     public static partial Regex ThemeHexColorRegex();
@@ -437,6 +438,9 @@ internal static partial class StoreConfigValidationRules
 
     [GeneratedRegex(SafeFragmentPattern, RegexOptions.CultureInvariant)]
     public static partial Regex SafeFragmentRegex();
+
+    [GeneratedRegex("^[a-z0-9-]+:[a-z0-9-]+$", RegexOptions.CultureInvariant)]
+    public static partial Regex IconIdRegex();
 
     public static bool IsBuiltInTarget(string? target) =>
         string.Equals(target, BuiltInPriceTarget, StringComparison.Ordinal) ||

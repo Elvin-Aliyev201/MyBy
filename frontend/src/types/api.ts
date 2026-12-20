@@ -438,6 +438,8 @@ export interface SemanticBlockConfig {
   bodyText?: string | null;
   imageUrl?: string | null;
   videoUrl?: string | null;
+  iconId?: string | null;
+  lottieUrl?: string | null;
   ctaLabel?: string | null;
   ctaUrl?: string | null;
   columnsDesktop: number;

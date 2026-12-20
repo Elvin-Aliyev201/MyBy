@@ -4,6 +4,7 @@ import { catalogApi } from '@/api/catalogApi';
 import { brandsApi } from '@/api/brandsApi';
 import { BuilderImageUploadField } from '@/components/studio/builder/BuilderImageUploadField';
 import { BuilderInlineWidgets } from '@/components/studio/builder/BuilderInlineWidgets';
+import { IconPickerField, LottiePickerField } from '@/components/studio/builder/StudioAssetPickers';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import {
   DndContext,
@@ -75,7 +76,9 @@ import {
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Controls';
+import { ExternalIcon } from '@/components/ui/ExternalIcon';
 import { Field, Select, TextInput } from '@/components/ui/Field';
+import { LottiePlayer } from '@/components/ui/LottiePlayer';
 import { Modal } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 import { useBuilderHistory } from '@/hooks/useBuilderHistory';
@@ -259,6 +262,7 @@ interface BlockFieldVisibility {
   ctaUrl: boolean;
   imageUrl: boolean;
   videoUrl: boolean;
+  lottieUrl: boolean;
   variantStyle: boolean;
   columns: boolean;
   thresholdAmount: boolean;
@@ -274,6 +278,7 @@ const NO_EXTRA_FIELDS: BlockFieldVisibility = {
   ctaUrl: false,
   imageUrl: false,
   videoUrl: false,
+  lottieUrl: false,
   variantStyle: false,
   columns: false,
   thresholdAmount: false,
@@ -297,7 +302,7 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
   wishlist_trigger: NO_EXTRA_FIELDS,
   cart_trigger: NO_EXTRA_FIELDS,
 
-  hero_slider: fields({ slides: true }),
+  hero_slider: fields({ slides: true, lottieUrl: true }),
   video_hero: fields({
     title: true,
     subtitle: true,
@@ -306,6 +311,7 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
     ctaUrl: true,
     imageUrl: true,
     videoUrl: true,
+    lottieUrl: true,
   }),
   split_editorial: fields({
     title: true,
@@ -315,6 +321,7 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
     ctaLabel: true,
     ctaUrl: true,
     imageUrl: true,
+    lottieUrl: true,
   }),
   tabbed_products: fields({
     title: true,
@@ -325,6 +332,7 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
     title: true,
     subtitle: true,
     columns: true,
+    lottieUrl: true,
   }),
   hero_banner: fields({
     title: true,
@@ -334,6 +342,7 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
     ctaLabel: true,
     ctaUrl: true,
     imageUrl: true,
+    lottieUrl: true,
   }),
   promo_split: fields({
     title: true,
@@ -343,20 +352,27 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
     ctaLabel: true,
     ctaUrl: true,
     imageUrl: true,
+    lottieUrl: true,
   }),
-  category_bento: fields({ title: true, subtitle: true, columns: true }),
-  brand_marquee: fields({ title: true }),
-  trust_badges: fields({ title: true, subtitle: true, columns: true }),
+  category_bento: fields({ title: true, subtitle: true, columns: true, lottieUrl: true }),
+  brand_marquee: fields({ title: true, lottieUrl: true }),
+  trust_badges: fields({ title: true, subtitle: true, columns: true, lottieUrl: true }),
   featured_products: fields({ title: true, subtitle: true, columns: true }),
   catalog_explorer: fields({ columns: true }),
-  faq_accordion: fields({ title: true, subtitle: true }),
-  newsletter_cta: fields({ title: true, subtitle: true, badgeText: true, ctaLabel: true }),
+  faq_accordion: fields({ title: true, subtitle: true, lottieUrl: true }),
+  newsletter_cta: fields({
+    title: true,
+    subtitle: true,
+    badgeText: true,
+    ctaLabel: true,
+    lottieUrl: true,
+  }),
 
   breadcrumb_trail: NO_EXTRA_FIELDS,
   product_summary: NO_EXTRA_FIELDS,
   variant_selector: fields({ title: true }),
   buy_actions: fields({ ctaLabel: true }),
-  trust_strip: fields({ title: true, subtitle: true }),
+  trust_strip: fields({ title: true, subtitle: true, lottieUrl: true }),
   spec_table: fields({ title: true }),
   usage_guide: fields({ title: true, subtitle: true, bodyText: true }),
   reviews_section: NO_EXTRA_FIELDS,
@@ -372,6 +388,7 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
     ctaLabel: true,
     ctaUrl: true,
     imageUrl: true,
+    lottieUrl: true,
   }),
 
   cart_free_shipping_bar: fields({ thresholdAmount: true }),
@@ -2113,6 +2130,9 @@ export function SemanticBuilderSection({
         <div className="builder-sf-section-card builder-sf-section-card--hero">
           <div className="flex items-center justify-between gap-2 w-full">
             <Badge tone="info">
+              {block.iconId ? (
+                <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1 align-text-bottom" />
+              ) : null}
               {block.badgeText?.trim() || tr(locale, 'VİDEO HERO', 'VIDEO HERO', 'ВИДЕО HERO')}
             </Badge>
             <span className="builder-canvas-meta inline-flex items-center gap-1">
@@ -2120,6 +2140,7 @@ export function SemanticBuilderSection({
               {block.videoUrl ? 'MP4' : tr(locale, 'Video yoxdur', 'No video', 'Нет видео')}
             </span>
           </div>
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={88} /> : null}
           <strong className="text-[18px] leading-snug">
             <InlineEditableText
               value={title}
@@ -2157,7 +2178,14 @@ export function SemanticBuilderSection({
             }}
           >
             <div className="flex flex-col gap-1.5 min-w-0">
-              {block.badgeText ? <Badge tone="neutral">{block.badgeText}</Badge> : null}
+              {block.badgeText || block.iconId ? (
+                <Badge tone="neutral">
+                  {block.iconId ? (
+                    <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1 align-text-bottom" />
+                  ) : null}
+                  {block.badgeText ?? ''}
+                </Badge>
+              ) : null}
               <strong className="text-[15px] leading-snug">
                 <InlineEditableText
                   value={title}
@@ -2176,7 +2204,9 @@ export function SemanticBuilderSection({
                 </div>
               ) : null}
             </div>
-            {img ? (
+            {block.lottieUrl ? (
+              <LottiePlayer src={block.lottieUrl} height={88} />
+            ) : img ? (
               <img
                 src={img}
                 alt={title}
@@ -2211,7 +2241,8 @@ export function SemanticBuilderSection({
       return (
         <div className="builder-sf-section-card">
           <div className="flex items-center justify-between gap-2">
-            <strong className="text-[14px]">
+            <strong className="text-[14px] inline-flex items-center gap-1.5">
+              {block.iconId ? <ExternalIcon iconId={block.iconId} size={16} /> : null}
               <InlineEditableText
                 value={title}
                 placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
@@ -2254,13 +2285,15 @@ export function SemanticBuilderSection({
       const safeCols = Math.max(1, Math.min(4, cols || 3));
       return (
         <div className="builder-sf-section-card">
-          <strong className="text-[14px]">
+          <strong className="text-[14px] inline-flex items-center gap-1.5">
+            {block.iconId ? <ExternalIcon iconId={block.iconId} size={16} /> : null}
             <InlineEditableText
               value={title}
               placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
               onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
             />
           </strong>
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={88} /> : null}
           {block.subtitle ? (
             <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
               {block.subtitle}
@@ -2286,7 +2319,15 @@ export function SemanticBuilderSection({
     if (block.type === 'hero_banner' || block.type === 'promo_split') {
       return (
         <div className="builder-sf-section-card builder-sf-section-card--hero">
-          {block.badgeText ? <Badge tone="info">{block.badgeText}</Badge> : null}
+          {block.badgeText || block.iconId ? (
+            <Badge tone="info">
+              {block.iconId ? (
+                <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1 align-text-bottom" />
+              ) : null}
+              {block.badgeText ?? ''}
+            </Badge>
+          ) : null}
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={88} /> : null}
           <strong className="text-[18px] leading-snug">
             <InlineEditableText
               value={title}
@@ -2334,6 +2375,9 @@ export function SemanticBuilderSection({
         <div className="builder-sf-section-card builder-sf-section-card--hero">
           <div className="flex items-center justify-between gap-2 w-full">
             <Badge tone="info">
+              {block.iconId ? (
+                <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1 align-text-bottom" />
+              ) : null}
               {currentSlide?.badgeText?.trim() ||
                 tr(locale, 'SLAYDER', 'SLIDER', 'СЛАЙДЕР')}
             </Badge>
@@ -2343,6 +2387,7 @@ export function SemanticBuilderSection({
                 : `0 ${tr(locale, 'slayd', 'slides', 'слайд.')}`}
             </span>
           </div>
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={88} /> : null}
           <div className="flex items-start justify-between gap-3 w-full">
             <div className="flex-1 min-w-0 flex flex-col gap-1">
               <strong className="text-[18px] leading-snug">
@@ -2437,7 +2482,8 @@ export function SemanticBuilderSection({
       return (
         <div className="builder-sf-section-card">
           <div className="flex items-center justify-between gap-2">
-            <strong className="text-[14px]">
+            <strong className="text-[14px] inline-flex items-center gap-1.5">
+              {block.iconId ? <ExternalIcon iconId={block.iconId} size={16} /> : null}
               <InlineEditableText
                 value={title}
                 placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
@@ -2448,6 +2494,7 @@ export function SemanticBuilderSection({
               {safeCols} {tr(locale, 'sütun', 'cols', 'кол.')}
             </span>
           </div>
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={88} /> : null}
           {block.subtitle ? (
             <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
               <InlineEditableText
@@ -2509,13 +2556,15 @@ export function SemanticBuilderSection({
     if (block.type === 'brand_marquee' && realBrands.length > 0) {
       return (
         <div className="builder-sf-section-card">
-          <strong className="text-[14px]">
+          <strong className="text-[14px] inline-flex items-center gap-1.5">
+            {block.iconId ? <ExternalIcon iconId={block.iconId} size={16} /> : null}
             <InlineEditableText
               value={title}
               placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
               onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
             />
           </strong>
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={88} /> : null}
           <div className="flex flex-wrap gap-1.5">
             {realBrands.map((b) => (
               <span key={b.id} className="builder-sf-pill">
@@ -2529,7 +2578,15 @@ export function SemanticBuilderSection({
 
     return (
       <div className="builder-sf-section-card">
-        {block.badgeText ? <Badge tone="neutral">{block.badgeText}</Badge> : null}
+        {block.badgeText || block.iconId ? (
+          <Badge tone="neutral">
+            {block.iconId ? (
+              <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1 align-text-bottom" />
+            ) : null}
+            {block.badgeText ?? ''}
+          </Badge>
+        ) : null}
+        {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={88} /> : null}
         <strong className="text-[14px]">
           <InlineEditableText
             value={title}
@@ -3640,6 +3697,26 @@ export function SemanticBuilderSection({
                               />
                             )}
                           </Field>
+                        ) : null}
+
+                        <IconPickerField
+                          label={tr(locale, 'Xarici ikon (Iconify)', 'External icon (Iconify)', 'Внешняя иконка (Iconify)')}
+                          value={selectedEntry.block.iconId}
+                          locale={locale}
+                          onChange={(nextIconId) =>
+                            handleUpdateSelectedBlock({ iconId: nextIconId })
+                          }
+                        />
+
+                        {fieldVis.lottieUrl ? (
+                          <LottiePickerField
+                            label={tr(locale, 'Lottie animasiyası', 'Lottie animation', 'Lottie анимация')}
+                            value={selectedEntry.block.lottieUrl}
+                            locale={locale}
+                            onChange={(nextUrl) =>
+                              handleUpdateSelectedBlock({ lottieUrl: nextUrl })
+                            }
+                          />
                         ) : null}
 
                         <BuilderInlineWidgets

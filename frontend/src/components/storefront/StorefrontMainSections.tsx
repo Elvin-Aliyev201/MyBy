@@ -23,6 +23,8 @@ import { colorSchemeToCssVars, findColorScheme } from '@/lib/colorSchemes';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import { sanitizeHref } from '@/lib/safeUrl';
 import { tr, useTranslation } from '@/i18n/useTranslation';
+import { ExternalIcon } from '@/components/ui/ExternalIcon';
+import { LottiePlayer } from '@/components/ui/LottiePlayer';
 import { StorefrontBannerSlot } from '@/components/storefront/StorefrontBannerSlot';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
 import type {
@@ -297,10 +299,14 @@ function HeroSliderSection({
     >
       <div className="sf-slider__slide" key={slide.id}>
         <div className="sf-hero__copy">
-          {slide.badgeText?.trim() ? (
+          {slide.badgeText?.trim() || block.iconId ? (
             <span className="sf-chip sf-hero__badge">
-              <Sparkles size={12} aria-hidden="true" />
-              <span>{trDyn(slide.badgeText)}</span>
+              {block.iconId ? (
+                <ExternalIcon iconId={block.iconId} size={16} />
+              ) : (
+                <Sparkles size={12} aria-hidden="true" />
+              )}
+              {slide.badgeText?.trim() ? <span>{trDyn(slide.badgeText)}</span> : null}
             </span>
           ) : null}
           {slide.title?.trim() ? <h2 className="sf-hero__title">{trDyn(slide.title)}</h2> : null}
@@ -311,7 +317,11 @@ function HeroSliderSection({
           />
         </div>
 
-        {imageSrc ? (
+        {block.lottieUrl ? (
+          <div className="sf-slider__media">
+            <LottiePlayer src={block.lottieUrl} height={160} />
+          </div>
+        ) : imageSrc ? (
           <div className="sf-slider__media">
             <img
               src={imageSrc}
@@ -412,7 +422,14 @@ function TabbedProductsSection({
     <section className={cn('sf-section sf-tabbed-products', vis)}>
       <header className="sf-section__head sf-tabbed-products__head">
         <div>
-          {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
+          {block.title?.trim() ? (
+            <h2 className="sf-section__title">
+              {block.iconId ? (
+                <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1.5 align-middle" />
+              ) : null}
+              {trDyn(block.title)}
+            </h2>
+          ) : null}
           {block.subtitle?.trim() ? (
             <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
           ) : null}
@@ -577,12 +594,17 @@ export function StorefrontMainSection({
           ) : null}
           <div className="sf-video-hero__scrim" aria-hidden="true" />
           <div className="sf-video-hero__content">
-            {block.badgeText?.trim() ? (
+            {block.badgeText?.trim() || block.iconId ? (
               <span className="sf-chip sf-hero__badge">
-                <Sparkles size={12} aria-hidden="true" />
-                <span>{trDyn(block.badgeText)}</span>
+                {block.iconId ? (
+                  <ExternalIcon iconId={block.iconId} size={16} />
+                ) : (
+                  <Sparkles size={12} aria-hidden="true" />
+                )}
+                {block.badgeText?.trim() ? <span>{trDyn(block.badgeText)}</span> : null}
               </span>
             ) : null}
+            {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={160} /> : null}
             {block.title?.trim() ? <h2 className="sf-hero__title">{videoTitle}</h2> : null}
             {block.subtitle?.trim() ? <p className="sf-hero__text">{trDyn(block.subtitle)}</p> : null}
             <CtaButton
@@ -600,7 +622,9 @@ export function StorefrontMainSection({
       return (
         <section className={cn('sf-section sf-split-editorial', vis)}>
           <div className="sf-split-editorial__media">
-            {imageSrc ? (
+            {block.lottieUrl ? (
+              <LottiePlayer src={block.lottieUrl} height={160} />
+            ) : imageSrc ? (
               <img
                 src={imageSrc}
                 alt={edTitle || ''}
@@ -614,10 +638,14 @@ export function StorefrontMainSection({
             )}
           </div>
           <div className="sf-split-editorial__copy">
-            {block.badgeText?.trim() ? (
+            {block.badgeText?.trim() || block.iconId ? (
               <span className="sf-chip sf-promo-split__badge">
-                <Sparkles size={12} aria-hidden="true" />
-                <span>{trDyn(block.badgeText)}</span>
+                {block.iconId ? (
+                  <ExternalIcon iconId={block.iconId} size={16} />
+                ) : (
+                  <Sparkles size={12} aria-hidden="true" />
+                )}
+                {block.badgeText?.trim() ? <span>{trDyn(block.badgeText)}</span> : null}
               </span>
             ) : null}
             {block.title?.trim() ? <h2 className="sf-section__title">{edTitle}</h2> : null}
@@ -689,14 +717,24 @@ export function StorefrontMainSection({
       ];
       return (
         <section className={cn('sf-section', vis)}>
-          {block.title?.trim() || block.subtitle?.trim() ? (
+          {block.title?.trim() || block.subtitle?.trim() || block.iconId ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
+              {block.title?.trim() ? (
+                <h2 className="sf-section__title">
+                  {block.iconId ? (
+                    <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1.5 align-middle" />
+                  ) : null}
+                  {trDyn(block.title)}
+                </h2>
+              ) : block.iconId ? (
+                <ExternalIcon iconId={block.iconId} size={16} />
+              ) : null}
               {block.subtitle?.trim() ? (
                 <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={160} /> : null}
           <div className="sf-semantic-grid" style={gridColsVars(block)}>
             {items.map((item) => (
               <article key={item.id} className="sf-testimonial-card">
@@ -746,10 +784,14 @@ export function StorefrontMainSection({
       return (
         <section className={cn('sf-hero', vis)}>
           <div className="sf-hero__copy">
-            {block.badgeText?.trim() ? (
+            {block.badgeText?.trim() || block.iconId ? (
               <span className="sf-chip sf-hero__badge">
-                <Sparkles size={12} aria-hidden="true" />
-                <span>{trDyn(block.badgeText)}</span>
+                {block.iconId ? (
+                  <ExternalIcon iconId={block.iconId} size={16} />
+                ) : (
+                  <Sparkles size={12} aria-hidden="true" />
+                )}
+                {block.badgeText?.trim() ? <span>{trDyn(block.badgeText)}</span> : null}
               </span>
             ) : null}
             {block.title?.trim() ? <h1 className="sf-hero__title">{heroTitle}</h1> : null}
@@ -761,7 +803,11 @@ export function StorefrontMainSection({
             />
           </div>
 
-          {imageSrc ? (
+          {block.lottieUrl ? (
+            <div className="sf-hero__media">
+              <LottiePlayer src={block.lottieUrl} height={160} />
+            </div>
+          ) : imageSrc ? (
             <div className="sf-hero__media">
               <img src={imageSrc} alt={heroTitle || ''} className="sf-visual sf-visual--image" />
             </div>
@@ -794,10 +840,14 @@ export function StorefrontMainSection({
       return (
         <section className={cn('sf-section sf-promo-split', vis)}>
           <div className="sf-promo-split__copy">
-            {block.badgeText?.trim() ? (
+            {block.badgeText?.trim() || block.iconId ? (
               <span className="sf-chip sf-promo-split__badge">
-                <Sparkles size={12} aria-hidden="true" />
-                <span>{trDyn(block.badgeText)}</span>
+                {block.iconId ? (
+                  <ExternalIcon iconId={block.iconId} size={16} />
+                ) : (
+                  <Sparkles size={12} aria-hidden="true" />
+                )}
+                {block.badgeText?.trim() ? <span>{trDyn(block.badgeText)}</span> : null}
               </span>
             ) : null}
             {block.title?.trim() ? (
@@ -818,7 +868,9 @@ export function StorefrontMainSection({
           </div>
 
           <div className="sf-promo-split__media">
-            {imageSrc ? (
+            {block.lottieUrl ? (
+              <LottiePlayer src={block.lottieUrl} height={160} />
+            ) : imageSrc ? (
               <img
                 src={imageSrc}
                 alt={promoTitle || ''}
@@ -839,14 +891,24 @@ export function StorefrontMainSection({
       if (!categoriesEnabled || categories.length === 0) return null;
       return (
         <section className={cn('sf-section', vis)}>
-          {block.title?.trim() || block.subtitle?.trim() ? (
+          {block.title?.trim() || block.subtitle?.trim() || block.iconId ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
+              {block.title?.trim() ? (
+                <h2 className="sf-section__title">
+                  {block.iconId ? (
+                    <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1.5 align-middle" />
+                  ) : null}
+                  {trDyn(block.title)}
+                </h2>
+              ) : block.iconId ? (
+                <ExternalIcon iconId={block.iconId} size={16} />
+              ) : null}
               {block.subtitle?.trim() ? (
                 <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={160} /> : null}
           <div className="sf-semantic-grid" style={gridColsVars(block)}>
             {categories.map((cat) => (
               <button
@@ -875,7 +937,11 @@ export function StorefrontMainSection({
       return (
         <section className={cn('sf-card sf-brand-strip', vis)}>
           <div className="sf-brand-strip__label">
-            <Award size={14} aria-hidden="true" />
+            {block.iconId ? (
+              <ExternalIcon iconId={block.iconId} size={16} />
+            ) : (
+              <Award size={14} aria-hidden="true" />
+            )}
             <span>
               {block.title?.trim()
                 ? trDyn(block.title)
@@ -961,14 +1027,24 @@ export function StorefrontMainSection({
 
       return (
         <section className={cn('sf-section', vis)}>
-          {block.title?.trim() || block.subtitle?.trim() ? (
+          {block.title?.trim() || block.subtitle?.trim() || block.iconId ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
+              {block.title?.trim() ? (
+                <h2 className="sf-section__title">
+                  {block.iconId ? (
+                    <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1.5 align-middle" />
+                  ) : null}
+                  {trDyn(block.title)}
+                </h2>
+              ) : block.iconId ? (
+                <ExternalIcon iconId={block.iconId} size={16} />
+              ) : null}
               {block.subtitle?.trim() ? (
                 <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={160} /> : null}
           <div className="sf-semantic-grid" style={gridColsVars(block)}>
             {items.map((item) => {
               const Icon = item.icon;
@@ -994,7 +1070,14 @@ export function StorefrontMainSection({
       return (
         <section className={cn('sf-section', vis)}>
           <header className="sf-section__head">
-            {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
+            {block.title?.trim() ? (
+              <h2 className="sf-section__title">
+                {block.iconId ? (
+                  <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1.5 align-middle" />
+                ) : null}
+                {trDyn(block.title)}
+              </h2>
+            ) : null}
             {block.subtitle?.trim() ? (
               <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
             ) : null}
@@ -1129,14 +1212,24 @@ export function StorefrontMainSection({
 
       return (
         <section className={cn('sf-section', vis)}>
-          {block.title?.trim() || block.subtitle?.trim() ? (
+          {block.title?.trim() || block.subtitle?.trim() || block.iconId ? (
             <header className="sf-section__head">
-              {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
+              {block.title?.trim() ? (
+                <h2 className="sf-section__title">
+                  {block.iconId ? (
+                    <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1.5 align-middle" />
+                  ) : null}
+                  {trDyn(block.title)}
+                </h2>
+              ) : block.iconId ? (
+                <ExternalIcon iconId={block.iconId} size={16} />
+              ) : null}
               {block.subtitle?.trim() ? (
                 <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
               ) : null}
             </header>
           ) : null}
+          {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={160} /> : null}
           <div className="sf-faq-list">
             {faqs.map((faq) => (
               <details key={faq.id} className="sf-faq-item">
@@ -1174,12 +1267,17 @@ export function StorefrontMainSection({
       return (
         <section className={cn('sf-section sf-newsletter', vis)}>
           <div className="sf-newsletter__copy">
-            {block.badgeText?.trim() ? (
+            {block.badgeText?.trim() || block.iconId ? (
               <span className="sf-chip sf-newsletter__badge">
-                <Mail size={12} aria-hidden="true" />
-                <span>{trDyn(block.badgeText)}</span>
+                {block.iconId ? (
+                  <ExternalIcon iconId={block.iconId} size={16} />
+                ) : (
+                  <Mail size={12} aria-hidden="true" />
+                )}
+                {block.badgeText?.trim() ? <span>{trDyn(block.badgeText)}</span> : null}
               </span>
             ) : null}
+            {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={160} /> : null}
             {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
             {block.subtitle?.trim() ? (
               <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
