@@ -917,3 +917,72 @@ export interface PagedAuditLogsResponse {
   pageSize: number;
   totalPages: number;
 }
+
+export const OrderReturnStatus = {
+  Requested: 1,
+  Approved: 2,
+  Rejected: 3,
+  Refunded: 4,
+} as const;
+export type OrderReturnStatusValue =
+  (typeof OrderReturnStatus)[keyof typeof OrderReturnStatus];
+
+export interface BulkUpdateOrderStatusRequest {
+  orderIds: string[];
+  status: OrderStatusValue;
+}
+
+export interface BulkUpdateOrderStatusResponse {
+  updatedCount: number;
+  skippedCount: number;
+  updatedIds: string[];
+  errors: string[];
+}
+
+export interface OrderReturnItemResponse {
+  id: string;
+  orderItemId: string;
+  productId: string;
+  variantId?: string | null;
+  productTitleSnapshot: string;
+  skuSnapshot: string;
+  variantNameSnapshot?: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineRefundAmount: number;
+}
+
+export interface OrderReturnResponse {
+  id: string;
+  tenantId: string;
+  orderId: string;
+  orderNumber: string;
+  returnNumber: string;
+  status: OrderReturnStatusValue;
+  reason: string;
+  adminNotes?: string | null;
+  refundAmount: number;
+  currency: string;
+  restockItems: boolean;
+  stockRestored: boolean;
+  createdAtUtc: string;
+  updatedAtUtc?: string | null;
+  processedAtUtc?: string | null;
+  items: OrderReturnItemResponse[];
+}
+
+export interface CreateOrderReturnItemInput {
+  orderItemId: string;
+  quantity: number;
+}
+
+export interface CreateOrderReturnRequest {
+  reason: string;
+  restockItems: boolean;
+  items: CreateOrderReturnItemInput[];
+}
+
+export interface UpdateOrderReturnStatusRequest {
+  status: OrderReturnStatusValue;
+  adminNotes?: string | null;
+}

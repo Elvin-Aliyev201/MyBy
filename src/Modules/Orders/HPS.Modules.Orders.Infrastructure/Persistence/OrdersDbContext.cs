@@ -18,6 +18,8 @@ public sealed class OrdersDbContext : DbContext
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<OrderReturn> OrderReturns => Set<OrderReturn>();
+    public DbSet<OrderReturnItem> OrderReturnItems => Set<OrderReturnItem>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<StoreCustomer> StoreCustomers => Set<StoreCustomer>();
     public DbSet<Campaign> Campaigns => Set<Campaign>();
