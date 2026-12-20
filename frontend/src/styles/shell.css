@@ -469,7 +469,71 @@
   display: none;
 }
 
+.sidebar__rail-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  margin-top: auto;
+  border: 1px solid rgba(148, 178, 222, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--navy-text-dim);
+  font-size: var(--fs-13);
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar__rail-toggle:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(148, 178, 222, 0.28);
+  color: #fff;
+}
+
+.sidebar--rail .sidebar__rail-toggle {
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+.sidebar--rail .sidebar__rail-toggle-label {
+  display: none;
+}
+
+.plan-card + .sidebar__rail-toggle {
+  margin-top: 10px;
+}
+
 @media (min-width: 1024px) {
+  .topbar__brand,
+  .shell__sidebar {
+    transition: width 0.2s ease, flex-basis 0.2s ease;
+  }
+
+  .shell--rail .topbar__brand {
+    flex: 0 0 64px;
+    width: 64px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .shell--rail .topbar__divider,
+  .shell--rail .topbar__product,
+  .shell--rail .topbar__brand .hps-logo__type {
+    display: none;
+  }
+
+  .shell--rail .shell__sidebar {
+    width: 64px;
+    flex: 0 0 64px;
+  }
+
   .shell--studio {
     height: 100vh;
     overflow: hidden;
@@ -481,20 +545,6 @@
     height: 48px;
   }
 
-  .shell--studio .topbar__brand {
-    flex: 0 0 64px;
-    width: 64px;
-    padding: 0;
-    justify-content: center;
-    gap: 0;
-  }
-
-  .shell--studio .topbar__divider,
-  .shell--studio .topbar__product,
-  .shell--studio .topbar__brand .hps-logo__type {
-    display: none;
-  }
-
   .shell--studio .shell__body {
     flex: 1;
     min-height: 0;
@@ -503,14 +553,17 @@
   }
 
   .shell--studio .shell__sidebar {
-    width: 64px;
-    flex: 0 0 64px;
     height: 100%;
     position: static;
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  }
+
+  .shell--studio:not(.shell--rail) .shell__sidebar {
+    width: var(--sidebar-w);
+    flex: 0 0 var(--sidebar-w);
   }
 
   .shell--studio .shell__sidebar::-webkit-scrollbar {

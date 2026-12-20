@@ -17,6 +17,25 @@ interface AppShellProps {
   children: (context: ShellContext) => ReactNode;
 }
 
+const ADMIN_SIDEBAR_COLLAPSED_KEY = 'hps.adminSidebarCollapsed';
+const STUDIO_SIDEBAR_EXPANDED_KEY = 'hps.studioSidebarExpanded';
+
+function readStoredFlag(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredFlag(key: string, value: boolean): void {
+  try {
+    window.localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    return;
+  }
+}
+
 export function AppShell({
   topBar,
   sidebar,
@@ -27,7 +46,30 @@ export function AppShell({
   const { locale } = useTranslation();
   const [navOpen, setNavOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [adminCollapsed, setAdminCollapsed] = useState<boolean>(() =>
+    readStoredFlag(ADMIN_SIDEBAR_COLLAPSED_KEY),
+  );
+  const [studioExpanded, setStudioExpanded] = useState<boolean>(() =>
+    readStoredFlag(STUDIO_SIDEBAR_EXPANDED_KEY),
+  );
   const isStudio = sidebar.variant === 'studio';
+  const isRail = isStudio ? !studioExpanded : adminCollapsed;
+
+  const toggleSidebar = () => {
+    if (isStudio) {
+      setStudioExpanded((prev) => {
+        const next = !prev;
+        writeStoredFlag(STUDIO_SIDEBAR_EXPANDED_KEY, next);
+        return next;
+      });
+      return;
+    }
+    setAdminCollapsed((prev) => {
+      const next = !prev;
+      writeStoredFlag(ADMIN_SIDEBAR_COLLAPSED_KEY, next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     setNavOpen(false);
@@ -43,7 +85,7 @@ export function AppShell({
   }, [navOpen]);
 
   return (
-    <div className={cn('shell', isStudio && 'shell--studio')}>
+    <div className={cn('shell', isStudio && 'shell--studio', isRail && 'shell--rail')}>
       <a href="#main" className="skip-link">
         {tr(locale, 'Əsas məzmuna keç', 'Skip to main content', 'Перейти к основному содержанию')}
       </a>
@@ -55,7 +97,11 @@ export function AppShell({
       />
       <div className="shell__body">
         <aside className="shell__sidebar">
-          <Sidebar {...sidebar} compactRail={isStudio} />
+          <Sidebar
+            {...sidebar}
+            compactRail={isRail}
+            onToggleRail={toggleSidebar}
+          />
         </aside>
         <main id="main" className="shell__main" tabIndex={-1}>
           {children({ search })}

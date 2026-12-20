@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { resolveMediaUrl } from '@/lib/format';
 import { Menu } from '@/components/ui/Menu';
@@ -24,6 +24,7 @@ export interface SidebarProps {
   backTo?: string;
   backLabel?: string;
   compactRail?: boolean;
+  onToggleRail?: () => void;
   footerCard?: React.ReactNode;
 }
 
@@ -160,10 +161,14 @@ export function Sidebar({
   backTo = '/admin/stores',
   backLabel,
   compactRail = false,
+  onToggleRail,
   footerCard,
 }: SidebarProps) {
   const { locale } = useTranslation();
   const resolvedBackLabel = backLabel ?? tr(locale, 'Bütün mağazalar', 'All stores', 'Все магазины');
+  const toggleLabel = compactRail
+    ? tr(locale, 'Yan paneli aç', 'Expand sidebar', 'Развернуть панель')
+    : tr(locale, 'Yan paneli yığ', 'Collapse sidebar', 'Свернуть панель');
 
   return (
     <nav
@@ -215,6 +220,25 @@ export function Sidebar({
       </div>
 
       {!compactRail && footerCard}
+
+      {onToggleRail ? (
+        <button
+          type="button"
+          className="sidebar__rail-toggle"
+          onClick={onToggleRail}
+          title={toggleLabel}
+          aria-label={toggleLabel}
+        >
+          {compactRail ? (
+            <PanelLeftOpen size={17} aria-hidden />
+          ) : (
+            <>
+              <PanelLeftClose size={16} aria-hidden />
+              <span className="sidebar__rail-toggle-label">{toggleLabel}</span>
+            </>
+          )}
+        </button>
+      ) : null}
     </nav>
   );
 }
