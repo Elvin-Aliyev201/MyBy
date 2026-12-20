@@ -256,6 +256,11 @@ export interface ShippingMethodConfig {
   price: number;
   freeOverAmount?: number | null;
   estimatedDays?: string | null;
+  zone?: string | null;
+  cutOffHour?: number | null;
+  sameDayEligible?: boolean;
+  isPickup?: boolean;
+  pickupAddress?: string | null;
   enabled: boolean;
 }
 
@@ -779,6 +784,38 @@ export interface DiscoverySearchResponse {
   appliedFilters: DiscoveryAppliedFilterResponse[];
   facets: DiscoveryFilterWidgetResponse[];
   products: DiscoveryProductResponse[];
+}
+
+export interface DiscoverySuggestProductResponse {
+  id: string;
+  title: string;
+  slug: string;
+  sku: string;
+  price: number;
+  compareAtPrice?: number | null;
+  currency: string;
+  thumbnailUrl?: string | null;
+  categorySlug: string;
+  stockQuantity: number;
+}
+
+export interface DiscoverySuggestCategoryResponse {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface DiscoverySuggestBrandResponse {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl?: string | null;
+}
+
+export interface DiscoverySuggestResponse {
+  products: DiscoverySuggestProductResponse[];
+  categories: DiscoverySuggestCategoryResponse[];
+  brands: DiscoverySuggestBrandResponse[];
 }
 
 export interface CartItemResponse {

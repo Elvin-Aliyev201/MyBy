@@ -4,6 +4,7 @@ import type {
   DiscoveryLayoutResponse,
   DiscoverySearchRequest,
   DiscoverySearchResponse,
+  DiscoverySuggestResponse,
   ProductResponse,
   StorefrontConfigResponse,
 } from '@/types/api';
@@ -51,6 +52,18 @@ export const storefrontApi = {
     const { data } = await apiClient.post<DiscoverySearchResponse>(
       `/api/v1/storefront/${slug}/discovery/search`,
       payload,
+    );
+    return data;
+  },
+
+  async suggestDiscovery(
+    slug: string,
+    q: string,
+    limit = 6,
+  ): Promise<DiscoverySuggestResponse> {
+    const { data } = await apiClient.get<DiscoverySuggestResponse>(
+      `/api/v1/storefront/${slug}/discovery/suggest`,
+      { params: { q, limit } },
     );
     return data;
   },

@@ -9,4 +9,9 @@ public sealed record ShippingMethodConfig
     public decimal? FreeOverAmount { get; init; }
     public string? EstimatedDays { get; init; }
     public bool Enabled { get; init; } = true;
+    public string? Zone { get; init; }
+    public int? CutOffHour { get; init; }
+    public bool SameDayEligible { get; init; }
+    public bool IsPickup { get; init; }
+    public string? PickupAddress { get; init; }
 }

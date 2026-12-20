@@ -20,6 +20,7 @@ public sealed class StorefrontDiscoveryController(ISender sender) : ApiControlle
     private const string BaseRoute = "api/v1/storefront/{slug}/discovery";
     private const string LayoutRoute = "layout";
     private const string SearchRoute = "search";
+    private const string SuggestRoute = "suggest";
     private const string ProductsRoute = "products";
     private const string FilterQueryPrefix = "flt_";
     private const string RangeSeparator = "..";
@@ -60,6 +61,21 @@ public sealed class StorefrontDiscoveryController(ISender sender) : ApiControlle
             request.Page,
             request.PageSize);
 
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet(SuggestRoute)]
+    [ProducesResponseType(typeof(DiscoverySuggestResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Suggest(
+        [FromRoute] string slug,
+        [FromQuery] string? q,
+        [FromQuery] int limit = 6,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new ExecuteDiscoverySuggestQuery(slug, q ?? string.Empty, limit);
         var result = await Sender.SendAsync(query, cancellationToken);
         return ToActionResult(result, Ok);
     }

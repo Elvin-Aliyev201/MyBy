@@ -107,3 +107,36 @@ public sealed record DiscoverySearchResponse(
     IReadOnlyList<DiscoveryAppliedFilterResponse> AppliedFilters,
     IReadOnlyList<DiscoveryFilterWidgetResponse> Facets,
     IReadOnlyList<DiscoveryProductResponse> Products);
+
+public sealed record DiscoverySuggestProductResponse(
+    Guid Id,
+    string Title,
+    string Slug,
+    string Sku,
+    decimal Price,
+    decimal? CompareAtPrice,
+    string Currency,
+    string? ThumbnailUrl,
+    string CategorySlug,
+    int StockQuantity);
+
+public sealed record DiscoverySuggestCategoryResponse(
+    Guid Id,
+    string Name,
+    string Slug);
+
+public sealed record DiscoverySuggestBrandResponse(
+    Guid Id,
+    string Name,
+    string Slug,
+    string? LogoUrl);
+
+public sealed record DiscoverySuggestResponse(
+    IReadOnlyList<DiscoverySuggestProductResponse> Products,
+    IReadOnlyList<DiscoverySuggestCategoryResponse> Categories,
+    IReadOnlyList<DiscoverySuggestBrandResponse> Brands);
+
+public sealed record ExecuteDiscoverySuggestQuery(
+    string StoreSlug,
+    string Term,
+    int Limit = 6) : IQuery<DiscoverySuggestResponse>;

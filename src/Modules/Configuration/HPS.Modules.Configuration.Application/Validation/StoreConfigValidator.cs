@@ -925,6 +925,24 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                     $"Shipping method '{displayId}' freeOverAmount must be non-negative with at most 2 decimal places."));
             }
+
+            if (method.CutOffHour is < 0 or > 23)
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' cutOffHour must be between 0 and 23."));
+            }
+
+            if (ContainsUnsafeHtml(method.Zone))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' zone contains unsafe HTML or script content."));
+            }
+
+            if (ContainsUnsafeHtml(method.PickupAddress))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' pickupAddress contains unsafe HTML or script content."));
+            }
         }
     }
 

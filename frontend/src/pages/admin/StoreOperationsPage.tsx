@@ -20,7 +20,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Controls';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { Field, TextInput } from '@/components/ui/Field';
+import { Field, Select, TextInput } from '@/components/ui/Field';
 import { FormSection } from '@/components/ui/FormSection';
 import { Panel, PanelSection } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -41,6 +41,11 @@ interface EditableShippingMethod {
   price: string;
   freeOverAmount: string;
   estimatedDays: string;
+  zone: string;
+  cutOffHour: string;
+  sameDayEligible: boolean;
+  isPickup: boolean;
+  pickupAddress: string;
   enabled: boolean;
 }
 
@@ -132,6 +137,11 @@ function toEditableMethods(methods: ShippingMethodConfig[] | null | undefined): 
     price: String(m.price ?? 0),
     freeOverAmount: m.freeOverAmount != null ? String(m.freeOverAmount) : '',
     estimatedDays: m.estimatedDays ?? '',
+    zone: m.zone ?? (m.isPickup ? 'pickup' : 'all'),
+    cutOffHour: m.cutOffHour != null ? String(m.cutOffHour) : '',
+    sameDayEligible: Boolean(m.sameDayEligible),
+    isPickup: Boolean(m.isPickup) || m.zone === 'pickup',
+    pickupAddress: m.pickupAddress ?? '',
     enabled: m.enabled,
   }));
 }
@@ -221,6 +231,11 @@ export function StoreOperationsPage() {
       price: '5',
       freeOverAmount: '',
       estimatedDays: tr(locale, '1-2 gün', '1-2 days', '1-2 дня'),
+      zone: 'all',
+      cutOffHour: '',
+      sameDayEligible: false,
+      isPickup: false,
+      pickupAddress: '',
       enabled: true,
     };
     setMethods((prev) => [...prev, nextItem]);
@@ -330,6 +345,26 @@ export function StoreOperationsPage() {
         parsedFreeOver = freeOver;
       }
 
+      let parsedCutOffHour: number | null = null;
+      if (item.cutOffHour.trim() !== '') {
+        const hour = Number(item.cutOffHour);
+        if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+          toast.error(
+            tr(
+              locale,
+              `"${trimmedName}" üçün son sifariş saatı 0–23 arası tam ədəd olmalıdır.`,
+              `Cut-off hour for "${trimmedName}" must be a whole number between 0 and 23.`,
+              `Час отсечки для «${trimmedName}» должен быть целым числом от 0 до 23.`,
+            ),
+          );
+          return;
+        }
+        parsedCutOffHour = hour;
+      }
+
+      const normalizedZone = item.zone.trim() || 'all';
+      const isPickup = normalizedZone === 'pickup' || item.isPickup;
+
       let resolvedId =
         item.id.trim() ||
         trimmedName
@@ -349,6 +384,11 @@ export function StoreOperationsPage() {
         price: parsedPrice,
         freeOverAmount: parsedFreeOver,
         estimatedDays: item.estimatedDays.trim() || null,
+        zone: normalizedZone,
+        cutOffHour: parsedCutOffHour,
+        sameDayEligible: item.sameDayEligible,
+        isPickup,
+        pickupAddress: isPickup ? item.pickupAddress.trim() || null : null,
         enabled: item.enabled,
       });
     }
@@ -886,6 +926,109 @@ export function StoreOperationsPage() {
                           )}
                         </Field>
                       </div>
+
+                      <div className="form-section__grid form-section__grid--3">
+                        <Field label={tr(locale, 'Çatdırılma Zonası', 'Delivery Zone', 'Зона доставки')}>
+                          {(id) => (
+                            <Select
+                              id={id}
+                              value={method.zone || 'all'}
+                              onChange={(e) => {
+                                const nextZone = e.target.value;
+                                handleUpdateMethod(method.id, {
+                                  zone: nextZone,
+                                  isPickup: nextZone === 'pickup',
+                                });
+                              }}
+                              options={[
+                                { value: 'all', label: tr(locale, 'Hamısı', 'All', 'Все') },
+                                { value: 'baku', label: tr(locale, 'Bakı', 'Baku', 'Баку') },
+                                { value: 'absheron', label: tr(locale, 'Abşeron', 'Absheron', 'Апшерон') },
+                                { value: 'regions', label: tr(locale, 'Regionlar', 'Regions', 'Регионы') },
+                                { value: 'pickup', label: tr(locale, 'Özün götürmə', 'Pickup', 'Самовывоз') },
+                              ]}
+                            />
+                          )}
+                        </Field>
+
+                        <Field
+                          label={tr(
+                            locale,
+                            'Son Sifariş Saatı (0–23)',
+                            'Cut-off Hour (0–23)',
+                            'Час отсечки (0–23)',
+                          )}
+                        >
+                          {(id) => (
+                            <TextInput
+                              id={id}
+                              type="number"
+                              min="0"
+                              max="23"
+                              step="1"
+                              value={method.cutOffHour}
+                              onChange={(e) =>
+                                handleUpdateMethod(method.id, {
+                                  cutOffHour: e.target.value,
+                                })
+                              }
+                              placeholder={tr(
+                                locale,
+                                'İstəyə bağlı (məs. 14)',
+                                'Optional (e.g. 14)',
+                                'Необяз. (напр. 14)',
+                              )}
+                            />
+                          )}
+                        </Field>
+
+                        <div className="flex items-end pb-2">
+                          <Switch
+                            checked={method.sameDayEligible}
+                            onChange={(checked) =>
+                              handleUpdateMethod(method.id, {
+                                sameDayEligible: checked,
+                              })
+                            }
+                            label={tr(
+                              locale,
+                              'Eyni gün çatdırılma',
+                              'Same-day eligible',
+                              'Доставка в тот же день',
+                            )}
+                          />
+                        </div>
+                      </div>
+
+                      {method.zone === 'pickup' || method.isPickup ? (
+                        <Field
+                          label={tr(
+                            locale,
+                            'Təhvil Məntəqəsi Ünvanı',
+                            'Pickup Address',
+                            'Адрес пункта выдачи',
+                          )}
+                        >
+                          {(id) => (
+                            <TextInput
+                              id={id}
+                              type="text"
+                              value={method.pickupAddress}
+                              onChange={(e) =>
+                                handleUpdateMethod(method.id, {
+                                  pickupAddress: e.target.value,
+                                })
+                              }
+                              placeholder={tr(
+                                locale,
+                                'Bakı ş., Nizami küç. 42',
+                                '42 Nizami St, Baku',
+                                'г. Баку, ул. Низами 42',
+                              )}
+                            />
+                          )}
+                        </Field>
+                      ) : null}
                     </div>
                   );
                 })}
