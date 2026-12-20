@@ -542,7 +542,11 @@ export function OrdersManagementPage() {
       render: (order) => (
         <span
           className="tabular"
-          style={{ fontWeight: 700, fontFamily: 'ui-monospace, monospace' }}
+          style={{
+            fontWeight: 700,
+            fontFamily: 'ui-monospace, monospace',
+            whiteSpace: 'nowrap',
+          }}
         >
           {order.orderNumber}
         </span>
@@ -553,10 +557,21 @@ export function OrdersManagementPage() {
       header: t.orders.colCustomer,
       render: (order) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontWeight: 600, color: 'var(--text)' }}>{order.customerName}</span>
+          <span
+            style={{
+              fontWeight: 600,
+              color: 'var(--text)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              maxWidth: 200,
+            }}
+          >
+            {order.customerName}
+          </span>
           <span
             className="tabular"
-            style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}
+            style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)', whiteSpace: 'nowrap' }}
           >
             {order.customerPhone}
           </span>
@@ -575,8 +590,12 @@ export function OrdersManagementPage() {
     {
       key: 'total',
       header: t.orders.colTotal,
+      align: 'right',
       render: (order) => (
-        <span className="tabular" style={{ fontWeight: 650, color: 'var(--text)' }}>
+        <span
+          className="tabular"
+          style={{ fontWeight: 650, color: 'var(--text)', whiteSpace: 'nowrap' }}
+        >
           {formatCurrency(order.totalAmount, order.currency)}
         </span>
       ),

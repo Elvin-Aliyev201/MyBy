@@ -351,6 +351,9 @@
 
 .studio-grid--theme {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  padding: 0;
 }
 
 .studio-col {
@@ -375,9 +378,9 @@
 
 .studio-preview--sticky {
   position: sticky;
-  top: calc(var(--topbar-h) + var(--studio-head-h, 96px) + 16px);
+  top: 0;
   align-self: start;
-  max-height: calc(100vh - var(--topbar-h) - var(--studio-head-h, 96px) - 32px);
+  max-height: calc(100vh - 140px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }

@@ -303,6 +303,32 @@
     linear-gradient(180deg, var(--navy-850) 0%, var(--navy-950) 100%);
   border-right: 1px solid var(--navy-line);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.shell__sidebar::-webkit-scrollbar,
+.drawer__panel::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.shell__sidebar::-webkit-scrollbar-track,
+.drawer__panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.shell__sidebar::-webkit-scrollbar-thumb,
+.drawer__panel::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+}
+
+.shell__sidebar::-webkit-scrollbar-button,
+.drawer__panel::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .shell__main {
@@ -484,16 +510,23 @@
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-width: thin;
-    scrollbar-color: rgba(148, 178, 222, 0.24) transparent;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
   }
 
   .shell--studio .shell__sidebar::-webkit-scrollbar {
-    width: 5px;
+    width: 6px;
+    height: 6px;
   }
 
   .shell--studio .shell__sidebar::-webkit-scrollbar-thumb {
-    background: rgba(148, 178, 222, 0.24);
-    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+  }
+
+  .shell--studio .shell__sidebar::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   .shell--studio .shell__main {
@@ -535,9 +568,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 1px solid var(--navy-line);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.04);
@@ -557,8 +590,8 @@
 
 .studio-switcher__name {
   color: #fff;
-  font-size: var(--fs-17);
-  font-weight: 700;
+  font-size: var(--fs-14);
+  font-weight: 650;
   letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -566,8 +599,12 @@
 }
 
 .studio-switcher__slug {
+  display: block;
   color: var(--navy-text-dim);
-  font-size: var(--fs-13);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .studio-switcher .menu__list {
@@ -639,6 +676,8 @@
   padding-top: 52px;
   background: linear-gradient(180deg, var(--navy-850), var(--navy-950));
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
   animation: drawer-in 0.28s var(--ease-out);
 }
 
@@ -678,8 +717,8 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 36px 40px 56px;
+  gap: 20px;
+  padding: 22px 28px 40px;
   max-width: 1680px;
 }
 
@@ -691,23 +730,23 @@
 
 .page-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
 .page-head__title {
-  font-size: var(--fs-36);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-size: var(--fs-24);
+  font-weight: 750;
+  letter-spacing: -0.02em;
 }
 
 .page-head__desc {
-  margin-top: 8px;
-  max-width: 64ch;
+  margin-top: 4px;
+  max-width: 78ch;
   color: var(--text-2);
-  font-size: var(--fs-17);
+  font-size: var(--fs-14);
 }
 
 .page-head__actions {

@@ -118,11 +118,31 @@ function formatPaymentLabel(raw: string): string {
   return raw;
 }
 
-function formatShortDate(iso: string, locale: Locale): string {
+const AZ_SHORT_MONTHS = [
+  'Yan',
+  'Fev',
+  'Mar',
+  'Apr',
+  'May',
+  'İyn',
+  'İyl',
+  'Avq',
+  'Sen',
+  'Okt',
+  'Noy',
+  'Dek',
+] as const;
+
+function formatAnalyticsDate(iso: string, locale: Locale): string {
   const date = parseUtcDate(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  const intlLocale =
-    locale === 'az' ? 'az-AZ' : locale === 'ru' ? 'ru-RU' : 'en-GB';
+  if (locale === 'az') {
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = AZ_SHORT_MONTHS[date.getMonth()];
+    const year = date.getFullYear();
+    return `${day} ${month} ${year}`;
+  }
+  const intlLocale = locale === 'ru' ? 'ru-RU' : 'en-GB';
   return new Intl.DateTimeFormat(intlLocale, {
     day: '2-digit',
     month: 'short',
@@ -386,18 +406,6 @@ export function StoreAnalyticsPage() {
     );
   }
 
-  const totalCarts =
-    (data?.convertedCartsCount ?? 0) +
-    (data?.activeCartsCount ?? 0) +
-    (data?.abandonedCartsCount ?? 0);
-
-  const convertedPct =
-    totalCarts > 0 ? ((data?.convertedCartsCount ?? 0) / totalCarts) * 100 : 0;
-  const activeCartPct =
-    totalCarts > 0 ? ((data?.activeCartsCount ?? 0) / totalCarts) * 100 : 0;
-  const abandonedCartPct =
-    totalCarts > 0 ? ((data?.abandonedCartsCount ?? 0) / totalCarts) * 100 : 0;
-
   const abandonedBadgeCount = data?.abandonedCartsCount ?? tabAbandonedCount ?? 0;
 
   const tabOptions: TabOption<AnalyticsTab>[] = [
@@ -452,35 +460,50 @@ export function StoreAnalyticsPage() {
 
   return (
     <div className="page analytics-page">
-      <div className="page-head">
-        <div>
-          <h1 className="page-head__title inline-flex items-center gap-2.5">
-            <BarChart3 size={24} style={{ color: 'var(--accent, var(--blue-600))' }} aria-hidden />
+      <div
+        className="page-head"
+        style={{ alignItems: 'center', gap: '12px 16px', flexWrap: 'wrap' }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '8px 12px',
+            minWidth: 0,
+            flex: '1 1 280px',
+          }}
+        >
+          <h1
+            className="page-head__title inline-flex items-center gap-2"
+            style={{ fontSize: 'var(--fs-24)', margin: 0, whiteSpace: 'nowrap' }}
+          >
+            <BarChart3 size={22} style={{ color: 'var(--accent, var(--blue-600))' }} aria-hidden />
             <span>
               {tr(locale, 'Mağaza Analitikası', 'Store Analytics', 'Аналитика магазина')}
             </span>
           </h1>
-          <p className="page-head__desc">
-            {tr(
-              locale,
-              'Gəlir dinamikası, sifariş konversiyası, kateqoriya payları, kupon effektivliyi və tərk edilmiş səbətlər.',
-              'Revenue velocity, cart conversion funnel, category share, coupon ROI, and abandoned cart recovery.',
-              'Динамика выручки, воронка конверсии корзин, доли категорий, купоны и брошенные корзины.',
-            )}
-          </p>
           {activeTab === 'overview' && data && (
-            <div style={{ marginTop: 10 }}>
-              <span className="analytics-period-pill tabular">
-                <Calendar size={13} aria-hidden />
-                <span>
-                  {formatShortDate(data.fromUtc, locale)} — {formatShortDate(data.toUtc, locale)}
-                </span>
+            <span className="analytics-period-pill tabular">
+              <Calendar size={13} aria-hidden />
+              <span>
+                {formatAnalyticsDate(data.fromUtc, locale)} — {formatAnalyticsDate(data.toUtc, locale)}
               </span>
-            </div>
+            </span>
           )}
         </div>
 
-        <div className="page-head__actions">
+        <div
+          className="page-head__actions"
+          style={{
+            marginLeft: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            flexWrap: 'wrap',
+            gap: 8,
+          }}
+        >
           {activeTab === 'overview' && canViewAnalytics ? (
             <Segmented
               size="sm"
@@ -638,7 +661,6 @@ export function StoreAnalyticsPage() {
                 <span className="analytics-kpi__value tabular">
                   {formatNumber(data.totalOrders)}
                 </span>
-                <DeltaPill changePct={data.ordersChangePct} locale={locale} />
               </div>
               <div className="analytics-kpi__foot">
                 <span className="analytics-kpi__sub tabular">
@@ -665,57 +687,35 @@ export function StoreAnalyticsPage() {
                   {data.cartConversionRatePct.toFixed(1)}%
                 </span>
               </div>
-              <div className="analytics-funnel-bar" aria-hidden>
-                {convertedPct > 0 && (
-                  <div
-                    className="analytics-funnel-bar__segment analytics-funnel-bar__segment--converted"
-                    style={{ width: `${convertedPct}%` }}
-                  />
-                )}
-                {activeCartPct > 0 && (
-                  <div
-                    className="analytics-funnel-bar__segment analytics-funnel-bar__segment--active"
-                    style={{ width: `${activeCartPct}%` }}
-                  />
-                )}
-                {abandonedCartPct > 0 && (
-                  <div
-                    className="analytics-funnel-bar__segment analytics-funnel-bar__segment--abandoned"
-                    style={{ width: `${abandonedCartPct}%` }}
-                  />
-                )}
-              </div>
-              <div className="analytics-kpi__foot" style={{ paddingTop: 6, borderTop: 0 }}>
+              <div className="analytics-kpi__foot">
                 <span className="analytics-kpi__sub tabular">
                   {formatNumber(data.convertedCartsCount)}{' '}
                   {tr(locale, 'satış', 'converted', 'оформлено')} ·{' '}
                   {formatNumber(data.activeCartsCount)}{' '}
-                  {tr(locale, 'aktiv', 'active', 'актив.')} ·{' '}
-                  {canViewAbandonedCarts ? (
-                    <button
-                      type="button"
-                      onClick={() => handleTabChange('abandoned-carts')}
-                      style={{
-                        border: 0,
-                        background: 'transparent',
-                        padding: 0,
-                        color: 'var(--accent, var(--blue-600))',
-                        fontWeight: 650,
-                        textDecoration: 'underline',
-                        textUnderlineOffset: 2,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {formatNumber(data.abandonedCartsCount)}{' '}
-                      {tr(locale, 'tərk edilib', 'abandoned', 'брошено')}
-                    </button>
-                  ) : (
-                    <>
-                      {formatNumber(data.abandonedCartsCount)}{' '}
-                      {tr(locale, 'tərk edilib', 'abandoned', 'брошено')}
-                    </>
-                  )}
+                  {tr(locale, 'aktiv', 'active', 'актив.')}
                 </span>
+                {canViewAbandonedCarts ? (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange('abandoned-carts')}
+                    className="analytics-delta analytics-delta--neutral tabular"
+                    style={{
+                      border: 0,
+                      cursor: 'pointer',
+                      color: 'var(--accent, var(--blue-600))',
+                    }}
+                  >
+                    <span>
+                      {formatNumber(data.abandonedCartsCount)}{' '}
+                      {tr(locale, 'tərk edilib', 'abandoned', 'брошено')}
+                    </span>
+                  </button>
+                ) : (
+                  <span className="analytics-delta analytics-delta--neutral tabular">
+                    {formatNumber(data.abandonedCartsCount)}{' '}
+                    {tr(locale, 'tərk edilib', 'abandoned', 'брошено')}
+                  </span>
+                )}
               </div>
             </article>
 
@@ -732,12 +732,6 @@ export function StoreAnalyticsPage() {
                 <span className="analytics-kpi__value tabular">
                   {formatNumber(data.periodUniqueCustomers)}
                 </span>
-                <Badge tone="info">
-                  <span className="tabular">
-                    {data.repeatCustomerRatePct.toFixed(1)}%{' '}
-                    {tr(locale, 'təkrar', 'repeat', 'повтор.')}
-                  </span>
-                </Badge>
               </div>
               <div className="analytics-kpi__foot">
                 <span className="analytics-kpi__sub tabular">
@@ -746,10 +740,12 @@ export function StoreAnalyticsPage() {
                     {formatNumber(data.registeredCustomersTotal)}
                   </strong>
                 </span>
-                <span className="analytics-kpi__sub tabular">
-                  {formatNumber(data.repeatCustomersCount)}{' '}
-                  {tr(locale, 'təkrar alıcı', 'repeat buyers', 'повторных')}
-                </span>
+                <Badge tone="info">
+                  <span className="tabular">
+                    {data.repeatCustomerRatePct.toFixed(1)}%{' '}
+                    {tr(locale, 'təkrar', 'repeat', 'повтор.')}
+                  </span>
+                </Badge>
               </div>
             </article>
           </section>

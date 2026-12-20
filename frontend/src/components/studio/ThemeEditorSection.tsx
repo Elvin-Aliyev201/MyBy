@@ -424,7 +424,10 @@ export function ThemeEditorSection({
   }, [resolved.components.badgeStyle, resolved.colors, resolved.typography]);
 
   return (
-    <div className="studio-grid studio-grid--theme">
+    <div
+      className="studio-grid studio-grid--theme items-start"
+      style={{ alignItems: 'start' }}
+    >
       <div className="studio-col">
         <Panel
           title={
@@ -465,6 +468,7 @@ export function ThemeEditorSection({
                   <div
                     key={preset.id}
                     className={cn('preset', active && 'is-selected')}
+                    style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
                   >
                     <div
                       className="preset__sample"
@@ -491,7 +495,10 @@ export function ThemeEditorSection({
                         {tr(locale, 'Səbətə at', 'Add', 'В корзину')}
                       </span>
                     </div>
-                    <div className="preset__body">
+                    <div
+                      className="preset__body"
+                      style={{ display: 'flex', flexDirection: 'column', flex: 1 }}
+                    >
                       <h3 className="preset__name">
                         {tr(locale, preset.nameAz, preset.nameEn, preset.nameRu)}
                       </h3>
@@ -504,29 +511,38 @@ export function ThemeEditorSection({
                           ? ` + ${preset.theme.typography.bodyFont}`
                           : ''}
                       </p>
-                      <div className="preset__swatches" aria-label={tr(locale, 'Palitra', 'Palette', 'Палитра')}>
-                        {paletteDots.map((hex, idx) => (
-                          <span
-                            key={`${preset.id}-${idx}`}
-                            title={hex}
-                            className="preset__swatch"
-                            style={{ backgroundColor: hex }}
-                          />
-                        ))}
-                      </div>
-                      <Button
-                        variant={active ? 'soft' : 'secondary'}
-                        size="sm"
-                        block
-                        leadingIcon={active ? <Check size={15} /> : undefined}
-                        aria-pressed={active}
-                        className="preset__action"
-                        onClick={() => handleApplyPreset(preset.theme)}
+                      <div
+                        style={{
+                          marginTop: 'auto',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 10,
+                        }}
                       >
-                        {active
-                          ? tr(locale, 'Seçilib', 'Selected', 'Выбрано')
-                          : tr(locale, 'İstifadə et', 'Use Preset', 'Применить')}
-                      </Button>
+                        <div className="preset__swatches" aria-label={tr(locale, 'Palitra', 'Palette', 'Палитра')}>
+                          {paletteDots.map((hex, idx) => (
+                            <span
+                              key={`${preset.id}-${idx}`}
+                              title={hex}
+                              className="preset__swatch"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </div>
+                        <Button
+                          variant={active ? 'soft' : 'secondary'}
+                          size="sm"
+                          block
+                          leadingIcon={active ? <Check size={15} /> : undefined}
+                          aria-pressed={active}
+                          className="preset__action"
+                          onClick={() => handleApplyPreset(preset.theme)}
+                        >
+                          {active
+                            ? tr(locale, 'Seçilib', 'Selected', 'Выбрано')
+                            : tr(locale, 'İstifadə et', 'Use Preset', 'Применить')}
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -916,7 +932,10 @@ export function ThemeEditorSection({
         </Panel>
       </div>
 
-      <aside className="studio-preview studio-preview--sticky">
+      <aside
+        className="studio-preview studio-preview--sticky sticky top-0"
+        style={{ position: 'sticky', top: 0, alignSelf: 'start' }}
+      >
         <Panel
           title={tr(locale, 'Canlı Mini Vitrin Önizləməsi', 'Live Mini Storefront Preview', 'Мини-предпросмотр витрины')}
           actions={

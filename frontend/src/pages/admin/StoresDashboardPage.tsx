@@ -22,7 +22,6 @@ import { TextInput } from '@/components/ui/Field';
 import { Segmented } from '@/components/ui/Segmented';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { cn } from '@/lib/cn';
 import { formatDateTime, resolveMediaUrl, tenantStatusLabel } from '@/lib/format';
 import { TenantStatus, type TenantResponse } from '@/types/api';
 
@@ -222,7 +221,6 @@ export function StoresDashboardPage() {
       ) : (
         <div className="store-grid">
           {filteredTenants.map((tenant, idx) => {
-            const isActive = tenant.status === TenantStatus.Active;
             const storefrontPath = `/s/${tenant.slug}`;
 
             return (
@@ -292,14 +290,6 @@ export function StoresDashboardPage() {
                   >
                     <Copy size={16} aria-hidden />
                   </button>
-                  <span
-                    className={cn(
-                      'store-url__state',
-                      isActive ? 'store-url__state--active' : 'store-url__state--suspended',
-                    )}
-                  >
-                    {tenantStatusLabel(tenant.status)}
-                  </span>
                 </div>
 
                 <footer className="store-card__actions">
@@ -332,13 +322,13 @@ export function StoresDashboardPage() {
                     to={`/admin/stores/${tenant.id}/studio?section=builder`}
                     data-help-key={idx === 0 ? 'openStudio' : undefined}
                     onClick={() => setActiveTenantId(tenant.id)}
-                    className="btn btn--primary btn--md"
+                    className="btn btn--soft btn--md"
                   >
                     <span className="btn__icon" aria-hidden>
                       <PenSquare size={16} />
                     </span>
                     <span className="btn__label">
-                      {tr(locale, 'Vizual Studio', 'Visual Studio', 'Визуальная студия')}
+                      {tr(locale, 'Səhifə Redaktoru', 'Store Studio', 'Редактор сайта')}
                     </span>
                   </Link>
                   <Link
