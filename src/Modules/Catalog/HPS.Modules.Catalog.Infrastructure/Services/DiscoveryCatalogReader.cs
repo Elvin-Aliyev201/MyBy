@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Text;
 using HPS.Modules.Catalog.Domain.Entities;
 using HPS.Modules.Catalog.Domain.Enums;
 using HPS.Modules.Catalog.Infrastructure.Persistence;
@@ -122,38 +123,180 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
         return new DiscoveryCatalogResult(items, totalCount, facets);
     }
 
+    public async Task<DiscoverySuggestResult> SuggestAsync(
+        Guid tenantId,
+        string term,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        var clampedLimit = Math.Clamp(limit, 1, 10);
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            return new DiscoverySuggestResult([], [], []);
+        }
+
+        var expandedTerms = MultilingualSearchNormalizer.ExpandSearchTerms(term);
+        var normalizedQuery = MultilingualSearchNormalizer.NormalizeForComparison(term);
+        if (expandedTerms.Count == 0 || normalizedQuery.Length == 0)
+        {
+            return new DiscoverySuggestResult([], [], []);
+        }
+
+        var activeCategories = await dbContext.Categories
+            .AsNoTracking()
+            .Where(c => c.TenantId == tenantId && c.IsActive)
+            .Select(c => new { c.Id, c.DisplayName, c.Slug })
+            .ToListAsync(cancellationToken);
+
+        var categoriesById = activeCategories.ToDictionary(c => c.Id, c => c.Slug);
+        var activeCategoryIds = categoriesById.Keys.ToArray();
+
+        var matchedCategories = activeCategories
+            .Where(c =>
+                MultilingualSearchNormalizer.NormalizeForComparison(c.DisplayName).Contains(normalizedQuery, StringComparison.Ordinal) ||
+                MultilingualSearchNormalizer.NormalizeForComparison(c.Slug).Contains(normalizedQuery, StringComparison.Ordinal))
+            .Take(4)
+            .Select(c => new DiscoverySuggestCategorySnapshot(c.Id, c.DisplayName, c.Slug))
+            .ToList();
+
+        var activeBrands = await dbContext.Brands
+            .AsNoTracking()
+            .Where(b => b.TenantId == tenantId && b.IsActive)
+            .Select(b => new { b.Id, b.Name, b.Slug, b.LogoUrl })
+            .ToListAsync(cancellationToken);
+
+        var matchedBrands = activeBrands
+            .Where(b =>
+                MultilingualSearchNormalizer.NormalizeForComparison(b.Name).Contains(normalizedQuery, StringComparison.Ordinal) ||
+                MultilingualSearchNormalizer.NormalizeForComparison(b.Slug).Contains(normalizedQuery, StringComparison.Ordinal))
+            .Take(4)
+            .Select(b => new DiscoverySuggestBrandSnapshot(b.Id, b.Name, b.Slug, b.LogoUrl))
+            .ToList();
+
+        var productPredicates = new List<Expression<Func<Product, bool>>>();
+        foreach (var variant in expandedTerms)
+        {
+            var pattern = $"%{EscapeLike(variant)}%";
+            productPredicates.Add(p => EF.Functions.Like(p.Title, pattern, LikeEscapeCharacter));
+            productPredicates.Add(p => EF.Functions.Like(p.Sku, pattern, LikeEscapeCharacter));
+            productPredicates.Add(p => p.Description != null && EF.Functions.Like(p.Description, pattern, LikeEscapeCharacter));
+        }
+
+        var sqlMatches = await dbContext.Products
+            .AsNoTracking()
+            .Where(p => p.TenantId == tenantId &&
+                        p.Status == ProductStatus.Active &&
+                        activeCategoryIds.Contains(p.CategoryId))
+            .Where(CombineOr(productPredicates))
+            .OrderByDescending(p => p.CreatedAtUtc)
+            .Take(clampedLimit)
+            .Select(p => new
+            {
+                p.Id,
+                p.Title,
+                p.Slug,
+                p.Sku,
+                p.Price,
+                p.CompareAtPrice,
+                p.Currency,
+                p.ImageUrlsJson,
+                p.CategoryId,
+                p.StockQuantity
+            })
+            .ToListAsync(cancellationToken);
+
+        var matchedProducts = sqlMatches
+            .Select(p => new DiscoverySuggestProductSnapshot(
+                p.Id,
+                p.Title,
+                p.Slug,
+                p.Sku,
+                p.Price,
+                p.CompareAtPrice,
+                p.Currency,
+                DeserializeStringList(p.ImageUrlsJson).FirstOrDefault(),
+                categoriesById.GetValueOrDefault(p.CategoryId, string.Empty),
+                p.StockQuantity))
+            .ToList();
+
+        if (matchedProducts.Count < clampedLimit)
+        {
+            var matchedIds = matchedProducts.Select(p => p.Id).ToHashSet();
+            var remaining = clampedLimit - matchedProducts.Count;
+
+            var fallbackCandidates = await dbContext.Products
+                .AsNoTracking()
+                .Where(p => p.TenantId == tenantId &&
+                            p.Status == ProductStatus.Active &&
+                            activeCategoryIds.Contains(p.CategoryId) &&
+                            !matchedIds.Contains(p.Id))
+                .OrderByDescending(p => p.CreatedAtUtc)
+                .Take(150)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Title,
+                    p.Slug,
+                    p.Sku,
+                    p.Description,
+                    p.Price,
+                    p.CompareAtPrice,
+                    p.Currency,
+                    p.ImageUrlsJson,
+                    p.CategoryId,
+                    p.StockQuantity
+                })
+                .ToListAsync(cancellationToken);
+
+            foreach (var candidate in fallbackCandidates)
+            {
+                if (matchedProducts.Count >= clampedLimit || remaining <= 0)
+                {
+                    break;
+                }
+
+                var isMatch =
+                    MultilingualSearchNormalizer.NormalizeForComparison(candidate.Title).Contains(normalizedQuery, StringComparison.Ordinal) ||
+                    MultilingualSearchNormalizer.NormalizeForComparison(candidate.Sku).Contains(normalizedQuery, StringComparison.Ordinal) ||
+                    MultilingualSearchNormalizer.NormalizeForComparison(candidate.Description).Contains(normalizedQuery, StringComparison.Ordinal);
+
+                if (isMatch)
+                {
+                    matchedProducts.Add(new DiscoverySuggestProductSnapshot(
+                        candidate.Id,
+                        candidate.Title,
+                        candidate.Slug,
+                        candidate.Sku,
+                        candidate.Price,
+                        candidate.CompareAtPrice,
+                        candidate.Currency,
+                        DeserializeStringList(candidate.ImageUrlsJson).FirstOrDefault(),
+                        categoriesById.GetValueOrDefault(candidate.CategoryId, string.Empty),
+                        candidate.StockQuantity));
+                    remaining--;
+                }
+            }
+        }
+
+        return new DiscoverySuggestResult(matchedProducts, matchedCategories, matchedBrands);
+    }
+
     private static IQueryable<Product> ApplySearch(
         IQueryable<Product> query,
         DiscoverySearchCriterion search,
         IReadOnlyDictionary<string, AttributeDefinitionLookup> definitionsByNormalizedKey)
     {
-        var term = search.Term.Trim();
-        var escapedTerm = EscapeLike(term);
-        var isPrefix = string.Equals(search.MatchStrategy, "prefix", StringComparison.OrdinalIgnoreCase);
+        var expandedTerms = MultilingualSearchNormalizer.ExpandSearchTerms(search.Term);
+        if (expandedTerms.Count == 0)
+        {
+            return query.Where(_ => false);
+        }
 
-        var scalarPattern = isPrefix ? $"{escapedTerm}%" : $"%{escapedTerm}%";
-        var arrayPattern = isPrefix ? $"%\"{escapedTerm}%" : $"%{escapedTerm}%";
+        var isPrefix = string.Equals(search.MatchStrategy, "prefix", StringComparison.OrdinalIgnoreCase);
 
         var builtInSet = new HashSet<string>(
             search.BuiltInFields.Select(f => f.Trim().ToLowerInvariant()),
             StringComparer.Ordinal);
-
-        var predicates = new List<Expression<Func<Product, bool>>>();
-
-        if (builtInSet.Contains("title"))
-        {
-            predicates.Add(p => EF.Functions.Like(p.Title, scalarPattern, LikeEscapeCharacter));
-        }
-
-        if (builtInSet.Contains("sku"))
-        {
-            predicates.Add(p => EF.Functions.Like(p.Sku, scalarPattern, LikeEscapeCharacter));
-        }
-
-        if (builtInSet.Contains("description"))
-        {
-            predicates.Add(p => p.Description != null && EF.Functions.Like(p.Description, scalarPattern, LikeEscapeCharacter));
-        }
 
         var targetDefinitionIds = search.TargetAttributeKeys
             .Where(k => !string.IsNullOrWhiteSpace(k))
@@ -163,12 +306,36 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
             .Distinct()
             .ToArray();
 
-        if (targetDefinitionIds.Length > 0)
+        var predicates = new List<Expression<Func<Product, bool>>>();
+
+        foreach (var variant in expandedTerms)
         {
-            predicates.Add(p => p.AttributeValues.Any(v =>
-                targetDefinitionIds.Contains(v.AttributeDefinitionId) &&
-                ((v.ValueText != null && EF.Functions.Like(v.ValueText, scalarPattern, LikeEscapeCharacter)) ||
-                 (v.ValueArrayJson != null && EF.Functions.Like(v.ValueArrayJson, arrayPattern, LikeEscapeCharacter)))));
+            var escapedTerm = EscapeLike(variant);
+            var scalarPattern = isPrefix ? $"{escapedTerm}%" : $"%{escapedTerm}%";
+            var arrayPattern = isPrefix ? $"%\"{escapedTerm}%" : $"%{escapedTerm}%";
+
+            if (builtInSet.Contains("title"))
+            {
+                predicates.Add(p => EF.Functions.Like(p.Title, scalarPattern, LikeEscapeCharacter));
+            }
+
+            if (builtInSet.Contains("sku"))
+            {
+                predicates.Add(p => EF.Functions.Like(p.Sku, scalarPattern, LikeEscapeCharacter));
+            }
+
+            if (builtInSet.Contains("description"))
+            {
+                predicates.Add(p => p.Description != null && EF.Functions.Like(p.Description, scalarPattern, LikeEscapeCharacter));
+            }
+
+            if (targetDefinitionIds.Length > 0)
+            {
+                predicates.Add(p => p.AttributeValues.Any(v =>
+                    targetDefinitionIds.Contains(v.AttributeDefinitionId) &&
+                    ((v.ValueText != null && EF.Functions.Like(v.ValueText, scalarPattern, LikeEscapeCharacter)) ||
+                     (v.ValueArrayJson != null && EF.Functions.Like(v.ValueArrayJson, arrayPattern, LikeEscapeCharacter)))));
+            }
         }
 
         if (predicates.Count == 0)

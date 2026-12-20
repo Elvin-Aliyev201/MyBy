@@ -17,6 +17,7 @@ import { sanitizeHref } from '@/lib/safeUrl';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
+import { StorefrontPredictiveSearch } from '@/components/storefront/StorefrontPredictiveSearch';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
@@ -356,25 +357,23 @@ export function StorefrontSemanticHeader({
       case 'search_bar':
         if (!headerSearchWidget) return null;
         return (
-          <div
+          <StorefrontPredictiveSearch
             key={block.id}
-            data-help-key="storefrontSearch"
-            data-help-label={trDyn(headerSearchWidget.displayName)}
-            className={cn('sf-search', vis)}
-          >
-            <Search aria-hidden="true" />
-            <input
-              type="search"
-              aria-label={trDyn(headerSearchWidget.displayName) || t.storefront.searchPlaceholder}
-              value={searchInput}
-              onChange={(e) => onSearchChange(headerSearchWidget.id, e.target.value)}
-              placeholder={
-                (block.subtitle?.trim() ? trDyn(block.subtitle) : '') ||
-                trDyn(headerSearchWidget.placeholder) ||
-                t.storefront.searchPlaceholder
-              }
-            />
-          </div>
+            slug={slug}
+            value={searchInput}
+            ariaLabel={trDyn(headerSearchWidget.displayName) || t.storefront.searchPlaceholder}
+            placeholder={
+              (block.subtitle?.trim() ? trDyn(block.subtitle) : '') ||
+              trDyn(headerSearchWidget.placeholder) ||
+              t.storefront.searchPlaceholder
+            }
+            dataHelpKey="storefrontSearch"
+            dataHelpLabel={trDyn(headerSearchWidget.displayName)}
+            className={vis}
+            onChange={(nextValue) => onSearchChange(headerSearchWidget.id, nextValue)}
+            onSelectCategory={onSelectCategory}
+            tr={trDyn}
+          />
         );
 
       case 'header_filters': {

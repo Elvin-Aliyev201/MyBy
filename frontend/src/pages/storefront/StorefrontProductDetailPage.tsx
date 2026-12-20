@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ChevronDown,
+  Clock,
+  Flame,
   Heart,
+  MapPin,
   Minus,
   Package,
   Plus,
+  RotateCcw,
   ShieldCheck,
   ShoppingBag,
   Truck,
@@ -39,7 +43,34 @@ import {
   formatCurrency,
   resolveMediaUrl,
 } from '@/lib/format';
-import type { SemanticBlockConfig } from '@/types/api';
+import type { SemanticBlockConfig, ShippingMethodConfig } from '@/types/api';
+
+type ExtendedShippingMethod = ShippingMethodConfig & {
+  zone?: string | null;
+  cutOffHour?: number | null;
+  sameDayEligible?: boolean;
+  isPickup?: boolean;
+  pickupAddress?: string | null;
+};
+
+function getCutOffCountdown(
+  cutOffHour: number | null | undefined,
+  nowMs: number,
+): { hours: number; minutes: number } | null {
+  if (typeof cutOffHour !== 'number' || !Number.isFinite(cutOffHour)) return null;
+  const hour = Math.floor(cutOffHour);
+  if (hour < 0 || hour > 23) return null;
+  const now = new Date(nowMs);
+  const target = new Date(now);
+  target.setHours(hour, 0, 0, 0);
+  const diffMs = target.getTime() - now.getTime();
+  if (diffMs <= 0) return null;
+  const totalMinutes = Math.ceil(diffMs / 60000);
+  return {
+    hours: Math.floor(totalMinutes / 60),
+    minutes: totalMinutes % 60,
+  };
+}
 
 function isBlockVisible(block: SemanticBlockConfig): boolean {
   return Boolean(block.enabled && (block.visibleDesktop || block.visibleMobile));
@@ -74,14 +105,25 @@ export function StorefrontProductDetailPage() {
   const toggleWishlist = useWishlistStore((s) => s.toggleItem);
 
   const [selectedImage, setSelectedImage] = useState(0);
+  const [variantImageOverride, setVariantImageOverride] = useState<string | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [selectedZone, setSelectedZone] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [buyActionsInView, setBuyActionsInView] = useState(true);
+  const buyActionsRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setSelectedImage(0);
+    setVariantImageOverride(null);
     setQuantity(1);
     setSelectedVariantId(null);
   }, [productSlug]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
@@ -184,12 +226,46 @@ export function StorefrontProductDetailPage() {
     (b) => isBlockVisible(b) && b.type === 'related_products',
   );
 
-  const relatedQuery = useQuery({
-    queryKey: ['storefront', 'related', slug, product?.id],
-    queryFn: () => storefrontApi.searchDiscovery(slug!, { page: 1, pageSize: 5 }),
-    enabled: Boolean(slug && product && productsEnabled && hasRelatedBlock),
+  const categoriesQuery = useQuery({
+    queryKey: ['storefront', 'categories', slug],
+    queryFn: () => storefrontApi.getCategories(slug!),
+    enabled: Boolean(slug && productsEnabled),
     retry: false,
   });
+
+  const productCategorySlug = useMemo(() => {
+    if (!product?.categoryId || !categoriesQuery.data) return undefined;
+    return categoriesQuery.data.find((c) => c.id === product.categoryId)?.slug;
+  }, [product?.categoryId, categoriesQuery.data]);
+
+  const relatedQuery = useQuery({
+    queryKey: ['storefront', 'related', slug, product?.id, productCategorySlug ?? 'all'],
+    queryFn: () =>
+      storefrontApi.searchDiscovery(slug!, {
+        categorySlug: productCategorySlug,
+        page: 1,
+        pageSize: 5,
+      }),
+    enabled: Boolean(slug && product && productsEnabled),
+    retry: false,
+  });
+
+  useEffect(() => {
+    const el = buyActionsRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setBuyActionsInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        setBuyActionsInView(entry ? entry.isIntersecting : true);
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [product?.id, cartEnabled, wishlistEnabled]);
 
   const relatedProducts = useMemo(() => {
     if (!product) return [];
@@ -209,9 +285,36 @@ export function StorefrontProductDetailPage() {
   );
 
   const activeShippingMethods = useMemo(
-    () => (configQuery.data?.config.shippingMethods ?? []).filter((m) => m.enabled),
+    () =>
+      ((configQuery.data?.config.shippingMethods ?? []) as ExtendedShippingMethod[]).filter(
+        (m) => m.enabled,
+      ),
     [configQuery.data?.config.shippingMethods],
   );
+
+  const shippingZones = useMemo(() => {
+    const zones = new Set<string>();
+    for (const m of activeShippingMethods) {
+      const z = m.zone?.trim();
+      if (z) zones.add(z);
+    }
+    return Array.from(zones);
+  }, [activeShippingMethods]);
+
+  useEffect(() => {
+    if (shippingZones.length === 0) {
+      if (selectedZone !== null) setSelectedZone(null);
+      return;
+    }
+    if (!selectedZone || !shippingZones.includes(selectedZone)) {
+      setSelectedZone(shippingZones[0]);
+    }
+  }, [shippingZones, selectedZone]);
+
+  const visibleShippingMethods = useMemo(() => {
+    if (shippingZones.length <= 1 || !selectedZone) return activeShippingMethods;
+    return activeShippingMethods.filter((m) => !m.zone?.trim() || m.zone.trim() === selectedZone);
+  }, [activeShippingMethods, shippingZones.length, selectedZone]);
 
   const dynamicTexts = useMemo(() => {
     const list: (string | null | undefined)[] = [];
@@ -235,7 +338,7 @@ export function StorefrontProductDetailPage() {
     }
 
     for (const m of activeShippingMethods) {
-      list.push(m.name, m.description, m.estimatedDays);
+      list.push(m.name, m.description, m.estimatedDays, m.zone, m.pickupAddress);
     }
 
     for (const item of relatedProducts) {
@@ -269,8 +372,14 @@ export function StorefrontProductDetailPage() {
     const images = product.imageUrls;
     const productTitle = trDyn(product.title);
 
+    const activeGalleryUrl = variantImageOverride ?? images[selectedImage] ?? null;
+
     if (galleryLayout === 'stack') {
-      const displayImages = images.length > 0 ? images : [null];
+      const displayImages = variantImageOverride
+        ? [variantImageOverride, ...images.filter((u) => u !== variantImageOverride)]
+        : images.length > 0
+          ? images
+          : [null];
       return (
         <div className="flex flex-col gap-4">
           {displayImages.map((url, idx) => (
@@ -299,32 +408,38 @@ export function StorefrontProductDetailPage() {
         <div className="flex flex-col sm:flex-row gap-3 items-start">
           {images.length > 1 ? (
             <div className="flex sm:flex-col gap-2.5 overflow-x-auto sm:overflow-visible order-2 sm:order-1 sm:w-20 shrink-0 w-full">
-              {images.map((url, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setSelectedImage(idx)}
-                  className={`w-16 h-16 sm:w-20 sm:h-20 p-1.5 border rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)] transition-colors shrink-0 ${
-                    selectedImage === idx
-                      ? 'border-[var(--sf-primary)] ring-2 ring-[var(--sf-primary-soft)]'
-                      : 'border-[var(--sf-border)] hover:border-[var(--sf-text-muted)]'
-                  }`}
-                >
-                  <img
-                    src={resolveMediaUrl(url)}
-                    alt=""
-                    className="w-full h-full object-contain"
-                  />
-                </button>
-              ))}
+              {images.map((url, idx) => {
+                const isActive = !variantImageOverride && selectedImage === idx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setVariantImageOverride(null);
+                      setSelectedImage(idx);
+                    }}
+                    className={`w-16 h-16 sm:w-20 sm:h-20 p-1.5 border rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)] transition-colors shrink-0 ${
+                      isActive
+                        ? 'border-[var(--sf-primary)] ring-2 ring-[var(--sf-primary-soft)]'
+                        : 'border-[var(--sf-border)] hover:border-[var(--sf-text-muted)]'
+                    }`}
+                  >
+                    <img
+                      src={resolveMediaUrl(url)}
+                      alt=""
+                      className="w-full h-full object-contain"
+                    />
+                  </button>
+                );
+              })}
             </div>
           ) : null}
 
           <div className="sf-card flex-1 min-w-0 w-full order-1 sm:order-2">
             <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
-              {images[selectedImage] ? (
+              {activeGalleryUrl ? (
                 <img
-                  src={resolveMediaUrl(images[selectedImage])}
+                  src={resolveMediaUrl(activeGalleryUrl)}
                   alt={productTitle}
                   className="w-full h-full object-contain"
                 />
@@ -343,9 +458,9 @@ export function StorefrontProductDetailPage() {
       <div className="flex flex-col gap-3">
         <div className="sf-card">
           <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
-            {images[selectedImage] ? (
+            {activeGalleryUrl ? (
               <img
-                src={resolveMediaUrl(images[selectedImage])}
+                src={resolveMediaUrl(activeGalleryUrl)}
                 alt={productTitle}
                 className="w-full h-full object-contain"
               />
@@ -359,24 +474,30 @@ export function StorefrontProductDetailPage() {
 
         {images.length > 1 ? (
           <div className="flex flex-wrap gap-2.5">
-            {images.map((url, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setSelectedImage(idx)}
-                className={`w-16 h-16 p-1.5 border rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)] transition-colors ${
-                  selectedImage === idx
-                    ? 'border-[var(--sf-primary)] ring-2 ring-[var(--sf-primary-soft)]'
-                    : 'border-[var(--sf-border)] hover:border-[var(--sf-text-muted)]'
-                }`}
-              >
-                <img
-                  src={resolveMediaUrl(url)}
-                  alt=""
-                  className="w-full h-full object-contain"
-                />
-              </button>
-            ))}
+            {images.map((url, idx) => {
+              const isActive = !variantImageOverride && selectedImage === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setVariantImageOverride(null);
+                    setSelectedImage(idx);
+                  }}
+                  className={`w-16 h-16 p-1.5 border rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)] transition-colors ${
+                    isActive
+                      ? 'border-[var(--sf-primary)] ring-2 ring-[var(--sf-primary-soft)]'
+                      : 'border-[var(--sf-border)] hover:border-[var(--sf-text-muted)]'
+                  }`}
+                >
+                  <img
+                    src={resolveMediaUrl(url)}
+                    alt=""
+                    className="w-full h-full object-contain"
+                  />
+                </button>
+              );
+            })}
           </div>
         ) : null}
       </div>
@@ -408,11 +529,26 @@ export function StorefrontProductDetailPage() {
               <span className="text-[12px] text-[var(--sf-text-muted)] tabular-nums">
                 {displaySku}
               </span>
-              <span className={`sf-flag ${displayStock > 0 ? '' : 'sf-flag--sale'}`}>
-                {displayStock > 0
-                  ? `${t.statuses.inStock} (${displayStock})`
-                  : t.statuses.outOfStock}
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                {displayStock > 0 && displayStock <= 5 ? (
+                  <span className="sf-pdp-urgency">
+                    <Flame className="w-3.5 h-3.5" aria-hidden />
+                    <span>
+                      {tr(
+                        locale,
+                        `Yalnız ${displayStock} ədəd qalıb`,
+                        `Only ${displayStock} left`,
+                        `Осталось ${displayStock} шт.`,
+                      )}
+                    </span>
+                  </span>
+                ) : null}
+                <span className={`sf-flag ${displayStock > 0 ? '' : 'sf-flag--sale'}`}>
+                  {displayStock > 0
+                    ? `${t.statuses.inStock} (${displayStock})`
+                    : t.statuses.outOfStock}
+                </span>
+              </div>
             </div>
             <h1 className="text-[28px] font-bold tracking-[-0.025em] leading-[1.15]">
               {trDyn(product.title)}
@@ -443,30 +579,65 @@ export function StorefrontProductDetailPage() {
 
       case 'variant_selector': {
         if (!variantsEnabled || activeVariants.length === 0) return null;
+        const hasSwatches = activeVariants.some((v) => Boolean(v.swatchHex?.trim()));
         return (
           <section
             key={block.id}
-            className={`sf-card p-5 gap-2.5 ${visClass}`.trim()}
+            className={`sf-card p-5 gap-3 ${visClass}`.trim()}
           >
-            <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sf-text-muted)]">
-              {block.title?.trim()
-                ? trDyn(block.title)
-                : tr(locale, 'Variant Seçimi', 'Select Variant', 'Выбор варианта')}
-            </span>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--sf-text-muted)]">
+                {block.title?.trim()
+                  ? trDyn(block.title)
+                  : tr(locale, 'Variant Seçimi', 'Select Variant', 'Выбор варианта')}
+              </span>
+              {selectedVariant ? (
+                <span className="text-[12px] font-medium text-[var(--sf-text)]">
+                  {trDyn(selectedVariant.name)}
+                </span>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
               {activeVariants.map((variant) => {
                 const isSelected = selectedVariant?.id === variant.id;
                 const outOfStock = variant.stockQuantity <= 0;
+                const swatch = variant.swatchHex?.trim();
+
+                const handleSelect = () => {
+                  setSelectedVariantId(variant.id);
+                  setQuantity((q) =>
+                    Math.min(q, Math.max(1, variant.stockQuantity)),
+                  );
+                  if (variant.imageUrl?.trim()) {
+                    setVariantImageOverride(variant.imageUrl.trim());
+                  } else {
+                    setVariantImageOverride(null);
+                  }
+                };
+
+                if (hasSwatches && swatch) {
+                  return (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      onClick={handleSelect}
+                      title={variant.name || variant.sku}
+                      aria-label={variant.name || variant.sku}
+                      aria-pressed={isSelected}
+                      className={`sf-pdp-swatch ${isSelected ? 'is-active' : ''} ${
+                        outOfStock ? 'opacity-45' : ''
+                      }`}
+                      style={{ backgroundColor: swatch }}
+                    />
+                  );
+                }
+
                 return (
                   <button
                     key={variant.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedVariantId(variant.id);
-                      setQuantity((q) =>
-                        Math.min(q, Math.max(1, variant.stockQuantity)),
-                      );
-                    }}
+                    onClick={handleSelect}
+                    title={variant.name || variant.sku}
                     className={`sf-pill inline-flex items-center gap-2 ${
                       isSelected ? 'is-active' : ''
                     } ${outOfStock ? 'opacity-55' : ''}`}
@@ -488,6 +659,7 @@ export function StorefrontProductDetailPage() {
         return (
           <section
             key={block.id}
+            ref={buyActionsRef}
             className={`sf-card p-5 gap-3 ${visClass}`.trim()}
           >
             <div className="flex flex-wrap items-center gap-3">
@@ -578,39 +750,119 @@ export function StorefrontProductDetailPage() {
         return (
           <section
             key={block.id}
-            className={`border border-[var(--sf-border)] rounded-[var(--sf-radius-card)] bg-[var(--sf-surface-muted)] p-4 flex flex-col gap-2 ${visClass}`.trim()}
+            className={`sf-pdp-delivery ${visClass}`.trim()}
           >
             <div className="flex items-start gap-2.5 text-[13px] font-medium text-[var(--sf-text)]">
               <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-[var(--sf-primary)]" />
               <span>{headline}</span>
             </div>
-            {activeShippingMethods.length > 0 ? (
-              <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--sf-border)]">
-                {activeShippingMethods.slice(0, 3).map((method) => (
-                  <div
-                    key={method.id}
-                    className="flex items-center justify-between gap-2 text-[12px] text-[var(--sf-text-muted)]"
+            {shippingZones.length > 1 ? (
+              <div className="sf-pdp-delivery__zones">
+                {shippingZones.map((zone) => (
+                  <button
+                    key={zone}
+                    type="button"
+                    onClick={() => setSelectedZone(zone)}
+                    className={`sf-pdp-delivery__zone-btn ${
+                      selectedZone === zone ? 'is-active' : ''
+                    }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                      <Truck className="w-3.5 h-3.5 shrink-0 text-[var(--sf-text-muted)]" />
-                      <span className="truncate">{trDyn(method.name)}</span>
-                      {method.estimatedDays ? (
-                        <span className="opacity-80">({trDyn(method.estimatedDays)})</span>
-                      ) : null}
-                    </span>
-                    <span className="font-medium text-[var(--sf-text)] tabular-nums shrink-0">
-                      {method.price === 0
-                        ? tr(locale, 'Pulsuz', 'Free', 'Бесплатно')
-                        : formatCurrency(method.price, product.currency)}
-                    </span>
-                  </div>
+                    {trDyn(zone)}
+                  </button>
                 ))}
+              </div>
+            ) : null}
+            {visibleShippingMethods.length > 0 ? (
+              <div className="flex flex-col gap-2 pt-2 border-t border-[var(--sf-border)]">
+                {visibleShippingMethods.map((method) => {
+                  const countdown = getCutOffCountdown(method.cutOffHour, nowMs);
+                  const isFree = method.price === 0;
+                  return (
+                    <div key={method.id} className="sf-pdp-delivery__row">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="inline-flex items-start gap-1.5 min-w-0">
+                          {method.isPickup ? (
+                            <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[var(--sf-primary)]" />
+                          ) : (
+                            <Truck className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[var(--sf-text-muted)]" />
+                          )}
+                          <span className="min-w-0">
+                            <span className="font-medium text-[var(--sf-text)]">
+                              {trDyn(method.name)}
+                            </span>
+                            {method.estimatedDays ? (
+                              <span className="text-[var(--sf-text-muted)] ml-1.5">
+                                ({trDyn(method.estimatedDays)})
+                              </span>
+                            ) : null}
+                            {method.freeOverAmount && method.freeOverAmount > 0 && !isFree ? (
+                              <span className="block text-[11px] text-[var(--sf-text-muted)]">
+                                {tr(
+                                  locale,
+                                  `${formatCurrency(method.freeOverAmount, product.currency)} üzəri pulsuz`,
+                                  `Free over ${formatCurrency(method.freeOverAmount, product.currency)}`,
+                                  `Бесплатно от ${formatCurrency(method.freeOverAmount, product.currency)}`,
+                                )}
+                              </span>
+                            ) : null}
+                            {method.isPickup && method.pickupAddress ? (
+                              <span className="block text-[11px] text-[var(--sf-text-muted)]">
+                                {trDyn(method.pickupAddress)}
+                              </span>
+                            ) : null}
+                          </span>
+                        </span>
+                        <span className="font-semibold text-[var(--sf-text)] tabular-nums shrink-0">
+                          {isFree
+                            ? tr(locale, 'Pulsuz', 'Free', 'Бесплатно')
+                            : formatCurrency(method.price, product.currency)}
+                        </span>
+                      </div>
+                      {countdown ? (
+                        <div className="sf-pdp-delivery__cutoff">
+                          <Clock className="w-3 h-3 shrink-0" aria-hidden />
+                          <span>
+                            {tr(
+                              locale,
+                              `${countdown.hours} saat ${countdown.minutes} dəq ərzində sifariş verin — bu gün göndərilir`,
+                              `Order within ${countdown.hours}h ${countdown.minutes}m — ships today`,
+                              `Закажите в течение ${countdown.hours} ч ${countdown.minutes} мин — отправим сегодня`,
+                            )}
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             ) : block.subtitle?.trim() ? (
               <p className="text-[12px] text-[var(--sf-text-muted)] pl-6">
                 {trDyn(block.subtitle.trim())}
               </p>
             ) : null}
+
+            <details className="pt-2 mt-1 border-t border-[var(--sf-border)] group">
+              <summary className="flex items-center justify-between gap-2 cursor-pointer list-none text-[12px] font-semibold text-[var(--sf-text)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <RotateCcw className="w-3.5 h-3.5 text-[var(--sf-text-muted)]" />
+                  {tr(
+                    locale,
+                    'Çatdırılma və Qaytarma şərtləri',
+                    'Delivery & Returns',
+                    'Доставка и возврат',
+                  )}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--sf-text-muted)] transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="text-[12px] text-[var(--sf-text-muted)] leading-relaxed pt-2">
+                {tr(
+                  locale,
+                  'İstifadə olunmamış məhsullar 14 gün ərzində orijinal qablaşdırmada qaytarıla və ya dəyişdirilə bilər.',
+                  'Unused items can be returned or exchanged within 14 days in original packaging.',
+                  'Неиспользованные товары можно вернуть или обменять в течение 14 дней в оригинальной упаковке.',
+                )}
+              </p>
+            </details>
           </section>
         );
       }
@@ -618,14 +870,18 @@ export function StorefrontProductDetailPage() {
       case 'spec_table': {
         if (product.attributes.length === 0) return null;
         return (
-          <section
+          <details
             key={block.id}
-            className={`sf-card p-6 gap-3 ${visClass}`.trim()}
+            open
+            className={`sf-card p-6 group ${visClass}`.trim()}
           >
-            <h2 className="text-[16px] font-bold">
-              {block.title?.trim() ? trDyn(block.title) : t.storefront.specifications}
-            </h2>
-            <div className="border-t border-[var(--sf-border)] divide-y divide-[var(--sf-border)]">
+            <summary className="flex items-center justify-between gap-3 cursor-pointer list-none text-[16px] font-bold text-[var(--sf-text)]">
+              <span>
+                {block.title?.trim() ? trDyn(block.title) : t.storefront.specifications}
+              </span>
+              <ChevronDown className="w-4 h-4 text-[var(--sf-text-muted)] transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-3 border-t border-[var(--sf-border)] divide-y divide-[var(--sf-border)]">
               {product.attributes.map((attr) => (
                 <div
                   key={attr.key}
@@ -640,7 +896,7 @@ export function StorefrontProductDetailPage() {
                 </div>
               ))}
             </div>
-          </section>
+          </details>
         );
       }
 
@@ -702,66 +958,74 @@ export function StorefrontProductDetailPage() {
     }
 
     if (block.type === 'related_products') {
-      if (!productsEnabled || relatedProducts.length === 0) return null;
-      return (
-        <section
-          key={block.id}
-          className={`pt-6 border-t border-[var(--sf-border)] flex flex-col gap-4 ${visClass}`.trim()}
-        >
-          <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--sf-text)]">
-            {block.title?.trim()
-              ? trDyn(block.title)
-              : tr(locale, 'Oxşar Məhsullar', 'Related Products', 'Похожие товары')}
-          </h2>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {relatedProducts.map((item) => {
-              const itemTitle = trDyn(item.title);
-              const itemDiscount = Boolean(
-                item.compareAtPrice && item.compareAtPrice > item.price,
-              );
-              return (
-                <Link
-                  key={item.id}
-                  to={`/s/${slug}/p/${item.slug}`}
-                  className="sf-card group"
-                >
-                  <div className="sf-card__media flex items-center justify-center p-4 bg-[var(--sf-surface-muted)]">
-                    {item.imageUrls[0] ? (
-                      <img
-                        src={resolveMediaUrl(item.imageUrls[0])}
-                        alt={itemTitle}
-                        className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.03]"
-                      />
-                    ) : (
-                      <div className="sf-visual">
-                        <Package className="sf-visual__icon" aria-hidden />
-                      </div>
-                    )}
-                  </div>
-                  <div className="sf-card__body">
-                    <h3 className="sf-card__title line-clamp-2 text-[var(--sf-text)]">
-                      {itemTitle}
-                    </h3>
-                    <div className="sf-price mt-auto pt-1">
-                      <span className="sf-price__now text-[16px] tabular-nums">
-                        {formatCurrency(item.price, item.currency)}
-                      </span>
-                      {itemDiscount && item.compareAtPrice ? (
-                        <span className="sf-price__was line-through tabular-nums">
-                          {formatCurrency(item.compareAtPrice, item.currency)}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      );
+      return renderRelatedSection(block.id, block.title, visClass);
     }
 
     return null;
+  }
+
+  function renderRelatedSection(
+    key: string,
+    title?: string | null,
+    visClass = '',
+  ) {
+    if (!product || !slug || !productsEnabled || relatedProducts.length === 0) return null;
+    return (
+      <section
+        key={key}
+        className={`sf-pdp-related ${visClass}`.trim()}
+      >
+        <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--sf-text)]">
+          {title?.trim()
+            ? trDyn(title)
+            : tr(locale, 'Oxşar məhsullar', 'Related products', 'Похожие товары')}
+        </h2>
+        <div className="sf-pdp-related__grid">
+          {relatedProducts.map((item) => {
+            const itemTitle = trDyn(item.title);
+            const itemDiscount = Boolean(
+              item.compareAtPrice && item.compareAtPrice > item.price,
+            );
+            return (
+              <Link
+                key={item.id}
+                to={`/s/${slug}/p/${item.slug}`}
+                className="sf-card group"
+              >
+                <div className="sf-card__media flex items-center justify-center p-4 bg-[var(--sf-surface-muted)]">
+                  {item.imageUrls[0] ? (
+                    <img
+                      src={resolveMediaUrl(item.imageUrls[0])}
+                      alt={itemTitle}
+                      className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="sf-visual">
+                      <Package className="sf-visual__icon" aria-hidden />
+                    </div>
+                  )}
+                </div>
+                <div className="sf-card__body">
+                  <h3 className="sf-card__title line-clamp-2 text-[var(--sf-text)]">
+                    {itemTitle}
+                  </h3>
+                  <div className="sf-price mt-auto pt-1">
+                    <span className="sf-price__now text-[16px] tabular-nums">
+                      {formatCurrency(item.price, item.currency)}
+                    </span>
+                    {itemDiscount && item.compareAtPrice ? (
+                      <span className="sf-price__was line-through tabular-nums">
+                        {formatCurrency(item.compareAtPrice, item.currency)}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -889,9 +1153,49 @@ export function StorefrontProductDetailPage() {
             </div>
 
             {belowGridBlocks.map((block) => renderBelowGridBlock(block))}
+            {!hasRelatedBlock ? renderRelatedSection('related-products-auto') : null}
           </>
         )}
       </main>
+
+      {cartEnabled && product && !buyActionsInView ? (
+        <div className="sf-pdp-sticky-bar" role="region" aria-label={trDyn(product.title)}>
+          <div className="sf-pdp-sticky-bar__inner">
+            <div className="sf-pdp-sticky-bar__product">
+              {variantImageOverride || product.imageUrls[0] ? (
+                <img
+                  src={resolveMediaUrl(variantImageOverride ?? product.imageUrls[0])}
+                  alt={trDyn(product.title)}
+                  className="sf-pdp-sticky-bar__thumb"
+                />
+              ) : (
+                <div className="sf-pdp-sticky-bar__thumb sf-visual">
+                  <Package className="w-5 h-5" aria-hidden />
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="sf-pdp-sticky-bar__title">{trDyn(product.title)}</div>
+                <div className="sf-pdp-sticky-bar__price tabular-nums">
+                  {formatCurrency(displayPrice, product.currency)}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={
+                displayStock <= 0 ||
+                addMutation.isPending ||
+                (variantsEnabled && variantsQuery.isLoading)
+              }
+              onClick={() => addMutation.mutate()}
+              className="sf-btn sf-btn--primary shrink-0"
+            >
+              <ShoppingBag className="w-4 h-4" aria-hidden />
+              <span>{addMutation.isPending ? t.storefront.adding : t.storefront.addToCart}</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <StorefrontSemanticFooter
         slug={slug}
