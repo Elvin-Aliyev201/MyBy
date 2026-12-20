@@ -44,7 +44,7 @@ public static class AiInfrastructureExtensions
         services.AddScoped<IAiBuildSessionRepository, AiBuildSessionRepository>();
         services.AddScoped<IAiUnitOfWork, AiUnitOfWork>();
         services.AddScoped<IAiStoreApplier, AiStoreApplier>();
-        services.AddSingleton<IAiEngineClient, RubyAiEngineClient>();
+        services.AddSingleton<IAiEngineClient, RustAiEngineClient>();
 
         return services;
     }

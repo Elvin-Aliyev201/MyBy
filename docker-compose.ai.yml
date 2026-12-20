@@ -1,14 +1,13 @@
 services:
-  hps-ai-ruby:
+  hps-ai-rust:
     build:
-      context: ./services/hps-ai-ruby
+      context: ./services/hps-ai-rust
       dockerfile: Dockerfile
-    container_name: hps-ai-ruby
+    container_name: hps-ai-rust
     ports:
       - "127.0.0.1:4567:4567"
     environment:
       - PORT=4567
-      - RACK_ENV=production
       - GEMINI_API_KEY=${Translation__GeminiApiKey:-${GEMINI_API_KEY:-}}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
       - AI_INTERNAL_SECRET=${AI_INTERNAL_SECRET:-}

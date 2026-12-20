@@ -11,13 +11,14 @@ using Microsoft.Extensions.Options;
 
 namespace HPS.Modules.Ai.Infrastructure.Services;
 
-internal sealed class RubyAiEngineClient : IAiEngineClient, IDisposable
+internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
 {
     private const string InternalSecretHeader = "X-Hps-Internal-Secret";
     private const string CorrelationIdHeader = "X-Correlation-Id";
     private const string HealthPath = "/health";
     private const string PlanPath = "/v1/plan";
     private const string RepairPath = "/v1/repair";
+    private const string DefaultProviderName = "hps-ai-rust";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -26,11 +27,11 @@ internal sealed class RubyAiEngineClient : IAiEngineClient, IDisposable
 
     private readonly HttpClient _httpClient;
     private readonly AiOptions _options;
-    private readonly ILogger<RubyAiEngineClient> _logger;
+    private readonly ILogger<RustAiEngineClient> _logger;
 
-    public RubyAiEngineClient(
+    public RustAiEngineClient(
         IOptions<AiOptions> options,
-        ILogger<RubyAiEngineClient> logger)
+        ILogger<RustAiEngineClient> logger)
     {
         _options = options.Value;
         _logger = logger;
@@ -41,10 +42,7 @@ internal sealed class RubyAiEngineClient : IAiEngineClient, IDisposable
             ConnectTimeout = TimeSpan.FromSeconds(10)
         };
 
-        var baseUrl = string.IsNullOrWhiteSpace(_options.RubyBaseUrl)
-            ? "http://localhost:4567"
-            : _options.RubyBaseUrl.TrimEnd('/');
-
+        var baseUrl = _options.ResolveBaseUrl();
         var timeoutSeconds = _options.TimeoutSeconds > 0 ? _options.TimeoutSeconds : 90;
 
         _httpClient = new HttpClient(handler, disposeHandler: true)
@@ -77,7 +75,7 @@ internal sealed class RubyAiEngineClient : IAiEngineClient, IDisposable
 
             return Result.Success(new AiEngineHealthResponse(
                 payload.Status ?? "ok",
-                payload.Provider ?? "ruby-ai-engine",
+                string.IsNullOrWhiteSpace(payload.Provider) ? DefaultProviderName : payload.Provider,
                 payload.Model,
                 (int)stopwatch.ElapsedMilliseconds));
         }
