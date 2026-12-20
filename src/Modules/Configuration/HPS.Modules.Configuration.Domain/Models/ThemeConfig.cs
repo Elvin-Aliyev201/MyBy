@@ -9,6 +9,7 @@ public sealed record ThemeConfig
     public ThemeEffectsConfig? Effects { get; init; }
     public IReadOnlyList<ThemeColorSchemeConfig>? ColorSchemes { get; init; }
     public ThemeShapeConfig? Shape { get; init; }
+    public ThemeProductCardConfig? ProductCard { get; init; }
     public string? Density { get; init; }
     public string? MotionPreset { get; init; }
 }
@@ -78,4 +79,24 @@ public sealed record ThemeComponentsConfig
 public sealed record ThemeEffectsConfig
 {
     public bool EnableGlassmorphism { get; init; } = true;
+}
+
+public sealed record ThemeProductCardConfig
+{
+    public string? ImageFit { get; init; }
+    public int? ImagePaddingPx { get; init; }
+    public string? HoverEffect { get; init; }
+    public string? TextAlign { get; init; }
+    public int? TitleMaxLines { get; init; }
+    public bool? ShowSwatches { get; init; }
+    public bool? ShowQuickAdd { get; init; }
+    public bool? ShowRating { get; init; }
+    public bool? ShowCompareAtPrice { get; init; }
+    public bool? ShowDiscountBadge { get; init; }
+    public bool? ShowNewBadge { get; init; }
+    public bool? ShowLowStockBadge { get; init; }
+    public string? BadgePosition { get; init; }
+    public int? DesktopColumns { get; init; }
+    public int? MobileColumns { get; init; }
+    public int? GridGapPx { get; init; }
 }

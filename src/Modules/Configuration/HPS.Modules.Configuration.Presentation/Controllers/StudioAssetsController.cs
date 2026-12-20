@@ -27,4 +27,42 @@ public sealed class StudioAssetsController(ISender sender) : ApiControllerBase(s
         var result = await Sender.SendAsync(query, cancellationToken);
         return ToActionResult(result, Ok);
     }
+
+    [HttpGet("icons")]
+    [ProducesResponseType(typeof(IReadOnlyList<IconCatalogItem>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SearchIcons(
+        [FromQuery] string? search,
+        [FromQuery] string? prefix,
+        [FromQuery] int? limit,
+        CancellationToken cancellationToken)
+    {
+        var query = new SearchIconsQuery(search, prefix, limit);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet("stock-photos")]
+    [ProducesResponseType(typeof(IReadOnlyList<StockPhotoItem>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SearchStockPhotos(
+        [FromQuery] string? search,
+        [FromQuery] string? category,
+        [FromQuery] int? page,
+        CancellationToken cancellationToken)
+    {
+        var query = new SearchStockPhotosQuery(search, category, page);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet("lottie")]
+    [ProducesResponseType(typeof(IReadOnlyList<LottieCatalogItem>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SearchLottieAnimations(
+        [FromQuery] string? search,
+        [FromQuery] string? category,
+        CancellationToken cancellationToken)
+    {
+        var query = new SearchLottieAnimationsQuery(search, category);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
 }

@@ -63,7 +63,10 @@ public sealed class UpdateProductVariantCommandHandler(
             command.CompareAtPrice,
             command.StockQuantity,
             command.IsActive,
-            command.SortOrder);
+            command.SortOrder,
+            command.SwatchHex,
+            command.ImageUrl,
+            command.CostPrice);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

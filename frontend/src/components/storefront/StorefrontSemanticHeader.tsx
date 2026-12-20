@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  ChevronDown,
   Heart,
   LayoutList,
   Search,
@@ -134,6 +135,91 @@ export function StorefrontSemanticHeader({
 }: StorefrontSemanticHeaderProps) {
   const { t, locale } = useTranslation();
 
+  const layoutVariant = header.layoutVariant ?? 'classic';
+  const transparentOverlay = Boolean(header.transparentOverlay);
+  const enableMegaMenu = Boolean(header.enableMegaMenu);
+
+  const [isAtTop, setIsAtTop] = useState(true);
+  const [megaOpen, setMegaOpen] = useState(false);
+  const [announcementIdx, setAnnouncementIdx] = useState(0);
+  const megaRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!transparentOverlay) {
+      setIsAtTop(false);
+      return;
+    }
+    const handleScroll = () => {
+      setIsAtTop(window.scrollY < 24);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [transparentOverlay]);
+
+  const announcementMessages = useMemo(() => {
+    const list = (header.announcementMessages ?? [])
+      .map((msg) => msg.trim())
+      .filter(Boolean);
+    if (list.length > 0) return list;
+    const single = header.announcementText?.trim();
+    return single ? [single] : [];
+  }, [header.announcementMessages, header.announcementText]);
+
+  const announcementIntervalSec = Math.max(2, header.announcementIntervalSec ?? 4);
+
+  useEffect(() => {
+    setAnnouncementIdx(0);
+  }, [announcementMessages.length]);
+
+  useEffect(() => {
+    if (announcementMessages.length <= 1) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setAnnouncementIdx((prev) => (prev + 1) % announcementMessages.length);
+    }, announcementIntervalSec * 1000);
+    return () => window.clearInterval(timer);
+  }, [announcementMessages.length, announcementIntervalSec]);
+
+  useEffect(() => {
+    if (!megaOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (megaRef.current && !megaRef.current.contains(e.target as Node)) {
+        setMegaOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMegaOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [megaOpen]);
+
+  const categoryTree = useMemo(() => {
+    const roots = categories.filter((c) => !c.parentId);
+    const childrenByParent = new Map<string, CategoryResponse[]>();
+    for (const c of categories) {
+      if (!c.parentId) continue;
+      const arr = childrenByParent.get(c.parentId) ?? [];
+      arr.push(c);
+      childrenByParent.set(c.parentId, arr);
+    }
+    const hasChildren = childrenByParent.size > 0;
+    return { roots, childrenByParent, hasChildren };
+  }, [categories]);
+
+  const activeAnnouncement =
+    announcementMessages[announcementIdx % Math.max(1, announcementMessages.length)] ?? '';
+
   const announcementCta = resolveSafeHeaderLink(header.announcementCtaUrl);
 
   const allBarBlocks = [
@@ -169,18 +255,103 @@ export function StorefrontSemanticHeader({
         );
       }
 
-      case 'catalog_button':
+      case 'catalog_button': {
+        const showMega = enableMegaMenu && categoriesEnabled && categoryTree.hasChildren;
+        if (!showMega) {
+          return (
+            <button
+              key={block.id}
+              type="button"
+              className={cn('sf-catalog-btn', vis)}
+              onClick={onResetCatalog}
+            >
+              <LayoutList aria-hidden="true" />
+              <span>{block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : t.storefront.catalog}</span>
+            </button>
+          );
+        }
         return (
-          <button
+          <div
             key={block.id}
-            type="button"
-            className={cn('sf-catalog-btn', vis)}
-            onClick={onResetCatalog}
+            ref={megaRef}
+            className={cn('sf-megamenu-wrap', vis)}
+            onMouseEnter={() => setMegaOpen(true)}
+            onMouseLeave={() => setMegaOpen(false)}
           >
-            <LayoutList aria-hidden="true" />
-            <span>{block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : t.storefront.catalog}</span>
-          </button>
+            <button
+              type="button"
+              className="sf-catalog-btn"
+              aria-expanded={megaOpen}
+              aria-haspopup="true"
+              onClick={() => setMegaOpen((prev) => !prev)}
+            >
+              <LayoutList aria-hidden="true" />
+              <span>{block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : t.storefront.catalog}</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+            {megaOpen ? (
+              <div className="sf-megamenu" role="menu">
+                <div className="sf-megamenu__grid">
+                  {categoryTree.roots.map((root) => {
+                    const kids = categoryTree.childrenByParent.get(root.id) ?? [];
+                    return (
+                      <div key={root.id} className="sf-megamenu__col">
+                        <button
+                          type="button"
+                          className={cn(
+                            'sf-megamenu__heading',
+                            categorySlug === root.slug && 'is-active',
+                          )}
+                          onClick={() => {
+                            onSelectCategory(root.slug);
+                            setMegaOpen(false);
+                          }}
+                        >
+                          {trDyn(root.displayName)}
+                        </button>
+                        {kids.length > 0 ? (
+                          <ul className="sf-megamenu__list">
+                            {kids.map((child) => (
+                              <li key={child.id}>
+                                <button
+                                  type="button"
+                                  className={cn(
+                                    'sf-megamenu__link',
+                                    categorySlug === child.slug && 'is-active',
+                                  )}
+                                  onClick={() => {
+                                    onSelectCategory(child.slug);
+                                    setMegaOpen(false);
+                                  }}
+                                >
+                                  {trDyn(child.displayName)}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="sf-megamenu__footer">
+                  <button
+                    type="button"
+                    className="sf-megamenu__all"
+                    onClick={() => {
+                      onResetCatalog();
+                      setMegaOpen(false);
+                    }}
+                  >
+                    <span>{t.storefront.allCategories}</span>
+                    <ArrowRight size={13} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         );
+      }
 
       case 'search_bar':
         if (!headerSearchWidget) return null;
@@ -379,7 +550,7 @@ export function StorefrontSemanticHeader({
 
   return (
     <>
-      {header.announcementEnabled && header.announcementText?.trim() ? (
+      {header.announcementEnabled && activeAnnouncement ? (
         <div className="sf-announcement" role="region" aria-label={t.storefront.catalog}>
           <div
             className="sf-announcement__inner"
@@ -390,7 +561,9 @@ export function StorefrontSemanticHeader({
             }
           >
             <Sparkles size={13} aria-hidden="true" />
-            <span>{trDyn(header.announcementText)}</span>
+            <span key={announcementIdx} className="sf-announcement__text">
+              {trDyn(activeAnnouncement)}
+            </span>
             {header.announcementCtaLabel?.trim() && announcementCta ? (
               announcementCta.kind === 'internal' ? (
                 <Link to={announcementCta.href} className="sf-announcement__cta">
@@ -431,6 +604,8 @@ export function StorefrontSemanticHeader({
           header.glass && 'sf-header--glass',
           !header.sticky && 'sf-header--static',
           `sf-header--${header.height}`,
+          `sf-header--${layoutVariant}`,
+          transparentOverlay && isAtTop && 'is-overlay',
         )}
         style={headerSizeStyle}
       >

@@ -60,7 +60,10 @@ public sealed class CreateProductVariantCommandHandler(
             command.CompareAtPrice,
             command.StockQuantity,
             command.IsActive,
-            command.SortOrder);
+            command.SortOrder,
+            command.SwatchHex,
+            command.ImageUrl,
+            command.CostPrice);
 
         productVariantRepository.Add(variant);
         await unitOfWork.SaveChangesAsync(cancellationToken);

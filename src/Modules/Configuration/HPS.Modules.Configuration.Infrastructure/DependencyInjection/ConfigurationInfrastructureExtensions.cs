@@ -56,6 +56,9 @@ public static class ConfigurationInfrastructureExtensions
         services.AddSingleton<ITranslationMemoryCache, MemoryTranslationCache>();
         services.AddSingleton<ITranslationProvider, CompositeTranslationProvider>();
         services.AddSingleton<IFontCatalogProvider, GoogleFontsCatalogProvider>();
+        services.AddSingleton<IIconCatalogProvider, IconifyCatalogProvider>();
+        services.AddSingleton<IStockPhotoProvider, StockPhotoCatalogProvider>();
+        services.AddSingleton<ILottieCatalogProvider, LottieCatalogProvider>();
 
         return services;
     }

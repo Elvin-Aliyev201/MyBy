@@ -26,6 +26,7 @@ import { useWishlistStore } from '@/stores/wishlistStore';
 import { useCompareStore } from '@/stores/compareStore';
 import { cn } from '@/lib/cn';
 import { resolveSemanticLayout } from '@/lib/semanticLayout';
+import { computeProductBadges } from '@/lib/productCardBadges';
 import { sanitizeHref } from '@/lib/safeUrl';
 import {
   themeConfigToTokens,
@@ -274,8 +275,9 @@ export function StorefrontDiscoveryPage() {
   const topBarNavs = configuredNavs.filter((n) => n.placementSlot === 'top_bar');
 
   const themeTokens = themeConfigToTokens(configQuery.data?.config.theme);
-  const sfStyle = themeToCssVars(themeTokens);
-  const sfAttrs = themeDataAttributes(themeTokens);
+  const productCardCfg = configQuery.data?.config.theme?.productCard ?? null;
+  const sfStyle = themeToCssVars(themeTokens, configQuery.data?.config.theme);
+  const sfAttrs = themeDataAttributes(themeTokens, configQuery.data?.config.theme);
 
   useEffect(() => {
     loadThemeFonts(configQuery.data?.config.theme);
@@ -296,7 +298,7 @@ export function StorefrontDiscoveryPage() {
   );
 
   const hasFeaturedSection = semantic.main.sections.some(
-    (s) => s.enabled && s.type === 'featured_products',
+    (s) => s.enabled && (s.type === 'featured_products' || s.type === 'tabbed_products'),
   );
   const featuredQuery = useQuery({
     queryKey: ['storefront', 'featured', slug],
@@ -659,11 +661,43 @@ export function StorefrontDiscoveryPage() {
   const hasAnySidebar = Boolean(leftSidebarNode || rightSidebarNode);
 
   function renderResultsSection(catalogBlock: SemanticBlockConfig) {
+    const desktopCols = Math.min(
+      6,
+      Math.max(1, productCardCfg?.desktopColumns ?? (catalogBlock.columnsDesktop || 3)),
+    );
+    const mobileCols = Math.min(
+      3,
+      Math.max(1, productCardCfg?.mobileColumns ?? (catalogBlock.columnsMobile || 2)),
+    );
+    const gridGapPx =
+      typeof productCardCfg?.gridGapPx === 'number' && Number.isFinite(productCardCfg.gridGapPx)
+        ? Math.min(48, Math.max(0, productCardCfg.gridGapPx))
+        : null;
+
     const gridStyle = {
-      '--sf-cols-d': Math.min(6, Math.max(1, catalogBlock.columnsDesktop || 3)),
+      '--sf-cols-d': desktopCols,
       '--sf-cols-t': Math.min(4, Math.max(1, catalogBlock.columnsTablet || 2)),
-      '--sf-cols-m': Math.min(3, Math.max(1, catalogBlock.columnsMobile || 2)),
+      '--sf-cols-m': mobileCols,
+      '--sf-grid-cols-desktop': desktopCols,
+      '--sf-grid-cols-mobile': mobileCols,
+      ...(gridGapPx !== null ? { '--sf-grid-gap': `${gridGapPx}px` } : {}),
     } as CSSProperties;
+
+    const cardImageFit = productCardCfg?.imageFit ?? 'cover';
+    const cardImagePadPx =
+      typeof productCardCfg?.imagePaddingPx === 'number' &&
+      Number.isFinite(productCardCfg.imagePaddingPx)
+        ? Math.min(40, Math.max(0, productCardCfg.imagePaddingPx))
+        : 0;
+    const cardHover = productCardCfg?.hoverEffect ?? 'zoom';
+    const cardTextAlign = productCardCfg?.textAlign ?? 'left';
+    const cardTitleMaxLines =
+      typeof productCardCfg?.titleMaxLines === 'number' &&
+      Number.isFinite(productCardCfg.titleMaxLines)
+        ? Math.min(4, Math.max(1, Math.round(productCardCfg.titleMaxLines)))
+        : 2;
+    const cardBadgePos = productCardCfg?.badgePosition ?? 'top_left';
+    const cardShowQuickAdd = productCardCfg?.showQuickAdd ?? true;
 
     return (
       <section className="sf-results" aria-labelledby="sf-results-title">
@@ -861,6 +895,10 @@ export function StorefrontDiscoveryPage() {
           >
             {(searchData?.products ?? []).map((product) => {
               const thumb = product.imageUrls[0];
+              const secondaryThumb =
+                cardHover === 'second_image' && product.imageUrls.length > 1
+                  ? product.imageUrls[1]
+                  : null;
               const productTitle = trDyn(product.title);
               const highlights = product.attributes.slice(0, 2);
               const isWishlisted = wishlistItems.some((item) => item.id === product.id);
@@ -868,39 +906,83 @@ export function StorefrontDiscoveryPage() {
               const hasDiscount = Boolean(
                 product.compareAtPrice && product.compareAtPrice > product.price,
               );
-              const discountPct =
-                hasDiscount && product.compareAtPrice
-                  ? Math.round(
-                      ((product.compareAtPrice - product.price) / product.compareAtPrice) * 100,
-                    )
-                  : 0;
+              const badges = computeProductBadges(product, productCardCfg, locale);
+              const badgeNode =
+                badges.length > 0 ? (
+                  <div
+                    className={cn(
+                      'sf-card__flags',
+                      cardBadgePos === 'top_right' && 'sf-card__flags--right',
+                      cardBadgePos === 'inline' && 'sf-card__flags--below',
+                    )}
+                  >
+                    {badges.map((b) => (
+                      <span
+                        key={b.kind}
+                        className={cn(
+                          'sf-flag',
+                          b.kind === 'discount' && 'sf-flag--sale',
+                          b.kind === 'out_of_stock' && 'sf-flag--oos',
+                          b.kind === 'low_stock' && 'sf-flag--low',
+                          b.kind === 'new' && 'sf-flag--new',
+                        )}
+                      >
+                        {b.label}
+                      </span>
+                    ))}
+                  </div>
+                ) : null;
               return (
                 <article
                   key={product.id}
-                  className={cn('sf-card', layoutMode === 'list' && 'sf-card--list')}
+                  className={cn(
+                    'sf-card',
+                    layoutMode === 'list' && 'sf-card--list',
+                    cardHover !== 'none' && `sf-card--hover-${cardHover}`,
+                    cardTextAlign === 'center' && 'sf-card--align-center',
+                  )}
                 >
-                  <div className="sf-card__media">
+                  <div
+                    className={cn(
+                      'sf-card__media',
+                      cardImageFit === 'contain' && 'sf-card__media--contain',
+                    )}
+                    style={cardImagePadPx > 0 ? { padding: `${cardImagePadPx}px` } : undefined}
+                  >
                     <Link
                       to={`/s/${slug}/p/${product.slug}`}
-                      style={{ display: 'block', width: '100%', height: '100%' }}
+                      className="sf-card__media-link"
                     >
                       {thumb ? (
-                        <img
-                          src={resolveMediaUrl(thumb)}
-                          alt={productTitle}
-                          className="sf-visual sf-visual--image"
-                        />
+                        <>
+                          <img
+                            src={resolveMediaUrl(thumb)}
+                            alt={productTitle}
+                            className={cn(
+                              'sf-visual sf-visual--image sf-card__img-primary',
+                              cardImageFit === 'contain' && 'sf-visual--contain',
+                            )}
+                          />
+                          {secondaryThumb ? (
+                            <img
+                              src={resolveMediaUrl(secondaryThumb)}
+                              alt=""
+                              aria-hidden="true"
+                              loading="lazy"
+                              className={cn(
+                                'sf-visual sf-visual--image sf-card__img-secondary',
+                                cardImageFit === 'contain' && 'sf-visual--contain',
+                              )}
+                            />
+                          ) : null}
+                        </>
                       ) : (
                         <div className="sf-visual">
                           <Package className="sf-visual__icon" aria-hidden="true" />
                         </div>
                       )}
                     </Link>
-                    {hasDiscount && discountPct > 0 ? (
-                      <div className="sf-card__flags">
-                        <span className="sf-flag sf-flag--sale">-{discountPct}%</span>
-                      </div>
-                    ) : null}
+                    {cardBadgePos !== 'inline' ? badgeNode : null}
                     {wishlistEnabled && slug ? (
                       <button
                         type="button"
@@ -956,7 +1038,11 @@ export function StorefrontDiscoveryPage() {
                   </div>
 
                   <div className="sf-card__body">
-                    <h3 className="sf-card__title">
+                    {cardBadgePos === 'inline' ? badgeNode : null}
+                    <h3
+                      className="sf-card__title sf-card__title--clamped"
+                      style={{ '--sf-title-lines': cardTitleMaxLines } as CSSProperties}
+                    >
                       <Link to={`/s/${slug}/p/${product.slug}`}>{productTitle}</Link>
                     </h3>
                     {highlights.length > 0 ? (
@@ -990,13 +1076,16 @@ export function StorefrontDiscoveryPage() {
                         </span>
                       ) : null}
                     </div>
-                    {cartEnabled ? (
+                    {cartEnabled && cardShowQuickAdd ? (
                       <button
                         type="button"
                         onClick={() => addToCartMutation.mutate(product.id)}
+                        disabled={product.stockQuantity <= 0}
                         className="sf-btn sf-btn--primary sf-btn--block sf-card__cta"
                       >
-                        {t.storefront.addToCart}
+                        {product.stockQuantity <= 0
+                          ? tr(locale, 'Stokda yoxdur', 'Out of stock', 'Нет в наличии')
+                          : t.storefront.addToCart}
                       </button>
                     ) : null}
                   </div>

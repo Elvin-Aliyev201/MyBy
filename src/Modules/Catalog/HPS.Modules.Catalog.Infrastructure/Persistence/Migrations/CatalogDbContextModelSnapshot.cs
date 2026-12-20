@@ -372,8 +372,15 @@ namespace HPS.Modules.Catalog.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("CompareAtPrice")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("CostPrice")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -410,6 +417,10 @@ namespace HPS.Modules.Catalog.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("StockQuantity")
                         .HasColumnType("int");
+
+                    b.Property<string>("SwatchHex")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");

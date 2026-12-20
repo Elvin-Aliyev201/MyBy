@@ -22,6 +22,11 @@ public sealed record HeaderZoneConfig
     public bool Sticky { get; init; } = true;
     public bool Glass { get; init; }
     public bool ShowCategoryRibbon { get; init; } = true;
+    public string? LayoutVariant { get; init; }
+    public bool? TransparentOverlay { get; init; }
+    public IReadOnlyList<string>? AnnouncementMessages { get; init; }
+    public int? AnnouncementIntervalSec { get; init; }
+    public bool? EnableMegaMenu { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? LeftBlocks { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? CenterBlocks { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? RightBlocks { get; init; }
@@ -91,6 +96,9 @@ public sealed record SemanticBlockConfig
     public string? BadgeText { get; init; }
     public string? BodyText { get; init; }
     public string? ImageUrl { get; init; }
+    public string? VideoUrl { get; init; }
+    public string? IconId { get; init; }
+    public string? LottieUrl { get; init; }
     public string? CtaLabel { get; init; }
     public string? CtaUrl { get; init; }
     public int ColumnsDesktop { get; init; } = 1;

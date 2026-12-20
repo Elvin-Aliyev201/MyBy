@@ -54,7 +54,10 @@ public sealed class ProductVariantsController(ISender sender) : ApiControllerBas
             request.CompareAtPrice,
             request.StockQuantity,
             request.IsActive,
-            request.SortOrder);
+            request.SortOrder,
+            request.SwatchHex,
+            request.ImageUrl,
+            request.CostPrice);
 
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(
@@ -87,7 +90,10 @@ public sealed class ProductVariantsController(ISender sender) : ApiControllerBas
             request.CompareAtPrice,
             request.StockQuantity,
             request.IsActive,
-            request.SortOrder);
+            request.SortOrder,
+            request.SwatchHex,
+            request.ImageUrl,
+            request.CostPrice);
 
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
