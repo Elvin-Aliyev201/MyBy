@@ -6,19 +6,32 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Maximize2, Minimize2, Sparkles, X } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Loader2, Maximize2, Minimize2, Send, Sparkles, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { aiApi } from '@/api/aiApi';
+import { tenantsApi } from '@/api/tenantsApi';
 import { AICompanion, type AICompanionHandle } from '@/components/ai/companion';
 import { AiStoreArchitectSection } from '@/components/studio/AiStoreArchitectSection';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
+import { extractProblemMessage } from '@/lib/format';
 import { tr, useTranslation } from '@/i18n/useTranslation';
+import type { Locale } from '@/i18n/types';
 
 interface MemarCompanionWidgetProps {
-  tenantId: string;
+  tenantId?: string;
 }
 
 interface BoundaryState {
   hasError: boolean;
+}
+
+interface PlatformMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
 }
 
 class WebGlErrorBoundary extends Component<
@@ -39,12 +52,321 @@ class WebGlErrorBoundary extends Component<
   }
 }
 
+function getPlatformStarterChips(locale: Locale): string[] {
+  return [
+    tr(
+      locale,
+      'Bu platforma nədir?',
+      'What is this platform?',
+      'Что это за платформа?',
+    ),
+    tr(
+      locale,
+      'İlk mağazamı necə qurum?',
+      'How do I build my first store?',
+      'Как создать первый магазин?',
+    ),
+    tr(
+      locale,
+      'Atributlar nə üçündür?',
+      'What are attributes used for?',
+      'Для чего нужны атрибуты?',
+    ),
+  ];
+}
+
+function PlatformGuidePanel({ locale }: { locale: Locale }) {
+  const [messages, setMessages] = useState<PlatformMessage[]>([]);
+  const [promptInput, setPromptInput] = useState('');
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  const healthQuery = useQuery({
+    queryKey: ['ai', 'platform-health'],
+    queryFn: () => aiApi.getPlatformHealth(),
+    refetchInterval: 30_000,
+    retry: 1,
+  });
+
+  const askMutation = useMutation({
+    mutationFn: (prompt: string) =>
+      aiApi.askPlatform({ prompt, preferredLocale: locale }),
+    onSuccess: (res) => {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `assistant-${Date.now()}`,
+          role: 'assistant',
+          content: res.assistantMessage,
+        },
+      ]);
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, askMutation.isPending]);
+
+  const isHealthy =
+    healthQuery.isSuccess &&
+    (healthQuery.data.status.toLowerCase() === 'ok' ||
+      healthQuery.data.status.toLowerCase() === 'healthy');
+
+  const chips = getPlatformStarterChips(locale);
+
+  function handleSend(rawPrompt?: string) {
+    const trimmed = (rawPrompt ?? promptInput).trim();
+    if (!trimmed || askMutation.isPending) return;
+    setMessages((prev) => [
+      ...prev,
+      { id: `user-${Date.now()}`, role: 'user', content: trimmed },
+    ]);
+    setPromptInput('');
+    askMutation.mutate(trimmed);
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div
+        className="flex flex-wrap items-center justify-between gap-2"
+        style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={isHealthy ? 'success' : 'danger'} dot>
+            {healthQuery.isLoading
+              ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
+              : isHealthy
+                ? tr(locale, 'Platforma Bələdçisi', 'Platform Guide', 'Гид по платформе')
+                : tr(locale, 'Offline', 'Offline', 'Офлайн')}
+          </Badge>
+          {healthQuery.data?.model ? (
+            <Badge tone="neutral">{healthQuery.data.model}</Badge>
+          ) : null}
+        </div>
+      </div>
+
+      <div
+        className="flex flex-col gap-3 overflow-y-auto border"
+        style={{
+          minHeight: '280px',
+          maxHeight: '420px',
+          padding: '12px',
+          borderRadius: 'var(--r-card)',
+          borderColor: 'var(--border)',
+          background: 'var(--bg, var(--canvas))',
+        }}
+      >
+        {messages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-4 text-center">
+            <span
+              className="inline-flex items-center justify-center border"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 'var(--r-panel)',
+                borderColor: 'var(--border)',
+                background: 'var(--surface)',
+                color: 'var(--accent, var(--blue-600))',
+              }}
+            >
+              <Sparkles size={18} aria-hidden />
+            </span>
+            <div className="max-w-sm flex flex-col gap-1">
+              <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
+                {tr(
+                  locale,
+                  'Memar Platforma Bələdçisi',
+                  'Memar Platform Guide',
+                  'Гид по платформе Memar',
+                )}
+              </p>
+              <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
+                {tr(
+                  locale,
+                  'Hələ mağazanız yoxdur. Platforma, mağaza qurulması və atributlar barədə istənilən sualı verin.',
+                  'No stores yet. Ask anything about HPS, building your first store, or dynamic attributes.',
+                  'Магазинов пока нет. Задайте любой вопрос о платформе, создании магазина и атрибутах.',
+                )}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 w-full">
+              {chips.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => handleSend(chip)}
+                  disabled={askMutation.isPending}
+                  className="text-left text-[12px] border transition-colors"
+                  style={{
+                    padding: '9px 12px',
+                    borderRadius: 'var(--r-card)',
+                    borderColor: 'var(--border)',
+                    background: 'var(--surface)',
+                    color: 'var(--text)',
+                  }}
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((msg) => {
+            const isUser = msg.role === 'user';
+            return (
+              <div
+                key={msg.id}
+                className={cn(
+                  'flex flex-col gap-1',
+                  isUser ? 'items-end' : 'items-start',
+                )}
+              >
+                <div
+                  className="max-w-[90%] border text-[13px] leading-relaxed whitespace-pre-wrap"
+                  style={{
+                    padding: '9px 12px',
+                    borderRadius: 'var(--r-card)',
+                    borderColor: isUser ? 'var(--blue-200)' : 'var(--border)',
+                    background: isUser ? 'var(--blue-50)' : 'var(--surface)',
+                    color: 'var(--text)',
+                  }}
+                >
+                  <div className="flex items-center gap-1.5 mb-1">
+                    {isUser ? null : (
+                      <Sparkles
+                        size={12}
+                        style={{ color: 'var(--accent, var(--blue-600))' }}
+                        aria-hidden
+                      />
+                    )}
+                    <span className="text-[10px] font-semibold uppercase tracking-wide">
+                      {isUser
+                        ? tr(locale, 'Siz', 'You', 'Вы')
+                        : tr(locale, 'Memar', 'Memar', 'Мемар')}
+                    </span>
+                  </div>
+                  <p>{msg.content}</p>
+                </div>
+              </div>
+            );
+          })
+        )}
+
+        {askMutation.isPending ? (
+          <div className="flex items-center gap-2 text-[12px]" style={{ color: 'var(--text-2)' }}>
+            <Loader2 size={14} className="animate-spin" />
+            <span>
+              {tr(locale, 'Memar cavab hazırlayır...', 'Memar is thinking...', 'Мемар готовит ответ...')}
+            </span>
+          </div>
+        ) : null}
+        <div ref={endRef} />
+      </div>
+
+      {messages.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {chips.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => handleSend(chip)}
+              disabled={askMutation.isPending}
+              className="text-[11px] border truncate max-w-[220px]"
+              style={{
+                padding: '4px 9px',
+                borderRadius: 'var(--r-small)',
+                borderColor: 'var(--border)',
+                background: 'var(--surface-2)',
+                color: 'var(--text-2)',
+              }}
+            >
+              {chip}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-2">
+        <textarea
+          value={promptInput}
+          onChange={(e) => setPromptInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              handleSend();
+            }
+          }}
+          rows={2}
+          placeholder={tr(
+            locale,
+            'Platforma haqqında sualınızı yazın...',
+            'Ask a question about the platform...',
+            'Задайте вопрос о платформе...',
+          )}
+          className="w-full border text-[13px] resize-none outline-none"
+          style={{
+            padding: '9px 12px',
+            borderRadius: 'var(--r-input, var(--r-control))',
+            borderColor: 'var(--border)',
+            background: 'var(--surface)',
+            color: 'var(--text)',
+          }}
+        />
+        <div className="flex items-center justify-end">
+          <Button
+            variant="primary"
+            size="sm"
+            leadingIcon={
+              askMutation.isPending ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Send size={14} />
+              )
+            }
+            disabled={!promptInput.trim() || askMutation.isPending}
+            onClick={() => handleSend()}
+          >
+            {tr(locale, 'Göndər', 'Send', 'Отправить')}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetProps) {
   const { locale } = useTranslation();
   const queryClient = useQueryClient();
   const botRef = useRef<AICompanionHandle>(null);
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [selectedTenantId, setSelectedTenantId] = useState<string | undefined>(tenantId);
+
+  const tenantsQuery = useQuery({
+    queryKey: ['tenants', 'mine'],
+    queryFn: () => tenantsApi.getMyTenants(),
+    enabled: !tenantId,
+  });
+
+  const stores = tenantsQuery.data ?? [];
+
+  useEffect(() => {
+    if (tenantId) {
+      setSelectedTenantId(tenantId);
+      return;
+    }
+    if (!selectedTenantId && stores.length > 0) {
+      setSelectedTenantId(stores[0]!.id);
+    } else if (
+      selectedTenantId &&
+      stores.length > 0 &&
+      !stores.some((s) => s.id === selectedTenantId)
+    ) {
+      setSelectedTenantId(stores[0]!.id);
+    }
+  }, [tenantId, stores, selectedTenantId]);
+
+  const activeTenantId = tenantId ?? selectedTenantId;
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +429,27 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
                 <span className="memar-drawer__dot" aria-hidden="true" />
                 <span>{label}</span>
                 <span className="memar-drawer__badge">AI</span>
+                {!tenantId && stores.length > 1 ? (
+                  <select
+                    aria-label={tr(locale, 'Mağaza seç', 'Select store', 'Выберите магазин')}
+                    value={activeTenantId ?? ''}
+                    onChange={(e) => setSelectedTenantId(e.target.value || undefined)}
+                    className="border text-[11px] font-medium outline-none ml-1 max-w-[140px] truncate"
+                    style={{
+                      padding: '2px 6px',
+                      borderRadius: 'var(--r-small)',
+                      borderColor: 'var(--border)',
+                      background: 'var(--surface)',
+                      color: 'var(--text)',
+                    }}
+                  >
+                    {stores.map((store) => (
+                      <option key={store.id} value={store.id}>
+                        {store.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
               </div>
               <div className="memar-drawer__actions">
                 <button
@@ -133,15 +476,19 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
               </div>
             </header>
             <div className="memar-drawer__body">
-              <AiStoreArchitectSection
-                tenantId={tenantId}
-                locale={locale}
-                compact={!expanded}
-                onApplied={() => {
-                  botRef.current?.wake();
-                  void queryClient.invalidateQueries({ queryKey: ['config', tenantId] });
-                }}
-              />
+              {activeTenantId ? (
+                <AiStoreArchitectSection
+                  tenantId={activeTenantId}
+                  locale={locale}
+                  compact={!expanded}
+                  onApplied={() => {
+                    botRef.current?.wake();
+                    void queryClient.invalidateQueries({ queryKey: ['config', activeTenantId] });
+                  }}
+                />
+              ) : (
+                <PlatformGuidePanel locale={locale} />
+              )}
             </div>
           </section>
         ) : null}

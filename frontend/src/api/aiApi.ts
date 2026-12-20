@@ -7,6 +7,13 @@ export interface AiHealthResponse {
   latencyMs?: number | null;
 }
 
+export interface AiAskPlatformResponse {
+  status: string;
+  assistantMessage: string;
+  tokensUsed?: number | null;
+  latencyMs?: number | null;
+}
+
 export interface AiSessionSummaryResponse {
   id: string;
   tenantId: string;
@@ -88,6 +95,22 @@ export interface AiApplyPlanResponse {
 }
 
 export const aiApi = {
+  async getPlatformHealth(): Promise<AiHealthResponse> {
+    const { data } = await apiClient.get<AiHealthResponse>('/api/v1/ai/health');
+    return data;
+  },
+
+  async askPlatform(payload: {
+    prompt: string;
+    preferredLocale?: string | null;
+  }): Promise<AiAskPlatformResponse> {
+    const { data } = await apiClient.post<AiAskPlatformResponse>(
+      '/api/v1/ai/ask',
+      payload,
+    );
+    return data;
+  },
+
   async getHealth(tenantId: string): Promise<AiHealthResponse> {
     const { data } = await apiClient.get<AiHealthResponse>(
       `/api/v1/tenants/${tenantId}/ai/health`,

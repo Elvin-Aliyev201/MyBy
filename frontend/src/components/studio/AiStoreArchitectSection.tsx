@@ -98,6 +98,12 @@ function getStarterPrompts(locale: Locale): string[] {
   return [
     tr(
       locale,
+      'Bu platforma nədir və mağazamı necə qurum?',
+      'What is HPS and how do I build my store?',
+      'Что такое HPS и как создать магазин?',
+    ),
+    tr(
+      locale,
       'Bakıda premium minimalist elektronika və aksesuar mağazası qur: tünd aksentlər, RAM/yaddaş filtrləri və sürətli çatdırılma zonaları ilə.',
       'Build a minimalist electronics & accessories store with dark accents, RAM/storage filters, and express delivery zones.',
       'Создай минималистичный магазин электроники и аксессуаров с тёмными акцентами, фильтрами RAM/памяти и зонами быстрой доставки.',

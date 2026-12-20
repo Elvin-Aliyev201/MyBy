@@ -152,11 +152,9 @@ export function AppShell({
         </div>
       )}
 
-      {tenantId ? (
-        <Suspense fallback={null}>
-          <MemarCompanionWidget tenantId={tenantId} />
-        </Suspense>
-      ) : null}
+      <Suspense fallback={null}>
+        <MemarCompanionWidget tenantId={tenantId} />
+      </Suspense>
     </div>
   );
 }
