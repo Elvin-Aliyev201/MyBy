@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { cn } from '@/lib/cn';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { TopBar, type TopBarProps } from './TopBar';
 import { Sidebar, type SidebarProps } from './Sidebar';
@@ -26,6 +27,7 @@ export function AppShell({
   const { locale } = useTranslation();
   const [navOpen, setNavOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const isStudio = sidebar.variant === 'studio';
 
   useEffect(() => {
     setNavOpen(false);
@@ -41,7 +43,7 @@ export function AppShell({
   }, [navOpen]);
 
   return (
-    <div className="shell">
+    <div className={cn('shell', isStudio && 'shell--studio')}>
       <a href="#main" className="skip-link">
         {tr(locale, 'Əsas məzmuna keç', 'Skip to main content', 'Перейти к основному содержанию')}
       </a>
@@ -53,7 +55,7 @@ export function AppShell({
       />
       <div className="shell__body">
         <aside className="shell__sidebar">
-          <Sidebar {...sidebar} />
+          <Sidebar {...sidebar} compactRail={isStudio} />
         </aside>
         <main id="main" className="shell__main" tabIndex={-1}>
           {children({ search })}

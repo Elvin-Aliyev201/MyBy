@@ -7,12 +7,13 @@ import {
   useParams,
 } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, ExternalLink, PlayCircle } from 'lucide-react';
+import { ArrowRight, BookOpen, ExternalLink, HelpCircle, PlayCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
 import { authApi } from '@/api/authApi';
 import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
+import { useHelpModeStore } from '@/stores/helpModeStore';
 import { useLiveTourStore } from '@/stores/liveTourStore';
 import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { tr, useTranslation } from '@/i18n/useTranslation';
@@ -25,7 +26,7 @@ import {
   getDefaultStoreAdminRoute,
 } from '@/components/shell/nav';
 import type { ShellStoreSummary } from '@/components/shell/Sidebar';
-import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
+import type { MenuItem } from '@/components/ui/Menu';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { configStatusLabel, safeParseJson } from '@/lib/format';
 import {
@@ -53,6 +54,8 @@ export function AdminLayout() {
   const queryClient = useQueryClient();
   const { t, locale, setLocale } = useTranslation();
   const startTour = useLiveTourStore((s) => s.startTour);
+  const helpEnabled = useHelpModeStore((s) => s.enabled);
+  const toggleHelpMode = useHelpModeStore((s) => s.toggle);
   const {
     user,
     activeTenantId,
@@ -272,6 +275,33 @@ export function AdminLayout() {
       </div>
     ) : undefined;
 
+  const helpItems = useMemo<MenuItem[]>(
+    () => [
+      {
+        id: 'live-tour',
+        label: tr(locale, 'Canlı Tur', 'Live Tour', 'Живой тур'),
+        icon: <PlayCircle />,
+        onSelect: () => startTour(resolvedTenantId),
+      },
+      {
+        id: 'help-guide',
+        label: helpEnabled
+          ? `${t.help.triggerLabel} (F1) · ${tr(locale, 'Açıq', 'On', 'Вкл')}`
+          : `${t.help.triggerLabel} (F1)`,
+        icon: <HelpCircle />,
+        selected: helpEnabled ? true : undefined,
+        onSelect: toggleHelpMode,
+      },
+      {
+        id: 'about',
+        label: tr(locale, 'Haqqımızda', 'About', 'О платформе'),
+        icon: <BookOpen />,
+        onSelect: () => navigate('/about'),
+      },
+    ],
+    [locale, startTour, resolvedTenantId, helpEnabled, t.help.triggerLabel, toggleHelpMode, navigate],
+  );
+
   return (
     <AppShell
       topBar={{
@@ -287,54 +317,37 @@ export function AdminLayout() {
         userAvatarUrl,
         onNavigateSecurity: () => navigate('/admin/security'),
         onLogout: handleLogout,
-        rightExtras: (
-          <>
-            {publishedConfig ? (
-              <span className="topbar__status-badge">
-                <StatusBadge
-                  kind="config"
-                  value={publishedConfig.status}
-                  label={`v${publishedConfig.versionNumber} · ${configStatusLabel(publishedConfig.status)}`}
-                />
-              </span>
-            ) : null}
-            {activeTenant ? (
-              <a
-                href={`/s/${activeTenant.slug}`}
-                target="_blank"
-                rel="noreferrer"
-                data-help-key="liveStorefront"
-                className="btn btn--secondary btn--sm"
-              >
-                <span className="btn__label hidden lg:inline">
-                  {t.admin.viewLiveStorefront}
+        helpItems,
+        rightExtras:
+          mode !== 'studio' ? (
+            <>
+              {publishedConfig ? (
+                <span className="topbar__status-badge">
+                  <StatusBadge
+                    kind="config"
+                    value={publishedConfig.status}
+                    label={`v${publishedConfig.versionNumber} · ${configStatusLabel(publishedConfig.status)}`}
+                  />
                 </span>
-                <span className="btn__icon" aria-hidden>
-                  <ExternalLink size={16} />
-                </span>
-              </a>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => startTour(resolvedTenantId)}
-              className="btn btn--soft btn--sm"
-              title={tr(
-                locale,
-                'Canlı sayt üzərində addım-addım animasiyalı turu başlat',
-                'Start live animated tour on the actual workspace',
-                'Запустить анимированный тур прямо по сайту',
-              )}
-            >
-              <span className="btn__icon" aria-hidden>
-                <PlayCircle size={15} />
-              </span>
-              <span className="btn__label">
-                {tr(locale, 'Canlı Tur', 'Live Tour', 'Живой тур')}
-              </span>
-            </button>
-            <HelpTriggerButton />
-          </>
-        ),
+              ) : null}
+              {activeTenant ? (
+                <a
+                  href={`/s/${activeTenant.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-help-key="liveStorefront"
+                  className="btn btn--secondary btn--sm"
+                >
+                  <span className="btn__label hidden lg:inline">
+                    {t.admin.viewLiveStorefront}
+                  </span>
+                  <span className="btn__icon" aria-hidden>
+                    <ExternalLink size={16} />
+                  </span>
+                </a>
+              ) : null}
+            </>
+          ) : null,
       }}
       sidebar={{
         variant: mode,

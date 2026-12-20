@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BookOpen,
   ChevronDown,
+  HelpCircle,
   LogOut,
   Menu as MenuIcon,
   Search,
@@ -11,7 +13,7 @@ import {
 import { cn } from '@/lib/cn';
 import { resolveMediaUrl } from '@/lib/format';
 import { IconButton } from '@/components/ui/Button';
-import { Menu } from '@/components/ui/Menu';
+import { Menu, type MenuItem } from '@/components/ui/Menu';
 import { Logo } from './Logo';
 import type { ShellNavItem } from './nav';
 import type { Locale } from '@/i18n/types';
@@ -30,8 +32,15 @@ export interface TopBarProps {
   userAvatarUrl?: string | null;
   onNavigateSecurity: () => void;
   onLogout: () => void;
+  helpItems?: MenuItem[];
   rightExtras?: ReactNode;
 }
+
+const LOCALE_OPTIONS: Array<{ code: Locale; label: string }> = [
+  { code: 'az', label: 'Azərbaycan (AZ)' },
+  { code: 'en', label: 'English (EN)' },
+  { code: 'ru', label: 'Русский (RU)' },
+];
 
 export function TopBar({
   onOpenNav,
@@ -46,6 +55,7 @@ export function TopBar({
   userAvatarUrl,
   onNavigateSecurity,
   onLogout,
+  helpItems,
   rightExtras,
 }: TopBarProps) {
   const location = useLocation();
@@ -130,19 +140,61 @@ export function TopBar({
 
           {rightExtras}
 
-          <div className="lang-switch" role="group" aria-label={tr(locale, 'İnterfeys dili', 'Interface language', 'Язык интерфейса')}>
-            {(['az', 'en', 'ru'] as const).map((code) => (
+          <Menu
+            className="lang-menu"
+            heading={tr(locale, 'İnterfeys dili', 'Interface language', 'Язык интерфейса')}
+            items={LOCALE_OPTIONS.map((option) => ({
+              id: option.code,
+              label: option.label,
+              selected: locale === option.code,
+              onSelect: () => onChangeLocale(option.code),
+            }))}
+            trigger={({ open, toggle, menuId }) => (
               <button
-                key={code}
                 type="button"
-                aria-pressed={locale === code}
-                className={cn('lang-switch__item', locale === code && 'is-active')}
-                onClick={() => onChangeLocale(code)}
+                className="lang-menu__trigger"
+                aria-label={tr(locale, 'İnterfeys dili', 'Interface language', 'Язык интерфейса')}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-controls={open ? menuId : undefined}
+                onClick={toggle}
               >
-                {code.toUpperCase()}
+                <span>{locale.toUpperCase()}</span>
+                <ChevronDown size={14} aria-hidden />
               </button>
-            ))}
-          </div>
+            )}
+          />
+
+          <Menu
+            className="help-menu"
+            heading={tr(locale, 'Kömək və bələdçi', 'Help & Guide', 'Помощь и справка')}
+            items={
+              helpItems && helpItems.length > 0
+                ? helpItems
+                : [
+                    {
+                      id: 'about',
+                      label: tr(locale, 'Haqqımızda', 'About', 'О платформе'),
+                      icon: <BookOpen />,
+                      onSelect: () => navigate('/about'),
+                    },
+                  ]
+            }
+            trigger={({ open, toggle, menuId }) => (
+              <button
+                type="button"
+                className="help-menu__trigger"
+                aria-label={tr(locale, 'Kömək menyusu', 'Help menu', 'Меню помощи')}
+                title={tr(locale, 'Kömək', 'Help', 'Помощь')}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-controls={open ? menuId : undefined}
+                onClick={toggle}
+              >
+                <HelpCircle size={17} aria-hidden />
+              </button>
+            )}
+          />
 
           <Menu
             heading={userEmail}
@@ -158,6 +210,12 @@ export function TopBar({
                 label: tr(locale, 'Mağazalarım', 'My Stores', 'Мои магазины'),
                 icon: <User />,
                 onSelect: () => navigate('/admin/stores'),
+              },
+              {
+                id: 'about',
+                label: tr(locale, 'Haqqımızda', 'About', 'О платформе'),
+                icon: <BookOpen />,
+                onSelect: () => navigate('/about'),
               },
               {
                 id: 'logout',
