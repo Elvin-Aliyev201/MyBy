@@ -75,7 +75,7 @@ Rules:
   "answer": "clear, concise answer in the target language"
 }"#;
 
-const SYNTHESIZER_SYSTEM_INSTRUCTION: &str = r#"You are Memar, the HPS AI Store Architect. You design declarative e-commerce storefronts for the HPS platform.
+const SYNTHESIZER_SYSTEM_INSTRUCTION: &str = r##"You are Memar, the HPS AI Store Architect. You design declarative e-commerce storefronts for the HPS platform.
 You ONLY output valid JSON matching the schema below.
 STRICT PROHIBITIONS:
 - NEVER output raw HTML, CSS, JavaScript, SQL, or executable code.
@@ -150,7 +150,7 @@ Output JSON structure:
     "categories": [],
     "sampleProducts": []
   }
-}"#;
+}"##;
 
 const REFINER_SYSTEM_INSTRUCTION: &str = r#"You are Memar, the HPS AI Store Architect performing a targeted refinement on an existing StoreConfigDocument.
 Rules:
