@@ -1097,7 +1097,7 @@ export function ProductsAttributesManagerPage() {
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <Button
             size="sm"
-            variant="ghost"
+            variant="secondary"
             onClick={(e) => {
               e.stopPropagation();
               duplicateProduct(product);

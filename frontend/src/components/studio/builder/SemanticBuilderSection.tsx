@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { catalogApi } from '@/api/catalogApi';
 import { brandsApi } from '@/api/brandsApi';
@@ -25,24 +25,55 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   ArrowDown,
   ArrowUp,
+  Award,
+  BookOpen,
+  Clock,
+  CreditCard,
   Eye,
   EyeOff,
+  FileText,
+  Filter,
+  Focus,
+  GalleryHorizontalEnd,
+  Globe,
   GripVertical,
+  Heart,
+  HelpCircle,
+  Image as ImageIcon,
+  Layers,
+  LayoutGrid,
+  List,
   Lock,
+  Mail,
+  Maximize2,
+  Menu,
+  MessageSquare,
   Monitor,
+  MousePointerClick,
   Plus,
   Redo2,
   RotateCcw,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  ShoppingCart,
+  SlidersHorizontal,
   Smartphone,
+  Sparkles,
+  Store,
+  Table2,
   Tablet,
+  Tag,
   Trash2,
+  Truck,
   Undo2,
+  User,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Controls';
 import { Field, Select, TextInput } from '@/components/ui/Field';
-import { Panel, PanelSection } from '@/components/ui/Panel';
+import { Modal } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 import { useBuilderHistory } from '@/hooks/useBuilderHistory';
 import { cn } from '@/lib/cn';
@@ -84,6 +115,7 @@ interface SemanticBuilderSectionProps {
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
 type HeaderSubZone = 'leftBlocks' | 'centerBlocks' | 'rightBlocks';
+type InspectorTab = 'content' | 'design' | 'visibility';
 
 interface ZoneMeta {
   key: SemanticZoneKey;
@@ -93,12 +125,12 @@ interface ZoneMeta {
 }
 
 const ZONE_TABS: readonly ZoneMeta[] = [
-  { key: 'header', az: 'Header & Nav', en: 'Header & Nav', ru: 'Шапка и меню' },
-  { key: 'main', az: 'Ana Səhifə', en: 'Home Page', ru: 'Главная' },
-  { key: 'pdp', az: 'PDP', en: 'PDP', ru: 'Карточка товара' },
-  { key: 'sidebar', az: 'Yan Panel', en: 'Sidebar', ru: 'Боковая панель' },
-  { key: 'cart_drawer', az: 'Səbət Drawer', en: 'Cart Drawer', ru: 'Корзина (Drawer)' },
-  { key: 'footer', az: 'Footer', en: 'Footer', ru: 'Подвал (Footer)' },
+  { key: 'header', az: 'Başlıq', en: 'Header', ru: 'Шапка' },
+  { key: 'main', az: 'Ana səhifə', en: 'Home page', ru: 'Главная' },
+  { key: 'pdp', az: 'Məhsul səhifəsi', en: 'Product page', ru: 'Страница товара' },
+  { key: 'sidebar', az: 'Yan panel', en: 'Sidebar', ru: 'Боковая панель' },
+  { key: 'cart_drawer', az: 'Səbət', en: 'Cart', ru: 'Корзина' },
+  { key: 'footer', az: 'Alt hissə', en: 'Footer', ru: 'Подвал' },
 ];
 
 const HEADER_SUBZONES: readonly {
@@ -110,10 +142,92 @@ const HEADER_SUBZONES: readonly {
   shortEn: string;
   shortRu: string;
 }[] = [
-  { key: 'leftBlocks', az: 'Sol Zona', en: 'Left Zone', ru: 'Левая зона', shortAz: 'Sol', shortEn: 'Left', shortRu: 'Лев.' },
-  { key: 'centerBlocks', az: 'Mərkəz Zona', en: 'Center Zone', ru: 'Центр. зона', shortAz: 'Mərkəz', shortEn: 'Center', shortRu: 'Центр' },
-  { key: 'rightBlocks', az: 'Sağ Zona', en: 'Right Zone', ru: 'Правая зона', shortAz: 'Sağ', shortEn: 'Right', shortRu: 'Прав.' },
+  { key: 'leftBlocks', az: 'Sol', en: 'Left', ru: 'Слева', shortAz: 'Sol', shortEn: 'Left', shortRu: 'Лев.' },
+  { key: 'centerBlocks', az: 'Mərkəz', en: 'Center', ru: 'Центр', shortAz: 'Mərkəz', shortEn: 'Center', shortRu: 'Центр' },
+  { key: 'rightBlocks', az: 'Sağ', en: 'Right', ru: 'Справа', shortAz: 'Sağ', shortEn: 'Right', shortRu: 'Прав.' },
 ];
+
+const MAX_WIDTH_PRESETS = [1200, 1280, 1440, 1920] as const;
+
+function getBlockIcon(type: string, size = 14): ReactNode {
+  switch (type) {
+    case 'logo':
+      return <Store size={size} aria-hidden />;
+    case 'catalog_button':
+      return <LayoutGrid size={size} aria-hidden />;
+    case 'search_bar':
+    case 'sidebar_search':
+      return <Search size={size} aria-hidden />;
+    case 'cta_button':
+      return <MousePointerClick size={size} aria-hidden />;
+    case 'nav_links':
+    case 'footer_nav_column':
+      return <Menu size={size} aria-hidden />;
+    case 'header_filters':
+    case 'filter_group':
+      return <Filter size={size} aria-hidden />;
+    case 'help_trigger':
+    case 'faq_accordion':
+      return <HelpCircle size={size} aria-hidden />;
+    case 'language_switcher':
+      return <Globe size={size} aria-hidden />;
+    case 'account_trigger':
+      return <User size={size} aria-hidden />;
+    case 'wishlist_trigger':
+      return <Heart size={size} aria-hidden />;
+    case 'cart_trigger':
+    case 'cart_items_list':
+      return <ShoppingCart size={size} aria-hidden />;
+    case 'hero_slider':
+      return <GalleryHorizontalEnd size={size} aria-hidden />;
+    case 'hero_banner':
+    case 'promo_split':
+    case 'sidebar_promo_card':
+      return <ImageIcon size={size} aria-hidden />;
+    case 'category_bento':
+      return <LayoutGrid size={size} aria-hidden />;
+    case 'brand_marquee':
+      return <Award size={size} aria-hidden />;
+    case 'trust_badges':
+    case 'trust_strip':
+      return <ShieldCheck size={size} aria-hidden />;
+    case 'featured_products':
+    case 'related_products':
+    case 'cart_upsell_strip':
+      return <Sparkles size={size} aria-hidden />;
+    case 'catalog_explorer':
+      return <SlidersHorizontal size={size} aria-hidden />;
+    case 'newsletter_cta':
+      return <Mail size={size} aria-hidden />;
+    case 'breadcrumb_trail':
+      return <List size={size} aria-hidden />;
+    case 'product_summary':
+      return <FileText size={size} aria-hidden />;
+    case 'variant_selector':
+      return <Layers size={size} aria-hidden />;
+    case 'buy_actions':
+    case 'cart_summary_footer':
+      return <ShoppingBag size={size} aria-hidden />;
+    case 'spec_table':
+      return <Table2 size={size} aria-hidden />;
+    case 'usage_guide':
+      return <BookOpen size={size} aria-hidden />;
+    case 'reviews_section':
+      return <MessageSquare size={size} aria-hidden />;
+    case 'cart_free_shipping_bar':
+      return <Truck size={size} aria-hidden />;
+    case 'cart_coupon_hint':
+      return <Tag size={size} aria-hidden />;
+    case 'brand_about_column':
+      return <Store size={size} aria-hidden />;
+    case 'contact_hours_column':
+      return <Clock size={size} aria-hidden />;
+    case 'payment_badges_column':
+      return <CreditCard size={size} aria-hidden />;
+    default:
+      return <Layers size={size} aria-hidden />;
+  }
+}
 
 function getCatalogMeta(type: string): SemanticBlockCatalogItem | undefined {
   return SEMANTIC_BLOCK_CATALOG.find((item) => item.type === type);
@@ -282,6 +396,165 @@ function findBlockWithLocation(
   return null;
 }
 
+interface AutoGrowTextareaProps {
+  id?: string;
+  value: string;
+  placeholder?: string;
+  minRows?: number;
+  maxLength?: number;
+  onChange: (next: string) => void;
+}
+
+function AutoGrowTextarea({
+  id,
+  value,
+  placeholder,
+  minRows = 1,
+  maxLength,
+  onChange,
+}: AutoGrowTextareaProps) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(36, el.scrollHeight)}px`;
+  }, [value]);
+
+  return (
+    <div>
+      <textarea
+        ref={ref}
+        id={id}
+        rows={minRows}
+        value={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        className="builder-textarea"
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <div className="builder-field-counter">
+        {value.length}
+        {maxLength ? `/${maxLength}` : ''}
+      </div>
+    </div>
+  );
+}
+
+interface InlineEditableTextProps {
+  value: string;
+  placeholder?: string;
+  multiline?: boolean;
+  className?: string;
+  onCommit: (next: string) => void;
+}
+
+function InlineEditableText({
+  value,
+  placeholder,
+  multiline = false,
+  className,
+  onCommit,
+}: InlineEditableTextProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (!editing) {
+      setDraft(value);
+    }
+  }, [value, editing]);
+
+  useEffect(() => {
+    if (editing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [editing]);
+
+  const commit = () => {
+    setEditing(false);
+    if (draft !== value) {
+      onCommit(draft);
+    }
+  };
+
+  const cancel = () => {
+    setEditing(false);
+    setDraft(value);
+  };
+
+  if (editing) {
+    if (multiline) {
+      return (
+        <textarea
+          ref={(el) => {
+            inputRef.current = el;
+          }}
+          rows={2}
+          value={draft}
+          className={cn('builder-inline-edit-input', className)}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              cancel();
+            } else if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              e.stopPropagation();
+              commit();
+            }
+          }}
+        />
+      );
+    }
+
+    return (
+      <input
+        ref={(el) => {
+          inputRef.current = el;
+        }}
+        type="text"
+        value={draft}
+        className={cn('builder-inline-edit-input', className)}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            cancel();
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            commit();
+          }
+        }}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={cn('builder-inline-editable', className)}
+      title={placeholder}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        setDraft(value);
+        setEditing(true);
+      }}
+    >
+      {value || placeholder}
+    </span>
+  );
+}
+
 interface ZoneDimensionSliderProps {
   label: string;
   value: number | null | undefined;
@@ -291,6 +564,7 @@ interface ZoneDimensionSliderProps {
   step: number;
   unit: 'px' | '%';
   locale: Locale;
+  presets?: readonly number[];
   onChange: (next: number | null) => void;
 }
 
@@ -303,43 +577,52 @@ function ZoneDimensionSlider({
   step,
   unit,
   locale,
+  presets,
   onChange,
 }: ZoneDimensionSliderProps) {
   const isCustom = typeof value === 'number' && Number.isFinite(value);
   const effectiveValue = isCustom ? value : defaultValue;
 
+  const snapAndClamp = (raw: number) => {
+    const snapped = Math.round(raw / step) * step;
+    return Math.min(max, Math.max(min, snapped));
+  };
+
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium" style={{ color: 'var(--text)' }}>
-          {label}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <span
-            className="font-mono text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded"
-            style={{
-              background: isCustom
-                ? 'color-mix(in srgb, var(--accent) 12%, transparent)'
-                : 'var(--surface-2)',
-              color: isCustom ? 'var(--accent)' : 'var(--text-2)',
-              border: '1px solid var(--border)',
-            }}
-          >
-            {effectiveValue}
-            {unit}
-          </span>
+    <div className="builder-dim-control">
+      <div className="builder-dim-control__head">
+        <span className="builder-dim-control__label-row">
+          <span className="builder-dim-control__label">{label}</span>
           {isCustom ? (
             <button
               type="button"
               onClick={() => onChange(null)}
               title={tr(locale, 'Varsayılana qaytar', 'Reset to default', 'Сбросить')}
               aria-label={tr(locale, 'Varsayılana qaytar', 'Reset to default', 'Сбросить')}
-              className="p-1 rounded hover:bg-[var(--surface-2)] transition-colors"
-              style={{ color: 'var(--text-2)' }}
+              className="p-0.5 rounded hover:bg-[var(--surface-2)] transition-colors"
+              style={{ color: 'var(--text-2)', border: 0, background: 'transparent', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
             >
               <RotateCcw size={11} aria-hidden />
             </button>
           ) : null}
+        </span>
+        <div className="builder-dim-control__inputs">
+          <input
+            type="number"
+            min={min}
+            max={max}
+            step={step}
+            value={effectiveValue}
+            aria-label={label}
+            className="builder-dim-num"
+            onChange={(e) => {
+              const parsed = Number(e.target.value);
+              if (Number.isFinite(parsed)) {
+                onChange(snapAndClamp(parsed));
+              }
+            }}
+          />
+          <span className="builder-dim-unit">{unit}</span>
         </div>
       </div>
       <input
@@ -348,10 +631,24 @@ function ZoneDimensionSlider({
         max={max}
         step={step}
         value={effectiveValue}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--accent)]"
+        onChange={(e) => onChange(snapAndClamp(Number(e.target.value)))}
+        className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)]"
         aria-label={label}
       />
+      {presets && presets.length > 0 ? (
+        <div className="builder-dim-presets">
+          {presets.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className={cn('builder-dim-preset', effectiveValue === preset && 'is-active')}
+              onClick={() => onChange(preset)}
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -363,7 +660,6 @@ interface SortableLayerCardProps {
   headerSubZone?: HeaderSubZone;
   onSelect: () => void;
   onToggleEnabled: () => void;
-  onRemove: () => void;
   onMoveHeaderSubZone?: (target: HeaderSubZone) => void;
 }
 
@@ -374,7 +670,6 @@ function SortableLayerCard({
   headerSubZone,
   onSelect,
   onToggleEnabled,
-  onRemove,
   onMoveHeaderSubZone,
 }: SortableLayerCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -384,7 +679,6 @@ function SortableLayerCard({
   const catalogItem = getCatalogMeta(block.type);
   const typeTitle = catalogItem ? catalogItem[locale].title : block.type;
   const label = block.title?.trim() || typeTitle;
-  const isRequired = Boolean(catalogItem?.required);
 
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -410,8 +704,10 @@ function SortableLayerCard({
           {...attributes}
           {...listeners}
         >
-          <GripVertical size={15} aria-hidden />
+          <GripVertical size={14} aria-hidden />
         </button>
+
+        <span className="builder-layer__icon">{getBlockIcon(block.type, 13)}</span>
 
         <button
           type="button"
@@ -419,53 +715,25 @@ function SortableLayerCard({
           onClick={onSelect}
         >
           <span className="builder-layer__title">{label}</span>
-          <span className="builder-layer__meta">
-            {label !== typeTitle ? <span>{typeTitle}</span> : null}
-            {isRequired ? (
-              <Badge tone="info">{tr(locale, 'Əsas', 'Core', 'Базовый')}</Badge>
-            ) : null}
-            {!block.enabled ? (
-              <Badge tone="neutral">{tr(locale, 'Gizlidir', 'Hidden', 'Скрыт')}</Badge>
-            ) : null}
-          </span>
         </button>
 
         <div className="builder-layer__actions">
           <button
             type="button"
-            className="builder-layer__icon-btn"
+            className={cn('builder-layer__icon-btn', !block.enabled && 'is-hidden')}
             aria-label={
               block.enabled
-                ? tr(locale, 'Bloku gizlət', 'Disable block', 'Отключить блок')
-                : tr(locale, 'Bloku aktiv et', 'Enable block', 'Включить блок')
+                ? tr(locale, 'Görünür', 'Visible', 'Видим')
+                : tr(locale, 'Gizli', 'Hidden', 'Скрыт')
             }
             title={
               block.enabled
-                ? tr(locale, 'Bloku gizlət', 'Hide block', 'Скрыть блок')
-                : tr(locale, 'Bloku göstər', 'Show block', 'Показать блок')
+                ? tr(locale, 'Görünür — gizlətmək üçün kliklə', 'Visible — click to hide', 'Видим — нажмите, чтобы скрыть')
+                : tr(locale, 'Gizli — göstərmək üçün kliklə', 'Hidden — click to show', 'Скрыт — нажмите, чтобы показать')
             }
             onClick={onToggleEnabled}
           >
             {block.enabled ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
-          </button>
-
-          <button
-            type="button"
-            className="builder-layer__icon-btn builder-layer__icon-btn--danger"
-            disabled={isRequired}
-            aria-label={
-              isRequired
-                ? tr(locale, 'Əsas blok silinə bilməz', 'Required core block cannot be removed', 'Обязательный базовый блок нельзя удалить')
-                : tr(locale, 'Bloku sil', 'Remove block', 'Удалить блок')
-            }
-            title={
-              isRequired
-                ? tr(locale, 'Əsas blok silinə bilməz', 'Core required block', 'Обязательный блок')
-                : tr(locale, 'Bloku sil', 'Remove block', 'Удалить блок')
-            }
-            onClick={onRemove}
-          >
-            {isRequired ? <Lock size={13} aria-hidden /> : <Trash2 size={14} aria-hidden />}
           </button>
         </div>
       </div>
@@ -474,7 +742,7 @@ function SortableLayerCard({
         <div
           className="builder-layer__move-row"
           role="group"
-          aria-label={tr(locale, 'Header zona mövqeyi', 'Header zone position', 'Позиция в шапке')}
+          aria-label={tr(locale, 'Başlıq mövqeyi', 'Header position', 'Позиция в шапке')}
         >
           {HEADER_SUBZONES.map((sz) => (
             <button
@@ -507,6 +775,8 @@ export function SemanticBuilderSection({
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [targetHeaderSubZone, setTargetHeaderSubZone] = useState<HeaderSubZone>('centerBlocks');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
+  const [catalogOpen, setCatalogOpen] = useState(false);
 
   const productsQuery = useQuery({
     queryKey: ['builder-preview-products', effectiveTenantId],
@@ -577,7 +847,7 @@ export function SemanticBuilderSection({
       pulseTimerRef.current = window.setTimeout(() => {
         setPulsedKey(null);
         pulseTimerRef.current = null;
-      }, 950);
+      }, 850);
     }
 
     window.requestAnimationFrame(() => {
@@ -597,11 +867,9 @@ export function SemanticBuilderSection({
       const el = byBlock ?? byZone;
       if (!el) return;
 
-      const studioHeadBottom =
-        document.querySelector('.studio-head')?.getBoundingClientRect().bottom ?? 180;
+      const containerRect = container.getBoundingClientRect();
       const rect = el.getBoundingClientRect();
-      const isVisible =
-        rect.top >= studioHeadBottom + 12 && rect.bottom <= window.innerHeight - 20;
+      const isVisible = rect.top >= containerRect.top + 12 && rect.bottom <= containerRect.bottom - 12;
 
       if (force || !isVisible) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
@@ -611,6 +879,7 @@ export function SemanticBuilderSection({
 
   function handleZoneChange(zone: SemanticZoneKey) {
     setActiveZone(zone);
+    setSelectedBlockId(null);
     scrollCanvasToTarget({ zone }, true);
   }
 
@@ -630,16 +899,6 @@ export function SemanticBuilderSection({
     () => findBlockWithLocation(semantic, selectedBlockId),
     [semantic, selectedBlockId],
   );
-
-  useEffect(() => {
-    if (selectedEntry) return;
-    const zoneBlocks = getZoneBlockList(semantic, activeZone);
-    if (zoneBlocks.length > 0) {
-      setSelectedBlockId(zoneBlocks[0].id);
-    } else {
-      setSelectedBlockId(null);
-    }
-  }, [activeZone, selectedEntry, semantic]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -796,9 +1055,9 @@ export function SemanticBuilderSection({
     toast.success(
       tr(
         locale,
-        `«${getBlockHumanTitle(moving)}» → Header (${getHeaderSubZoneLabel(to)})`,
-        `Moved "${getBlockHumanTitle(moving)}" to Header (${getHeaderSubZoneLabel(to)})`,
-        `«${getBlockHumanTitle(moving)}» → Шапка (${getHeaderSubZoneLabel(to)})`,
+        `«${getBlockHumanTitle(moving)}» → ${getZoneLabel('header')} (${getHeaderSubZoneLabel(to)})`,
+        `Moved "${getBlockHumanTitle(moving)}" to ${getZoneLabel('header')} (${getHeaderSubZoneLabel(to)})`,
+        `«${getBlockHumanTitle(moving)}» → ${getZoneLabel('header')} (${getHeaderSubZoneLabel(to)})`,
       ),
     );
   }
@@ -813,7 +1072,6 @@ export function SemanticBuilderSection({
       (blocks) => blocks.map((b) => (b.id === blockId ? { ...b, enabled: !b.enabled } : b)),
       headerSubZone,
     );
-    scrollCanvasToTarget({ blockId, zone });
   }
 
   function handleRemoveBlock(
@@ -831,21 +1089,12 @@ export function SemanticBuilderSection({
     if (selectedBlockId === block.id) {
       setSelectedBlockId(null);
     }
-    scrollCanvasToTarget({ zone });
-    toast.info(
-      tr(
-        locale,
-        `«${getBlockHumanTitle(block)}» ${getZoneLabel(zone)} zonasından silindi`,
-        `Removed "${getBlockHumanTitle(block)}" from ${getZoneLabel(zone)}`,
-        `«${getBlockHumanTitle(block)}» удалён из зоны «${getZoneLabel(zone)}»`,
-      ),
-      {
-        action: {
-          label: tr(locale, 'Geri al', 'Undo', 'Отменить'),
-          onClick: () => history.undo(),
-        },
+    toast(tr(locale, 'Blok silindi', 'Block deleted', 'Блок удалён'), {
+      action: {
+        label: tr(locale, 'Geri al', 'Undo', 'Отменить'),
+        onClick: () => history.undo(),
       },
-    );
+    });
   }
 
   function handleAddBlock(type: string, zoneOverride?: SemanticZoneKey) {
@@ -872,7 +1121,9 @@ export function SemanticBuilderSection({
     } else {
       updateZoneBlocks(targetZone, (blocks) => [...blocks, newBlock]);
     }
+    setCatalogOpen(false);
     setSelectedBlockId(newBlock.id);
+    setInspectorTab('content');
     scrollCanvasToTarget({ blockId: newBlock.id, zone: targetZone }, true);
     const destLabel =
       targetZone === 'header'
@@ -894,15 +1145,22 @@ export function SemanticBuilderSection({
     );
   }
 
-  function handleUpdateSelectedBlock(patch: Partial<SemanticBlockConfig>) {
-    if (!selectedEntry) return;
-    const { zone, subZone, block } = selectedEntry;
+  function handleUpdateBlock(
+    zone: SemanticZoneKey,
+    blockId: string,
+    patch: Partial<SemanticBlockConfig>,
+    headerSubZone?: HeaderSubZone,
+  ) {
     updateZoneBlocks(
       zone,
-      (blocks) => blocks.map((b) => (b.id === block.id ? { ...b, ...patch } : b)),
-      subZone,
+      (blocks) => blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)),
+      headerSubZone,
     );
-    scrollCanvasToTarget({ blockId: block.id, zone });
+  }
+
+  function handleUpdateSelectedBlock(patch: Partial<SemanticBlockConfig>) {
+    if (!selectedEntry) return;
+    handleUpdateBlock(selectedEntry.zone, selectedEntry.block.id, patch, selectedEntry.subZone);
   }
 
   function handleSelectFromCanvas(zone: SemanticZoneKey, blockId: string) {
@@ -939,10 +1197,541 @@ export function SemanticBuilderSection({
   const selectedCatalog = selectedEntry ? getCatalogMeta(selectedEntry.block.type) : undefined;
   const sidebarPos = semantic.aside.sidebarPosition;
 
+  const targetZoneHint =
+    activeZone === 'header'
+      ? tr(
+          locale,
+          `Hədəf zona: ${getZoneLabel('header')} → ${getHeaderSubZoneLabel(targetHeaderSubZone)}`,
+          `Target zone: ${getZoneLabel('header')} → ${getHeaderSubZoneLabel(targetHeaderSubZone)}`,
+          `Целевая зона: ${getZoneLabel('header')} → ${getHeaderSubZoneLabel(targetHeaderSubZone)}`,
+        )
+      : activeZone === 'main'
+        ? tr(
+            locale,
+            `Hədəf zona: ${getZoneLabel('main')} (Hero yuxarıya, digərləri aşağıya əlavə olunur)`,
+            `Target zone: ${getZoneLabel('main')} (Hero added at top, others at bottom)`,
+            `Целевая зона: ${getZoneLabel('main')} (Hero вверх, остальное вниз)`,
+          )
+        : tr(
+            locale,
+            `Hədəf zona: ${getZoneLabel(activeZone)}`,
+            `Target zone: ${getZoneLabel(activeZone)}`,
+            `Целевая зона: ${getZoneLabel(activeZone)}`,
+          );
+
+  const renderZoneSettingsContent = () => {
+    if (activeZone === 'header') {
+      return (
+        <div className="builder-options-stack">
+          <Switch
+            checked={semantic.header.announcementEnabled}
+            onChange={(checked) => {
+              commitSemantic({
+                ...semantic,
+                header: { ...semantic.header, announcementEnabled: checked },
+              });
+              scrollCanvasToTarget({ zone: 'header' });
+            }}
+            label={tr(locale, 'Elan zolağı', 'Announcement bar', 'Полоса объявления')}
+          />
+          {semantic.header.announcementEnabled ? (
+            <>
+              <Field label={tr(locale, 'Elan mətni', 'Announcement text', 'Текст объявления')}>
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    value={semantic.header.announcementText ?? ''}
+                    onChange={(e) => {
+                      commitSemantic({
+                        ...semantic,
+                        header: {
+                          ...semantic.header,
+                          announcementText: e.target.value || null,
+                        },
+                      });
+                    }}
+                  />
+                )}
+              </Field>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={tr(locale, 'Düymə mətni', 'Button label', 'Текст кнопки')}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      value={semantic.header.announcementCtaLabel ?? ''}
+                      onChange={(e) => {
+                        commitSemantic({
+                          ...semantic,
+                          header: {
+                            ...semantic.header,
+                            announcementCtaLabel: e.target.value || null,
+                          },
+                        });
+                      }}
+                    />
+                  )}
+                </Field>
+                <Field label={tr(locale, 'Düymə linki', 'Button URL', 'Ссылка кнопки')}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      value={semantic.header.announcementCtaUrl ?? ''}
+                      onChange={(e) => {
+                        commitSemantic({
+                          ...semantic,
+                          header: {
+                            ...semantic.header,
+                            announcementCtaUrl: e.target.value || null,
+                          },
+                        });
+                      }}
+                    />
+                  )}
+                </Field>
+              </div>
+            </>
+          ) : null}
+
+          <Field label={tr(locale, 'Başlıq hündürlüyü', 'Header height', 'Высота шапки')}>
+            {(id) => (
+              <Select
+                id={id}
+                value={semantic.header.height}
+                options={ALLOWED_HEADER_HEIGHTS.map((h) => ({
+                  value: h,
+                  label:
+                    h === 'compact'
+                      ? tr(locale, 'Kompakt', 'Compact', 'Компактная')
+                      : h === 'tall'
+                        ? tr(locale, 'Hündür', 'Tall', 'Высокая')
+                        : tr(locale, 'Standart', 'Standard', 'Стандартная'),
+                }))}
+                onChange={(e) => {
+                  commitSemantic({
+                    ...semantic,
+                    header: {
+                      ...semantic.header,
+                      height: e.target.value as HeaderHeightOption,
+                    },
+                  });
+                }}
+              />
+            )}
+          </Field>
+
+          <Switch
+            checked={semantic.header.sticky}
+            onChange={(checked) => {
+              commitSemantic({
+                ...semantic,
+                header: { ...semantic.header, sticky: checked },
+              });
+            }}
+            label={tr(locale, 'Sabit başlıq', 'Sticky header', 'Фиксированная шапка')}
+          />
+          <Switch
+            checked={semantic.header.glass}
+            onChange={(checked) => {
+              commitSemantic({
+                ...semantic,
+                header: { ...semantic.header, glass: checked },
+              });
+            }}
+            label={tr(locale, 'Şüşə effekti', 'Glass surface', 'Стеклянный эффект')}
+          />
+          <Switch
+            checked={semantic.header.showCategoryRibbon}
+            onChange={(checked) => {
+              commitSemantic({
+                ...semantic,
+                header: { ...semantic.header, showCategoryRibbon: checked },
+              });
+            }}
+            label={tr(locale, 'Kateqoriya zolağı', 'Category ribbon', 'Лента категорий')}
+          />
+
+          <div
+            className="pt-2 flex flex-col gap-3"
+            style={{ borderTop: '1px solid var(--border)' }}
+          >
+            <ZoneDimensionSlider
+              label={tr(locale, 'Dəqiq hündürlük', 'Exact height', 'Точная высота')}
+              value={semantic.header.heightPx}
+              defaultValue={ZONE_DIMENSION_BOUNDS.headerHeightPx.defaultPx}
+              min={ZONE_DIMENSION_BOUNDS.headerHeightPx.min}
+              max={ZONE_DIMENSION_BOUNDS.headerHeightPx.max}
+              step={4}
+              unit="px"
+              locale={locale}
+              onChange={(next) => {
+                commitSemantic({
+                  ...semantic,
+                  header: { ...semantic.header, heightPx: next },
+                });
+              }}
+            />
+            <ZoneDimensionSlider
+              label={tr(locale, 'Konteyner eni', 'Container width', 'Ширина контейнера')}
+              value={semantic.header.maxWidthPx}
+              defaultValue={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.defaultPx}
+              min={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.min}
+              max={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.max}
+              step={8}
+              unit="px"
+              locale={locale}
+              presets={MAX_WIDTH_PRESETS}
+              onChange={(next) => {
+                commitSemantic({
+                  ...semantic,
+                  header: { ...semantic.header, maxWidthPx: next },
+                });
+              }}
+            />
+            <ZoneDimensionSlider
+              label={tr(locale, 'Üfüqi daxili boşluq', 'Horizontal padding', 'Боковой внутренний отступ')}
+              value={semantic.header.paddingX}
+              defaultValue={ZONE_DIMENSION_BOUNDS.headerPaddingX.defaultPx}
+              min={ZONE_DIMENSION_BOUNDS.headerPaddingX.min}
+              max={ZONE_DIMENSION_BOUNDS.headerPaddingX.max}
+              step={4}
+              unit="px"
+              locale={locale}
+              onChange={(next) => {
+                commitSemantic({
+                  ...semantic,
+                  header: { ...semantic.header, paddingX: next },
+                });
+              }}
+            />
+          </div>
+        </div>
+      );
+    }
+
+    if (activeZone === 'main') {
+      return (
+        <div className="builder-options-stack">
+          <ZoneDimensionSlider
+            label={tr(locale, 'Konteyner eni', 'Container width', 'Ширина контейнера')}
+            value={semantic.main.maxWidthPx}
+            defaultValue={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.defaultPx}
+            min={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.min}
+            max={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.max}
+            step={8}
+            unit="px"
+            locale={locale}
+            presets={MAX_WIDTH_PRESETS}
+            onChange={(next) => {
+              commitSemantic({
+                ...semantic,
+                main: { ...semantic.main, maxWidthPx: next },
+              });
+            }}
+          />
+          <ZoneDimensionSlider
+            label={tr(locale, 'Bölmələr arası məsafə', 'Section gap', 'Отступ между секциями')}
+            value={semantic.main.sectionGapPx}
+            defaultValue={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.defaultPx}
+            min={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.min}
+            max={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.max}
+            step={4}
+            unit="px"
+            locale={locale}
+            onChange={(next) => {
+              commitSemantic({
+                ...semantic,
+                main: { ...semantic.main, sectionGapPx: next },
+              });
+            }}
+          />
+          <ZoneDimensionSlider
+            label={tr(locale, 'Şaquli daxili boşluq', 'Vertical padding', 'Вертикальный внутренний отступ')}
+            value={semantic.main.paddingY}
+            defaultValue={ZONE_DIMENSION_BOUNDS.mainPaddingY.defaultPx}
+            min={ZONE_DIMENSION_BOUNDS.mainPaddingY.min}
+            max={ZONE_DIMENSION_BOUNDS.mainPaddingY.max}
+            step={4}
+            unit="px"
+            locale={locale}
+            onChange={(next) => {
+              commitSemantic({
+                ...semantic,
+                main: { ...semantic.main, paddingY: next },
+              });
+            }}
+          />
+        </div>
+      );
+    }
+
+    if (activeZone === 'pdp') {
+      return (
+        <div className="builder-options-stack">
+          <Field label={tr(locale, 'Qalereya düzülüşü', 'Gallery layout', 'Макет галереи')}>
+            {(id) => (
+              <Select
+                id={id}
+                value={semantic.pdp.galleryLayout}
+                options={ALLOWED_PDP_GALLERY_LAYOUTS.map((opt) => ({
+                  value: opt,
+                  label:
+                    opt === 'thumbnails_left'
+                      ? tr(locale, 'Miniatürlər solda', 'Thumbnails left', 'Миниатюры слева')
+                      : opt === 'stack'
+                        ? tr(locale, 'Şaquli sıra', 'Vertical stack', 'Вертикальный стек')
+                        : tr(locale, 'Miniatürlər aşağıda', 'Thumbnails bottom', 'Миниатюры снизу'),
+                }))}
+                onChange={(e) => {
+                  commitSemantic({
+                    ...semantic,
+                    pdp: {
+                      ...semantic.pdp,
+                      galleryLayout: e.target.value as PdpGalleryLayout,
+                    },
+                  });
+                }}
+              />
+            )}
+          </Field>
+          <ZoneDimensionSlider
+            label={tr(locale, 'Konteyner eni', 'Container width', 'Ширина контейнера')}
+            value={semantic.pdp.maxWidthPx}
+            defaultValue={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.defaultPx}
+            min={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.min}
+            max={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.max}
+            step={8}
+            unit="px"
+            locale={locale}
+            presets={MAX_WIDTH_PRESETS}
+            onChange={(next) => {
+              commitSemantic({
+                ...semantic,
+                pdp: { ...semantic.pdp, maxWidthPx: next },
+              });
+            }}
+          />
+          <ZoneDimensionSlider
+            label={tr(locale, 'Qalereya eni', 'Gallery width', 'Ширина галереи')}
+            value={semantic.pdp.galleryWidthPercent}
+            defaultValue={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.defaultPct}
+            min={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.min}
+            max={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.max}
+            step={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.step}
+            unit="%"
+            locale={locale}
+            onChange={(next) => {
+              commitSemantic({
+                ...semantic,
+                pdp: { ...semantic.pdp, galleryWidthPercent: next },
+              });
+            }}
+          />
+        </div>
+      );
+    }
+
+    if (activeZone === 'sidebar') {
+      return (
+        <div className="builder-options-stack">
+          <Field
+            label={tr(locale, 'Yan panel mövqeyi', 'Sidebar position', 'Положение боковой панели')}
+          >
+            {(id) => (
+              <Select
+                id={id}
+                value={semantic.aside.sidebarPosition}
+                options={ALLOWED_SIDEBAR_POSITIONS.map((opt) => ({
+                  value: opt,
+                  label:
+                    opt === 'left'
+                      ? tr(locale, 'Sol', 'Left', 'Слева')
+                      : opt === 'right'
+                        ? tr(locale, 'Sağ', 'Right', 'Справа')
+                        : opt === 'both'
+                          ? tr(locale, 'Hər iki tərəf', 'Both sides', 'С обеих сторон')
+                          : tr(locale, 'Yoxdur', 'None', 'Нет'),
+                }))}
+                onChange={(e) => {
+                  const pos = e.target.value as SidebarPositionOption;
+                  commitSemantic(
+                    {
+                      ...semantic,
+                      aside: { ...semantic.aside, sidebarPosition: pos },
+                    },
+                    pos,
+                  );
+                }}
+              />
+            )}
+          </Field>
+          <ZoneDimensionSlider
+            label={tr(locale, 'Yan panel eni', 'Sidebar width', 'Ширина панели')}
+            value={semantic.aside.sidebarWidthPx}
+            defaultValue={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.defaultPx}
+            min={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.min}
+            max={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.max}
+            step={8}
+            unit="px"
+            locale={locale}
+            onChange={(next) => {
+              commitSemantic({
+                ...semantic,
+                aside: { ...semantic.aside, sidebarWidthPx: next },
+              });
+            }}
+          />
+        </div>
+      );
+    }
+
+    if (activeZone === 'cart_drawer') {
+      return (
+        <div className="builder-options-stack">
+          <ZoneDimensionSlider
+            label={tr(locale, 'Səbət eni', 'Cart width', 'Ширина корзины')}
+            value={semantic.aside.cartDrawerWidthPx}
+            defaultValue={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.defaultPx}
+            min={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.min}
+            max={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.max}
+            step={8}
+            unit="px"
+            locale={locale}
+            onChange={(next) => {
+              commitSemantic({
+                ...semantic,
+                aside: { ...semantic.aside, cartDrawerWidthPx: next },
+              });
+            }}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className="builder-options-stack">
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={tr(locale, 'Sütun sayı', 'Columns', 'Колонки')}>
+            {(id) => (
+              <Select
+                id={id}
+                value={String(semantic.footer.columnsDesktop)}
+                options={[1, 2, 3, 4].map((n) => ({
+                  value: String(n),
+                  label: `${n}`,
+                }))}
+                onChange={(e) => {
+                  commitSemantic({
+                    ...semantic,
+                    footer: {
+                      ...semantic.footer,
+                      columnsDesktop: Number(e.target.value),
+                    },
+                  });
+                }}
+              />
+            )}
+          </Field>
+          <Field label={tr(locale, 'Ton', 'Tone', 'Тон')}>
+            {(id) => (
+              <Select
+                id={id}
+                value={semantic.footer.tone}
+                options={ALLOWED_FOOTER_TONES.map((tone) => ({
+                  value: tone,
+                  label:
+                    tone === 'dark'
+                      ? tr(locale, 'Tünd', 'Dark', 'Тёмный')
+                      : tone === 'glass'
+                        ? tr(locale, 'Şüşə', 'Glass', 'Стекло')
+                        : tr(locale, 'Açıq', 'Light', 'Светлый'),
+                }))}
+                onChange={(e) => {
+                  commitSemantic({
+                    ...semantic,
+                    footer: {
+                      ...semantic.footer,
+                      tone: e.target.value as FooterToneOption,
+                    },
+                  });
+                }}
+              />
+            )}
+          </Field>
+        </div>
+        <Field label={tr(locale, 'Müəllif hüququ', 'Copyright text', 'Текст копирайта')}>
+          {(id) => (
+            <TextInput
+              id={id}
+              placeholder={`© ${new Date().getFullYear()} ${storeName}`}
+              value={semantic.footer.copyrightText ?? ''}
+              onChange={(e) => {
+                commitSemantic({
+                  ...semantic,
+                  footer: {
+                    ...semantic.footer,
+                    copyrightText: e.target.value || null,
+                  },
+                });
+              }}
+            />
+          )}
+        </Field>
+        <Switch
+          checked={semantic.footer.showPoweredBy}
+          onChange={(checked) => {
+            commitSemantic({
+              ...semantic,
+              footer: { ...semantic.footer, showPoweredBy: checked },
+            });
+          }}
+          label={tr(locale, 'Powered by HPS etiketi', 'Show Powered by HPS', 'Показать Powered by HPS')}
+        />
+        <div
+          className="pt-2 flex flex-col gap-3"
+          style={{ borderTop: '1px solid var(--border)' }}
+        >
+          <ZoneDimensionSlider
+            label={tr(locale, 'Konteyner eni', 'Container width', 'Ширина контейнера')}
+            value={semantic.footer.maxWidthPx}
+            defaultValue={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.defaultPx}
+            min={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.min}
+            max={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.max}
+            step={8}
+            unit="px"
+            locale={locale}
+            presets={MAX_WIDTH_PRESETS}
+            onChange={(next) => {
+              commitSemantic({
+                ...semantic,
+                footer: { ...semantic.footer, maxWidthPx: next },
+              });
+            }}
+          />
+          <ZoneDimensionSlider
+            label={tr(locale, 'Şaquli daxili boşluq', 'Vertical padding', 'Вертикальный внутренний отступ')}
+            value={semantic.footer.paddingY}
+            defaultValue={ZONE_DIMENSION_BOUNDS.footerPaddingY.defaultPx}
+            min={ZONE_DIMENSION_BOUNDS.footerPaddingY.min}
+            max={ZONE_DIMENSION_BOUNDS.footerPaddingY.max}
+            step={4}
+            unit="px"
+            locale={locale}
+            onChange={(next) => {
+              commitSemantic({
+                ...semantic,
+                footer: { ...semantic.footer, paddingY: next },
+              });
+            }}
+          />
+        </div>
+      </div>
+    );
+  };
+
   const renderCanvasBlock = (
     block: SemanticBlockConfig,
     zone: SemanticZoneKey,
-    content: React.ReactNode,
+    content: ReactNode,
     subZone?: HeaderSubZone,
   ) => {
     const list =
@@ -962,6 +1751,7 @@ export function SemanticBuilderSection({
     const isLast = blockIdx < 0 || blockIdx >= list.length - 1;
     const isRequired = Boolean(getCatalogMeta(block.type)?.required);
     const isSelected = selectedBlockId === block.id;
+    const typeName = getCatalogMeta(block.type)?.[locale].title ?? block.type;
 
     return (
       <div
@@ -992,12 +1782,13 @@ export function SemanticBuilderSection({
             className="builder-sf-block__toolbar"
             onClick={(e) => e.stopPropagation()}
           >
+            <span className="builder-sf-block__toolbar-name">{typeName}</span>
             <button
               type="button"
               className="builder-sf-block__tool-btn"
               disabled={isFirst}
               aria-label={tr(locale, 'Yuxarı', 'Move up', 'Вверх')}
-              title={tr(locale, 'Yuxarı daşı', 'Move up', 'Переместить вверх')}
+              title={tr(locale, 'Yuxarı', 'Move up', 'Вверх')}
               onClick={() => handleMoveBlockOrder(zone, block.id, -1, subZone)}
             >
               <ArrowUp size={13} aria-hidden />
@@ -1007,7 +1798,7 @@ export function SemanticBuilderSection({
               className="builder-sf-block__tool-btn"
               disabled={isLast}
               aria-label={tr(locale, 'Aşağı', 'Move down', 'Вниз')}
-              title={tr(locale, 'Aşağı daşı', 'Move down', 'Переместить вниз')}
+              title={tr(locale, 'Aşağı', 'Move down', 'Вниз')}
               onClick={() => handleMoveBlockOrder(zone, block.id, 1, subZone)}
             >
               <ArrowDown size={13} aria-hidden />
@@ -1017,35 +1808,34 @@ export function SemanticBuilderSection({
               className="builder-sf-block__tool-btn"
               aria-label={
                 block.enabled
-                  ? tr(locale, 'Gizlət', 'Hide', 'Скрыть')
-                  : tr(locale, 'Göstər', 'Show', 'Показать')
+                  ? tr(locale, 'Görünür', 'Visible', 'Видим')
+                  : tr(locale, 'Gizli', 'Hidden', 'Скрыт')
               }
               title={
                 block.enabled
-                  ? tr(locale, 'Bloku gizlət', 'Hide block', 'Скрыть блок')
-                  : tr(locale, 'Bloku göstər', 'Show block', 'Показать блок')
+                  ? tr(locale, 'Görünür', 'Visible', 'Видим')
+                  : tr(locale, 'Gizli', 'Hidden', 'Скрыт')
               }
               onClick={() => handleToggleBlock(zone, block.id, subZone)}
             >
               {block.enabled ? <Eye size={13} aria-hidden /> : <EyeOff size={13} aria-hidden />}
             </button>
             {!isRequired ? (
-              <button
-                type="button"
-                className="builder-sf-block__tool-btn builder-sf-block__tool-btn--danger"
-                aria-label={tr(locale, 'Bloku sil', 'Remove block', 'Удалить блок')}
-                title={tr(locale, 'Bloku sil', 'Remove block', 'Удалить блок')}
-                onClick={() => handleRemoveBlock(zone, block, subZone)}
-              >
-                <Trash2 size={13} aria-hidden />
-              </button>
+              <>
+                <span className="builder-sf-block__toolbar-sep" aria-hidden />
+                <button
+                  type="button"
+                  className="builder-sf-block__tool-btn builder-sf-block__tool-btn--danger"
+                  aria-label={tr(locale, 'Bloku sil', 'Delete block', 'Удалить блок')}
+                  title={tr(locale, 'Bloku sil', 'Delete block', 'Удалить блок')}
+                  onClick={() => handleRemoveBlock(zone, block, subZone)}
+                >
+                  <Trash2 size={13} aria-hidden />
+                </button>
+              </>
             ) : null}
           </div>
-        ) : (
-          <span className="builder-sf-block__tag">
-            {getCatalogMeta(block.type)?.[locale].title ?? block.type}
-          </span>
-        )}
+        ) : null}
         {content}
       </div>
     );
@@ -1116,10 +1906,25 @@ export function SemanticBuilderSection({
       return (
         <div className="builder-sf-section-card builder-sf-section-card--hero">
           {block.badgeText ? <Badge tone="info">{block.badgeText}</Badge> : null}
-          <strong className="text-[16px] leading-snug">{title}</strong>
-          {block.subtitle ? <p className="text-[12px] opacity-80">{block.subtitle}</p> : null}
+          <strong className="text-[18px] leading-snug">
+            <InlineEditableText
+              value={title}
+              placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
+              onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
+            />
+          </strong>
+          {block.subtitle ? (
+            <p className="text-[13px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+              <InlineEditableText
+                value={block.subtitle}
+                placeholder={tr(locale, 'Alt başlıq', 'Subtitle', 'Подзаголовок')}
+                multiline
+                onCommit={(next) => handleUpdateBlock('main', block.id, { subtitle: next || null })}
+              />
+            </p>
+          ) : null}
           {block.ctaLabel ? (
-            <div>
+            <div className="pt-1">
               <span className="builder-sf-pill builder-sf-pill--primary">{block.ctaLabel}</span>
             </div>
           ) : null}
@@ -1136,6 +1941,14 @@ export function SemanticBuilderSection({
           : 0;
       const currentSlide = slides[safeSlideIdx];
       const slideImage = resolveMediaUrl(currentSlide?.imageUrl);
+
+      const commitSlideField = (patch: Partial<SemanticSlideConfig>) => {
+        if (!currentSlide) return;
+        handleUpdateBlock('main', block.id, {
+          slides: slides.map((s) => (s.id === currentSlide.id ? { ...s, ...patch } : s)),
+        });
+      };
+
       return (
         <div className="builder-sf-section-card builder-sf-section-card--hero">
           <div className="flex items-center justify-between gap-2 w-full">
@@ -1143,7 +1956,7 @@ export function SemanticBuilderSection({
               {currentSlide?.badgeText?.trim() ||
                 tr(locale, 'SLAYDER', 'SLIDER', 'СЛАЙДЕР')}
             </Badge>
-            <span className="text-[11px] opacity-75">
+            <span className="builder-canvas-meta">
               {slides.length > 0
                 ? `${safeSlideIdx + 1}/${slides.length}`
                 : `0 ${tr(locale, 'slayd', 'slides', 'слайд.')}`}
@@ -1151,11 +1964,26 @@ export function SemanticBuilderSection({
           </div>
           <div className="flex items-start justify-between gap-3 w-full">
             <div className="flex-1 min-w-0 flex flex-col gap-1">
-              <strong className="text-[16px] leading-snug">
-                {currentSlide?.title?.trim() || title}
+              <strong className="text-[18px] leading-snug">
+                <InlineEditableText
+                  value={currentSlide?.title?.trim() || title}
+                  placeholder={tr(locale, 'Slayd başlığı', 'Slide title', 'Заголовок слайда')}
+                  onCommit={(next) =>
+                    currentSlide
+                      ? commitSlideField({ title: next || null })
+                      : handleUpdateBlock('main', block.id, { title: next || null })
+                  }
+                />
               </strong>
               {currentSlide?.subtitle ? (
-                <p className="text-[12px] opacity-80">{currentSlide.subtitle}</p>
+                <p className="text-[13px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+                  <InlineEditableText
+                    value={currentSlide.subtitle}
+                    placeholder={tr(locale, 'Alt başlıq', 'Subtitle', 'Подзаголовок')}
+                    multiline
+                    onCommit={(next) => commitSlideField({ subtitle: next || null })}
+                  />
+                </p>
               ) : null}
             </div>
             {slideImage ? (
@@ -1163,8 +1991,8 @@ export function SemanticBuilderSection({
                 src={slideImage}
                 alt={currentSlide?.title?.trim() || title}
                 style={{
-                  width: 68,
-                  height: 48,
+                  width: 84,
+                  height: 58,
                   objectFit: 'cover',
                   borderRadius: 'var(--r-small)',
                   border: '1px solid var(--border)',
@@ -1228,12 +2056,26 @@ export function SemanticBuilderSection({
       return (
         <div className="builder-sf-section-card">
           <div className="flex items-center justify-between gap-2">
-            <strong className="text-[14px]">{title}</strong>
-            <span className="text-[11px] opacity-75">
+            <strong className="text-[14px]">
+              <InlineEditableText
+                value={title}
+                placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
+                onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
+              />
+            </strong>
+            <span className="builder-canvas-meta">
               {safeCols} {tr(locale, 'sütun', 'cols', 'кол.')}
             </span>
           </div>
-          {block.subtitle ? <p className="text-[12px] opacity-75">{block.subtitle}</p> : null}
+          {block.subtitle ? (
+            <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+              <InlineEditableText
+                value={block.subtitle}
+                placeholder={tr(locale, 'Alt başlıq', 'Subtitle', 'Подзаголовок')}
+                onCommit={(next) => handleUpdateBlock('main', block.id, { subtitle: next || null })}
+              />
+            </p>
+          ) : null}
           <div
             className="builder-sf-mini-grid"
             style={{ gridTemplateColumns: `repeat(${safeCols}, minmax(0, 1fr))` }}
@@ -1241,8 +2083,10 @@ export function SemanticBuilderSection({
             {block.type === 'category_bento' && realCategories.length > 0
               ? realCategories.slice(0, Math.max(safeCols, 4)).map((cat) => (
                   <div key={cat.id} className="builder-sf-mini-card">
-                    <span className="text-[11px] font-semibold truncate">{cat.displayName}</span>
-                    <span className="text-[10px] opacity-65 truncate">/{cat.slug}</span>
+                    <span className="text-[12px] font-semibold truncate">{cat.displayName}</span>
+                    <span className="text-[11px] truncate" style={{ color: 'var(--text-2)' }}>
+                      /{cat.slug}
+                    </span>
                   </div>
                 ))
               : block.type !== 'category_bento' && realProducts.length > 0
@@ -1259,8 +2103,8 @@ export function SemanticBuilderSection({
                         ) : (
                           <div className="builder-sf-mini-thumb" />
                         )}
-                        <span className="text-[11px] font-semibold truncate">{prod.title}</span>
-                        <span className="font-mono text-[10px] opacity-80 tabular">
+                        <span className="text-[12px] font-semibold truncate">{prod.title}</span>
+                        <span className="font-mono text-[11px] tabular" style={{ color: 'var(--text-2)' }}>
                           {formatCurrency(prod.price, prod.currency)}
                         </span>
                       </div>
@@ -1269,7 +2113,7 @@ export function SemanticBuilderSection({
                 : Array.from({ length: itemsCount }).map((_, idx) => (
                     <div key={idx} className="builder-sf-mini-card">
                       <div className="builder-sf-mini-thumb" />
-                      <span className="text-[11px] font-semibold">
+                      <span className="text-[12px] font-semibold">
                         {block.type === 'category_bento'
                           ? `${tr(locale, 'Kateqoriya', 'Category', 'Категория')} ${idx + 1}`
                           : `${tr(locale, 'Məhsul', 'Product', 'Товар')} #${idx + 1}`}
@@ -1284,7 +2128,13 @@ export function SemanticBuilderSection({
     if (block.type === 'brand_marquee' && realBrands.length > 0) {
       return (
         <div className="builder-sf-section-card">
-          <strong className="text-[13px]">{title}</strong>
+          <strong className="text-[14px]">
+            <InlineEditableText
+              value={title}
+              placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
+              onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
+            />
+          </strong>
           <div className="flex flex-wrap gap-1.5">
             {realBrands.map((b) => (
               <span key={b.id} className="builder-sf-pill">
@@ -1299,51 +2149,28 @@ export function SemanticBuilderSection({
     return (
       <div className="builder-sf-section-card">
         {block.badgeText ? <Badge tone="neutral">{block.badgeText}</Badge> : null}
-        <strong className="text-[13px]">{title}</strong>
-        {block.subtitle ? <p className="text-[12px] opacity-75">{block.subtitle}</p> : null}
-        {block.bodyText ? <p className="text-[11px] opacity-75">{block.bodyText}</p> : null}
-      </div>
-    );
-  };
-
-  const renderCanvasQuickAdd = (zone: SemanticZoneKey) => {
-    const zoneTypes = SEMANTIC_ZONE_BLOCK_TYPES[zone];
-    const zoneBlocks = getZoneBlockList(semantic, zone);
-    return (
-      <div
-        className="builder-canvas-quickadd"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <span className="builder-canvas-quickadd__label">
-          {zone === 'header'
-            ? tr(
-                locale,
-                `+ Header (${getHeaderSubZoneLabel(targetHeaderSubZone)}) zonasına əlavə et:`,
-                `+ Add to Header (${getHeaderSubZoneLabel(targetHeaderSubZone)}):`,
-                `+ Добавить в Шапку (${getHeaderSubZoneLabel(targetHeaderSubZone)}):`,
-              )
-            : tr(locale, `+ ${getZoneLabel(zone)} zonasına əlavə et:`, `+ Add to ${getZoneLabel(zone)}:`, `+ Добавить в «${getZoneLabel(zone)}»:`)}
-        </span>
-        <div className="builder-palette">
-          {zoneTypes.map((type) => {
-            const meta = getCatalogMeta(type);
-            const alreadyExists = zoneBlocks.some((b) => b.type === type);
-            const isDisabled = Boolean(meta?.singleton && alreadyExists);
-            return (
-              <button
-                key={type}
-                type="button"
-                className="builder-palette__chip"
-                disabled={isDisabled}
-                title={meta ? meta[locale].description : type}
-                onClick={() => handleAddBlock(type, zone)}
-              >
-                <Plus size={13} aria-hidden />
-                <span>{meta ? meta[locale].title : type}</span>
-              </button>
-            );
-          })}
-        </div>
+        <strong className="text-[14px]">
+          <InlineEditableText
+            value={title}
+            placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
+            onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
+          />
+        </strong>
+        {block.subtitle ? (
+          <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+            <InlineEditableText
+              value={block.subtitle}
+              placeholder={tr(locale, 'Alt başlıq', 'Subtitle', 'Подзаголовок')}
+              multiline
+              onCommit={(next) => handleUpdateBlock('main', block.id, { subtitle: next || null })}
+            />
+          </p>
+        ) : null}
+        {block.bodyText ? (
+          <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+            {block.bodyText}
+          </p>
+        ) : null}
       </div>
     );
   };
@@ -1351,22 +2178,18 @@ export function SemanticBuilderSection({
   const renderSidebarBlocks = () => (
     <aside
       data-canvas-zone="sidebar"
-      aria-label={tr(locale, 'Vitrin Yan Paneli', 'Storefront Sidebar', 'Боковая панель витрины')}
+      aria-label={tr(locale, 'Yan panel', 'Sidebar', 'Боковая панель')}
       className={cn(
         'builder-sf-aside builder-zone-box',
-        activeZone === 'sidebar' && 'is-zone-active',
         canvasMode === 'full' && activeZone !== 'sidebar' && 'is-zone-dimmed',
         pulsedKey === 'zone:sidebar' && 'is-focus-pulsed',
       )}
       onClick={() => setActiveZone('sidebar')}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wide opacity-75">
-          {tr(locale, 'Yan Panel', 'Sidebar', 'Боковая панель')}
+        <span className="builder-canvas-meta uppercase tracking-wide">
+          {tr(locale, 'Yan panel', 'Sidebar', 'Боковая панель')}
         </span>
-        {activeZone === 'sidebar' ? (
-          <span className="builder-zone-badge">{tr(locale, 'Aktiv', 'Active', 'Активно')}</span>
-        ) : null}
       </div>
       {semantic.aside.sidebarBlocks.map((block) =>
         renderCanvasBlock(
@@ -1375,9 +2198,12 @@ export function SemanticBuilderSection({
           <div className="builder-sf-mini-card">
             {block.badgeText ? <Badge tone="info">{block.badgeText}</Badge> : null}
             <strong className="text-[12px]">
-              {block.title?.trim() || getCatalogMeta(block.type)?.[locale].title || block.type}
+              <InlineEditableText
+                value={block.title?.trim() || getCatalogMeta(block.type)?.[locale].title || block.type}
+                onCommit={(next) => handleUpdateBlock('sidebar', block.id, { title: next || null })}
+              />
             </strong>
-            <span className="text-[11px] opacity-75">
+            <span className="text-[11px]" style={{ color: 'var(--text-2)' }}>
               {block.subtitle?.trim() ||
                 (block.type === 'filter_group'
                   ? `${doc.filters.filter((f) => f.enabled).length} ${tr(locale, 'aktiv filtr', 'active filters', 'активных фильтров')}`
@@ -1386,7 +2212,6 @@ export function SemanticBuilderSection({
           </div>,
         ),
       )}
-      {activeZone === 'sidebar' ? renderCanvasQuickAdd('sidebar') : null}
     </aside>
   );
 
@@ -1396,7 +2221,7 @@ export function SemanticBuilderSection({
         <div
           className="builder-zone-tabs"
           role="tablist"
-          aria-label={tr(locale, 'Semantik Zonalar', 'Semantic Zones', 'Семантические зоны')}
+          aria-label={tr(locale, 'Səhifə zonaları', 'Page zones', 'Зоны страницы')}
         >
           {ZONE_TABS.map((zone) => {
             const count = getZoneBlockList(semantic, zone.key).length;
@@ -1416,1365 +2241,700 @@ export function SemanticBuilderSection({
             );
           })}
         </div>
-
-        <div className="builder-bar__tools">
-          <div
-            className="segmented segmented--sm"
-            role="group"
-            aria-label={tr(locale, 'Ekran ölçüsü', 'Viewport size', 'Размер экрана')}
-          >
-            <button
-              type="button"
-              className={cn('segmented__item', viewport === 'desktop' && 'is-selected')}
-              onClick={() => setViewport('desktop')}
-            >
-              <Monitor size={14} aria-hidden />
-              <span>{tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}</span>
-            </button>
-            <button
-              type="button"
-              className={cn('segmented__item', viewport === 'tablet' && 'is-selected')}
-              onClick={() => setViewport('tablet')}
-            >
-              <Tablet size={14} aria-hidden />
-              <span>{tr(locale, 'Planşet 768px', 'Tablet 768px', 'Планшет 768px')}</span>
-            </button>
-            <button
-              type="button"
-              className={cn('segmented__item', viewport === 'mobile' && 'is-selected')}
-              onClick={() => setViewport('mobile')}
-            >
-              <Smartphone size={14} aria-hidden />
-              <span>{tr(locale, 'Mobil 390px', 'Mobile 390px', 'Моб. 390px')}</span>
-            </button>
-          </div>
-
-          <div className="builder-history-group">
-            <Button
-              variant="secondary"
-              size="sm"
-              leadingIcon={<Undo2 size={15} />}
-              disabled={!history.canUndo}
-              onClick={history.undo}
-              title="Ctrl+Z / Cmd+Z"
-            >
-              {tr(locale, 'Geri', 'Undo', 'Назад')}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              leadingIcon={<Redo2 size={15} />}
-              disabled={!history.canRedo}
-              onClick={history.redo}
-              title="Ctrl+Y / Cmd+Shift+Z"
-            >
-              {tr(locale, 'İrəli', 'Redo', 'Повтор')}
-            </Button>
-            <span className="builder-history-meta">
-              {history.historyIndex + 1}/{history.historyLength}
-            </span>
-          </div>
-        </div>
       </div>
 
       <div className="builder-layout">
-        <div className="builder-left">
-          <Panel
-            title={tr(
-              locale,
-              `${ZONE_TABS.find((z) => z.key === activeZone)?.az} Ayarları`,
-              `${ZONE_TABS.find((z) => z.key === activeZone)?.en} Settings`,
-              `Настройки: ${ZONE_TABS.find((z) => z.key === activeZone)?.ru}`,
-            )}
-          >
-            <PanelSection>
-              {activeZone === 'header' ? (
-                <div className="builder-options-stack">
-                  <Switch
-                    checked={semantic.header.announcementEnabled}
-                    onChange={(checked) => {
-                      commitSemantic({
-                        ...semantic,
-                        header: { ...semantic.header, announcementEnabled: checked },
-                      });
-                      scrollCanvasToTarget({ zone: 'header' });
-                    }}
-                    label={tr(locale, 'Elan Zolağı (Topbar)', 'Announcement Bar', 'Полоса объявления')}
-                  />
-                  {semantic.header.announcementEnabled ? (
-                    <>
-                      <Field label={tr(locale, 'Elan Mətni', 'Announcement Text', 'Текст объявления')}>
-                        {(id) => (
-                          <TextInput
-                            id={id}
-                            value={semantic.header.announcementText ?? ''}
-                            onChange={(e) => {
-                              commitSemantic({
-                                ...semantic,
-                                header: {
-                                  ...semantic.header,
-                                  announcementText: e.target.value || null,
-                                },
-                              });
-                              scrollCanvasToTarget({ zone: 'header' });
-                            }}
-                          />
-                        )}
-                      </Field>
-                      <div className="grid grid-cols-2 gap-2">
-                        <Field label={tr(locale, 'CTA Mətni', 'CTA Label', 'Текст кнопки CTA')}>
-                          {(id) => (
-                            <TextInput
-                              id={id}
-                              value={semantic.header.announcementCtaLabel ?? ''}
-                              onChange={(e) => {
-                                commitSemantic({
-                                  ...semantic,
-                                  header: {
-                                    ...semantic.header,
-                                    announcementCtaLabel: e.target.value || null,
-                                  },
-                                });
-                                scrollCanvasToTarget({ zone: 'header' });
-                              }}
-                            />
-                          )}
-                        </Field>
-                        <Field label={tr(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
-                          {(id) => (
-                            <TextInput
-                              id={id}
-                              value={semantic.header.announcementCtaUrl ?? ''}
-                              onChange={(e) => {
-                                commitSemantic({
-                                  ...semantic,
-                                  header: {
-                                    ...semantic.header,
-                                    announcementCtaUrl: e.target.value || null,
-                                  },
-                                });
-                                scrollCanvasToTarget({ zone: 'header' });
-                              }}
-                            />
-                          )}
-                        </Field>
-                      </div>
-                    </>
-                  ) : null}
+        <aside className="builder-left">
+          <div className="builder-panel-head">
+            <div className="builder-panel-head-row">
+              <h3 className="builder-panel-title">
+                {tr(locale, 'Səhifə blokları', 'Page blocks', 'Блоки страницы')}
+              </h3>
+              <span className="builder-help-icon" title={targetZoneHint} aria-label={targetZoneHint}>
+                <HelpCircle size={13} aria-hidden />
+              </span>
+            </div>
+            <span className="builder-zone-tab__count">{activeZoneBlocks.length}</span>
+          </div>
 
-                  <Field label={tr(locale, 'Başlıq Hündürlüyü', 'Header Height', 'Высота шапки')}>
-                    {(id) => (
-                      <Select
-                        id={id}
-                        value={semantic.header.height}
-                        options={ALLOWED_HEADER_HEIGHTS.map((h) => ({
-                          value: h,
-                          label:
-                            h === 'compact'
-                              ? tr(locale, 'Kompakt', 'Compact', 'Компактная')
-                              : h === 'tall'
-                                ? tr(locale, 'Hündür', 'Tall', 'Высокая')
-                                : tr(locale, 'Standart', 'Standard', 'Стандартная'),
-                        }))}
-                        onChange={(e) => {
-                          commitSemantic({
-                            ...semantic,
-                            header: {
-                              ...semantic.header,
-                              height: e.target.value as HeaderHeightOption,
-                            },
-                          });
-                          scrollCanvasToTarget({ zone: 'header' });
-                        }}
-                      />
-                    )}
-                  </Field>
-
-                  <Switch
-                    checked={semantic.header.sticky}
-                    onChange={(checked) => {
-                      commitSemantic({
-                        ...semantic,
-                        header: { ...semantic.header, sticky: checked },
-                      });
-                      scrollCanvasToTarget({ zone: 'header' });
-                    }}
-                    label={tr(locale, 'Sabit Başlıq (Sticky)', 'Sticky Header', 'Фиксированная шапка (Sticky)')}
-                  />
-                  <Switch
-                    checked={semantic.header.glass}
-                    onChange={(checked) => {
-                      commitSemantic({
-                        ...semantic,
-                        header: { ...semantic.header, glass: checked },
-                      });
-                      scrollCanvasToTarget({ zone: 'header' });
-                    }}
-                    label={tr(locale, 'Şüşə (Glass) Başlıq', 'Glass Header Surface', 'Стеклянная шапка (Glass)')}
-                  />
-                  <Switch
-                    checked={semantic.header.showCategoryRibbon}
-                    onChange={(checked) => {
-                      commitSemantic({
-                        ...semantic,
-                        header: { ...semantic.header, showCategoryRibbon: checked },
-                      });
-                      scrollCanvasToTarget({ zone: 'header' });
-                    }}
-                    label={tr(locale, 'Kateqoriya Zolağı', 'Category Ribbon', 'Лента категорий')}
-                  />
-
-                  <div
-                    className="pt-2 mt-1 flex flex-col gap-2.5"
-                    style={{ borderTop: '1px solid var(--border)' }}
-                  >
-                    <span
-                      className="text-[11px] font-semibold uppercase tracking-wide"
-                      style={{ color: 'var(--text-2)' }}
-                    >
-                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
-                    </span>
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Dəqiq Hündürlük (px)', 'Exact Height (px)', 'Точная высота (px)')}
-                      value={semantic.header.heightPx}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.headerHeightPx.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.headerHeightPx.min}
-                      max={ZONE_DIMENSION_BOUNDS.headerHeightPx.max}
-                      step={ZONE_DIMENSION_BOUNDS.headerHeightPx.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          header: { ...semantic.header, heightPx: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'header' });
-                      }}
-                    />
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Konteyner Eni (px)', 'Container Width (px)', 'Ширина контейнера (px)')}
-                      value={semantic.header.maxWidthPx}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.min}
-                      max={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.max}
-                      step={ZONE_DIMENSION_BOUNDS.headerMaxWidthPx.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          header: { ...semantic.header, maxWidthPx: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'header' });
-                      }}
-                    />
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Üfüqi Boşluq / Padding (px)', 'Horizontal Padding (px)', 'Боковой отступ (px)')}
-                      value={semantic.header.paddingX}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.headerPaddingX.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.headerPaddingX.min}
-                      max={ZONE_DIMENSION_BOUNDS.headerPaddingX.max}
-                      step={ZONE_DIMENSION_BOUNDS.headerPaddingX.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          header: { ...semantic.header, paddingX: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'header' });
-                      }}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {activeZone === 'main' ? (
-                <div className="builder-options-stack">
-                  <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
-                    {tr(
-                      locale,
-                      'Ana səhifə bölmələrinin ardıcıllığını sürükləyərək dəyişin.',
-                      'Drag sections to reorder your storefront home layout.',
-                      'Перетащите секции, чтобы изменить порядок на главной странице.',
-                    )}
-                  </p>
-                  <div
-                    className="pt-2 flex flex-col gap-2.5"
-                    style={{ borderTop: '1px solid var(--border)' }}
-                  >
-                    <span
-                      className="text-[11px] font-semibold uppercase tracking-wide"
-                      style={{ color: 'var(--text-2)' }}
-                    >
-                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
-                    </span>
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Konteyner Eni (px)', 'Container Width (px)', 'Ширина контейнера (px)')}
-                      value={semantic.main.maxWidthPx}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.min}
-                      max={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.max}
-                      step={ZONE_DIMENSION_BOUNDS.mainMaxWidthPx.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          main: { ...semantic.main, maxWidthPx: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'main' });
-                      }}
-                    />
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Bölmələr Arası Məsafə (px)', 'Section Gap (px)', 'Отступ между секциями (px)')}
-                      value={semantic.main.sectionGapPx}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.min}
-                      max={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.max}
-                      step={ZONE_DIMENSION_BOUNDS.mainSectionGapPx.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          main: { ...semantic.main, sectionGapPx: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'main' });
-                      }}
-                    />
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Şaquli Boşluq / Padding (px)', 'Vertical Padding (px)', 'Вертикальный отступ (px)')}
-                      value={semantic.main.paddingY}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.mainPaddingY.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.mainPaddingY.min}
-                      max={ZONE_DIMENSION_BOUNDS.mainPaddingY.max}
-                      step={ZONE_DIMENSION_BOUNDS.mainPaddingY.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          main: { ...semantic.main, paddingY: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'main' });
-                      }}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {activeZone === 'pdp' ? (
-                <div className="builder-options-stack">
-                  <Field label={tr(locale, 'Qalereya Düzülüşü', 'Gallery Layout', 'Макет галереи')}>
-                    {(id) => (
-                      <Select
-                        id={id}
-                        value={semantic.pdp.galleryLayout}
-                        options={ALLOWED_PDP_GALLERY_LAYOUTS.map((opt) => ({
-                          value: opt,
-                          label:
-                            opt === 'thumbnails_left'
-                              ? tr(locale, 'Miniatürlər solda', 'Thumbnails left', 'Миниатюры слева')
-                              : opt === 'stack'
-                                ? tr(locale, 'Şaquli sıra (Stack)', 'Vertical stack', 'Вертикальный стек')
-                                : tr(locale, 'Miniatürlər aşağıda', 'Thumbnails bottom', 'Миниатюры снизу'),
-                        }))}
-                        onChange={(e) => {
-                          commitSemantic({
-                            ...semantic,
-                            pdp: {
-                              ...semantic.pdp,
-                              galleryLayout: e.target.value as PdpGalleryLayout,
-                            },
-                          });
-                          scrollCanvasToTarget({ zone: 'pdp' });
-                        }}
-                      />
-                    )}
-                  </Field>
-
-                  <div
-                    className="pt-2 flex flex-col gap-2.5"
-                    style={{ borderTop: '1px solid var(--border)' }}
-                  >
-                    <span
-                      className="text-[11px] font-semibold uppercase tracking-wide"
-                      style={{ color: 'var(--text-2)' }}
-                    >
-                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
-                    </span>
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Konteyner Eni (px)', 'Container Width (px)', 'Ширина контейнера (px)')}
-                      value={semantic.pdp.maxWidthPx}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.min}
-                      max={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.max}
-                      step={ZONE_DIMENSION_BOUNDS.pdpMaxWidthPx.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          pdp: { ...semantic.pdp, maxWidthPx: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'pdp' });
-                      }}
-                    />
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Qalereya Eni (%)', 'Gallery Width (%)', 'Ширина галереи (%)')}
-                      value={semantic.pdp.galleryWidthPercent}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.defaultPct}
-                      min={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.min}
-                      max={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.max}
-                      step={ZONE_DIMENSION_BOUNDS.pdpGalleryWidthPercent.step}
-                      unit="%"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          pdp: { ...semantic.pdp, galleryWidthPercent: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'pdp' });
-                      }}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {activeZone === 'sidebar' ? (
-                <div className="builder-options-stack">
-                  <Field
-                    label={tr(locale, 'Yan Panel Mövqeyi', 'Sidebar Position', 'Положение боковой панели')}
-                    hint={tr(
-                      locale,
-                      'Uyğun sidebar slotlarını avtomatik aktivləşdirir.',
-                      'Automatically syncs active sidebar layout slots.',
-                      'Автоматически синхронизирует активные слоты боковых панелей.',
-                    )}
-                  >
-                    {(id) => (
-                      <Select
-                        id={id}
-                        value={semantic.aside.sidebarPosition}
-                        options={ALLOWED_SIDEBAR_POSITIONS.map((opt) => ({
-                          value: opt,
-                          label:
-                            opt === 'left'
-                              ? tr(locale, 'Sol', 'Left', 'Слева')
-                              : opt === 'right'
-                                ? tr(locale, 'Sağ', 'Right', 'Справа')
-                                : opt === 'both'
-                                  ? tr(locale, 'Hər iki tərəf', 'Both sides', 'С обеих сторон')
-                                  : tr(locale, 'Yoxdur', 'None', 'Нет'),
-                        }))}
-                        onChange={(e) => {
-                          const pos = e.target.value as SidebarPositionOption;
-                          commitSemantic(
-                            {
-                              ...semantic,
-                              aside: { ...semantic.aside, sidebarPosition: pos },
-                            },
-                            pos,
-                          );
-                          scrollCanvasToTarget({ zone: 'sidebar' });
-                        }}
-                      />
-                    )}
-                  </Field>
-
-                  <div
-                    className="pt-2 flex flex-col gap-2.5"
-                    style={{ borderTop: '1px solid var(--border)' }}
-                  >
-                    <span
-                      className="text-[11px] font-semibold uppercase tracking-wide"
-                      style={{ color: 'var(--text-2)' }}
-                    >
-                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
-                    </span>
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Yan Panel Eni (px)', 'Sidebar Width (px)', 'Ширина панели (px)')}
-                      value={semantic.aside.sidebarWidthPx}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.min}
-                      max={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.max}
-                      step={ZONE_DIMENSION_BOUNDS.sidebarWidthPx.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          aside: { ...semantic.aside, sidebarWidthPx: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'sidebar' });
-                      }}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {activeZone === 'cart_drawer' ? (
-                <div className="builder-options-stack">
-                  <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
-                    {tr(
-                      locale,
-                      'Səbət drawer bloklarını və pulsuz çatdırılma limitini tənzimləyin.',
-                      'Configure slide-over cart drawer blocks and free-shipping threshold.',
-                      'Настройте блоки выдвижной корзины и порог бесплатной доставки.',
-                    )}
-                  </p>
-                  <div
-                    className="pt-2 flex flex-col gap-2.5"
-                    style={{ borderTop: '1px solid var(--border)' }}
-                  >
-                    <span
-                      className="text-[11px] font-semibold uppercase tracking-wide"
-                      style={{ color: 'var(--text-2)' }}
-                    >
-                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
-                    </span>
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Drawer Eni (px)', 'Drawer Width (px)', 'Ширина корзины (px)')}
-                      value={semantic.aside.cartDrawerWidthPx}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.min}
-                      max={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.max}
-                      step={ZONE_DIMENSION_BOUNDS.cartDrawerWidthPx.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          aside: { ...semantic.aside, cartDrawerWidthPx: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'cart_drawer' });
-                      }}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {activeZone === 'footer' ? (
-                <div className="builder-options-stack">
-                  <div className="grid grid-cols-2 gap-2">
-                    <Field label={tr(locale, 'Desktop Sütunlar', 'Desktop Columns', 'Колонки (Desktop)')}>
-                      {(id) => (
-                        <Select
-                          id={id}
-                          value={String(semantic.footer.columnsDesktop)}
-                          options={[1, 2, 3, 4].map((n) => ({
-                            value: String(n),
-                            label: `${n}`,
-                          }))}
-                          onChange={(e) => {
-                            commitSemantic({
-                              ...semantic,
-                              footer: {
-                                ...semantic.footer,
-                                columnsDesktop: Number(e.target.value),
-                              },
-                            });
-                            scrollCanvasToTarget({ zone: 'footer' });
-                          }}
-                        />
-                      )}
-                    </Field>
-                    <Field label={tr(locale, 'Footer Tonu', 'Footer Tone', 'Тон подвала')}>
-                      {(id) => (
-                        <Select
-                          id={id}
-                          value={semantic.footer.tone}
-                          options={ALLOWED_FOOTER_TONES.map((tone) => ({
-                            value: tone,
-                            label:
-                              tone === 'dark'
-                                ? tr(locale, 'Tünd (Dark)', 'Dark', 'Тёмная')
-                                : tone === 'glass'
-                                  ? tr(locale, 'Şüşə (Glass)', 'Glass', 'Стекло')
-                                  : tr(locale, 'Açıq səth (Surface)', 'Light surface', 'Светлая поверхность'),
-                          }))}
-                          onChange={(e) => {
-                            commitSemantic({
-                              ...semantic,
-                              footer: {
-                                ...semantic.footer,
-                                tone: e.target.value as FooterToneOption,
-                              },
-                            });
-                            scrollCanvasToTarget({ zone: 'footer' });
-                          }}
-                        />
-                      )}
-                    </Field>
-                  </div>
-                  <Field label={tr(locale, 'Müəllif Hüququ Mətni', 'Copyright Text', 'Текст копирайта')}>
-                    {(id) => (
-                      <TextInput
-                        id={id}
-                        placeholder={`© ${new Date().getFullYear()} ${storeName}`}
-                        value={semantic.footer.copyrightText ?? ''}
-                        onChange={(e) => {
-                          commitSemantic({
-                            ...semantic,
-                            footer: {
-                              ...semantic.footer,
-                              copyrightText: e.target.value || null,
-                            },
-                          });
-                          scrollCanvasToTarget({ zone: 'footer' });
-                        }}
-                      />
-                    )}
-                  </Field>
-                  <Switch
-                    checked={semantic.footer.showPoweredBy}
-                    onChange={(checked) => {
-                      commitSemantic({
-                        ...semantic,
-                        footer: { ...semantic.footer, showPoweredBy: checked },
-                      });
-                      scrollCanvasToTarget({ zone: 'footer' });
-                    }}
-                    label={tr(locale, 'Powered by HPS nişanı', 'Show Powered by HPS', 'Показать Powered by HPS')}
-                  />
-                  <div
-                    className="pt-2 flex flex-col gap-2.5"
-                    style={{ borderTop: '1px solid var(--border)' }}
-                  >
-                    <span
-                      className="text-[11px] font-semibold uppercase tracking-wide"
-                      style={{ color: 'var(--text-2)' }}
-                    >
-                      {tr(locale, 'Zona Ölçüləri', 'Zone Dimensions', 'Размеры зоны')}
-                    </span>
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Konteyner Eni (px)', 'Container Width (px)', 'Ширина контейнера (px)')}
-                      value={semantic.footer.maxWidthPx}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.min}
-                      max={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.max}
-                      step={ZONE_DIMENSION_BOUNDS.footerMaxWidthPx.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          footer: { ...semantic.footer, maxWidthPx: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'footer' });
-                      }}
-                    />
-                    <ZoneDimensionSlider
-                      label={tr(locale, 'Şaquli Boşluq / Padding (px)', 'Vertical Padding (px)', 'Вертикальный отступ (px)')}
-                      value={semantic.footer.paddingY}
-                      defaultValue={ZONE_DIMENSION_BOUNDS.footerPaddingY.defaultPx}
-                      min={ZONE_DIMENSION_BOUNDS.footerPaddingY.min}
-                      max={ZONE_DIMENSION_BOUNDS.footerPaddingY.max}
-                      step={ZONE_DIMENSION_BOUNDS.footerPaddingY.step}
-                      unit="px"
-                      locale={locale}
-                      onChange={(next) => {
-                        commitSemantic({
-                          ...semantic,
-                          footer: { ...semantic.footer, paddingY: next },
-                        });
-                        scrollCanvasToTarget({ zone: 'footer' });
-                      }}
-                    />
-                  </div>
-                </div>
-              ) : null}
-            </PanelSection>
-          </Panel>
-
-          <Panel
-            title={tr(locale, 'Zona Blokları (Drag & Drop)', 'Zone Blocks (Drag & Drop)', 'Блоки зоны (Drag & Drop)')}
-            actions={<Badge tone="neutral">{activeZoneBlocks.length}</Badge>}
-          >
-            <PanelSection
-              title={tr(locale, '+ Blok Əlavə Et', '+ Add Block', '+ Добавить блок')}
-            >
-              <div className="builder-target-banner" role="status">
-                <span>
-                  {activeZone === 'header'
-                    ? tr(
-                        locale,
-                        `Hədəf zona: Header & Nav → ${getHeaderSubZoneLabel(targetHeaderSubZone)}`,
-                        `Target zone: Header & Nav → ${getHeaderSubZoneLabel(targetHeaderSubZone)}`,
-                        `Целевая зона: Шапка → ${getHeaderSubZoneLabel(targetHeaderSubZone)}`,
-                      )
-                    : activeZone === 'main'
-                      ? tr(
-                          locale,
-                          `Hədəf zona: ${getZoneLabel(activeZone)} (Hero yuxarıya, digərləri aşağıya)`,
-                          `Target zone: ${getZoneLabel(activeZone)} (Hero top, others bottom)`,
-                          `Целевая зона: ${getZoneLabel(activeZone)} (Hero вверх, остальное вниз)`,
-                        )
-                      : tr(
-                          locale,
-                          `Hədəf zona: ${getZoneLabel(activeZone)}`,
-                          `Target zone: ${getZoneLabel(activeZone)}`,
-                          `Целевая зона: ${getZoneLabel(activeZone)}`,
-                        )}
-                </span>
-              </div>
-
-              {activeZone === 'header' ? (
-                <div className="mb-3">
-                  <Field label={tr(locale, 'Hədəf Header Zonası', 'Target Header Slot', 'Целевая зона шапки')}>
-                    {(id) => (
-                      <Select
-                        id={id}
-                        value={targetHeaderSubZone}
-                        options={HEADER_SUBZONES.map((sz) => ({
-                          value: sz.key,
-                          label: sz[locale],
-                        }))}
-                        onChange={(e) => setTargetHeaderSubZone(e.target.value as HeaderSubZone)}
-                      />
-                    )}
-                  </Field>
-                </div>
-              ) : null}
-
-              <div className="builder-palette">
-                {allowedZoneTypes.map((type) => {
-                  const meta = getCatalogMeta(type);
-                  const alreadyExists = activeZoneBlocks.some((b) => b.type === type);
-                  const isDisabled = Boolean(meta?.singleton && alreadyExists);
-
+          <div className="builder-left-blocks">
+            {activeZone === 'header' ? (
+              <div className="flex flex-col gap-4">
+                {HEADER_SUBZONES.map((sz) => {
+                  const list = semantic.header[sz.key];
                   return (
-                    <button
-                      key={type}
-                      type="button"
-                      className="builder-palette__chip"
-                      disabled={isDisabled}
-                      title={meta ? meta[locale].description : type}
-                      onClick={() => handleAddBlock(type)}
-                    >
-                      <Plus size={13} aria-hidden />
-                      <span>{meta ? meta[locale].title : type}</span>
-                    </button>
+                    <div key={sz.key}>
+                      <div className="builder-subzone-title">
+                        <span>{sz[locale]}</span>
+                        <span>{list.length}</span>
+                      </div>
+                      <DndContext
+                        sensors={sensors}
+                        collisionDetection={closestCenter}
+                        onDragEnd={(event) => handleSortEnd('header', event, sz.key)}
+                      >
+                        <SortableContext
+                          items={list.map((b) => b.id)}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          <div className="builder-layers">
+                            {list.length === 0 ? (
+                              <div className="builder-empty-zone">
+                                {tr(locale, 'Bu hissədə blok yoxdur', 'No blocks in this slot', 'В этом слоте нет блоков')}
+                              </div>
+                            ) : (
+                              list.map((block) => (
+                                <SortableLayerCard
+                                  key={block.id}
+                                  block={block}
+                                  locale={locale}
+                                  isSelected={selectedBlockId === block.id}
+                                  headerSubZone={sz.key}
+                                  onSelect={() => handleSelectLayer(block.id)}
+                                  onToggleEnabled={() =>
+                                    handleToggleBlock('header', block.id, sz.key)
+                                  }
+                                  onMoveHeaderSubZone={(target) =>
+                                    handleMoveHeaderBlock(block.id, sz.key, target)
+                                  }
+                                />
+                              ))
+                            )}
+                          </div>
+                        </SortableContext>
+                      </DndContext>
+                    </div>
                   );
                 })}
               </div>
-            </PanelSection>
-
-            <PanelSection
-              title={tr(locale, 'Mövcud Sıra', 'Current Order', 'Текущий порядок')}
-            >
-              {activeZone === 'header' ? (
-                <div className="flex flex-col gap-4">
-                  {HEADER_SUBZONES.map((sz) => {
-                    const list = semantic.header[sz.key];
-                    return (
-                      <div key={sz.key}>
-                        <div className="builder-subzone-title">
-                          <span>{sz[locale]}</span>
-                          <Badge tone="neutral">{list.length}</Badge>
-                        </div>
-                        <DndContext
-                          sensors={sensors}
-                          collisionDetection={closestCenter}
-                          onDragEnd={(event) => handleSortEnd('header', event, sz.key)}
-                        >
-                          <SortableContext
-                            items={list.map((b) => b.id)}
-                            strategy={verticalListSortingStrategy}
-                          >
-                            <div className="builder-layers">
-                              {list.length === 0 ? (
-                                <div className="builder-empty-zone">
-                                  {tr(locale, 'Bu zonada blok yoxdur', 'No blocks in this slot', 'В этом слоте нет блоков')}
-                                </div>
-                              ) : (
-                                list.map((block) => (
-                                  <SortableLayerCard
-                                    key={block.id}
-                                    block={block}
-                                    locale={locale}
-                                    isSelected={selectedBlockId === block.id}
-                                    headerSubZone={sz.key}
-                                    onSelect={() => handleSelectLayer(block.id)}
-                                    onToggleEnabled={() =>
-                                      handleToggleBlock('header', block.id, sz.key)
-                                    }
-                                    onRemove={() => handleRemoveBlock('header', block, sz.key)}
-                                    onMoveHeaderSubZone={(target) =>
-                                      handleMoveHeaderBlock(block.id, sz.key, target)
-                                    }
-                                  />
-                                ))
-                              )}
-                            </div>
-                          </SortableContext>
-                        </DndContext>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={(event) => handleSortEnd(activeZone, event)}
-                >
-                  <SortableContext
-                    items={activeZoneBlocks.map((b) => b.id)}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    <div className="builder-layers">
-                      {activeZoneBlocks.length === 0 ? (
-                        <div className="builder-empty-zone">
-                          {tr(locale, 'Hələ blok əlavə edilməyib', 'No blocks yet', 'Блоков пока нет')}
-                        </div>
-                      ) : (
-                        activeZoneBlocks.map((block) => (
-                          <SortableLayerCard
-                            key={block.id}
-                            block={block}
-                            locale={locale}
-                            isSelected={selectedBlockId === block.id}
-                            onSelect={() => handleSelectLayer(block.id)}
-                            onToggleEnabled={() => handleToggleBlock(activeZone, block.id)}
-                            onRemove={() => handleRemoveBlock(activeZone, block)}
-                          />
-                        ))
-                      )}
-                    </div>
-                  </SortableContext>
-                </DndContext>
-              )}
-            </PanelSection>
-          </Panel>
-        </div>
-
-        <div className="builder-center">
-          <div className="builder-canvas-panel">
-            <div className="builder-canvas-head">
-              <div className="builder-canvas-head__info">
-                <span>
-                  {tr(locale, 'Canlı Kanvas', 'Live Canvas', 'Холст')}
-                </span>
-                <Badge tone="info">
-                  {ZONE_TABS.find((z) => z.key === activeZone)?.[locale] ?? activeZone}
-                </Badge>
-                <Badge tone="neutral">{storeSlug || doc.storeId}</Badge>
-              </div>
-              <div
-                className="builder-mode-switch"
-                role="group"
-                aria-label={tr(locale, 'Görünüş rejimi', 'Canvas view mode', 'Режим отображения')}
+            ) : (
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={(event) => handleSortEnd(activeZone, event)}
               >
-                <button
-                  type="button"
-                  className={cn('builder-mode-switch__btn', canvasMode === 'focus' && 'is-active')}
-                  onClick={() => setCanvasMode('focus')}
+                <SortableContext
+                  items={activeZoneBlocks.map((b) => b.id)}
+                  strategy={verticalListSortingStrategy}
                 >
-                  {tr(locale, 'Fokus Rejimi', 'Focus Zone', 'Фокус зоны')}
-                </button>
-                <button
-                  type="button"
-                  className={cn('builder-mode-switch__btn', canvasMode === 'full' && 'is-active')}
-                  onClick={() => setCanvasMode('full')}
-                >
-                  {tr(locale, 'Tam Səhifə', 'Full Page', 'Вся страница')}
-                </button>
-              </div>
+                  <div className="builder-layers">
+                    {activeZoneBlocks.length === 0 ? (
+                      <div className="builder-empty-zone">
+                        {tr(locale, 'Hələ blok əlavə edilməyib', 'No blocks yet', 'Блоков пока нет')}
+                      </div>
+                    ) : (
+                      activeZoneBlocks.map((block) => (
+                        <SortableLayerCard
+                          key={block.id}
+                          block={block}
+                          locale={locale}
+                          isSelected={selectedBlockId === block.id}
+                          onSelect={() => handleSelectLayer(block.id)}
+                          onToggleEnabled={() => handleToggleBlock(activeZone, block.id)}
+                        />
+                      ))
+                    )}
+                  </div>
+                </SortableContext>
+              </DndContext>
+            )}
+
+            <button
+              type="button"
+              className="builder-add-btn"
+              onClick={() => setCatalogOpen(true)}
+            >
+              <Plus size={15} aria-hidden />
+              <span>{tr(locale, 'Blok əlavə et', 'Add block', 'Добавить блок')}</span>
+            </button>
+          </div>
+
+          <div className="builder-left-footer">
+            <button
+              type="button"
+              className={cn('builder-zone-settings-btn', !selectedEntry && 'is-active')}
+              onClick={() => setSelectedBlockId(null)}
+            >
+              <SlidersHorizontal size={13} aria-hidden />
+              <span>{tr(locale, 'Zona ayarları', 'Zone settings', 'Настройки зоны')}</span>
+            </button>
+          </div>
+        </aside>
+
+        <div className="builder-center" ref={canvasRef} onClick={() => setSelectedBlockId(null)}>
+          <div className="builder-canvas-bar" onClick={(e) => e.stopPropagation()}>
+            <div
+              className="builder-device-group"
+              role="group"
+              aria-label={tr(locale, 'Ekran ölçüsü', 'Viewport size', 'Размер экрана')}
+            >
+              <button
+                type="button"
+                className={cn('builder-tool-btn', viewport === 'desktop' && 'is-active')}
+                onClick={() => setViewport('desktop')}
+                title={tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}
+                aria-label={tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')}
+              >
+                <Monitor size={14} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className={cn('builder-tool-btn', viewport === 'tablet' && 'is-active')}
+                onClick={() => setViewport('tablet')}
+                title={tr(locale, 'Planşet (768px)', 'Tablet (768px)', 'Планшет (768px)')}
+                aria-label={tr(locale, 'Planşet (768px)', 'Tablet (768px)', 'Планшет (768px)')}
+              >
+                <Tablet size={14} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className={cn('builder-tool-btn', viewport === 'mobile' && 'is-active')}
+                onClick={() => setViewport('mobile')}
+                title={tr(locale, 'Mobil (390px)', 'Mobile (390px)', 'Моб. (390px)')}
+                aria-label={tr(locale, 'Mobil (390px)', 'Mobile (390px)', 'Моб. (390px)')}
+              >
+                <Smartphone size={14} aria-hidden />
+              </button>
             </div>
 
-            <div className="builder-canvas-stage" ref={canvasRef}>
-              <div
-                className={cn(
-                  'builder-canvas-frame',
-                  `builder-canvas-frame--${viewport}`,
-                )}
+            <span className="builder-toolbar-divider" aria-hidden />
+
+            <div className="builder-history-group">
+              <button
+                type="button"
+                className="builder-tool-btn"
+                disabled={!history.canUndo}
+                onClick={history.undo}
+                title={tr(locale, 'Geri al (Ctrl+Z)', 'Undo (Ctrl+Z)', 'Отменить (Ctrl+Z)')}
+                aria-label={tr(locale, 'Geri al (Ctrl+Z)', 'Undo (Ctrl+Z)', 'Отменить (Ctrl+Z)')}
               >
-                <div
-                  className="sf builder-canvas-root"
-                  style={themeVars}
-                  {...themeAttrs}
-                >
-                  {(canvasMode === 'full' || activeZone === 'header') && (
-                    <>
-                      {semantic.header.announcementEnabled ? (
-                        <div className="builder-sf-announcement">
-                          <span>
-                            {semantic.header.announcementText ||
-                              tr(locale, 'Mağaza Elanı', 'Store Announcement', 'Объявление магазина')}
-                          </span>
-                          {semantic.header.announcementCtaLabel ? (
-                            <span className="underline">{semantic.header.announcementCtaLabel}</span>
-                          ) : null}
-                        </div>
+                <Undo2 size={14} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="builder-tool-btn"
+                disabled={!history.canRedo}
+                onClick={history.redo}
+                title={tr(locale, 'İrəli al (Ctrl+Y)', 'Redo (Ctrl+Y)', 'Повторить (Ctrl+Y)')}
+                aria-label={tr(locale, 'İrəli al (Ctrl+Y)', 'Redo (Ctrl+Y)', 'Повторить (Ctrl+Y)')}
+              >
+                <Redo2 size={14} aria-hidden />
+              </button>
+            </div>
+
+            <span className="builder-toolbar-divider" aria-hidden />
+
+            <button
+              type="button"
+              className={cn('builder-tool-btn', canvasMode === 'focus' && 'is-active')}
+              onClick={() => setCanvasMode((prev) => (prev === 'focus' ? 'full' : 'focus'))}
+              title={
+                canvasMode === 'focus'
+                  ? tr(locale, 'Fokus rejimi (Tam səhifəyə keç)', 'Focus mode (Switch to full page)', 'Режим фокуса (Вся страница)')
+                  : tr(locale, 'Tam səhifə (Fokus rejiminə keç)', 'Full page (Switch to focus mode)', 'Вся страница (Режим фокуса)')
+              }
+            >
+              {canvasMode === 'focus' ? <Focus size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+              <span>
+                {canvasMode === 'focus'
+                  ? tr(locale, 'Fokus', 'Focus', 'Фокус')
+                  : tr(locale, 'Tam səhifə', 'Full page', 'Вся страница')}
+              </span>
+            </button>
+          </div>
+          <div
+            className={cn(
+              'builder-canvas-frame',
+              `builder-canvas-frame--${viewport}`,
+            )}
+          >
+            <div
+              className="sf builder-canvas-root"
+              style={themeVars}
+              {...themeAttrs}
+            >
+              {(canvasMode === 'full' || activeZone === 'header') && (
+                <>
+                  {semantic.header.announcementEnabled ? (
+                    <div className="builder-sf-announcement">
+                      <span>
+                        {semantic.header.announcementText ||
+                          tr(locale, 'Mağaza elanı', 'Store announcement', 'Объявление магазина')}
+                      </span>
+                      {semantic.header.announcementCtaLabel ? (
+                        <span className="underline">{semantic.header.announcementCtaLabel}</span>
                       ) : null}
-
-                      <header
-                        data-canvas-zone="header"
-                        className={cn(
-                          'builder-sf-header builder-zone-box',
-                          semantic.header.glass && 'is-glass',
-                          activeZone === 'header' && 'is-zone-active',
-                          canvasMode === 'full' && activeZone !== 'header' && 'is-zone-dimmed',
-                          pulsedKey === 'zone:header' && 'is-focus-pulsed',
-                        )}
-                        onClick={() => setActiveZone('header')}
-                      >
-                        <div
-                          className={cn(
-                            'builder-sf-header__bar',
-                            semantic.header.height === 'compact' && 'builder-sf-header__bar--compact',
-                            semantic.header.height === 'tall' && 'builder-sf-header__bar--tall',
-                          )}
-                          style={{
-                            minHeight: semantic.header.heightPx
-                              ? `${Math.max(40, Math.round(semantic.header.heightPx * 0.85))}px`
-                              : undefined,
-                            paddingLeft: semantic.header.paddingX
-                              ? `${Math.max(8, Math.round(semantic.header.paddingX * 0.65))}px`
-                              : undefined,
-                            paddingRight: semantic.header.paddingX
-                              ? `${Math.max(8, Math.round(semantic.header.paddingX * 0.65))}px`
-                              : undefined,
-                          }}
-                        >
-                          {HEADER_SUBZONES.map((sz) => {
-                            const isTarget = activeZone === 'header' && targetHeaderSubZone === sz.key;
-                            const slotBlocks = semantic.header[sz.key];
-                            return (
-                              <div
-                                key={sz.key}
-                                className={cn(
-                                  'builder-sf-header__slot',
-                                  sz.key === 'centerBlocks' && 'builder-sf-header__slot--center',
-                                  activeZone === 'header' && 'builder-sf-header__slot--editable',
-                                  isTarget && 'is-subzone-target',
-                                )}
-                                onClick={(e) => {
-                                  if (activeZone !== 'header') return;
-                                  e.stopPropagation();
-                                  setActiveZone('header');
-                                  setTargetHeaderSubZone(sz.key);
-                                }}
-                              >
-                                {activeZone === 'header' ? (
-                                  <span className="builder-sf-header__slot-label">
-                                    {tr(locale, sz.shortAz, sz.shortEn, sz.shortRu)}
-                                  </span>
-                                ) : null}
-                                {slotBlocks.map((b) =>
-                                  renderCanvasBlock(b, 'header', renderHeaderPillContent(b), sz.key),
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        {semantic.header.showCategoryRibbon ? (
-                          <nav
-                            className="builder-sf-ribbon"
-                            aria-label={tr(locale, 'Kateqoriya Zolağı', 'Category Ribbon', 'Лента категорий')}
-                          >
-                            {realCategories.length > 0 ? (
-                              realCategories.slice(0, 5).map((cat) => (
-                                <span key={cat.id} className="builder-sf-pill">
-                                  {cat.displayName}
-                                </span>
-                              ))
-                            ) : (
-                              <>
-                                <span className="builder-sf-pill">
-                                  {tr(locale, 'Bütün Kateqoriyalar', 'All Categories', 'Все категории')}
-                                </span>
-                                <span className="builder-sf-pill">
-                                  {tr(locale, 'Seçilmişlər', 'Featured', 'Избранное')}
-                                </span>
-                                <span className="builder-sf-pill">
-                                  {tr(locale, 'Yeni Gələnlər', 'New Arrivals', 'Новинки')}
-                                </span>
-                              </>
-                            )}
-                          </nav>
-                        ) : null}
-
-                        {activeZone === 'header' ? (
-                          <div className="p-3">{renderCanvasQuickAdd('header')}</div>
-                        ) : null}
-                      </header>
-                    </>
-                  )}
-
-                  {activeZone === 'pdp' ? (
-                    <main
-                      data-canvas-zone="pdp"
-                      className={cn(
-                        'builder-sf-pdp-grid builder-zone-box',
-                        'is-zone-active',
-                        pulsedKey === 'zone:pdp' && 'is-focus-pulsed',
-                      )}
-                      style={{
-                        gridTemplateColumns:
-                          viewport !== 'mobile' && semantic.pdp.galleryWidthPercent
-                            ? `${semantic.pdp.galleryWidthPercent}% minmax(0, ${100 - semantic.pdp.galleryWidthPercent}%)`
-                            : undefined,
-                      }}
-                    >
-                      <div
-                        className={cn(
-                          'builder-sf-gallery-box',
-                          semantic.pdp.galleryLayout === 'thumbnails_left' &&
-                            'builder-sf-gallery-box--left',
-                        )}
-                      >
-                        <div className="builder-sf-gallery-main">
-                          {tr(locale, 'Məhsul Qalereyası', 'Product Gallery', 'Галерея товара')} (
-                          {semantic.pdp.galleryLayout})
-                        </div>
-                        {semantic.pdp.galleryLayout !== 'stack' ? (
-                          <div className="builder-sf-gallery-thumbs">
-                            <div className="builder-sf-gallery-thumb" />
-                            <div className="builder-sf-gallery-thumb" />
-                            <div className="builder-sf-gallery-thumb" />
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="flex flex-col gap-2">
-                        {semantic.pdp.blocks.map((block) =>
-                          renderCanvasBlock(
-                            block,
-                            'pdp',
-                            <div className="builder-sf-section-card">
-                              <strong className="text-[13px]">
-                                {block.title?.trim() ||
-                                  getCatalogMeta(block.type)?.[locale].title ||
-                                  block.type}
-                              </strong>
-                              {block.subtitle || block.bodyText ? (
-                                <p className="text-[11px] opacity-75">
-                                  {block.subtitle || block.bodyText}
-                                </p>
-                              ) : null}
-                            </div>,
-                          ),
-                        )}
-                        {renderCanvasQuickAdd('pdp')}
-                      </div>
-                    </main>
-                  ) : activeZone === 'cart_drawer' ? (
-                    <main className="p-4">
-                      <aside
-                        data-canvas-zone="cart_drawer"
-                        aria-label={tr(locale, 'Səbət Drawer', 'Cart Drawer', 'Выдвижная корзина')}
-                        className={cn(
-                          'builder-sf-drawer-shell builder-zone-box is-zone-active',
-                          pulsedKey === 'zone:cart_drawer' && 'is-focus-pulsed',
-                        )}
-                        style={{
-                          maxWidth: semantic.aside.cartDrawerWidthPx
-                            ? `${semantic.aside.cartDrawerWidthPx}px`
-                            : undefined,
-                        }}
-                      >
-                        <div className="flex items-center justify-between">
-                          <strong className="text-[14px]">
-                            {tr(locale, 'Səbətiniz', 'Shopping Cart', 'Корзина')}
-                          </strong>
-                          <span className="builder-zone-badge">
-                            {tr(locale, 'Drawer', 'Drawer', 'Панель')}
-                          </span>
-                        </div>
-                        {semantic.aside.cartDrawerBlocks.map((block) =>
-                          renderCanvasBlock(
-                            block,
-                            'cart_drawer',
-                            <div className="builder-sf-mini-card">
-                              <strong className="text-[12px]">
-                                {block.title?.trim() ||
-                                  getCatalogMeta(block.type)?.[locale].title ||
-                                  block.type}
-                              </strong>
-                              {block.type === 'cart_free_shipping_bar' ? (
-                                <>
-                                  <span className="text-[11px] opacity-75">
-                                    {tr(locale, 'Hədəf', 'Threshold', 'Порог')}:{' '}
-                                    {block.thresholdAmount ?? 150} AZN
-                                  </span>
-                                  <div className="builder-sf-progress">
-                                    <span />
-                                  </div>
-                                </>
-                              ) : block.subtitle ? (
-                                <span className="text-[11px] opacity-75">{block.subtitle}</span>
-                              ) : null}
-                            </div>,
-                          ),
-                        )}
-                        {renderCanvasQuickAdd('cart_drawer')}
-                      </aside>
-                    </main>
-                  ) : canvasMode === 'focus' && activeZone === 'sidebar' ? (
-                    <div className="builder-canvas-focus-wrap builder-canvas-focus-wrap--narrow">
-                      {renderSidebarBlocks()}
-                    </div>
-                  ) : canvasMode === 'focus' && activeZone === 'main' ? (
-                    <div
-                      className="builder-canvas-focus-wrap"
-                      style={{
-                        paddingTop: semantic.main.paddingY
-                          ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
-                          : undefined,
-                        paddingBottom: semantic.main.paddingY
-                          ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
-                          : undefined,
-                      }}
-                    >
-                      <main
-                        data-canvas-zone="main"
-                        className={cn(
-                          'flex flex-col gap-3 min-w-0 builder-zone-box is-zone-active',
-                          pulsedKey === 'zone:main' && 'is-focus-pulsed',
-                        )}
-                        style={{
-                          gap: semantic.main.sectionGapPx
-                            ? `${Math.max(8, Math.round(semantic.main.sectionGapPx * 0.45))}px`
-                            : undefined,
-                        }}
-                      >
-                        {semantic.main.sections.map((block) =>
-                          renderCanvasBlock(block, 'main', renderMainBlockPreview(block)),
-                        )}
-                        {renderCanvasQuickAdd('main')}
-                      </main>
-                    </div>
-                  ) : canvasMode === 'full' ? (
-                    <div
-                      className={cn(
-                        'builder-sf-main-layout',
-                        sidebarPos === 'left' && 'builder-sf-main-layout--left',
-                        sidebarPos === 'right' && 'builder-sf-main-layout--right',
-                        sidebarPos === 'both' && 'builder-sf-main-layout--both',
-                      )}
-                      style={(() => {
-                        const scaledSidebar = semantic.aside.sidebarWidthPx
-                          ? Math.max(130, Math.round(semantic.aside.sidebarWidthPx * 0.66))
-                          : null;
-                        const gridTemplateColumns =
-                          viewport === 'mobile' || !scaledSidebar
-                            ? undefined
-                            : sidebarPos === 'left'
-                              ? `${scaledSidebar}px minmax(0, 1fr)`
-                              : sidebarPos === 'right'
-                                ? `minmax(0, 1fr) ${scaledSidebar}px`
-                                : sidebarPos === 'both'
-                                  ? `${scaledSidebar}px minmax(0, 1fr) ${scaledSidebar}px`
-                                  : undefined;
-                        return {
-                          gridTemplateColumns,
-                          paddingTop: semantic.main.paddingY
-                            ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
-                            : undefined,
-                          paddingBottom: semantic.main.paddingY
-                            ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
-                            : undefined,
-                        };
-                      })()}
-                    >
-                      {(sidebarPos === 'left' || sidebarPos === 'both') && renderSidebarBlocks()}
-
-                      <main
-                        data-canvas-zone="main"
-                        className={cn(
-                          'flex flex-col gap-3 min-w-0 builder-zone-box',
-                          activeZone === 'main' && 'is-zone-active',
-                          activeZone !== 'main' && 'is-zone-dimmed',
-                          pulsedKey === 'zone:main' && 'is-focus-pulsed',
-                        )}
-                        style={{
-                          gap: semantic.main.sectionGapPx
-                            ? `${Math.max(8, Math.round(semantic.main.sectionGapPx * 0.45))}px`
-                            : undefined,
-                        }}
-                        onClick={() => setActiveZone('main')}
-                      >
-                        {semantic.main.sections.map((block) =>
-                          renderCanvasBlock(block, 'main', renderMainBlockPreview(block)),
-                        )}
-                        {activeZone === 'main' ? renderCanvasQuickAdd('main') : null}
-                      </main>
-
-                      {(sidebarPos === 'right' || sidebarPos === 'both') && renderSidebarBlocks()}
                     </div>
                   ) : null}
 
-                  {(canvasMode === 'full' || activeZone === 'footer') && (
-                    <footer
-                      data-canvas-zone="footer"
+                  <header
+                    data-canvas-zone="header"
+                    className={cn(
+                      'builder-sf-header builder-zone-box',
+                      semantic.header.glass && 'is-glass',
+                      canvasMode === 'full' && activeZone !== 'header' && 'is-zone-dimmed',
+                      pulsedKey === 'zone:header' && 'is-focus-pulsed',
+                    )}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveZone('header');
+                      setSelectedBlockId(null);
+                    }}
+                  >
+                    <div
                       className={cn(
-                        'builder-sf-footer builder-zone-box',
-                        semantic.footer.tone === 'dark' && 'builder-sf-footer--dark',
-                        semantic.footer.tone === 'glass' && 'builder-sf-footer--glass',
-                        activeZone === 'footer' && 'is-zone-active',
-                        canvasMode === 'full' && activeZone !== 'footer' && 'is-zone-dimmed',
-                        pulsedKey === 'zone:footer' && 'is-focus-pulsed',
+                        'builder-sf-header__bar',
+                        semantic.header.height === 'compact' && 'builder-sf-header__bar--compact',
+                        semantic.header.height === 'tall' && 'builder-sf-header__bar--tall',
                       )}
                       style={{
-                        paddingTop: semantic.footer.paddingY
-                          ? `${Math.max(10, Math.round(semantic.footer.paddingY * 0.6))}px`
+                        minHeight: semantic.header.heightPx
+                          ? `${Math.max(40, Math.round(semantic.header.heightPx * 0.85))}px`
                           : undefined,
-                        paddingBottom: semantic.footer.paddingY
-                          ? `${Math.max(10, Math.round(semantic.footer.paddingY * 0.6))}px`
+                        paddingLeft: semantic.header.paddingX
+                          ? `${Math.max(8, Math.round(semantic.header.paddingX * 0.65))}px`
+                          : undefined,
+                        paddingRight: semantic.header.paddingX
+                          ? `${Math.max(8, Math.round(semantic.header.paddingX * 0.65))}px`
                           : undefined,
                       }}
-                      onClick={() => setActiveZone('footer')}
                     >
-                      <div
-                        className="builder-sf-footer__cols"
-                        style={{
-                          gridTemplateColumns:
-                            viewport === 'mobile'
-                              ? 'minmax(0, 1fr)'
-                              : `repeat(${Math.max(1, Math.min(4, semantic.footer.columnsDesktop))}, minmax(0, 1fr))`,
-                        }}
+                      {HEADER_SUBZONES.map((sz) => {
+                        const isTarget = activeZone === 'header' && targetHeaderSubZone === sz.key;
+                        const slotBlocks = semantic.header[sz.key];
+                        return (
+                          <div
+                            key={sz.key}
+                            className={cn(
+                              'builder-sf-header__slot',
+                              sz.key === 'centerBlocks' && 'builder-sf-header__slot--center',
+                              activeZone === 'header' && 'builder-sf-header__slot--editable',
+                              isTarget && 'is-subzone-target',
+                            )}
+                            onClick={(e) => {
+                              if (activeZone !== 'header') return;
+                              e.stopPropagation();
+                              setActiveZone('header');
+                              setTargetHeaderSubZone(sz.key);
+                            }}
+                          >
+                            {activeZone === 'header' ? (
+                              <span className="builder-sf-header__slot-label">
+                                {tr(locale, sz.shortAz, sz.shortEn, sz.shortRu)}
+                              </span>
+                            ) : null}
+                            {slotBlocks.map((b) =>
+                              renderCanvasBlock(b, 'header', renderHeaderPillContent(b), sz.key),
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {semantic.header.showCategoryRibbon ? (
+                      <nav
+                        className="builder-sf-ribbon"
+                        aria-label={tr(locale, 'Kateqoriya zolağı', 'Category ribbon', 'Лента категорий')}
                       >
-                        {semantic.footer.blocks.map((block) =>
-                          renderCanvasBlock(
-                            block,
-                            'footer',
-                            <div className="p-2 flex flex-col gap-1">
-                              <strong className="text-[12px]">
-                                {block.title?.trim() ||
-                                  getCatalogMeta(block.type)?.[locale].title ||
-                                  block.type}
-                              </strong>
-                              {block.bodyText ? (
-                                <span className="text-[11px] opacity-80">{block.bodyText}</span>
-                              ) : null}
-                            </div>,
-                          ),
+                        {realCategories.length > 0 ? (
+                          realCategories.slice(0, 5).map((cat) => (
+                            <span key={cat.id} className="builder-sf-pill">
+                              {cat.displayName}
+                            </span>
+                          ))
+                        ) : (
+                          <>
+                            <span className="builder-sf-pill">
+                              {tr(locale, 'Bütün kateqoriyalar', 'All categories', 'Все категории')}
+                            </span>
+                            <span className="builder-sf-pill">
+                              {tr(locale, 'Seçilmişlər', 'Featured', 'Избранное')}
+                            </span>
+                            <span className="builder-sf-pill">
+                              {tr(locale, 'Yeni gələnlər', 'New arrivals', 'Новинки')}
+                            </span>
+                          </>
                         )}
-                      </div>
-                      <div className="builder-sf-footer__bottom">
-                        <span>
-                          {semantic.footer.copyrightText?.trim() ||
-                            `© ${new Date().getFullYear()} ${storeName}`}
-                        </span>
-                        {semantic.footer.showPoweredBy ? <span>Powered by HPS</span> : null}
-                      </div>
-                      {activeZone === 'footer' ? (
-                        <div className="pt-3">{renderCanvasQuickAdd('footer')}</div>
-                      ) : null}
-                    </footer>
+                      </nav>
+                    ) : null}
+                  </header>
+                </>
+              )}
+
+              {activeZone === 'pdp' ? (
+                <main
+                  data-canvas-zone="pdp"
+                  className={cn(
+                    'builder-sf-pdp-grid builder-zone-box',
+                    pulsedKey === 'zone:pdp' && 'is-focus-pulsed',
                   )}
+                  style={{
+                    gridTemplateColumns:
+                      viewport !== 'mobile' && semantic.pdp.galleryWidthPercent
+                        ? `${semantic.pdp.galleryWidthPercent}% minmax(0, ${100 - semantic.pdp.galleryWidthPercent}%)`
+                        : undefined,
+                  }}
+                >
+                  <div
+                    className={cn(
+                      'builder-sf-gallery-box',
+                      semantic.pdp.galleryLayout === 'thumbnails_left' &&
+                        'builder-sf-gallery-box--left',
+                    )}
+                  >
+                    <div className="builder-sf-gallery-main">
+                      {tr(locale, 'Məhsul qalereyası', 'Product gallery', 'Галерея товара')}
+                    </div>
+                    {semantic.pdp.galleryLayout !== 'stack' ? (
+                      <div className="builder-sf-gallery-thumbs">
+                        <div className="builder-sf-gallery-thumb" />
+                        <div className="builder-sf-gallery-thumb" />
+                        <div className="builder-sf-gallery-thumb" />
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    {semantic.pdp.blocks.map((block) =>
+                      renderCanvasBlock(
+                        block,
+                        'pdp',
+                        <div className="builder-sf-section-card">
+                          <strong className="text-[13px]">
+                            <InlineEditableText
+                              value={
+                                block.title?.trim() ||
+                                getCatalogMeta(block.type)?.[locale].title ||
+                                block.type
+                              }
+                              onCommit={(next) =>
+                                handleUpdateBlock('pdp', block.id, { title: next || null })
+                              }
+                            />
+                          </strong>
+                          {block.subtitle || block.bodyText ? (
+                            <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+                              {block.subtitle || block.bodyText}
+                            </p>
+                          ) : null}
+                        </div>,
+                      ),
+                    )}
+                  </div>
+                </main>
+              ) : activeZone === 'cart_drawer' ? (
+                <main className="p-4">
+                  <aside
+                    data-canvas-zone="cart_drawer"
+                    aria-label={tr(locale, 'Səbət', 'Cart', 'Корзина')}
+                    className={cn(
+                      'builder-sf-drawer-shell builder-zone-box',
+                      pulsedKey === 'zone:cart_drawer' && 'is-focus-pulsed',
+                    )}
+                    style={{
+                      maxWidth: semantic.aside.cartDrawerWidthPx
+                        ? `${semantic.aside.cartDrawerWidthPx}px`
+                        : undefined,
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <strong className="text-[14px]">
+                        {tr(locale, 'Səbətiniz', 'Shopping cart', 'Корзина')}
+                      </strong>
+                      <span className="builder-canvas-meta">{storeSlug || doc.storeId}</span>
+                    </div>
+                    {semantic.aside.cartDrawerBlocks.map((block) =>
+                      renderCanvasBlock(
+                        block,
+                        'cart_drawer',
+                        <div className="builder-sf-mini-card">
+                          <strong className="text-[12px]">
+                            <InlineEditableText
+                              value={
+                                block.title?.trim() ||
+                                getCatalogMeta(block.type)?.[locale].title ||
+                                block.type
+                              }
+                              onCommit={(next) =>
+                                handleUpdateBlock('cart_drawer', block.id, { title: next || null })
+                              }
+                            />
+                          </strong>
+                          {block.type === 'cart_free_shipping_bar' ? (
+                            <>
+                              <span className="text-[11px]" style={{ color: 'var(--text-2)' }}>
+                                {tr(locale, 'Hədəf', 'Threshold', 'Порог')}:{' '}
+                                {block.thresholdAmount ?? 150} AZN
+                              </span>
+                              <div className="builder-sf-progress">
+                                <span />
+                              </div>
+                            </>
+                          ) : block.subtitle ? (
+                            <span className="text-[11px]" style={{ color: 'var(--text-2)' }}>
+                              {block.subtitle}
+                            </span>
+                          ) : null}
+                        </div>,
+                      ),
+                    )}
+                  </aside>
+                </main>
+              ) : canvasMode === 'focus' && activeZone === 'sidebar' ? (
+                <div className="builder-canvas-focus-wrap builder-canvas-focus-wrap--narrow">
+                  {renderSidebarBlocks()}
                 </div>
-              </div>
+              ) : canvasMode === 'focus' && activeZone === 'main' ? (
+                <div
+                  className="builder-canvas-focus-wrap"
+                  style={{
+                    paddingTop: semantic.main.paddingY
+                      ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
+                      : undefined,
+                    paddingBottom: semantic.main.paddingY
+                      ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
+                      : undefined,
+                  }}
+                >
+                  <main
+                    data-canvas-zone="main"
+                    className={cn(
+                      'flex flex-col min-w-0 builder-zone-box',
+                      pulsedKey === 'zone:main' && 'is-focus-pulsed',
+                    )}
+                    style={{
+                      gap: semantic.main.sectionGapPx
+                        ? `${Math.max(8, Math.round(semantic.main.sectionGapPx * 0.45))}px`
+                        : '12px',
+                    }}
+                  >
+                    {semantic.main.sections.map((block) =>
+                      renderCanvasBlock(block, 'main', renderMainBlockPreview(block)),
+                    )}
+                  </main>
+                </div>
+              ) : canvasMode === 'full' ? (
+                <div
+                  className={cn(
+                    'builder-sf-main-layout',
+                    sidebarPos === 'left' && 'builder-sf-main-layout--left',
+                    sidebarPos === 'right' && 'builder-sf-main-layout--right',
+                    sidebarPos === 'both' && 'builder-sf-main-layout--both',
+                  )}
+                  style={(() => {
+                    const scaledSidebar = semantic.aside.sidebarWidthPx
+                      ? Math.max(130, Math.round(semantic.aside.sidebarWidthPx * 0.66))
+                      : null;
+                    const gridTemplateColumns =
+                      viewport === 'mobile' || !scaledSidebar
+                        ? undefined
+                        : sidebarPos === 'left'
+                          ? `${scaledSidebar}px minmax(0, 1fr)`
+                          : sidebarPos === 'right'
+                            ? `minmax(0, 1fr) ${scaledSidebar}px`
+                            : sidebarPos === 'both'
+                              ? `${scaledSidebar}px minmax(0, 1fr) ${scaledSidebar}px`
+                              : undefined;
+                    return {
+                      gridTemplateColumns,
+                      paddingTop: semantic.main.paddingY
+                        ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
+                        : undefined,
+                      paddingBottom: semantic.main.paddingY
+                        ? `${Math.max(8, Math.round(semantic.main.paddingY * 0.6))}px`
+                        : undefined,
+                    };
+                  })()}
+                >
+                  {(sidebarPos === 'left' || sidebarPos === 'both') && renderSidebarBlocks()}
+
+                  <main
+                    data-canvas-zone="main"
+                    className={cn(
+                      'flex flex-col min-w-0 builder-zone-box',
+                      activeZone !== 'main' && 'is-zone-dimmed',
+                      pulsedKey === 'zone:main' && 'is-focus-pulsed',
+                    )}
+                    style={{
+                      gap: semantic.main.sectionGapPx
+                        ? `${Math.max(8, Math.round(semantic.main.sectionGapPx * 0.45))}px`
+                        : '12px',
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveZone('main');
+                      setSelectedBlockId(null);
+                    }}
+                  >
+                    {semantic.main.sections.map((block) =>
+                      renderCanvasBlock(block, 'main', renderMainBlockPreview(block)),
+                    )}
+                  </main>
+
+                  {(sidebarPos === 'right' || sidebarPos === 'both') && renderSidebarBlocks()}
+                </div>
+              ) : null}
+
+              {(canvasMode === 'full' || activeZone === 'footer') && (
+                <footer
+                  data-canvas-zone="footer"
+                  className={cn(
+                    'builder-sf-footer builder-zone-box',
+                    semantic.footer.tone === 'dark' && 'builder-sf-footer--dark',
+                    semantic.footer.tone === 'glass' && 'builder-sf-footer--glass',
+                    canvasMode === 'full' && activeZone !== 'footer' && 'is-zone-dimmed',
+                    pulsedKey === 'zone:footer' && 'is-focus-pulsed',
+                  )}
+                  style={{
+                    paddingTop: semantic.footer.paddingY
+                      ? `${Math.max(10, Math.round(semantic.footer.paddingY * 0.6))}px`
+                      : undefined,
+                    paddingBottom: semantic.footer.paddingY
+                      ? `${Math.max(10, Math.round(semantic.footer.paddingY * 0.6))}px`
+                      : undefined,
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveZone('footer');
+                    setSelectedBlockId(null);
+                  }}
+                >
+                  <div
+                    className="builder-sf-footer__cols"
+                    style={{
+                      gridTemplateColumns:
+                        viewport === 'mobile'
+                          ? 'minmax(0, 1fr)'
+                          : `repeat(${Math.max(1, Math.min(4, semantic.footer.columnsDesktop))}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {semantic.footer.blocks.map((block) =>
+                      renderCanvasBlock(
+                        block,
+                        'footer',
+                        <div className="p-2 flex flex-col gap-1">
+                          <strong className="text-[12px]">
+                            <InlineEditableText
+                              value={
+                                block.title?.trim() ||
+                                getCatalogMeta(block.type)?.[locale].title ||
+                                block.type
+                              }
+                              onCommit={(next) =>
+                                handleUpdateBlock('footer', block.id, { title: next || null })
+                              }
+                            />
+                          </strong>
+                          {block.bodyText ? (
+                            <span className="text-[11px]" style={{ opacity: 0.85 }}>
+                              {block.bodyText}
+                            </span>
+                          ) : null}
+                        </div>,
+                      ),
+                    )}
+                  </div>
+                  <div className="builder-sf-footer__bottom">
+                    <span>
+                      {semantic.footer.copyrightText?.trim() ||
+                        `© ${new Date().getFullYear()} ${storeName}`}
+                    </span>
+                    {semantic.footer.showPoweredBy ? <span>Powered by HPS</span> : null}
+                  </div>
+                </footer>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="builder-inspector">
-          <Panel
-            title={tr(locale, 'Blok Xüsusiyyətləri', 'Block Inspector', 'Свойства блока')}
-            actions={
-              selectedEntry ? (
-                <Badge tone="info">
-                  {selectedCatalog?.[locale].title ?? selectedEntry.block.type}
-                </Badge>
-              ) : null
-            }
-          >
+        <aside className="builder-inspector">
+          <div className="builder-panel-head builder-panel-head--stack">
+            <h3 className="builder-panel-title">
+              {selectedEntry
+                ? tr(locale, 'Blok xüsusiyyətləri', 'Block properties', 'Свойства блока')
+                : getZoneLabel(activeZone)}
+            </h3>
             {selectedEntry ? (
-              <PanelSection>
-                <div className="builder-options-stack">
-                  <div className="builder-inspector__location">
-                    <strong>{getBlockHumanTitle(selectedEntry.block)}</strong>
-                    <span>
-                      {selectedEntry.zone === 'header' && selectedEntry.subZone
-                        ? `${getZoneLabel('header')} · ${getHeaderSubZoneLabel(selectedEntry.subZone)}`
-                        : getZoneLabel(selectedEntry.zone)}
-                    </span>
-                  </div>
+              <Badge tone="info">
+                {selectedCatalog?.[locale].title ?? selectedEntry.block.type}
+              </Badge>
+            ) : (
+              <span className="builder-canvas-meta">
+                {tr(locale, 'Zona ayarları', 'Zone settings', 'Настройки зоны')}
+              </span>
+            )}
+          </div>
 
-                  {selectedEntry.zone === 'header' && selectedEntry.subZone ? (
-                    <Field label={tr(locale, 'Header Zolağı', 'Header Position', 'Позиция в шапке')}>
-                      {(id) => (
-                        <Select
-                          id={id}
-                          value={selectedEntry.subZone}
-                          options={HEADER_SUBZONES.map((sz) => ({
-                            value: sz.key,
-                            label: sz[locale],
-                          }))}
-                          onChange={(e) => {
-                            if (!selectedEntry.subZone) return;
-                            handleMoveHeaderBlock(
-                              selectedEntry.block.id,
-                              selectedEntry.subZone,
-                              e.target.value as HeaderSubZone,
-                            );
-                          }}
-                        />
-                      )}
-                    </Field>
-                  ) : null}
+          {selectedEntry ? (
+            <>
+              <div className="builder-inspector-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === 'content'}
+                  className={cn('builder-inspector-tab', inspectorTab === 'content' && 'is-active')}
+                  onClick={() => setInspectorTab('content')}
+                >
+                  {tr(locale, 'Məzmun', 'Content', 'Контент')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === 'design'}
+                  className={cn('builder-inspector-tab', inspectorTab === 'design' && 'is-active')}
+                  onClick={() => setInspectorTab('design')}
+                >
+                  {tr(locale, 'Dizayn', 'Design', 'Дизайн')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === 'visibility'}
+                  className={cn('builder-inspector-tab', inspectorTab === 'visibility' && 'is-active')}
+                  onClick={() => setInspectorTab('visibility')}
+                >
+                  {tr(locale, 'Görünmə', 'Visibility', 'Видимость')}
+                </button>
+              </div>
 
-                  {selectedCatalog?.required ? (
-                    <div className="builder-required-note">
-                      <Lock size={14} aria-hidden />
-                      <span>
-                        {tr(
-                          locale,
-                          'Əsas məcburi blok (silinə bilməz)',
-                          'Core required block (cannot be deleted)',
-                          'Обязательный базовый блок (нельзя удалить)',
-                        )}
-                      </span>
-                    </div>
-                  ) : null}
+              <div className="builder-inspector-body">
+                {(() => {
+                  const fieldVis = getBlockFieldVisibility(selectedEntry.block.type);
+                  const slidesArr = selectedEntry.block.slides ?? [];
+                  const clampedSlideIdx =
+                    slidesArr.length > 0
+                      ? Math.min(Math.max(0, activeSlideIndex), slidesArr.length - 1)
+                      : 0;
+                  const activeSlide = slidesArr[clampedSlideIdx];
 
-                  <Switch
-                    checked={selectedEntry.block.enabled}
-                    onChange={(checked) => handleUpdateSelectedBlock({ enabled: checked })}
-                    label={tr(locale, 'Blok Aktivdir', 'Block Enabled', 'Блок включен')}
-                  />
+                  const updateSlide = (slideId: string, patch: Partial<SemanticSlideConfig>) => {
+                    handleUpdateSelectedBlock({
+                      slides: slidesArr.map((s) =>
+                        s.id === slideId ? { ...s, ...patch } : s,
+                      ),
+                    });
+                  };
 
-                  {(() => {
-                    const fieldVis = getBlockFieldVisibility(selectedEntry.block.type);
-                    const slidesArr = selectedEntry.block.slides ?? [];
-                    const clampedSlideIdx =
-                      slidesArr.length > 0
-                        ? Math.min(Math.max(0, activeSlideIndex), slidesArr.length - 1)
-                        : 0;
-                    const activeSlide = slidesArr[clampedSlideIdx];
+                  const moveSlide = (sIdx: number, delta: number) => {
+                    const targetIdx = sIdx + delta;
+                    if (targetIdx < 0 || targetIdx >= slidesArr.length) return;
+                    const copy = [...slidesArr];
+                    const [moved] = copy.splice(sIdx, 1);
+                    copy.splice(targetIdx, 0, moved);
+                    handleUpdateSelectedBlock({ slides: copy });
+                    setActiveSlideIndex(targetIdx);
+                  };
 
-                    const updateSlide = (slideId: string, patch: Partial<SemanticSlideConfig>) => {
-                      handleUpdateSelectedBlock({
-                        slides: slidesArr.map((s) =>
-                          s.id === slideId ? { ...s, ...patch } : s,
-                        ),
-                      });
-                    };
+                  const removeSlide = (sIdx: number, slideId: string) => {
+                    handleUpdateSelectedBlock({
+                      slides: slidesArr.filter((s) => s.id !== slideId),
+                    });
+                    setActiveSlideIndex(Math.max(0, Math.min(sIdx, slidesArr.length - 2)));
+                  };
 
-                    const moveSlide = (sIdx: number, delta: number) => {
-                      const targetIdx = sIdx + delta;
-                      if (targetIdx < 0 || targetIdx >= slidesArr.length) return;
-                      const copy = [...slidesArr];
-                      const [moved] = copy.splice(sIdx, 1);
-                      copy.splice(targetIdx, 0, moved);
-                      handleUpdateSelectedBlock({ slides: copy });
-                      setActiveSlideIndex(targetIdx);
-                    };
-
-                    const removeSlide = (sIdx: number, slideId: string) => {
-                      handleUpdateSelectedBlock({
-                        slides: slidesArr.filter((s) => s.id !== slideId),
-                      });
-                      setActiveSlideIndex(Math.max(0, Math.min(sIdx, slidesArr.length - 2)));
-                    };
-
+                  if (inspectorTab === 'content') {
                     return (
-                      <>
+                      <div className="builder-options-stack">
                         {fieldVis.slides ? (
                           <div
                             style={{
@@ -2814,7 +2974,7 @@ export function SemanticBuilderSection({
                                       'Add a short campaign description.',
                                       'Добавьте краткое описание акции.',
                                     ),
-                                    ctaLabel: tr(locale, 'Kataloqa Bax', 'Browse', 'В каталог'),
+                                    ctaLabel: tr(locale, 'Kataloqa bax', 'Browse', 'В каталог'),
                                     ctaUrl: '#catalog',
                                     imageUrl: null,
                                   };
@@ -2824,7 +2984,7 @@ export function SemanticBuilderSection({
                                   setActiveSlideIndex(slidesArr.length);
                                 }}
                               >
-                                {tr(locale, 'Slayd əlavə et', 'Add slide', 'Добавить слайд')}
+                                {tr(locale, 'Əlavə et', 'Add', 'Добавить')}
                               </Button>
                             </div>
 
@@ -2918,7 +3078,7 @@ export function SemanticBuilderSection({
                                     />
                                   </div>
                                 </div>
-                                <Field label={tr(locale, 'Nişan (Badge)', 'Badge', 'Бейдж')}>
+                                <Field label={tr(locale, 'Etiket', 'Badge', 'Метка')}>
                                   {(id) => (
                                     <TextInput
                                       id={id}
@@ -2929,37 +3089,37 @@ export function SemanticBuilderSection({
                                     />
                                   )}
                                 </Field>
-                                <Field label={tr(locale, 'Slayd Başlığı', 'Slide Title', 'Заголовок слайда')}>
+                                <Field label={tr(locale, 'Slayd başlığı', 'Slide title', 'Заголовок слайда')}>
                                   {(id) => (
-                                    <TextInput
+                                    <AutoGrowTextarea
                                       id={id}
                                       value={activeSlide.title ?? ''}
-                                      onChange={(e) =>
-                                        updateSlide(activeSlide.id, { title: e.target.value || null })
+                                      onChange={(val) =>
+                                        updateSlide(activeSlide.id, { title: val || null })
                                       }
                                     />
                                   )}
                                 </Field>
-                                <Field label={tr(locale, 'Alt Başlıq', 'Subtitle', 'Подзаголовок')}>
+                                <Field label={tr(locale, 'Alt başlıq', 'Subtitle', 'Подзаголовок')}>
                                   {(id) => (
-                                    <TextInput
+                                    <AutoGrowTextarea
                                       id={id}
                                       value={activeSlide.subtitle ?? ''}
-                                      onChange={(e) =>
-                                        updateSlide(activeSlide.id, { subtitle: e.target.value || null })
+                                      onChange={(val) =>
+                                        updateSlide(activeSlide.id, { subtitle: val || null })
                                       }
                                     />
                                   )}
                                 </Field>
                                 <BuilderImageUploadField
                                   tenantId={effectiveTenantId}
-                                  label={tr(locale, 'Slayd Şəkli', 'Slide Image', 'Изображение слайда')}
+                                  label={tr(locale, 'Slayd şəkli', 'Slide image', 'Изображение слайда')}
                                   value={activeSlide.imageUrl}
                                   locale={locale}
                                   onChange={(url) => updateSlide(activeSlide.id, { imageUrl: url })}
                                 />
                                 <div className="grid grid-cols-2 gap-2">
-                                  <Field label={tr(locale, 'CTA Mətn', 'CTA Label', 'Текст CTA')}>
+                                  <Field label={tr(locale, 'Düymə mətni', 'Button label', 'Текст кнопки')}>
                                     {(id) => (
                                       <TextInput
                                         id={id}
@@ -2970,7 +3130,7 @@ export function SemanticBuilderSection({
                                       />
                                     )}
                                   </Field>
-                                  <Field label={tr(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
+                                  <Field label={tr(locale, 'Düymə linki', 'Button URL', 'Ссылка кнопки')}>
                                     {(id) => (
                                       <TextInput
                                         id={id}
@@ -2990,11 +3150,11 @@ export function SemanticBuilderSection({
                         {fieldVis.title ? (
                           <Field label={tr(locale, 'Başlıq', 'Title', 'Заголовок')}>
                             {(id) => (
-                              <TextInput
+                              <AutoGrowTextarea
                                 id={id}
                                 value={selectedEntry.block.title ?? ''}
-                                onChange={(e) =>
-                                  handleUpdateSelectedBlock({ title: e.target.value || null })
+                                onChange={(val) =>
+                                  handleUpdateSelectedBlock({ title: val || null })
                                 }
                               />
                             )}
@@ -3002,13 +3162,13 @@ export function SemanticBuilderSection({
                         ) : null}
 
                         {fieldVis.subtitle ? (
-                          <Field label={tr(locale, 'Alt Başlıq', 'Subtitle', 'Подзаголовок')}>
+                          <Field label={tr(locale, 'Alt başlıq', 'Subtitle', 'Подзаголовок')}>
                             {(id) => (
-                              <TextInput
+                              <AutoGrowTextarea
                                 id={id}
                                 value={selectedEntry.block.subtitle ?? ''}
-                                onChange={(e) =>
-                                  handleUpdateSelectedBlock({ subtitle: e.target.value || null })
+                                onChange={(val) =>
+                                  handleUpdateSelectedBlock({ subtitle: val || null })
                                 }
                               />
                             )}
@@ -3016,7 +3176,7 @@ export function SemanticBuilderSection({
                         ) : null}
 
                         {fieldVis.badgeText ? (
-                          <Field label={tr(locale, 'Nişan (Badge)', 'Badge Text', 'Текст бейджа')}>
+                          <Field label={tr(locale, 'Etiket', 'Badge', 'Метка')}>
                             {(id) => (
                               <TextInput
                                 id={id}
@@ -3030,14 +3190,14 @@ export function SemanticBuilderSection({
                         ) : null}
 
                         {fieldVis.bodyText ? (
-                          <Field label={tr(locale, 'Mətn', 'Body Text', 'Текст')}>
+                          <Field label={tr(locale, 'Mətn', 'Body text', 'Текст')}>
                             {(id) => (
-                              <textarea
+                              <AutoGrowTextarea
                                 id={id}
-                                className="builder-textarea"
+                                minRows={3}
                                 value={selectedEntry.block.bodyText ?? ''}
-                                onChange={(e) =>
-                                  handleUpdateSelectedBlock({ bodyText: e.target.value || null })
+                                onChange={(val) =>
+                                  handleUpdateSelectedBlock({ bodyText: val || null })
                                 }
                               />
                             )}
@@ -3047,7 +3207,7 @@ export function SemanticBuilderSection({
                         {fieldVis.ctaLabel || fieldVis.ctaUrl ? (
                           <div className={fieldVis.ctaLabel && fieldVis.ctaUrl ? 'grid grid-cols-2 gap-2' : undefined}>
                             {fieldVis.ctaLabel ? (
-                              <Field label={tr(locale, 'CTA Düymə', 'CTA Label', 'Кнопка CTA')}>
+                              <Field label={tr(locale, 'Düymə mətni', 'Button label', 'Текст кнопки')}>
                                 {(id) => (
                                   <TextInput
                                     id={id}
@@ -3060,7 +3220,7 @@ export function SemanticBuilderSection({
                               </Field>
                             ) : null}
                             {fieldVis.ctaUrl ? (
-                              <Field label={tr(locale, 'CTA Link', 'CTA URL', 'Ссылка CTA')}>
+                              <Field label={tr(locale, 'Düymə linki', 'Button URL', 'Ссылка кнопки')}>
                                 {(id) => (
                                   <TextInput
                                     id={id}
@@ -3085,8 +3245,47 @@ export function SemanticBuilderSection({
                           />
                         ) : null}
 
+                        <BuilderInlineWidgets
+                          doc={doc}
+                          blockType={selectedEntry.block.type}
+                          locale={locale}
+                          onChangeDoc={(next) => {
+                            history.pushSnapshot(doc, next);
+                            onChangeDoc(next);
+                          }}
+                        />
+                      </div>
+                    );
+                  }
+
+                  if (inspectorTab === 'design') {
+                    return (
+                      <div className="builder-options-stack">
+                        {selectedEntry.zone === 'header' && selectedEntry.subZone ? (
+                          <Field label={tr(locale, 'Başlıq mövqeyi', 'Header position', 'Позиция в шапке')}>
+                            {(id) => (
+                              <Select
+                                id={id}
+                                value={selectedEntry.subZone}
+                                options={HEADER_SUBZONES.map((sz) => ({
+                                  value: sz.key,
+                                  label: sz[locale],
+                                }))}
+                                onChange={(e) => {
+                                  if (!selectedEntry.subZone) return;
+                                  handleMoveHeaderBlock(
+                                    selectedEntry.block.id,
+                                    selectedEntry.subZone,
+                                    e.target.value as HeaderSubZone,
+                                  );
+                                }}
+                              />
+                            )}
+                          </Field>
+                        ) : null}
+
                         {fieldVis.variantStyle ? (
-                          <Field label={tr(locale, 'Düymə Stili', 'Button Style', 'Стиль кнопки')}>
+                          <Field label={tr(locale, 'Düymə stili', 'Button style', 'Стиль кнопки')}>
                             {(id) => (
                               <Select
                                 id={id}
@@ -3094,11 +3293,11 @@ export function SemanticBuilderSection({
                                 options={[
                                   {
                                     value: '',
-                                    label: tr(locale, 'Kontur (Standart)', 'Outline (Default)', 'Контур (по умолч.)'),
+                                    label: tr(locale, 'Kontur', 'Outline', 'Контур'),
                                   },
                                   {
                                     value: 'primary',
-                                    label: tr(locale, 'Əsas (Dolğu)', 'Primary (Filled)', 'Основная (заливка)'),
+                                    label: tr(locale, 'Əsas', 'Primary', 'Основной'),
                                   },
                                 ]}
                                 onChange={(e) =>
@@ -3106,38 +3305,6 @@ export function SemanticBuilderSection({
                                     variantStyle: e.target.value || null,
                                   })
                                 }
-                              />
-                            )}
-                          </Field>
-                        ) : null}
-
-                        {fieldVis.thresholdAmount ? (
-                          <Field
-                            label={tr(
-                              locale,
-                              'Pulsuz Çatdırılma Hədəfi (AZN)',
-                              'Free Shipping Threshold (AZN)',
-                              'Порог бесплатной доставки (AZN)',
-                            )}
-                          >
-                            {(id) => (
-                              <TextInput
-                                id={id}
-                                type="number"
-                                min={0}
-                                step={1}
-                                value={
-                                  selectedEntry.block.thresholdAmount !== null &&
-                                  selectedEntry.block.thresholdAmount !== undefined
-                                    ? String(selectedEntry.block.thresholdAmount)
-                                    : ''
-                                }
-                                onChange={(e) => {
-                                  const raw = e.target.value.trim();
-                                  handleUpdateSelectedBlock({
-                                    thresholdAmount: raw === '' ? null : Math.max(0, Number(raw) || 0),
-                                  });
-                                }}
                               />
                             )}
                           </Field>
@@ -3152,7 +3319,7 @@ export function SemanticBuilderSection({
                                   value={String(selectedEntry.block.columnsDesktop)}
                                   options={[1, 2, 3, 4].map((n) => ({
                                     value: String(n),
-                                    label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
+                                    label: `${n}`,
                                   }))}
                                   onChange={(e) =>
                                     handleUpdateSelectedBlock({
@@ -3169,7 +3336,7 @@ export function SemanticBuilderSection({
                                   value={String(selectedEntry.block.columnsTablet)}
                                   options={[1, 2].map((n) => ({
                                     value: String(n),
-                                    label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
+                                    label: `${n}`,
                                   }))}
                                   onChange={(e) =>
                                     handleUpdateSelectedBlock({
@@ -3186,7 +3353,7 @@ export function SemanticBuilderSection({
                                   value={String(selectedEntry.block.columnsMobile)}
                                   options={[1, 2].map((n) => ({
                                     value: String(n),
-                                    label: `${n} ${tr(locale, 'sütun', 'col', 'кол.')}`,
+                                    label: `${n}`,
                                   }))}
                                   onChange={(e) =>
                                     handleUpdateSelectedBlock({
@@ -3198,70 +3365,178 @@ export function SemanticBuilderSection({
                             </Field>
                           </div>
                         ) : null}
-                      </>
+
+                        {!fieldVis.variantStyle &&
+                        !fieldVis.columns &&
+                        !(selectedEntry.zone === 'header' && selectedEntry.subZone) ? (
+                          <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+                            {tr(
+                              locale,
+                              'Bu blok üçün əlavə dizayn ayarı yoxdur. Ümumi ölçüləri sol paneldən tənzimləyə bilərsiniz.',
+                              'No extra design options for this block. Adjust overall dimensions in the left panel.',
+                              'Для этого блока нет дополнительных настроек дизайна. Общие размеры можно изменить слева.',
+                            )}
+                          </p>
+                        ) : null}
+                      </div>
                     );
-                  })()}
+                  }
 
-                  <BuilderInlineWidgets
-                    doc={doc}
-                    blockType={selectedEntry.block.type}
-                    locale={locale}
-                    onChangeDoc={(next) => {
-                      history.pushSnapshot(doc, next);
-                      onChangeDoc(next);
-                    }}
-                  />
+                  return (
+                    <div className="builder-options-stack flex-1">
+                      <Switch
+                        checked={selectedEntry.block.enabled}
+                        onChange={(checked) => handleUpdateSelectedBlock({ enabled: checked })}
+                        label={tr(locale, 'Görünür', 'Visible', 'Видим')}
+                      />
 
-                  <Switch
-                    checked={selectedEntry.block.visibleDesktop}
-                    onChange={(checked) =>
-                      handleUpdateSelectedBlock({ visibleDesktop: checked })
-                    }
-                    label={tr(locale, 'Desktop-da Göstər', 'Visible on Desktop', 'Показывать на Desktop')}
-                  />
-                  <Switch
-                    checked={selectedEntry.block.visibleMobile}
-                    onChange={(checked) =>
-                      handleUpdateSelectedBlock({ visibleMobile: checked })
-                    }
-                    label={tr(locale, 'Mobildə Göstər', 'Visible on Mobile', 'Показывать на мобильных')}
-                  />
+                      <Switch
+                        checked={selectedEntry.block.visibleDesktop}
+                        onChange={(checked) =>
+                          handleUpdateSelectedBlock({ visibleDesktop: checked })
+                        }
+                        label={tr(locale, 'Masaüstündə göstər', 'Show on desktop', 'Показывать на десктопе')}
+                      />
+                      <Switch
+                        checked={selectedEntry.block.visibleMobile}
+                        onChange={(checked) =>
+                          handleUpdateSelectedBlock({ visibleMobile: checked })
+                        }
+                        label={tr(locale, 'Mobildə göstər', 'Show on mobile', 'Показывать на мобильных')}
+                      />
 
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    block
-                    leadingIcon={selectedCatalog?.required ? <Lock size={14} /> : <Trash2 size={14} />}
-                    disabled={Boolean(selectedCatalog?.required)}
-                    onClick={() =>
-                      handleRemoveBlock(
-                        selectedEntry.zone,
-                        selectedEntry.block,
-                        selectedEntry.subZone,
-                      )
-                    }
-                  >
-                    {selectedCatalog?.required
-                      ? tr(locale, 'Əsas Blok Kilidlidir', 'Required Block Locked', 'Обязательный блок')
-                      : tr(locale, 'Bloku Sil', 'Remove Block', 'Удалить блок')}
-                  </Button>
-                </div>
-              </PanelSection>
-            ) : (
-              <PanelSection>
-                <p className="text-[13px]" style={{ color: 'var(--text-2)' }}>
-                  {tr(
-                    locale,
-                    'Sol qat ağacından və ya kanvasdan bir blok seçin.',
-                    'Select a block from the left layer tree or click a block on the canvas.',
-                    'Выберите блок в дереве слоев слева или нажмите на блок на холсте.',
-                  )}
-                </p>
-              </PanelSection>
-            )}
-          </Panel>
-        </div>
+                      {fieldVis.thresholdAmount ? (
+                        <Field
+                          label={tr(
+                            locale,
+                            'Pulsuz çatdırılma hədəfi (AZN)',
+                            'Free shipping threshold (AZN)',
+                            'Порог бесплатной доставки (AZN)',
+                          )}
+                        >
+                          {(id) => (
+                            <TextInput
+                              id={id}
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={
+                                selectedEntry.block.thresholdAmount !== null &&
+                                selectedEntry.block.thresholdAmount !== undefined
+                                  ? String(selectedEntry.block.thresholdAmount)
+                                  : ''
+                              }
+                              onChange={(e) => {
+                                const raw = e.target.value.trim();
+                                handleUpdateSelectedBlock({
+                                  thresholdAmount: raw === '' ? null : Math.max(0, Number(raw) || 0),
+                                });
+                              }}
+                            />
+                          )}
+                        </Field>
+                      ) : null}
+
+                      {selectedCatalog?.required ? (
+                        <div className="builder-required-note">
+                          <Lock size={14} aria-hidden />
+                          <span>
+                            {tr(
+                              locale,
+                              'Əsas blok silinə bilməz',
+                              'Core block cannot be deleted',
+                              'Обязательный блок нельзя удалить',
+                            )}
+                          </span>
+                        </div>
+                      ) : null}
+
+                      <div className="builder-inspector-danger">
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          block
+                          leadingIcon={selectedCatalog?.required ? <Lock size={14} /> : <Trash2 size={14} />}
+                          disabled={Boolean(selectedCatalog?.required)}
+                          onClick={() =>
+                            handleRemoveBlock(
+                              selectedEntry.zone,
+                              selectedEntry.block,
+                              selectedEntry.subZone,
+                            )
+                          }
+                        >
+                          {selectedCatalog?.required
+                            ? tr(locale, 'Əsas blok kilidlidir', 'Core block locked', 'Обязательный блок')
+                            : tr(locale, 'Bloku sil', 'Delete block', 'Удалить блок')}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            </>
+          ) : (
+            <div className="builder-inspector-body">
+              {renderZoneSettingsContent()}
+            </div>
+          )}
+        </aside>
       </div>
+
+      <Modal
+        open={catalogOpen}
+        onClose={() => setCatalogOpen(false)}
+        size="md"
+        title={tr(locale, 'Blok əlavə et', 'Add block', 'Добавить блок')}
+        description={targetZoneHint}
+      >
+        {activeZone === 'header' ? (
+          <div className="builder-catalog-subzones" role="group">
+            {HEADER_SUBZONES.map((sz) => (
+              <button
+                key={sz.key}
+                type="button"
+                className={cn(
+                  'builder-slot-chip',
+                  targetHeaderSubZone === sz.key && 'is-current',
+                )}
+                onClick={() => setTargetHeaderSubZone(sz.key)}
+              >
+                {sz[locale]}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="builder-catalog-grid">
+          {allowedZoneTypes.map((type) => {
+            const meta = getCatalogMeta(type);
+            const alreadyExists = activeZoneBlocks.some((b) => b.type === type);
+            const isDisabled = Boolean(meta?.singleton && alreadyExists);
+
+            return (
+              <button
+                key={type}
+                type="button"
+                className="builder-catalog-card"
+                disabled={isDisabled}
+                onClick={() => handleAddBlock(type)}
+              >
+                <span className="builder-catalog-card__icon">{getBlockIcon(type, 18)}</span>
+                <span className="builder-catalog-card__body">
+                  <span className="builder-catalog-card__title">
+                    {meta ? meta[locale].title : type}
+                  </span>
+                  <span className="builder-catalog-card__desc">
+                    {meta ? meta[locale].description : ''}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
     </div>
   );
 }

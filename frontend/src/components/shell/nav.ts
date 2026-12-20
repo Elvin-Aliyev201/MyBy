@@ -59,7 +59,7 @@ export function buildPlatformTopNav(
     {
       id: 'studio',
       to: tenantId ? `/admin/stores/${tenantId}/studio` : '/admin/stores',
-      label: tr(locale, 'Visual Studio', 'Visual Studio', 'Visual Studio'),
+      label: tr(locale, 'Səhifə Redaktoru', 'Store Studio', 'Редактор сайта'),
       icon: Code2,
       match: '/studio',
     },
@@ -69,12 +69,6 @@ export function buildPlatformTopNav(
       label: tr(locale, 'Admin Panel', 'Admin Panel', 'Админ-панель'),
       icon: Box,
       matchFn: (pathname) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$))/.test(pathname),
-    },
-    {
-      id: 'about',
-      to: '/about',
-      label: tr(locale, 'Haqqımızda', 'About', 'О платформе'),
-      icon: BookOpen,
     },
   ];
 }
@@ -108,7 +102,7 @@ export function buildPlatformSidebarNav(
           {
             id: 'studio',
             to: `/admin/stores/${tenantId}/studio`,
-            label: tr(locale, 'Visual Studio', 'Visual Studio', 'Visual Studio'),
+            label: tr(locale, 'Səhifə Redaktoru', 'Store Studio', 'Редактор сайта'),
             icon: Code2,
             match: '/studio',
           },
@@ -142,7 +136,7 @@ export function buildStudioSidebarNav(tenantId: string, locale: Locale): ShellNa
     {
       id: 'builder',
       to: `${base}?section=builder`,
-      label: tr(locale, 'Semantik Builder (D&D)', 'Semantic Builder (D&D)', 'Семантический Builder (D&D)'),
+      label: tr(locale, 'Səhifə qurucusu', 'Page Builder', 'Конструктор'),
       icon: Blocks,
     },
     {

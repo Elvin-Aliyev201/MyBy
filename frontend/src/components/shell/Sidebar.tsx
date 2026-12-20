@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { resolveMediaUrl } from '@/lib/format';
 import { Menu } from '@/components/ui/Menu';
@@ -23,6 +23,8 @@ export interface SidebarProps {
   onNavigate?: () => void;
   backTo?: string;
   backLabel?: string;
+  compactRail?: boolean;
+  onToggleRail?: () => void;
   footerCard?: React.ReactNode;
 }
 
@@ -51,9 +53,11 @@ function isNavItemActive(
 
 function SideLink({
   item,
+  compactRail,
   onNavigate,
 }: {
   item: ShellNavItem;
+  compactRail?: boolean;
   onNavigate?: () => void;
 }) {
   const location = useLocation();
@@ -66,6 +70,8 @@ function SideLink({
       onClick={onNavigate}
       className={cn('side-link', active && 'is-active')}
       aria-current={active ? 'page' : undefined}
+      title={compactRail ? item.label : undefined}
+      aria-label={compactRail ? item.label : undefined}
     >
       <Icon className="side-link__icon" aria-hidden />
       <span className="side-link__label">{item.label}</span>
@@ -154,17 +160,22 @@ export function Sidebar({
   onNavigate,
   backTo = '/admin/stores',
   backLabel,
+  compactRail = false,
+  onToggleRail,
   footerCard,
 }: SidebarProps) {
   const { locale } = useTranslation();
   const resolvedBackLabel = backLabel ?? tr(locale, 'Bütün mağazalar', 'All stores', 'Все магазины');
+  const toggleLabel = compactRail
+    ? tr(locale, 'Yan paneli aç', 'Expand sidebar', 'Развернуть панель')
+    : tr(locale, 'Yan paneli yığ', 'Collapse sidebar', 'Свернуть панель');
 
   return (
     <nav
-      className="sidebar"
+      className={cn('sidebar', compactRail && 'sidebar--rail')}
       aria-label={
         variant === 'studio'
-          ? tr(locale, 'Visual Studio bölmələri', 'Visual Studio sections', 'Разделы Visual Studio')
+          ? tr(locale, 'Səhifə Redaktoru bölmələri', 'Store Studio sections', 'Разделы редактора сайта')
           : variant === 'storeAdmin'
             ? tr(locale, 'Mağaza idarəetməsi', 'Store administration', 'Управление магазином')
             : tr(locale, 'Əsas naviqasiya', 'Main navigation', 'Основная навигация')
@@ -172,24 +183,62 @@ export function Sidebar({
     >
       {variant !== 'platform' && activeStore && (
         <div className="sidebar__studio-head">
-          <NavLink to={backTo} className="sidebar__back" onClick={onNavigate}>
-            <ArrowLeft size={15} aria-hidden /> {resolvedBackLabel}
-          </NavLink>
-          <StoreSwitcher
-            stores={stores}
-            activeStore={activeStore}
-            onSelectStore={onSelectStore}
-          />
+          {compactRail ? (
+            <NavLink
+              to={backTo}
+              className="sidebar__back sidebar__back--rail"
+              onClick={onNavigate}
+              title={resolvedBackLabel}
+              aria-label={resolvedBackLabel}
+            >
+              <ArrowLeft size={16} aria-hidden />
+            </NavLink>
+          ) : (
+            <>
+              <NavLink to={backTo} className="sidebar__back" onClick={onNavigate}>
+                <ArrowLeft size={15} aria-hidden /> {resolvedBackLabel}
+              </NavLink>
+              <StoreSwitcher
+                stores={stores}
+                activeStore={activeStore}
+                onSelectStore={onSelectStore}
+              />
+            </>
+          )}
         </div>
       )}
 
       <div className="sidebar__group">
         {items.map((item) => (
-          <SideLink key={item.id} item={item} onNavigate={onNavigate} />
+          <SideLink
+            key={item.id}
+            item={item}
+            compactRail={compactRail}
+            onNavigate={onNavigate}
+          />
         ))}
       </div>
 
-      {footerCard}
+      {!compactRail && footerCard}
+
+      {onToggleRail ? (
+        <button
+          type="button"
+          className="sidebar__rail-toggle"
+          onClick={onToggleRail}
+          title={toggleLabel}
+          aria-label={toggleLabel}
+        >
+          {compactRail ? (
+            <PanelLeftOpen size={17} aria-hidden />
+          ) : (
+            <>
+              <PanelLeftClose size={16} aria-hidden />
+              <span className="sidebar__rail-toggle-label">{toggleLabel}</span>
+            </>
+          )}
+        </button>
+      ) : null}
     </nav>
   );
 }

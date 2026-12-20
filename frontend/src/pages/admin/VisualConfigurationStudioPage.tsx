@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
+import { tenantsApi } from '@/api/tenantsApi';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
@@ -48,7 +49,6 @@ import {
   extractProblemValidationErrors,
   formatDateTime,
   safeParseJson,
-  tenantStatusLabel,
   type ProblemValidationError,
 } from '@/lib/format';
 import {
@@ -286,6 +286,12 @@ function resolveValidationTargetSection(code: string): StudioSection {
   return 'versions';
 }
 
+function formatSaveTime(date = new Date()): string {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
 export function VisualConfigurationStudioPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const navigate = useNavigate();
@@ -334,6 +340,8 @@ export function VisualConfigurationStudioPage() {
   const [isPublishing, setIsPublishing] = useState(false);
   const [valPulse, setValPulse] = useState(false);
   const [liveValidationErrors, setLiveValidationErrors] = useState<ProblemValidationError[]>([]);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
 
   useEffect(() => {
     if (!isDirty && !rawJsonDirty) return;
@@ -386,6 +394,7 @@ export function VisualConfigurationStudioPage() {
       setIsDirty(false);
       setRawJsonDirty(false);
       setLiveValidationErrors([]);
+      setLastSavedAt(null);
       if (versions.length === 0) {
         const empty = buildEmptyConfig(tenantId, locale);
         setSelectedVersion(null);
@@ -428,6 +437,7 @@ export function VisualConfigurationStudioPage() {
       setSelectedVersion(saved);
       setIsDirty(false);
       setLiveValidationErrors([]);
+      setLastSavedAt(formatSaveTime());
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
@@ -545,6 +555,7 @@ export function VisualConfigurationStudioPage() {
       const saved = await configApi.upsertDraft(tenantId!, payload);
       setSelectedVersion(saved);
       setIsDirty(false);
+      setLastSavedAt(formatSaveTime());
       const validated = await configApi.validateVersion(tenantId!, saved.id);
       setSelectedVersion(validated);
       setLiveValidationErrors([]);
@@ -566,22 +577,23 @@ export function VisualConfigurationStudioPage() {
     }
   }
 
-  async function handlePublishNow() {
-    if (isValidating || isPublishing) return;
+  async function handlePublishNow(): Promise<boolean> {
+    if (isValidating || isPublishing) return false;
     const payload = resolveCurrentPayload();
-    if (!payload) return;
+    if (!payload) return false;
     setIsPublishing(true);
     try {
       const saved = await configApi.upsertDraft(tenantId!, payload);
       setSelectedVersion(saved);
       setIsDirty(false);
+      setLastSavedAt(formatSaveTime());
       const validated = await configApi.validateVersion(tenantId!, saved.id);
       setSelectedVersion(validated);
       setLiveValidationErrors([]);
       if (validated.status !== ConfigVersionStatus.Validated) {
         toast.error(t.studio.toastValIssues);
         queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
-        return;
+        return false;
       }
       const published = await configApi.publishVersion(tenantId!, validated.id);
       setSelectedVersion(published);
@@ -590,13 +602,22 @@ export function VisualConfigurationStudioPage() {
       queryClient.invalidateQueries({ queryKey: ['config', 'active', tenantId] });
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
       queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
+      return true;
     } catch (err) {
       const parsedErrors = extractProblemValidationErrors(err);
       if (parsedErrors.length > 0) setLiveValidationErrors(parsedErrors);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
       toast.error(extractProblemMessage(err));
+      return false;
     } finally {
       setIsPublishing(false);
+    }
+  }
+
+  async function handleConfirmPublish() {
+    const succeeded = await handlePublishNow();
+    if (succeeded) {
+      setPublishModalOpen(false);
     }
   }
 
@@ -673,8 +694,90 @@ export function VisualConfigurationStudioPage() {
   const enabledModuleCount = MODULE_KEYS.filter((key) =>
     Boolean(doc.modules?.[key]),
   ).length;
-  const tenants = queryClient.getQueryData<TenantResponse[]>(['tenants', 'mine']) ?? [];
+  const tenantsQuery = useQuery({
+    queryKey: ['tenants', 'mine'],
+    queryFn: () => tenantsApi.getMyTenants(),
+    staleTime: 60_000,
+  });
+  const tenants: TenantResponse[] = tenantsQuery.data ?? [];
   const activeTenant = tenants.find((item) => item.id === tenantId) ?? null;
+
+  const publishedVersion = useMemo(
+    () =>
+      (versionsQuery.data ?? []).find(
+        (version) => version.status === ConfigVersionStatus.Published,
+      ) ?? null,
+    [versionsQuery.data],
+  );
+
+  const publishDiff = useMemo(() => {
+    const publishedDoc = publishedVersion
+      ? safeParseJson<StoreConfigDocument | null>(publishedVersion.configJson, null)
+      : null;
+
+    const currentDoc =
+      activeSection === 'versions' && rawJsonDirty
+        ? (parseConfigJson(rawJson) ?? doc)
+        : doc;
+
+    const zoneDefs: {
+      key: 'header' | 'main' | 'pdp' | 'aside' | 'footer';
+      label: string;
+    }[] = [
+      { key: 'header', label: tr(locale, 'Başlıq (Header)', 'Header', 'Шапка (Header)') },
+      { key: 'main', label: tr(locale, 'Əsas Səhifə (Main)', 'Main Page', 'Главная (Main)') },
+      { key: 'pdp', label: tr(locale, 'Məhsul Səhifəsi (PDP)', 'Product Page (PDP)', 'Карточка товара (PDP)') },
+      { key: 'aside', label: tr(locale, 'Yan Panel & Səbət', 'Sidebar & Cart', 'Боковая панель и корзина') },
+      { key: 'footer', label: tr(locale, 'Alt Hissə (Footer)', 'Footer', 'Подвал (Footer)') },
+    ];
+
+    const changedZones = zoneDefs
+      .filter(({ key }) => {
+        const nextZone = currentDoc.semanticLayout?.[key] ?? null;
+        if (!publishedDoc) return Boolean(nextZone);
+        const prevZone = publishedDoc.semanticLayout?.[key] ?? null;
+        return JSON.stringify(nextZone) !== JSON.stringify(prevZone);
+      })
+      .map((z) => z.label);
+
+    const themeChanged = publishedDoc
+      ? JSON.stringify(currentDoc.theme ?? null) !== JSON.stringify(publishedDoc.theme ?? null)
+      : Boolean(currentDoc.theme);
+
+    const activeModules = MODULE_KEYS.filter((key) =>
+      Boolean(currentDoc.modules?.[key]),
+    ).length;
+    const publishedModules = publishedDoc
+      ? MODULE_KEYS.filter((key) => Boolean(publishedDoc.modules?.[key])).length
+      : null;
+    const moduleDelta = publishedModules !== null ? activeModules - publishedModules : null;
+
+    const targetVersionNumber = selectedVersion
+      ? selectedVersion.status === ConfigVersionStatus.Published && (isDirty || rawJsonDirty)
+        ? selectedVersion.versionNumber + 1
+        : selectedVersion.versionNumber
+      : 1;
+
+    return {
+      isFirstPublish: !publishedVersion,
+      previousVersionNumber: publishedVersion?.versionNumber ?? null,
+      targetVersionNumber,
+      changedZones,
+      themeChanged,
+      activeModules,
+      publishedModules,
+      moduleDelta,
+    };
+  }, [
+    publishedVersion,
+    activeSection,
+    rawJsonDirty,
+    rawJson,
+    doc,
+    locale,
+    selectedVersion,
+    isDirty,
+  ]);
 
   const validationContent = (
     <div className={cn('flex flex-col gap-2.5', valPulse && 'val-pulse-once')}>
@@ -824,12 +927,12 @@ export function VisualConfigurationStudioPage() {
     </div>
   );
 
+  const hasUnsavedChanges = isDirty || rawJsonDirty;
+
   return (
-    <div className="page page--studio">
-      <div className="studio-head glass glass--bar" ref={studioHeadRef}>
-        <div className="studio-head__title-row">
-          <h1 className="studio-head__title">{t.studio.title}</h1>
-          <span className="studio-head__divider" aria-hidden />
+    <div className="studio-workspace">
+      <div className="studio-toolbar" ref={studioHeadRef}>
+        <div className="studio-toolbar__left">
           {activeTenant ? (
             <Menu
               align="start"
@@ -846,31 +949,27 @@ export function VisualConfigurationStudioPage() {
               trigger={({ open, toggle, menuId }) => (
                 <button
                   type="button"
-                  className="store-pill"
+                  className="studio-store-btn"
                   aria-haspopup="menu"
                   aria-expanded={open}
                   aria-controls={open ? menuId : undefined}
                   onClick={toggle}
                 >
-                  <span className="store-pill__dot" aria-hidden />
-                  <span className="store-pill__name">{activeTenant.name}</span>
-                  <StatusBadge
-                    kind="tenant"
-                    value={activeTenant.status}
-                    label={tenantStatusLabel(activeTenant.status)}
-                    dot={false}
-                  />
-                  <ChevronDown size={16} aria-hidden />
+                  <span className="studio-store-btn__dot" aria-hidden />
+                  <span className="studio-store-btn__name">{activeTenant.name}</span>
+                  <ChevronDown size={14} className="studio-store-btn__chev" aria-hidden />
                 </button>
               )}
             />
           ) : (
-            <span className="store-pill">
-              <span className="store-pill__dot" aria-hidden />
-              <span className="store-pill__name">{tenantId}</span>
+            <span className="studio-store-btn">
+              <span className="studio-store-btn__dot" aria-hidden />
+              <span className="studio-store-btn__name">{tenantId}</span>
             </span>
           )}
+        </div>
 
+        <div className="studio-toolbar__center">
           {selectedVersion ? (
             <StatusBadge
               kind="config"
@@ -887,31 +986,42 @@ export function VisualConfigurationStudioPage() {
             />
           )}
 
-          {isDirty || rawJsonDirty ? (
-            <Badge tone="warning" dot>
-              {tr(
-                locale,
-                'Yadda saxlanmamış dəyişikliklər',
-                'Unsaved changes',
-                'Несохранённые изменения',
-              )}
-            </Badge>
-          ) : selectedVersion && selectedVersion.status !== ConfigVersionStatus.Published ? (
-            <Badge tone="neutral">
-              {tr(
-                locale,
-                'Qaralama — hələ canlı yayımlanmayıb',
-                'Draft — not live yet',
-                'Черновик — не опубликован',
-              )}
-            </Badge>
-          ) : null}
+          <span
+            className={cn(
+              'studio-save-status',
+              hasUnsavedChanges
+                ? 'is-dirty'
+                : lastSavedAt
+                  ? 'is-saved'
+                  : 'is-idle',
+            )}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="studio-save-status__dot" aria-hidden />
+            <span className="studio-save-status__text">
+              {hasUnsavedChanges
+                ? tr(
+                    locale,
+                    'Saxlanmamış dəyişikliklər var',
+                    'Unsaved changes',
+                    'Есть несохранённые изменения',
+                  )
+                : lastSavedAt
+                  ? tr(
+                      locale,
+                      `Saxlanıldı · ${lastSavedAt}`,
+                      `Saved · ${lastSavedAt}`,
+                      `Сохранено · ${lastSavedAt}`,
+                    )
+                  : tr(locale, 'Saxlanılıb', 'Up to date', 'Актуально')}
+            </span>
+          </span>
 
           {activeValidationList.length > 0 ? (
-            <Button
-              variant="danger"
-              size="sm"
-              leadingIcon={<ShieldAlert size={16} />}
+            <button
+              type="button"
+              className="studio-toolbar__err-pill"
               onClick={() =>
                 navigateSection(
                   resolveValidationTargetSection(
@@ -920,43 +1030,49 @@ export function VisualConfigurationStudioPage() {
                 )
               }
             >
-              {activeValidationList.length}{' '}
-              {tr(locale, 'Yoxlama Xətası', 'Validation Issue(s)', 'Ошибки проверки')}
-            </Button>
+              <ShieldAlert size={13} aria-hidden />
+              <span className="tabular">{activeValidationList.length}</span>
+              <span className="studio-toolbar__err-label">
+                {tr(locale, 'Xəta', 'Issue(s)', 'Ошибки')}
+              </span>
+            </button>
           ) : null}
         </div>
 
-        <div className="studio-head__actions">
+        <div className="studio-toolbar__right">
           {activeTenant?.slug ? (
             <Button
               variant="ghost"
-              leadingIcon={<ExternalLink size={16} />}
+              size="sm"
+              leadingIcon={<ExternalLink size={14} />}
               onClick={() =>
                 window.open(`/s/${activeTenant.slug}`, '_blank', 'noopener,noreferrer')
               }
             >
-              {tr(locale, 'Canlı Vitrinə Bax', 'View Live Store', 'Открыть витрину')}
+              {tr(locale, 'Vitrini aç', 'Open Store', 'Открыть витрину')}
             </Button>
           ) : null}
 
           <Button
-            variant={isDirty || rawJsonDirty ? 'soft' : 'secondary'}
-            leadingIcon={<Save size={16} />}
+            variant="secondary"
+            size="sm"
+            leadingIcon={<Save size={14} />}
             data-help-key="saveDraft"
             onClick={handleSaveDraft}
             disabled={upsertMutation.isPending}
           >
-            {t.studio.saveDraft}
+            {tr(locale, 'Qaralama', 'Draft', 'Черновик')}
           </Button>
 
           <Button
             variant="primary"
-            leadingIcon={<Rocket size={16} />}
+            size="sm"
+            leadingIcon={<Rocket size={14} />}
             data-help-key="publishLive"
-            onClick={handlePublishNow}
+            onClick={() => setPublishModalOpen(true)}
             disabled={isPublishing}
           >
-            {t.studio.publishLive}
+            {tr(locale, 'Yayımla', 'Publish', 'Опубликовать')}
           </Button>
 
           <Menu
@@ -964,14 +1080,16 @@ export function VisualConfigurationStudioPage() {
             trigger={({ toggle, open, menuId }) => (
               <Button
                 type="button"
-                variant="secondary"
-                leadingIcon={<MoreHorizontal size={16} />}
+                variant="ghost"
+                size="sm"
+                className="studio-toolbar__more"
+                aria-label={tr(locale, 'Digər əməliyyatlar', 'More actions', 'Ещё действия')}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-controls={open ? menuId : undefined}
                 onClick={toggle}
               >
-                {tr(locale, 'Digər', 'More', 'Ещё')}
+                <MoreHorizontal size={16} />
               </Button>
             )}
             items={[
@@ -1007,46 +1125,54 @@ export function VisualConfigurationStudioPage() {
       </div>
 
       {versionsQuery.isLoading && !versionsQuery.data ? (
-        <div className="studio-grid studio-grid--config">
-          <Panel className="studio-col">
-            <div className="skeleton-stack">
-              <Skeleton height={24} width="60%" />
-              <Skeleton height={220} />
-            </div>
-          </Panel>
-          <Panel className="studio-preview">
-            <div className="skeleton-stack">
-              <Skeleton height={24} width="40%" />
-              <Skeleton height={110} />
-              <Skeleton height={110} />
-              <Skeleton height={110} />
-            </div>
-          </Panel>
-          <Panel className="inspector">
-            <div className="skeleton-stack">
-              <Skeleton height={24} width="70%" />
-              <Skeleton height={80} />
-              <Skeleton height={140} />
-            </div>
-          </Panel>
+        <div className="studio-workspace__body studio-workspace__body--scroll">
+          <div className="studio-grid studio-grid--config">
+            <Panel className="studio-col">
+              <div className="skeleton-stack">
+                <Skeleton height={24} width="60%" />
+                <Skeleton height={220} />
+              </div>
+            </Panel>
+            <Panel className="studio-preview">
+              <div className="skeleton-stack">
+                <Skeleton height={24} width="40%" />
+                <Skeleton height={110} />
+                <Skeleton height={110} />
+                <Skeleton height={110} />
+              </div>
+            </Panel>
+            <Panel className="inspector">
+              <div className="skeleton-stack">
+                <Skeleton height={24} width="70%" />
+                <Skeleton height={80} />
+                <Skeleton height={140} />
+              </div>
+            </Panel>
+          </div>
         </div>
       ) : versionsQuery.isError ? (
-        <div className="studio-grid">
-          <ErrorState
-            description={extractProblemMessage(versionsQuery.error)}
-            onRetry={() => void versionsQuery.refetch()}
-          />
+        <div className="studio-workspace__body studio-workspace__body--scroll">
+          <div className="studio-grid">
+            <ErrorState
+              description={extractProblemMessage(versionsQuery.error)}
+              onRetry={() => void versionsQuery.refetch()}
+            />
+          </div>
         </div>
       ) : activeSection === 'builder' ? (
-        <SemanticBuilderSection
-          tenantId={tenantId ?? ''}
-          doc={doc}
-          storeName={activeTenant?.name ?? doc.storeId}
-          storeSlug={activeTenant?.slug ?? ''}
-          locale={locale}
-          onChangeDoc={syncDoc}
-        />
-      ) : activeSection === 'theme' ? (
+        <div className="studio-workspace__body studio-workspace__body--fixed">
+          <SemanticBuilderSection
+            tenantId={tenantId ?? ''}
+            doc={doc}
+            storeName={activeTenant?.name ?? doc.storeId}
+            storeSlug={activeTenant?.slug ?? ''}
+            locale={locale}
+            onChangeDoc={syncDoc}
+          />
+        </div>
+      ) : (
+        <div className="studio-workspace__body studio-workspace__body--scroll">
+          {activeSection === 'theme' ? (
         <ThemeEditorSection
           theme={doc.theme}
           onChange={(nextTheme) => syncDoc({ ...doc, theme: nextTheme })}
@@ -1291,7 +1417,162 @@ export function VisualConfigurationStudioPage() {
             </Panel>
           </div>
         </div>
+          )}
+        </div>
       )}
+
+      <Modal
+        open={publishModalOpen}
+        onClose={() => {
+          if (!isPublishing) setPublishModalOpen(false);
+        }}
+        title={tr(
+          locale,
+          'Dəyişiklikləri canlı yayımla',
+          'Publish changes live',
+          'Опубликовать изменения',
+        )}
+        description={tr(
+          locale,
+          'Canlı mağazaya tətbiq ediləcək versiya və dəyişikliklərin xülasəsini nəzərdən keçirin.',
+          'Review the target version and summary of changes before going live.',
+          'Проверьте целевую версию и сводку изменений перед публикацией.',
+        )}
+        size="md"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={isPublishing}
+              onClick={() => setPublishModalOpen(false)}
+            >
+              {tr(locale, 'Ləğv et', 'Cancel', 'Отмена')}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={isPublishing}
+              leadingIcon={<Rocket size={15} />}
+              onClick={() => void handleConfirmPublish()}
+            >
+              {isPublishing
+                ? tr(locale, 'Yayımlanır...', 'Publishing...', 'Публикация...')
+                : tr(
+                    locale,
+                    'Təsdiqlə və Yayımla',
+                    'Confirm & Publish',
+                    'Подтвердить и опубликовать',
+                  )}
+            </Button>
+          </>
+        }
+      >
+        <div className="publish-diff">
+          <div className="publish-diff__row">
+            <span className="publish-diff__label">
+              {tr(locale, 'Hədəf versiya', 'Target version', 'Целевая версия')}
+            </span>
+            <div className="publish-diff__value">
+              <Badge tone="info">v{publishDiff.targetVersionNumber}</Badge>
+              {publishDiff.previousVersionNumber !== null ? (
+                <span className="publish-diff__meta tabular">
+                  ({tr(locale, 'əvvəlki', 'prev', 'пред.')} v{publishDiff.previousVersionNumber})
+                </span>
+              ) : (
+                <span className="publish-diff__meta">
+                  {tr(locale, 'İlk yayım', 'First publish', 'Первая публикация')}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="publish-diff__row">
+            <span className="publish-diff__label">
+              {tr(locale, 'Dəyişən zonalar', 'Changed zones', 'Изменённые зоны')}
+            </span>
+            <div className="publish-diff__value publish-diff__value--wrap">
+              {publishDiff.changedZones.length > 0 ? (
+                publishDiff.changedZones.map((zoneLabel) => (
+                  <Badge key={zoneLabel} tone="neutral">
+                    {zoneLabel}
+                  </Badge>
+                ))
+              ) : (
+                <span className="publish-diff__meta">
+                  {tr(locale, 'Dəyişiklik yoxdur', 'No changes', 'Без изменений')}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="publish-diff__row">
+            <span className="publish-diff__label">
+              {tr(locale, 'Tema / rənglər / şriftlər', 'Theme / colors / fonts', 'Тема / цвета / шрифты')}
+            </span>
+            <div className="publish-diff__value">
+              {publishDiff.themeChanged ? (
+                <Badge tone="warning" dot>
+                  {tr(locale, 'Dəyişdirilib', 'Modified', 'Изменено')}
+                </Badge>
+              ) : (
+                <span className="publish-diff__meta">
+                  {tr(locale, 'Dəyişiklik yoxdur', 'No changes', 'Без изменений')}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="publish-diff__row">
+            <span className="publish-diff__label">
+              {tr(locale, 'Aktiv modullar', 'Active modules', 'Активные модули')}
+            </span>
+            <div className="publish-diff__value">
+              <span className="publish-diff__count tabular">
+                {publishDiff.activeModules} / {MODULE_KEYS.length}
+              </span>
+              {publishDiff.moduleDelta !== null && publishDiff.moduleDelta !== 0 ? (
+                <Badge tone={publishDiff.moduleDelta > 0 ? 'success' : 'warning'}>
+                  {publishDiff.moduleDelta > 0
+                    ? `+${publishDiff.moduleDelta}`
+                    : publishDiff.moduleDelta}
+                </Badge>
+              ) : null}
+            </div>
+          </div>
+
+          <div
+            className={cn(
+              'publish-diff__hint',
+              activeValidationList.length > 0 ? 'is-error' : 'is-ok',
+            )}
+          >
+            {activeValidationList.length > 0 ? (
+              <>
+                <ShieldAlert size={16} aria-hidden />
+                <span>
+                  {tr(
+                    locale,
+                    `${activeValidationList.length} yoxlama xətası aşkarlanıb. Yayımlamaq üçün əvvəlcə bu xətaları düzəldin.`,
+                    `${activeValidationList.length} validation issue(s) found. Fix them before publishing.`,
+                    `Найдено ошибок проверки: ${activeValidationList.length}. Исправьте их перед публикацией.`,
+                  )}
+                </span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 size={16} aria-hidden />
+                <span>
+                  {tr(
+                    locale,
+                    'Yayımlamadan əvvəl qaralama avtomatik yadda saxlanılır və bütün VAL-* qaydaları ilə yoxlanılır.',
+                    'The draft is automatically saved and validated against all VAL-* rules before going live.',
+                    'Перед публикацией черновик автоматически сохраняется и проверяется по всем правилам VAL-*.',
+                  )}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={presetModalOpen}
