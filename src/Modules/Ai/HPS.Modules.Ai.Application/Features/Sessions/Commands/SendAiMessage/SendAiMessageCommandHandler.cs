@@ -19,6 +19,7 @@ public sealed class SendAiMessageCommandHandler(
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<SendAiMessageCommand, AiSendMessageResponse>
 {
+    private const string AnsweredStatus = "answered";
     private const string RefusedStatus = "refused";
     private const string FullBuildMode = "full_build";
     private const string PatchRefineMode = "patch_refine";
@@ -102,6 +103,38 @@ public sealed class SendAiMessageCommandHandler(
         var plan = planResult.Value;
         var totalTokens = plan.TokensUsed;
         var totalLatency = plan.LatencyMs;
+
+        if (string.Equals(plan.Status, AnsweredStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            var answeredMessage = session.AddMessage(
+                AiMessageRole.Assistant,
+                plan.AssistantMessage,
+                AiExecutionStatus.Ready,
+                tokensUsed: totalTokens,
+                latencyMs: totalLatency,
+                createdAtUtc: dateTimeProvider.UtcNow);
+            sessionRepository.AddMessage(answeredMessage);
+
+            var answeredRun = session.AddRun(
+                mode,
+                AiExecutionStatus.Ready,
+                0,
+                createdAtUtc: dateTimeProvider.UtcNow);
+            sessionRepository.AddRun(answeredRun);
+
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return Result.Success(new AiSendMessageResponse(
+                session.Id,
+                mode,
+                AiExecutionStatus.Ready,
+                0,
+                userMessage.ToResponse(),
+                answeredMessage.ToResponse(),
+                session.LatestPlanJson,
+                session.LatestCatalogBlueprintJson,
+                session.LatestDiffSummaryJson));
+        }
 
         if (string.Equals(plan.Status, RefusedStatus, StringComparison.OrdinalIgnoreCase))
         {

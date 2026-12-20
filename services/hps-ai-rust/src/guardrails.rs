@@ -113,17 +113,17 @@ pub fn pre_check(prompt: &str, preferred_locale: Option<&str>) -> Result<&'stati
 
 pub fn refusal_message(language: &str) -> &'static str {
     match language {
-        "az" => "Mən yalnız HPS platformasında e-ticarət mağazalarının yaradılması, dizaynı, konfiqurasiyası və təkmilləşdirilməsi üzrə kömək edə bilərəm. Kod yazmaq və ya mağaza quruluşundan kənar sorğular dəstəklənmir.",
-        "ru" => "Я могу помочь только с созданием, дизайном, настройкой и улучшением интернет-магазинов на платформе HPS. Генерация кода и запросы вне темы витрины не поддерживаются.",
-        _ => "I can only assist with creating, styling, configuring, and refining e-commerce storefronts on the HPS platform. Code generation and off-topic requests are not supported.",
+        "az" => "Mən Memar — HPS platformasının AI köməkçisiyəm. Yalnız HPS platforması haqqında sualları cavablandıra və e-ticarət mağazalarının yaradılması, dizaynı, konfiqurasiyası və təkmilləşdirilməsi üzrə kömək edə bilərəm. Kod yazmaq və ya bu mövzudan kənar sorğular dəstəklənmir.",
+        "ru" => "Я Мемар — AI-помощник платформы HPS. Я могу только отвечать на вопросы о платформе HPS и помогать с созданием, дизайном, настройкой и улучшением интернет-магазинов. Генерация кода и запросы вне этой темы не поддерживаются.",
+        _ => "I am Memar, the AI assistant for the HPS platform. I can only answer questions about the HPS platform and help create, style, configure, and refine e-commerce storefronts. Code generation and off-topic requests are not supported.",
     }
 }
 
 fn empty_prompt_message(language: &str) -> &'static str {
     match language {
-        "az" => "Zəhmət olmasa yaratmaq və ya yeniləmək istədiyiniz mağaza haqqında qısa təsvir yazın.",
-        "ru" => "Пожалуйста, опишите магазин, который вы хотите создать или обновить.",
-        _ => "Please describe the storefront you would like to create or refine.",
+        "az" => "Salam, mən Memar! HPS platforması haqqında sualınızı yazın və ya yaratmaq/yeniləmək istədiyiniz mağazanı qısa təsvir edin.",
+        "ru" => "Здравствуйте, я Мемар! Задайте вопрос о платформе HPS или кратко опишите магазин, который хотите создать или обновить.",
+        _ => "Hi, I'm Memar! Ask a question about the HPS platform or briefly describe the storefront you would like to create or refine.",
     }
 }
 

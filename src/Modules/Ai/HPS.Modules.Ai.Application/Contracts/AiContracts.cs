@@ -140,7 +140,17 @@ public sealed record AiApplyPlanResponse(
     int CreatedProductsCount,
     IReadOnlyList<string> Warnings);
 
+public sealed record AiAskPlatformResponse(
+    string Status,
+    string AssistantMessage,
+    int? TokensUsed,
+    int? LatencyMs);
+
 public sealed record GetAiEngineHealthQuery() : IQuery<AiEngineHealthResponse>;
+
+public sealed record AskPlatformQuestionCommand(
+    string Prompt,
+    string? PreferredLocale) : ICommand<AiAskPlatformResponse>;
 
 public sealed record CreateAiSessionCommand(
     Guid TenantId,

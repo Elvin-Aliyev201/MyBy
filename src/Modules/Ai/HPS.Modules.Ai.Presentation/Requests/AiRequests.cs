@@ -9,3 +9,7 @@ public sealed record SendAiMessageRequest(
 public sealed record ApplyAiPlanRequest(
     bool Publish = true,
     bool SeedDemoCatalog = false);
+
+public sealed record AskPlatformRequest(
+    string Prompt,
+    string? PreferredLocale = null);
