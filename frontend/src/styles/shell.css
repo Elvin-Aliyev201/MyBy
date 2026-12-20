@@ -976,10 +976,20 @@
   -webkit-backdrop-filter: blur(10px);
 }
 
+.memar-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: rgba(7, 18, 36, 0.42);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
 .memar-drawer {
   pointer-events: auto;
-  width: min(460px, calc(100vw - 24px));
-  max-height: min(680px, calc(100vh - 124px));
+  width: min(560px, calc(100vw - 24px));
+  height: min(740px, calc(100vh - 116px));
+  max-height: calc(100vh - 116px);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -988,6 +998,23 @@
   box-shadow: var(--shadow-modal);
   overflow: hidden;
   animation: memar-rise 220ms var(--ease-out);
+  transition: width 220ms var(--ease-out), height 220ms var(--ease-out);
+}
+
+.memar-drawer--expanded {
+  position: fixed;
+  inset: 24px;
+  width: min(1240px, calc(100vw - 48px));
+  height: min(860px, calc(100vh - 48px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  z-index: 61;
+}
+
+.memar-drawer__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .memar-drawer__head {
