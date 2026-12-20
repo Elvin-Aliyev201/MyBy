@@ -68,15 +68,7 @@ export function buildPlatformTopNav(
       to: defaultStoreRoute,
       label: tr(locale, 'Admin Panel', 'Admin Panel', 'Админ-панель'),
       icon: Box,
-      matchFn: (pathname) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$)|analytics(?:\/|$))/.test(pathname),
-    },
-    {
-      id: 'analytics',
-      to: tenantId ? `/admin/stores/${tenantId}/analytics` : '/admin/metrics',
-      label: tr(locale, 'Analitika', 'Analytics', 'Аналитика'),
-      icon: BarChart3,
-      match: '/analytics',
-      matchFn: (pathname) => pathname.includes('/analytics') || pathname === '/admin/metrics',
+      matchFn: (pathname) => /^\/admin\/stores\/[^/]+\/(?!studio(?:\/|$))/.test(pathname),
     },
     {
       id: 'about',
