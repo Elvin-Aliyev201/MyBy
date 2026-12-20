@@ -166,6 +166,123 @@
   }
 }
 
+.hps-mark.is-loading .hps-piece {
+  animation: hps-load-piece 1800ms var(--delay, 0ms) infinite both;
+}
+
+.hps-mark.is-loading .hps-piece--core {
+  animation-name: hps-load-core;
+}
+
+.hps-mark.is-loading .hps-link {
+  animation: hps-load-link 1800ms var(--delay, 0ms) infinite both;
+}
+
+.hps-mark.is-loading .hps-sheen {
+  animation: hps-load-sheen 1800ms infinite cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes hps-load-piece {
+  0%,
+  12% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  40%,
+  50% {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.84);
+    animation-timing-function: cubic-bezier(0.34, 1.45, 0.5, 1);
+  }
+  78%,
+  100% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes hps-load-core {
+  0%,
+  12% {
+    transform: scale(1) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  40%,
+  50% {
+    transform: scale(0.76) rotate(45deg);
+    animation-timing-function: cubic-bezier(0.34, 1.45, 0.5, 1);
+  }
+  78%,
+  100% {
+    transform: scale(1) rotate(90deg);
+  }
+}
+
+@keyframes hps-load-link {
+  0%,
+  10% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  26%,
+  56% {
+    transform: scale(0.18);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  76%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes hps-load-sheen {
+  0%,
+  72% {
+    opacity: 0;
+    transform: rotate(20deg) translateX(0);
+  }
+  78% {
+    opacity: 0.95;
+  }
+  94% {
+    opacity: 0.9;
+    transform: rotate(20deg) translateX(170px);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(20deg) translateX(170px);
+  }
+}
+
+.hps-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 48px 24px;
+  flex: 1;
+  min-height: 220px;
+}
+
+.hps-loader--fullscreen {
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.hps-loader__mark-wrap {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.hps-loader__label {
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hps-mark .hps-piece,
   .hps-mark .hps-link,

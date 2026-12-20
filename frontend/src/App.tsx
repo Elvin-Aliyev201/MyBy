@@ -15,6 +15,7 @@ import {
 } from '@/types/api';
 import { HelpOverlay } from '@/components/help/HelpOverlay';
 import { LiveSiteTourOverlay } from '@/components/guide/LiveSiteTourOverlay';
+import { HpsBrandLoader } from '@/components/brand/HpsLogo';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { useGlassPointer } from '@/lib/useGlassPointer';
 
@@ -155,18 +156,10 @@ function StoreAdminIndexRedirect() {
 }
 
 function RouteFallback() {
-  return (
-    <div className="min-h-screen flex items-center justify-center px-6">
-      <div
-        role="status"
-        aria-live="polite"
-        className="glass-surface inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-medium tracking-wide text-on-surface"
-      >
-        <span className="h-2 w-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
-        <span>Loading view...</span>
-      </div>
-    </div>
-  );
+  const { locale } = useTranslation();
+  const label =
+    locale === 'en' ? 'Loading...' : locale === 'ru' ? 'Загрузка...' : 'Yüklənir...';
+  return <HpsBrandLoader fullScreen size={58} label={label} />;
 }
 
 export function App() {

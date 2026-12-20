@@ -41,7 +41,7 @@ import { Field, Select, TextInput } from '@/components/ui/Field';
 import { Menu } from '@/components/ui/Menu';
 import { Modal } from '@/components/ui/Modal';
 import { Panel, PanelSection } from '@/components/ui/Panel';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { HpsBrandLoader } from '@/components/brand/HpsLogo';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
   configStatusLabel,
@@ -1125,30 +1125,11 @@ export function VisualConfigurationStudioPage() {
       </div>
 
       {versionsQuery.isLoading && !versionsQuery.data ? (
-        <div className="studio-workspace__body studio-workspace__body--scroll">
-          <div className="studio-grid studio-grid--config">
-            <Panel className="studio-col">
-              <div className="skeleton-stack">
-                <Skeleton height={24} width="60%" />
-                <Skeleton height={220} />
-              </div>
-            </Panel>
-            <Panel className="studio-preview">
-              <div className="skeleton-stack">
-                <Skeleton height={24} width="40%" />
-                <Skeleton height={110} />
-                <Skeleton height={110} />
-                <Skeleton height={110} />
-              </div>
-            </Panel>
-            <Panel className="inspector">
-              <div className="skeleton-stack">
-                <Skeleton height={24} width="70%" />
-                <Skeleton height={80} />
-                <Skeleton height={140} />
-              </div>
-            </Panel>
-          </div>
+        <div className="studio-workspace__body studio-workspace__body--fixed">
+          <HpsBrandLoader
+            size={60}
+            label={tr(locale, 'Redaktor yüklənir...', 'Loading editor...', 'Загрузка редактора...')}
+          />
         </div>
       ) : versionsQuery.isError ? (
         <div className="studio-workspace__body studio-workspace__body--scroll">
