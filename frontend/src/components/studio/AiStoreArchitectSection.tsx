@@ -396,9 +396,9 @@ export function AiStoreArchitectSection({
         }
         description={tr(
           locale,
-          'Ruby Gemini AI mühərriki ilə mağazanızı söhbət vasitəsilə qurun, dəyişiklikləri yoxlayın və bir kliklə yayımlayın.',
-          'Chat with the Ruby Gemini AI engine to build or refine your storefront, review diffs and validations, and publish directly.',
-          'Создавайте и улучшайте магазин в диалоге с Ruby Gemini AI, проверяйте изменения и публикуйте в один клик.',
+          'Rust Gemini AI mühərriki ilə mağazanızı söhbət vasitəsilə qurun, dəyişiklikləri yoxlayın və bir kliklə yayımlayın.',
+          'Chat with the Rust Gemini AI engine to build or refine your storefront, review diffs and validations, and publish directly.',
+          'Создавайте и улучшайте магазин в диалоге с Rust Gemini AI, проверяйте изменения и публикуйте в один клик.',
         )}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -406,7 +406,14 @@ export function AiStoreArchitectSection({
               {healthQuery.isLoading
                 ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
                 : isHealthy
-                  ? tr(locale, 'Ruby AI Aktiv', 'Ruby AI Active', 'Ruby AI активен')
+                  ? healthQuery.data?.provider
+                    ? tr(
+                        locale,
+                        `${healthQuery.data.provider} Aktiv`,
+                        `${healthQuery.data.provider} Active`,
+                        `${healthQuery.data.provider} активен`,
+                      )
+                    : tr(locale, 'Rust AI Aktiv', 'Rust AI Active', 'Rust AI активен')
                   : tr(locale, 'Offline', 'Offline', 'Офлайн')}
             </Badge>
             {healthQuery.data?.model ? (

@@ -2,9 +2,9 @@ import { apiClient } from '@/lib/api';
 
 export interface AiHealthResponse {
   status: string;
-  service: string;
-  geminiConfigured: boolean;
+  provider: string;
   model?: string | null;
+  latencyMs?: number | null;
 }
 
 export interface AiSessionSummaryResponse {
