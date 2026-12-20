@@ -1,0 +1,165 @@
+using HPS.BuildingBlocks.Application.Messaging;
+using HPS.Modules.Ai.Domain.Enums;
+
+namespace HPS.Modules.Ai.Application.Contracts;
+
+public sealed record AiEngineHealthResponse(
+    string Status,
+    string Provider,
+    string? Model,
+    int? LatencyMs = null);
+
+public sealed record AiEnginePlanRequest(
+    Guid TenantId,
+    Guid SessionId,
+    string Prompt,
+    string Mode,
+    string? CurrentConfigJson,
+    string? PreferredLocale,
+    IReadOnlyList<AiEngineConversationMessage> History);
+
+public sealed record AiEngineConversationMessage(
+    string Role,
+    string Content);
+
+public sealed record AiEnginePlanResponse(
+    string Status,
+    string AssistantMessage,
+    string? ConfigJson,
+    string? CatalogBlueprintJson,
+    string? DiffSummaryJson,
+    string? RefusalReason,
+    int? TokensUsed,
+    int? LatencyMs);
+
+public sealed record AiEngineRepairRequest(
+    Guid TenantId,
+    Guid SessionId,
+    string OriginalPrompt,
+    string InvalidConfigJson,
+    IReadOnlyList<string> ValidationErrors,
+    int AttemptNumber,
+    string? PreferredLocale);
+
+public sealed record AiEngineRepairResponse(
+    string Status,
+    string AssistantMessage,
+    string? ConfigJson,
+    string? DiffSummaryJson,
+    int? TokensUsed,
+    int? LatencyMs);
+
+public sealed record AiValidationResult(
+    bool IsValid,
+    IReadOnlyList<string> Errors,
+    string? SerializedErrorsJson);
+
+public sealed record AiApplyRequest(
+    Guid TenantId,
+    string ConfigJson,
+    string? CatalogBlueprintJson,
+    bool Publish,
+    bool SeedDemoCatalog);
+
+public sealed record AiApplyResult(
+    Guid ConfigVersionId,
+    int VersionNumber,
+    bool Published,
+    int CreatedCategoriesCount,
+    int CreatedBrandsCount,
+    int CreatedProductsCount,
+    IReadOnlyList<string> Warnings);
+
+public sealed record AiSessionSummaryResponse(
+    Guid Id,
+    Guid TenantId,
+    string Title,
+    AiSessionStatus Status,
+    bool HasReadyPlan,
+    Guid? AppliedConfigVersionId,
+    int MessageCount,
+    DateTime CreatedAtUtc,
+    DateTime? UpdatedAtUtc);
+
+public sealed record AiMessageResponse(
+    Guid Id,
+    Guid SessionId,
+    AiMessageRole Role,
+    string Content,
+    AiExecutionStatus? Status,
+    string? ValidationErrorsJson,
+    int? TokensUsed,
+    int? LatencyMs,
+    DateTime CreatedAtUtc);
+
+public sealed record AiRunResponse(
+    Guid Id,
+    Guid SessionId,
+    Guid TenantId,
+    AiExecutionMode Mode,
+    AiExecutionStatus Status,
+    int RepairAttempts,
+    Guid? AppliedConfigVersionId,
+    int CreatedCategoriesCount,
+    int CreatedBrandsCount,
+    int CreatedProductsCount,
+    DateTime CreatedAtUtc);
+
+public sealed record AiSessionDetailResponse(
+    Guid Id,
+    Guid TenantId,
+    string Title,
+    AiSessionStatus Status,
+    string? LatestPlanJson,
+    string? LatestCatalogBlueprintJson,
+    string? LatestDiffSummaryJson,
+    Guid? AppliedConfigVersionId,
+    DateTime CreatedAtUtc,
+    DateTime? UpdatedAtUtc,
+    IReadOnlyList<AiMessageResponse> Messages,
+    IReadOnlyList<AiRunResponse> Runs);
+
+public sealed record AiSendMessageResponse(
+    Guid SessionId,
+    AiExecutionMode Mode,
+    AiExecutionStatus Status,
+    int RepairAttempts,
+    AiMessageResponse UserMessage,
+    AiMessageResponse AssistantMessage,
+    string? LatestPlanJson,
+    string? LatestCatalogBlueprintJson,
+    string? LatestDiffSummaryJson);
+
+public sealed record AiApplyPlanResponse(
+    Guid SessionId,
+    Guid ConfigVersionId,
+    int VersionNumber,
+    bool Published,
+    int CreatedCategoriesCount,
+    int CreatedBrandsCount,
+    int CreatedProductsCount,
+    IReadOnlyList<string> Warnings);
+
+public sealed record GetAiEngineHealthQuery() : IQuery<AiEngineHealthResponse>;
+
+public sealed record CreateAiSessionCommand(
+    Guid TenantId,
+    string? Title) : ICommand<AiSessionSummaryResponse>;
+
+public sealed record GetAiSessionsQuery(Guid TenantId) : IQuery<IReadOnlyList<AiSessionSummaryResponse>>;
+
+public sealed record GetAiSessionDetailQuery(
+    Guid TenantId,
+    Guid SessionId) : IQuery<AiSessionDetailResponse>;
+
+public sealed record SendAiMessageCommand(
+    Guid TenantId,
+    Guid SessionId,
+    string Prompt,
+    string? PreferredLocale) : ICommand<AiSendMessageResponse>;
+
+public sealed record ApplyAiPlanCommand(
+    Guid TenantId,
+    Guid SessionId,
+    bool Publish,
+    bool SeedDemoCatalog) : ICommand<AiApplyPlanResponse>;
