@@ -31,6 +31,7 @@ import { VERTICAL_PRESETS } from '@/data/verticalPresets';
 import { DEFAULT_THEME } from '@/lib/themeTokens';
 import { cn } from '@/lib/cn';
 import { ThemeEditorSection } from '@/components/studio/ThemeEditorSection';
+import { AiStoreArchitectSection } from '@/components/studio/AiStoreArchitectSection';
 import { SemanticBuilderSection } from '@/components/studio/builder/SemanticBuilderSection';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -164,7 +165,7 @@ const MODULE_KEYS: readonly (keyof ModulesConfig)[] = [
   'support',
 ];
 
-type StudioSection = 'builder' | 'theme' | 'modules' | 'attributes' | 'engine' | 'versions';
+type StudioSection = 'builder' | 'theme' | 'modules' | 'attributes' | 'engine' | 'versions' | 'ai_architect';
 
 const MODULE_GROUPS: {
   id: string;
@@ -321,7 +322,8 @@ export function VisualConfigurationStudioPage() {
     rawSectionParam === 'modules' ||
     rawSectionParam === 'attributes' ||
     rawSectionParam === 'engine' ||
-    rawSectionParam === 'versions'
+    rawSectionParam === 'versions' ||
+    rawSectionParam === 'ai_architect'
       ? rawSectionParam
       : 'builder';
 
@@ -1149,6 +1151,16 @@ export function VisualConfigurationStudioPage() {
             storeSlug={activeTenant?.slug ?? ''}
             locale={locale}
             onChangeDoc={syncDoc}
+          />
+        </div>
+      ) : activeSection === 'ai_architect' ? (
+        <div className="studio-workspace__body studio-workspace__body--scroll">
+          <AiStoreArchitectSection
+            tenantId={tenantId!}
+            locale={locale}
+            onApplied={() => {
+              queryClient.invalidateQueries({ queryKey: ['config', tenantId] });
+            }}
           />
         </div>
       ) : (

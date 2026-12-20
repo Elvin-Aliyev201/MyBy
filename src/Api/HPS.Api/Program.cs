@@ -6,6 +6,9 @@ using HPS.Api.Services;
 using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
+using HPS.Modules.Ai.Application.DependencyInjection;
+using HPS.Modules.Ai.Infrastructure.DependencyInjection;
+using HPS.Modules.Ai.Presentation.DependencyInjection;
 using HPS.Modules.Analytics.Application.DependencyInjection;
 using HPS.Modules.Analytics.Infrastructure.DependencyInjection;
 using HPS.Modules.Analytics.Presentation.DependencyInjection;
@@ -55,6 +58,8 @@ builder.Services.AddOrdersApplication();
 builder.Services.AddOrdersInfrastructure(builder.Configuration);
 builder.Services.AddAnalyticsApplication();
 builder.Services.AddAnalyticsInfrastructure();
+builder.Services.AddAiApplication();
+builder.Services.AddAiInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
@@ -134,7 +139,8 @@ builder.Services.AddControllers()
     .AddCatalogPresentation()
     .AddDiscoveryPresentation()
     .AddOrdersPresentation()
-    .AddAnalyticsPresentation();
+    .AddAnalyticsPresentation()
+    .AddAiPresentation();
 
 var app = builder.Build();
 
