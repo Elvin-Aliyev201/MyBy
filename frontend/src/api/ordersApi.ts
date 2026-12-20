@@ -1,11 +1,17 @@
 import { apiClient, getCartSessionToken } from '@/lib/api';
 import { useCustomerAuthStore } from '@/stores/customerAuthStore';
 import type {
+  BulkUpdateOrderStatusRequest,
+  BulkUpdateOrderStatusResponse,
   CartResponse,
+  CreateOrderReturnRequest,
   OrderResponse,
+  OrderReturnResponse,
+  OrderReturnStatusValue,
   OrdersPagedResponse,
   OrderStatusValue,
   PaymentMethodValue,
+  UpdateOrderReturnStatusRequest,
 } from '@/types/api';
 
 function cartHeaders(slug: string) {
@@ -41,6 +47,70 @@ export const ordersApi = {
     const { data } = await apiClient.patch<OrderResponse>(
       `/api/v1/tenants/${tenantId}/orders/${orderId}/status`,
       { status },
+    );
+    return data;
+  },
+
+  async bulkUpdateOrderStatus(
+    tenantId: string,
+    payload: BulkUpdateOrderStatusRequest,
+  ): Promise<BulkUpdateOrderStatusResponse> {
+    const { data } = await apiClient.post<BulkUpdateOrderStatusResponse>(
+      `/api/v1/tenants/${tenantId}/orders/bulk-status`,
+      payload,
+    );
+    return data;
+  },
+
+  async downloadOrderInvoicePdf(tenantId: string, orderId: string): Promise<Blob> {
+    const { data } = await apiClient.get<Blob>(
+      `/api/v1/tenants/${tenantId}/orders/${orderId}/invoice-pdf`,
+      { responseType: 'blob' },
+    );
+    return data;
+  },
+
+  async getTenantOrderReturns(
+    tenantId: string,
+    params?: { status?: OrderReturnStatusValue; page?: number; pageSize?: number },
+  ): Promise<OrdersPagedResponse<OrderReturnResponse>> {
+    const { data } = await apiClient.get<OrdersPagedResponse<OrderReturnResponse>>(
+      `/api/v1/tenants/${tenantId}/orders/returns`,
+      { params },
+    );
+    return data;
+  },
+
+  async getOrderReturnsByOrder(
+    tenantId: string,
+    orderId: string,
+  ): Promise<OrderReturnResponse[]> {
+    const { data } = await apiClient.get<OrderReturnResponse[]>(
+      `/api/v1/tenants/${tenantId}/orders/${orderId}/returns`,
+    );
+    return data;
+  },
+
+  async createOrderReturn(
+    tenantId: string,
+    orderId: string,
+    payload: CreateOrderReturnRequest,
+  ): Promise<OrderReturnResponse> {
+    const { data } = await apiClient.post<OrderReturnResponse>(
+      `/api/v1/tenants/${tenantId}/orders/${orderId}/returns`,
+      payload,
+    );
+    return data;
+  },
+
+  async updateOrderReturnStatus(
+    tenantId: string,
+    returnId: string,
+    payload: UpdateOrderReturnStatusRequest,
+  ): Promise<OrderReturnResponse> {
+    const { data } = await apiClient.patch<OrderReturnResponse>(
+      `/api/v1/tenants/${tenantId}/orders/returns/${returnId}/status`,
+      payload,
     );
     return data;
   },

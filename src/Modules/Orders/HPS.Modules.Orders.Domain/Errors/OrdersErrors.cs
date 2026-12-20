@@ -139,4 +139,28 @@ public static class OrdersErrors
     public static readonly Error CustomerNotFound = Error.NotFound(
         "Orders.CustomerNotFound",
         "The requested store customer was not found.");
+
+    public static readonly Error OrderReturnNotFound = Error.NotFound(
+        "Orders.OrderReturnNotFound",
+        "The requested order return was not found.");
+
+    public static readonly Error OrderReturnNotEligible = Error.Validation(
+        "Orders.OrderReturnNotEligible",
+        "Only completed orders are eligible for returns.");
+
+    public static readonly Error OrderReturnItemNotFound = Error.NotFound(
+        "Orders.OrderReturnItemNotFound",
+        "One or more requested return items do not belong to this order.");
+
+    public static readonly Error OrderReturnQuantityExceeded = Error.Validation(
+        "Orders.OrderReturnQuantityExceeded",
+        "The requested return quantity exceeds the remaining returnable quantity for an order item.");
+
+    public static readonly Error InvalidOrderReturnStatusTransition = Error.Validation(
+        "Orders.InvalidOrderReturnStatusTransition",
+        "The requested order return status transition is not allowed.");
+
+    public static readonly Error OrderReturnConcurrencyConflict = Error.Conflict(
+        "Orders.OrderReturnConcurrencyConflict",
+        "This order return was modified concurrently. Reload and try again.");
 }

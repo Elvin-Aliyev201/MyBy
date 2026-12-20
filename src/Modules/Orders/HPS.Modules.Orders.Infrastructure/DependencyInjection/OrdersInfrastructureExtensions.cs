@@ -42,10 +42,12 @@ public static class OrdersInfrastructureExtensions
 
         services.AddScoped<ICartRepository, CartRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IOrderReturnRepository, OrderReturnRepository>();
         services.AddScoped<ICouponRepository, CouponRepository>();
         services.AddScoped<ICampaignRepository, CampaignRepository>();
         services.AddScoped<IStoreCustomerRepository, StoreCustomerRepository>();
         services.AddScoped<ICustomerPasswordHasher, CustomerPasswordHasher>();
+        services.AddSingleton<IOrderInvoicePdfGenerator, OrderInvoicePdfGenerator>();
         services.AddScoped<IOrdersUnitOfWork, OrdersUnitOfWork>();
         services.AddScoped<IAnalyticsOrdersReader, AnalyticsOrdersReader>();
 
