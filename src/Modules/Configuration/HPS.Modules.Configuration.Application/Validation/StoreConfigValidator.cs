@@ -42,6 +42,115 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateThemeColors(theme.Colors ?? new ThemeColorsConfig(), errors);
         ValidateThemeTypography(theme.Typography, errors);
         ValidateThemeComponents(theme.Components, errors);
+        ValidateThemeColorSchemes(theme.ColorSchemes, errors);
+        ValidateThemeShape(theme.Shape, errors);
+        ValidateOptionalThemeEnum("density", theme.Density, StoreConfigValidationRules.AllowedThemeDensities, errors);
+        ValidateOptionalThemeEnum("motionPreset", theme.MotionPreset, StoreConfigValidationRules.AllowedMotionPresets, errors);
+    }
+
+    private static void ValidateThemeColorSchemes(
+        IReadOnlyList<ThemeColorSchemeConfig>? colorSchemes,
+        List<Error> errors)
+    {
+        if (colorSchemes is null)
+        {
+            return;
+        }
+
+        if (colorSchemes.Count > StoreConfigValidationRules.ThemeMaxColorSchemes)
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(
+                "colorSchemes",
+                $"Maximum {StoreConfigValidationRules.ThemeMaxColorSchemes} color schemes are allowed."));
+            return;
+        }
+
+        for (var i = 0; i < colorSchemes.Count; i++)
+        {
+            var scheme = colorSchemes[i];
+            var prefix = string.IsNullOrWhiteSpace(scheme.Id) ? $"colorSchemes[{i}]" : $"colorSchemes.{scheme.Id}";
+
+            var hexTokens = new (string Name, string Value)[]
+            {
+                ($"{prefix}.background", scheme.Background),
+                ($"{prefix}.surface", scheme.Surface),
+                ($"{prefix}.textPrimary", scheme.TextPrimary),
+                ($"{prefix}.textSecondary", scheme.TextSecondary),
+                ($"{prefix}.primary", scheme.Primary),
+                ($"{prefix}.onPrimary", scheme.OnPrimary),
+                ($"{prefix}.border", scheme.Border)
+            };
+
+            foreach (var (name, value) in hexTokens)
+            {
+                if (!IsValidThemeHex(value))
+                {
+                    errors.Add(ConfigurationErrors.ThemeColorInvalid(name));
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(scheme.BackgroundGradient) &&
+                (ContainsUnsafeHtml(scheme.BackgroundGradient) ||
+                 scheme.BackgroundGradient.Contains("url(", StringComparison.OrdinalIgnoreCase) ||
+                 scheme.BackgroundGradient.Contains(';', StringComparison.Ordinal)))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Theme color scheme '{prefix}' contains an unsafe backgroundGradient value."));
+            }
+        }
+    }
+
+    private static void ValidateThemeShape(ThemeShapeConfig? shape, List<Error> errors)
+    {
+        if (shape is null)
+        {
+            return;
+        }
+
+        ValidateOptionalThemeIntRange("shape.buttonRadiusPx", shape.ButtonRadiusPx, StoreConfigValidationRules.ThemeMinRadiusPx, StoreConfigValidationRules.ThemeMaxRadiusPx, errors);
+        ValidateOptionalThemeIntRange("shape.cardRadiusPx", shape.CardRadiusPx, StoreConfigValidationRules.ThemeMinRadiusPx, StoreConfigValidationRules.ThemeMaxRadiusPx, errors);
+        ValidateOptionalThemeIntRange("shape.inputRadiusPx", shape.InputRadiusPx, StoreConfigValidationRules.ThemeMinRadiusPx, StoreConfigValidationRules.ThemeMaxRadiusPx, errors);
+        ValidateOptionalThemeIntRange("shape.badgeRadiusPx", shape.BadgeRadiusPx, StoreConfigValidationRules.ThemeMinRadiusPx, StoreConfigValidationRules.ThemeMaxRadiusPx, errors);
+        ValidateOptionalThemeIntRange("shape.borderWidthPx", shape.BorderWidthPx, StoreConfigValidationRules.ThemeMinBorderWidthPx, StoreConfigValidationRules.ThemeMaxBorderWidthPx, errors);
+        ValidateOptionalThemeEnum("shape.shadowPreset", shape.ShadowPreset, StoreConfigValidationRules.AllowedShadowPresets, errors);
+    }
+
+    private static void ValidateOptionalThemeEnum(
+        string token,
+        string? value,
+        IReadOnlySet<string> allowedValues,
+        List<Error> errors)
+    {
+        if (value is not null && !allowedValues.Contains(value))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, value));
+        }
+    }
+
+    private static void ValidateOptionalThemeIntRange(
+        string token,
+        int? value,
+        int min,
+        int max,
+        List<Error> errors)
+    {
+        if (value is { } numericValue && (numericValue < min || numericValue > max))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, numericValue.ToString()));
+        }
+    }
+
+    private static void ValidateOptionalThemeDecimalRange(
+        string token,
+        decimal? value,
+        decimal min,
+        decimal max,
+        List<Error> errors)
+    {
+        if (value is { } numericValue && (numericValue < min || numericValue > max))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, numericValue.ToString()));
+        }
     }
 
     private static void ValidateThemeColors(ThemeColorsConfig colors, List<Error> errors)
@@ -128,11 +237,26 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateThemeFont("headingFont", typography.HeadingFont, errors);
         ValidateThemeFont("bodyFont", typography.BodyFont, errors);
         ValidateThemeFont("monoFont", typography.MonoFont, errors);
+
+        if (typography.LabelFont is not null)
+        {
+            ValidateThemeFont("labelFont", typography.LabelFont, errors);
+        }
+
+        ValidateOptionalThemeIntRange("typography.baseSizePx", typography.BaseSizePx, StoreConfigValidationRules.ThemeMinBaseSizePx, StoreConfigValidationRules.ThemeMaxBaseSizePx, errors);
+        ValidateOptionalThemeDecimalRange("typography.scaleRatio", typography.ScaleRatio, StoreConfigValidationRules.ThemeMinScaleRatio, StoreConfigValidationRules.ThemeMaxScaleRatio, errors);
+        ValidateOptionalThemeIntRange("typography.headingWeight", typography.HeadingWeight, StoreConfigValidationRules.ThemeMinFontWeight, StoreConfigValidationRules.ThemeMaxFontWeight, errors);
+        ValidateOptionalThemeIntRange("typography.bodyWeight", typography.BodyWeight, StoreConfigValidationRules.ThemeMinFontWeight, StoreConfigValidationRules.ThemeMaxFontWeight, errors);
+        ValidateOptionalThemeIntRange("typography.labelWeight", typography.LabelWeight, StoreConfigValidationRules.ThemeMinFontWeight, StoreConfigValidationRules.ThemeMaxFontWeight, errors);
+        ValidateOptionalThemeDecimalRange("typography.headingLetterSpacingEm", typography.HeadingLetterSpacingEm, StoreConfigValidationRules.ThemeMinLetterSpacingEm, StoreConfigValidationRules.ThemeMaxLetterSpacingEm, errors);
+        ValidateOptionalThemeDecimalRange("typography.labelLetterSpacingEm", typography.LabelLetterSpacingEm, StoreConfigValidationRules.ThemeMinLetterSpacingEm, StoreConfigValidationRules.ThemeMaxLetterSpacingEm, errors);
+        ValidateOptionalThemeEnum("typography.headingTextTransform", typography.HeadingTextTransform, StoreConfigValidationRules.AllowedTextTransforms, errors);
+        ValidateOptionalThemeEnum("typography.labelTextTransform", typography.LabelTextTransform, StoreConfigValidationRules.AllowedTextTransforms, errors);
     }
 
     private static void ValidateThemeFont(string token, string value, List<Error> errors)
     {
-        if (!StoreConfigValidationRules.AllowedThemeFonts.Contains(value ?? string.Empty))
+        if (string.IsNullOrEmpty(value) || !StoreConfigValidationRules.SafeFontFamilyRegex().IsMatch(value))
         {
             errors.Add(ConfigurationErrors.ThemeFontNotAllowed(token, value ?? string.Empty));
         }
@@ -1192,6 +1316,48 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             }
 
             ValidateSemanticBlockSecurity(zoneName, blockId, block, errors);
+            ValidateSemanticSectionStyle(zoneName, blockId, block.SectionStyle, errors);
+        }
+    }
+
+    private static void ValidateSemanticSectionStyle(
+        string zoneName,
+        string blockId,
+        SemanticBlockStyleConfig? sectionStyle,
+        List<Error> errors)
+    {
+        if (sectionStyle is null)
+        {
+            return;
+        }
+
+        if (sectionStyle.Width is not null && !StoreConfigValidationRules.AllowedSectionWidths.Contains(sectionStyle.Width))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.width '{sectionStyle.Width}' is not an allowed option."));
+        }
+
+        if (sectionStyle.PaddingY is not null && !StoreConfigValidationRules.AllowedSectionPaddingY.Contains(sectionStyle.PaddingY))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.paddingY '{sectionStyle.PaddingY}' is not an allowed option."));
+        }
+
+        if (sectionStyle.OverlayOpacity is { } opacity &&
+            (opacity < StoreConfigValidationRules.SectionOverlayMinOpacity ||
+             opacity > StoreConfigValidationRules.SectionOverlayMaxOpacity))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.overlayOpacity must be between {StoreConfigValidationRules.SectionOverlayMinOpacity} and {StoreConfigValidationRules.SectionOverlayMaxOpacity}."));
+        }
+
+        if (ContainsUnsafeHtml(sectionStyle.ColorSchemeId))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' contains unsafe sectionStyle.colorSchemeId."));
         }
     }
 

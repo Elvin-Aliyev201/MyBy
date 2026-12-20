@@ -38,6 +38,7 @@ interface HpsMarkProps {
   tone?: LogoTone;
   className?: string;
   playing?: boolean;
+  loading?: boolean;
   intro?: boolean;
   onPlayEnd?: () => void;
   title?: string;
@@ -51,7 +52,7 @@ function RectShape({ r }: { r: Rect }) {
   return <rect x={r[0]} y={r[1]} width={r[2]} height={r[3]} rx={r[4]} />;
 }
 
-export function HpsMark({ size = 32, tone = 'color', className, playing, intro, onPlayEnd, title }: HpsMarkProps) {
+export function HpsMark({ size = 32, tone = 'color', className, playing, loading, intro, onPlayEnd, title }: HpsMarkProps) {
   const uid = useId().replace(/:/g, '');
   const gradientId = `hps-g-${uid}`;
   const sheenId = `hps-s-${uid}`;
@@ -73,7 +74,7 @@ export function HpsMark({ size = 32, tone = 'color', className, playing, intro, 
       width={size}
       height={size}
       viewBox="0 0 100 100"
-      className={cn('hps-mark', playing && 'is-playing', intro && 'is-intro', className)}
+      className={cn('hps-mark', playing && 'is-playing', loading && 'is-loading', intro && 'is-intro', className)}
       role={title ? 'img' : undefined}
       aria-hidden={title ? undefined : true}
       aria-label={title}
@@ -197,5 +198,27 @@ export function HpsLogo({ variant = 'full', size = 32, tone = 'color', tagline, 
       )}
       {variant === 'mark' && <span className="sr-only">HPS</span>}
     </span>
+  );
+}
+
+interface HpsBrandLoaderProps {
+  size?: number;
+  label?: string;
+  fullScreen?: boolean;
+  className?: string;
+}
+
+export function HpsBrandLoader({ size = 56, label, fullScreen = false, className }: HpsBrandLoaderProps) {
+  return (
+    <div
+      className={cn('hps-loader', fullScreen && 'hps-loader--fullscreen', className)}
+      role="status"
+      aria-live="polite"
+    >
+      <div className="hps-loader__mark-wrap">
+        <HpsMark size={size} loading title={label ?? 'HPS'} />
+      </div>
+      {label ? <span className="hps-loader__label">{label}</span> : null}
+    </div>
   );
 }

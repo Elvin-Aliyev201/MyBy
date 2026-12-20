@@ -247,7 +247,70 @@ internal static partial class StoreConfigValidationRules
         };
 
     public const string ThemeHexColorPattern = "^#[0-9A-Fa-f]{6}$";
+    public const string SafeFontFamilyPattern = "^[A-Za-z0-9][A-Za-z0-9\\s\\-]{0,63}$";
     public const double MinimumThemeContrastRatio = 4.5;
+    public const int ThemeMaxColorSchemes = 12;
+    public const int ThemeMinBaseSizePx = 12;
+    public const int ThemeMaxBaseSizePx = 22;
+    public const decimal ThemeMinScaleRatio = 1.05m;
+    public const decimal ThemeMaxScaleRatio = 1.6m;
+    public const int ThemeMinFontWeight = 100;
+    public const int ThemeMaxFontWeight = 900;
+    public const decimal ThemeMinLetterSpacingEm = -0.1m;
+    public const decimal ThemeMaxLetterSpacingEm = 0.3m;
+    public const int ThemeMinRadiusPx = 0;
+    public const int ThemeMaxRadiusPx = 32;
+    public const int ThemeMinBorderWidthPx = 0;
+    public const int ThemeMaxBorderWidthPx = 3;
+    public const int SectionOverlayMinOpacity = 0;
+    public const int SectionOverlayMaxOpacity = 90;
+
+    public static readonly IReadOnlySet<string> AllowedTextTransforms = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "none",
+        "uppercase",
+        "capitalize"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedShadowPresets = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "none",
+        "soft",
+        "medium",
+        "hard"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedThemeDensities = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "compact",
+        "default",
+        "airy",
+        "editorial"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedMotionPresets = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "none",
+        "subtle",
+        "smooth",
+        "energetic"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedSectionWidths = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "full",
+        "boxed",
+        "narrow"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedSectionPaddingY = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "none",
+        "sm",
+        "md",
+        "lg",
+        "xl"
+    };
 
     public static readonly IReadOnlySet<string> AllowedThemeFonts = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -305,6 +368,9 @@ internal static partial class StoreConfigValidationRules
 
     [GeneratedRegex(ThemeHexColorPattern, RegexOptions.CultureInvariant)]
     public static partial Regex ThemeHexColorRegex();
+
+    [GeneratedRegex(SafeFontFamilyPattern, RegexOptions.CultureInvariant)]
+    public static partial Regex SafeFontFamilyRegex();
 
     [GeneratedRegex(AttributeKeyPattern, RegexOptions.CultureInvariant)]
     public static partial Regex AttributeKeyRegex();

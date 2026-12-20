@@ -13,6 +13,9 @@
 .sf h3 {
   font-family: var(--sf-font-heading);
   color: var(--sf-text);
+  font-weight: var(--sf-fw-heading, 700);
+  letter-spacing: var(--sf-ls-heading, -0.02em);
+  text-transform: var(--sf-tt-heading, none);
 }
 
 .sf svg {
@@ -2364,5 +2367,85 @@
 @media (min-width: 1024px) {
   .sf-pdp-split {
     grid-template-columns: minmax(0, var(--sf-pdp-gallery-pct, 58.33%)) minmax(0, 1fr);
+  }
+}
+
+/* Theme v3 Section Layout, Padding & Token Wiring */
+.sf-section--full {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.sf-section--boxed {
+  width: 100%;
+  max-width: var(--sf-main-max-width, 1360px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.sf-section--narrow {
+  width: 100%;
+  max-width: 960px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.sf-section--pad-none {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.sf-section--pad-sm {
+  padding-top: calc(16px * var(--sf-density-factor, 1));
+  padding-bottom: calc(16px * var(--sf-density-factor, 1));
+}
+
+.sf-section--pad-md {
+  padding-top: calc(32px * var(--sf-density-factor, 1));
+  padding-bottom: calc(32px * var(--sf-density-factor, 1));
+}
+
+.sf-section--pad-lg {
+  padding-top: calc(48px * var(--sf-density-factor, 1));
+  padding-bottom: calc(48px * var(--sf-density-factor, 1));
+}
+
+.sf-section--pad-xl {
+  padding-top: calc(72px * var(--sf-density-factor, 1));
+  padding-bottom: calc(72px * var(--sf-density-factor, 1));
+}
+
+.sf[data-shadow='hard'] .sf-card,
+.sf[data-shadow='hard'] .sf-filters,
+.sf[data-shadow='hard'] .sf-trust-card,
+.sf[data-shadow='hard'] .sf-faq-item,
+.sf[data-shadow='hard'] .sf-newsletter,
+.sf[data-shadow='hard'] .sf-hero,
+.sf[data-shadow='hard'] .sf-slider {
+  box-shadow: 4px 4px 0 0 var(--sf-text);
+  border-color: var(--sf-text);
+}
+
+.sf[data-shadow='none'] .sf-card,
+.sf[data-shadow='none'] .sf-filters,
+.sf[data-shadow='none'] .sf-trust-card,
+.sf[data-shadow='none'] .sf-faq-item,
+.sf[data-shadow='none'] .sf-newsletter,
+.sf[data-shadow='none'] .sf-hero,
+.sf[data-shadow='none'] .sf-slider {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf,
+  .sf *,
+  .sf *::before,
+  .sf *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

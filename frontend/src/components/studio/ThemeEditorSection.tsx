@@ -1,15 +1,24 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
   Palette,
+  Plus,
+  Search,
   ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
+  Sparkles,
+  Trash2,
   Type,
   Wand2,
 } from 'lucide-react';
+import { studioAssetsApi, type FontCatalogItem } from '@/api/studioAssetsApi';
+import { ensureGoogleFontLoaded, loadThemeFonts } from '@/lib/googleFontLoader';
+import { resolveThemeColorSchemes } from '@/lib/colorSchemes';
+import { contrastRatio } from '@/lib/color';
 import {
   ALLOWED_BADGE_STYLES,
   ALLOWED_BUTTON_VARIANTS,
@@ -29,7 +38,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ColorField, Switch } from '@/components/ui/Controls';
-import { Field, Select } from '@/components/ui/Field';
+import { Field, Select, TextInput } from '@/components/ui/Field';
 import { Panel, PanelSection } from '@/components/ui/Panel';
 import { Segmented } from '@/components/ui/Segmented';
 import type { Locale } from '@/i18n/types';
@@ -180,18 +189,51 @@ const ASPECT_RATIO_MAP: Record<ThemeImageRatio, string> = {
   '4:3': '4 / 3',
 };
 
+const SCALE_RATIO_OPTIONS = [1.125, 1.2, 1.25, 1.333, 1.414] as const;
+const FONT_WEIGHT_OPTIONS = [300, 400, 500, 600, 700, 800, 900] as const;
+const SHADOW_PRESETS = ['none', 'soft', 'medium', 'hard'] as const;
+const DENSITY_PRESETS = ['compact', 'default', 'airy', 'editorial'] as const;
+const MOTION_PRESETS = ['none', 'subtle', 'smooth', 'energetic'] as const;
+
+type TypographyRole = 'headingFont' | 'bodyFont' | 'labelFont';
+
 export function ThemeEditorSection({
   theme,
   onChange,
   locale,
 }: ThemeEditorSectionProps) {
   const resolved = useMemo(() => mergeThemeWithDefaults(theme), [theme]);
+  const [fontRole, setFontRole] = useState<TypographyRole>('headingFont');
+  const [fontSearch, setFontSearch] = useState('');
+  const [azOnly, setAzOnly] = useState(true);
+  const [activeSchemeId, setActiveSchemeId] = useState<string>('light');
+
+  const colorSchemes = useMemo(() => resolveThemeColorSchemes(resolved), [resolved]);
+  const activeScheme = useMemo(
+    () => colorSchemes.find((s) => s.id === activeSchemeId) ?? colorSchemes[0],
+    [colorSchemes, activeSchemeId],
+  );
+
+  const fontCatalogQuery = useQuery({
+    queryKey: ['studio', 'fonts', fontSearch, azOnly],
+    queryFn: () =>
+      studioAssetsApi.getFontCatalog({
+        search: fontSearch || undefined,
+        azerbaijaniOnly: azOnly || undefined,
+      }),
+    staleTime: 1000 * 60 * 60,
+  });
+
   const sampleLine = tr(
     locale,
     'Əla keyfiyyətli məhsullar — Ödənişsiz çatdırılma',
     'High-quality products — Free delivery',
     'Товары высокого качества — Бесплатная доставка',
   );
+
+  useEffect(() => {
+    loadThemeFonts(theme);
+  }, [theme?.typography]);
 
   useEffect(() => {
     const families = ALLOWED_THEME_FONTS.map(
@@ -322,10 +364,14 @@ export function ThemeEditorSection({
   }
 
   function handleApplyFontPairing(headingFont: string, bodyFont: string, monoFont: string) {
+    ensureGoogleFontLoaded(headingFont);
+    ensureGoogleFontLoaded(bodyFont);
+    ensureGoogleFontLoaded(monoFont);
     onChange({
       ...resolved,
       presetId: 'custom',
       typography: {
+        ...resolved.typography,
         headingFont,
         bodyFont,
         monoFont,
@@ -333,8 +379,109 @@ export function ThemeEditorSection({
     });
   }
 
+  function updateTypography(patch: Partial<ThemeConfig['typography']>) {
+    onChange({
+      ...resolved,
+      presetId: 'custom',
+      typography: {
+        ...resolved.typography,
+        ...patch,
+      },
+    });
+  }
+
+  function updateShape(patch: Partial<NonNullable<ThemeConfig['shape']>>) {
+    const currentShape = resolved.shape ?? {};
+    onChange({
+      ...resolved,
+      presetId: 'custom',
+      shape: {
+        ...currentShape,
+        ...patch,
+      },
+    });
+  }
+
+  function updateScheme(schemeId: string, patch: Partial<(typeof colorSchemes)[number]>) {
+    const nextSchemes = colorSchemes.map((scheme) => {
+      if (scheme.id !== schemeId) return scheme;
+      const merged = { ...scheme, ...patch };
+      if (patch.primary !== undefined && patch.onPrimary === undefined) {
+        merged.onPrimary = pickReadableTextColor(merged.primary);
+      }
+      return merged;
+    });
+    onChange({
+      ...resolved,
+      presetId: 'custom',
+      colorSchemes: nextSchemes,
+    });
+  }
+
+  function handleAddScheme() {
+    if (colorSchemes.length >= 12) return;
+    const idx = colorSchemes.length + 1;
+    const id = `custom-${Date.now().toString(36)}`;
+    const nextScheme = {
+      id,
+      name: tr(locale, `Sxem ${idx}`, `Scheme ${idx}`, `Схема ${idx}`),
+      background: resolved.colors.background,
+      surface: resolved.colors.surface,
+      textPrimary: resolved.colors.textPrimary,
+      textSecondary: resolved.colors.textSecondary,
+      primary: resolved.colors.primary,
+      onPrimary: pickReadableTextColor(resolved.colors.primary),
+      accent: resolved.colors.accent,
+      border: resolved.colors.border,
+    };
+    onChange({
+      ...resolved,
+      presetId: 'custom',
+      colorSchemes: [...colorSchemes, nextScheme],
+    });
+    setActiveSchemeId(id);
+  }
+
+  function handleRemoveScheme(schemeId: string) {
+    if (colorSchemes.length <= 1) return;
+    const nextSchemes = colorSchemes.filter((s) => s.id !== schemeId);
+    onChange({
+      ...resolved,
+      presetId: 'custom',
+      colorSchemes: nextSchemes,
+    });
+    setActiveSchemeId(nextSchemes[0]?.id ?? 'light');
+  }
+
   const glassOn = resolved.effects?.enableGlassmorphism ?? true;
-  const cardRadiusPx = RADIUS_PX_MAP[resolved.components.cardRadius];
+  const labelFontFamily = resolved.typography.labelFont || resolved.typography.bodyFont;
+  const baseSizePx = resolved.typography.baseSizePx ?? 16;
+  const scaleRatio = resolved.typography.scaleRatio ?? 1.25;
+  const headingWeight = resolved.typography.headingWeight ?? 700;
+  const bodyWeight = resolved.typography.bodyWeight ?? 400;
+  const labelWeight = resolved.typography.labelWeight ?? 600;
+  const headingLetterSpacingEm = resolved.typography.headingLetterSpacingEm ?? -0.02;
+  const labelLetterSpacingEm = resolved.typography.labelLetterSpacingEm ?? 0.02;
+  const headingTextTransform = resolved.typography.headingTextTransform ?? 'none';
+  const labelTextTransform = resolved.typography.labelTextTransform ?? 'none';
+  const cardRadiusPx =
+    resolved.shape?.cardRadiusPx !== undefined
+      ? `${resolved.shape.cardRadiusPx}px`
+      : RADIUS_PX_MAP[resolved.components.cardRadius];
+  const buttonRadiusPx =
+    resolved.shape?.buttonRadiusPx !== undefined
+      ? `${resolved.shape.buttonRadiusPx}px`
+      : resolved.components.buttonVariant === 'solid_sharp'
+        ? '4px'
+        : resolved.components.buttonVariant === 'pill_filled'
+          ? '9999px'
+          : '10px';
+  const inputRadiusPx = resolved.shape?.inputRadiusPx ?? 10;
+  const badgeRadiusPx = resolved.shape?.badgeRadiusPx ?? 999;
+  const borderWidthPx = resolved.shape?.borderWidthPx ?? 1;
+  const shadowPreset = resolved.shape?.shadowPreset ?? 'soft';
+  const densityPreset = resolved.density ?? 'default';
+  const motionPreset = resolved.motionPreset ?? 'smooth';
   const cardAspectRatio = ASPECT_RATIO_MAP[resolved.components.cardImageRatio];
   const [ratioW, ratioH] = cardAspectRatio.split('/').map((part) => Number(part.trim()));
   const imageBoxMaxWidth =
@@ -374,54 +521,85 @@ export function ThemeEditorSection({
 
   const previewButtonStyle = useMemo((): React.CSSProperties => {
     const variant = resolved.components.buttonVariant;
-    const radius =
-      variant === 'solid_sharp'
-        ? '4px'
-        : variant === 'pill_filled'
-          ? '9999px'
-          : '10px';
     if (variant === 'outline_minimal') {
       return {
-        borderRadius: radius,
+        borderRadius: buttonRadiusPx,
         backgroundColor: 'transparent',
         color: resolved.colors.primary,
         border: `1.5px solid ${resolved.colors.primary}`,
+        fontFamily: `"${labelFontFamily}", sans-serif`,
+        fontWeight: labelWeight,
+        letterSpacing: `${labelLetterSpacingEm}em`,
+        textTransform: labelTextTransform,
       };
     }
     return {
-      borderRadius: radius,
+      borderRadius: buttonRadiusPx,
       backgroundColor: resolved.colors.primary,
       color: resolved.colors.onPrimary,
-      border: `1px solid ${resolved.colors.primary}`,
+      border: `${borderWidthPx}px solid ${resolved.colors.primary}`,
+      fontFamily: `"${labelFontFamily}", sans-serif`,
+      fontWeight: labelWeight,
+      letterSpacing: `${labelLetterSpacingEm}em`,
+      textTransform: labelTextTransform,
     };
-  }, [resolved.components.buttonVariant, resolved.colors]);
+  }, [
+    resolved.components.buttonVariant,
+    resolved.colors,
+    buttonRadiusPx,
+    labelFontFamily,
+    labelWeight,
+    labelLetterSpacingEm,
+    labelTextTransform,
+    borderWidthPx,
+  ]);
 
   const previewBadgeStyle = useMemo((): React.CSSProperties => {
     const style = resolved.components.badgeStyle;
+    const radius = `${badgeRadiusPx}px`;
     if (style === 'solid_tag') {
       return {
-        borderRadius: '4px',
+        borderRadius: resolved.shape?.badgeRadiusPx !== undefined ? radius : '4px',
         backgroundColor: resolved.colors.accent,
         color: pickReadableTextColor(resolved.colors.accent),
-        fontFamily: `"${resolved.typography.bodyFont}", sans-serif`,
+        fontFamily: `"${labelFontFamily}", sans-serif`,
+        fontWeight: labelWeight,
+        letterSpacing: `${labelLetterSpacingEm}em`,
+        textTransform: labelTextTransform,
       };
     }
     if (style === 'outline_mono') {
       return {
-        borderRadius: '4px',
+        borderRadius: resolved.shape?.badgeRadiusPx !== undefined ? radius : '4px',
         backgroundColor: 'transparent',
         color: resolved.colors.textPrimary,
-        border: `1px solid ${resolved.colors.border}`,
+        border: `${borderWidthPx}px solid ${resolved.colors.border}`,
         fontFamily: `"${resolved.typography.monoFont}", monospace`,
+        letterSpacing: `${labelLetterSpacingEm}em`,
+        textTransform: labelTextTransform,
       };
     }
     return {
-      borderRadius: '9999px',
+      borderRadius: radius,
       backgroundColor: `${resolved.colors.accent}1A`,
       color: resolved.colors.accent,
-      fontFamily: `"${resolved.typography.bodyFont}", sans-serif`,
+      fontFamily: `"${labelFontFamily}", sans-serif`,
+      fontWeight: labelWeight,
+      letterSpacing: `${labelLetterSpacingEm}em`,
+      textTransform: labelTextTransform,
     };
-  }, [resolved.components.badgeStyle, resolved.colors, resolved.typography]);
+  }, [
+    resolved.components.badgeStyle,
+    resolved.colors,
+    resolved.typography.monoFont,
+    resolved.shape?.badgeRadiusPx,
+    badgeRadiusPx,
+    labelFontFamily,
+    labelWeight,
+    labelLetterSpacingEm,
+    labelTextTransform,
+    borderWidthPx,
+  ]);
 
   return (
     <div
@@ -639,6 +817,128 @@ export function ThemeEditorSection({
               ))}
             </div>
           </PanelSection>
+
+          <PanelSection
+            title={tr(
+              locale,
+              `Rəng Sxemləri (${colorSchemes.length}/12)`,
+              `Color Schemes (${colorSchemes.length}/12)`,
+              `Цветовые схемы (${colorSchemes.length}/12)`,
+            )}
+          >
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-1.5" role="tablist">
+                {colorSchemes.map((scheme) => {
+                  const active = activeScheme?.id === scheme.id;
+                  return (
+                    <button
+                      key={scheme.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={cn(
+                        'inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-[12px] font-medium transition-colors',
+                        active && 'ring-2 ring-[var(--blue-600)]',
+                      )}
+                      style={{
+                        borderColor: 'var(--border)',
+                        background: scheme.background,
+                        color: scheme.textPrimary,
+                      }}
+                      onClick={() => setActiveSchemeId(scheme.id)}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border shrink-0"
+                        style={{ background: scheme.primary, borderColor: scheme.border }}
+                      />
+                      <span>{scheme.name}</span>
+                    </button>
+                  );
+                })}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={colorSchemes.length >= 12}
+                  leadingIcon={<Plus size={14} />}
+                  onClick={handleAddScheme}
+                >
+                  {tr(locale, 'Yeni sxem', 'New scheme', 'Новая схема')}
+                </Button>
+              </div>
+
+              {activeScheme ? (() => {
+                const bgRatio = contrastRatio(activeScheme.textPrimary, activeScheme.background);
+                const btnRatio = contrastRatio(activeScheme.onPrimary, activeScheme.primary);
+                const schemePass = bgRatio >= 4.5 && btnRatio >= 4.5;
+                const isBuiltIn = ['light', 'light-alt', 'dark', 'accent'].includes(activeScheme.id);
+
+                return (
+                  <div
+                    className="rounded-xl border p-3 flex flex-col gap-3"
+                    style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-1 min-w-[160px]">
+                        <TextInput
+                          value={activeScheme.name}
+                          aria-label={tr(locale, 'Sxem adı', 'Scheme name', 'Название схемы')}
+                          onChange={(e) =>
+                            updateScheme(activeScheme.id, { name: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge tone={schemePass ? 'success' : 'danger'}>
+                          <span className="tabular">
+                            WCAG AA {bgRatio.toFixed(1)}:1 / {btnRatio.toFixed(1)}:1
+                          </span>
+                        </Badge>
+                        {!isBuiltIn && colorSchemes.length > 1 ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            leadingIcon={<Trash2 size={14} />}
+                            aria-label={tr(locale, 'Sxemi sil', 'Delete scheme', 'Удалить схему')}
+                            onClick={() => handleRemoveScheme(activeScheme.id)}
+                          />
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="color-grid">
+                      <ColorField
+                        label={tr(locale, 'Fon', 'Background', 'Фон')}
+                        value={activeScheme.background}
+                        onChange={(hex) => updateScheme(activeScheme.id, { background: hex })}
+                      />
+                      <ColorField
+                        label={tr(locale, 'Səth', 'Surface', 'Поверхность')}
+                        value={activeScheme.surface}
+                        onChange={(hex) => updateScheme(activeScheme.id, { surface: hex })}
+                      />
+                      <ColorField
+                        label={tr(locale, 'Mətn', 'Text', 'Текст')}
+                        value={activeScheme.textPrimary}
+                        onChange={(hex) => updateScheme(activeScheme.id, { textPrimary: hex })}
+                      />
+                      <ColorField
+                        label={tr(locale, 'Əsas rəng', 'Primary', 'Основной')}
+                        value={activeScheme.primary}
+                        onChange={(hex) => updateScheme(activeScheme.id, { primary: hex })}
+                      />
+                      <ColorField
+                        label={tr(locale, 'Sərhəd', 'Border', 'Граница')}
+                        value={activeScheme.border}
+                        onChange={(hex) => updateScheme(activeScheme.id, { border: hex })}
+                      />
+                    </div>
+                  </div>
+                );
+              })() : null}
+            </div>
+          </PanelSection>
         </Panel>
 
         <Panel
@@ -730,16 +1030,10 @@ export function ThemeEditorSection({
                     <Select
                       id={id}
                       value={resolved.typography[fontField.key]}
-                      onChange={(e) =>
-                        onChange({
-                          ...resolved,
-                          presetId: 'custom',
-                          typography: {
-                            ...resolved.typography,
-                            [fontField.key]: e.target.value,
-                          },
-                        })
-                      }
+                      onChange={(e) => {
+                        ensureGoogleFontLoaded(e.target.value);
+                        updateTypography({ [fontField.key]: e.target.value });
+                      }}
                       options={ALLOWED_THEME_FONTS.map((font) => ({
                         value: font,
                         label: font,
@@ -748,6 +1042,249 @@ export function ThemeEditorSection({
                   )}
                 </Field>
               ))}
+            </div>
+          </PanelSection>
+
+          <PanelSection
+            title={tr(
+              locale,
+              'Google Fonts Seçici (3 rol)',
+              'Google Fonts Picker (3 roles)',
+              'Выбор Google Fonts (3 роли)',
+            )}
+          >
+            <div className="flex flex-col gap-3">
+              <Segmented<TypographyRole>
+                size="sm"
+                label={tr(locale, 'Şrift rolu', 'Font role', 'Роль шрифта')}
+                value={fontRole}
+                onChange={setFontRole}
+                options={[
+                  { value: 'headingFont', label: tr(locale, 'Başlıq', 'Heading', 'Заголовок') },
+                  { value: 'bodyFont', label: tr(locale, 'Əsas mətn', 'Body', 'Основной текст') },
+                  { value: 'labelFont', label: tr(locale, 'Etiket / Düymə', 'Label / Button', 'Метка / Кнопка') },
+                ]}
+              />
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative flex-1 min-w-[180px]">
+                  <Search
+                    size={14}
+                    aria-hidden
+                    style={{
+                      position: 'absolute',
+                      left: 10,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: 'var(--text-3)',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                  <TextInput
+                    value={fontSearch}
+                    placeholder={tr(locale, 'Şrift axtar...', 'Search fonts...', 'Поиск шрифтов...')}
+                    style={{ paddingLeft: 32 }}
+                    onChange={(e) => setFontSearch(e.target.value)}
+                  />
+                </div>
+                <Switch
+                  checked={azOnly}
+                  onChange={setAzOnly}
+                  label={tr(
+                    locale,
+                    'Azərbaycanca (ə, ğ, ş) dəstək',
+                    'Azerbaijani (ə, ğ, ş) support',
+                    'Поддержка азерб. (ə, ğ, ş)',
+                  )}
+                />
+              </div>
+
+              <div
+                className="grid gap-1.5 max-h-[210px] overflow-y-auto p-1 rounded-lg border"
+                style={{
+                  borderColor: 'var(--border)',
+                  background: 'var(--surface-2)',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+                }}
+              >
+                {(fontCatalogQuery.data ?? []).map((item: FontCatalogItem) => {
+                  const currentFamily =
+                    fontRole === 'labelFont' ? labelFontFamily : resolved.typography[fontRole];
+                  const active = currentFamily === item.family;
+                  return (
+                    <button
+                      key={item.family}
+                      type="button"
+                      className={cn(
+                        'flex flex-col items-start gap-0.5 px-2.5 py-2 rounded-md border text-left transition-colors',
+                        active && 'ring-2 ring-[var(--blue-600)]',
+                      )}
+                      style={{
+                        borderColor: active ? 'var(--blue-600)' : 'var(--border)',
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
+                      }}
+                      onMouseEnter={() => ensureGoogleFontLoaded(item.family)}
+                      onClick={() => {
+                        ensureGoogleFontLoaded(item.family);
+                        updateTypography({ [fontRole]: item.family });
+                      }}
+                    >
+                      <span
+                        className="text-[13px] font-semibold truncate w-full"
+                        style={{ fontFamily: `"${item.family}", sans-serif` }}
+                      >
+                        {item.family}
+                      </span>
+                      <span className="text-[10px]" style={{ color: 'var(--text-3)' }}>
+                        {item.category}
+                      </span>
+                    </button>
+                  );
+                })}
+                {!fontCatalogQuery.isLoading && (fontCatalogQuery.data ?? []).length === 0 ? (
+                  <span className="text-[12px] p-2" style={{ color: 'var(--text-3)' }}>
+                    {tr(locale, 'Şrift tapılmadı', 'No fonts found', 'Шрифты не найдены')}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </PanelSection>
+
+          <PanelSection
+            title={tr(
+              locale,
+              'Tipoqrafiya Tokenləri',
+              'Typography Tokens',
+              'Токены типографики',
+            )}
+          >
+            <div className="form-section__grid form-section__grid--3">
+              <Field label={`${tr(locale, 'Baza ölçü', 'Base size', 'Базовый размер')} (${baseSizePx}px)`}>
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={14}
+                    max={18}
+                    step={1}
+                    value={baseSizePx}
+                    className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                    onChange={(e) => updateTypography({ baseSizePx: Number(e.target.value) })}
+                  />
+                )}
+              </Field>
+
+              <Field label={tr(locale, 'Ölçü nisbəti', 'Scale ratio', 'Коэффициент шкалы')}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={String(scaleRatio)}
+                    onChange={(e) => updateTypography({ scaleRatio: Number(e.target.value) })}
+                    options={SCALE_RATIO_OPTIONS.map((ratio) => ({
+                      value: String(ratio),
+                      label: String(ratio),
+                    }))}
+                  />
+                )}
+              </Field>
+
+              <Field label={tr(locale, 'Başlıq çəkisi', 'Heading weight', 'Толщина заголовка')}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={String(headingWeight)}
+                    onChange={(e) => updateTypography({ headingWeight: Number(e.target.value) })}
+                    options={FONT_WEIGHT_OPTIONS.map((w) => ({
+                      value: String(w),
+                      label: String(w),
+                    }))}
+                  />
+                )}
+              </Field>
+
+              <Field label={tr(locale, 'Əsas mətn çəkisi', 'Body weight', 'Толщина текста')}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={String(bodyWeight)}
+                    onChange={(e) => updateTypography({ bodyWeight: Number(e.target.value) })}
+                    options={[300, 400, 500, 600, 700].map((w) => ({
+                      value: String(w),
+                      label: String(w),
+                    }))}
+                  />
+                )}
+              </Field>
+
+              <Field label={tr(locale, 'Etiket çəkisi', 'Label weight', 'Толщина метки')}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={String(labelWeight)}
+                    onChange={(e) => updateTypography({ labelWeight: Number(e.target.value) })}
+                    options={[400, 500, 600, 700, 800].map((w) => ({
+                      value: String(w),
+                      label: String(w),
+                    }))}
+                  />
+                )}
+              </Field>
+
+              <Field
+                label={`${tr(locale, 'Başlıq hərf aralığı', 'Heading tracking', 'Межбуквенный (заг.)')} (${headingLetterSpacingEm.toFixed(2)}em)`}
+              >
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={-0.04}
+                    max={0.2}
+                    step={0.01}
+                    value={headingLetterSpacingEm}
+                    className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                    onChange={(e) =>
+                      updateTypography({ headingLetterSpacingEm: Number(e.target.value) })
+                    }
+                  />
+                )}
+              </Field>
+
+              <Field
+                label={`${tr(locale, 'Etiket hərf aralığı', 'Label tracking', 'Межбуквенный (метки)')} (${labelLetterSpacingEm.toFixed(2)}em)`}
+              >
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={-0.04}
+                    max={0.2}
+                    step={0.01}
+                    value={labelLetterSpacingEm}
+                    className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                    onChange={(e) =>
+                      updateTypography({ labelLetterSpacingEm: Number(e.target.value) })
+                    }
+                  />
+                )}
+              </Field>
+            </div>
+
+            <div className="flex flex-wrap gap-6 pt-3">
+              <Switch
+                checked={headingTextTransform === 'uppercase'}
+                onChange={(checked) =>
+                  updateTypography({ headingTextTransform: checked ? 'uppercase' : 'none' })
+                }
+                label={tr(locale, 'Başlıqlar UPPERCASE', 'Headings UPPERCASE', 'Заголовки UPPERCASE')}
+              />
+              <Switch
+                checked={labelTextTransform === 'uppercase'}
+                onChange={(checked) =>
+                  updateTypography({ labelTextTransform: checked ? 'uppercase' : 'none' })
+                }
+                label={tr(locale, 'Etiketlər UPPERCASE', 'Labels UPPERCASE', 'Метки UPPERCASE')}
+              />
             </div>
           </PanelSection>
         </Panel>
@@ -930,6 +1467,134 @@ export function ThemeEditorSection({
             />
           </PanelSection>
         </Panel>
+
+        <Panel
+          title={
+            <span className="inline-flex items-center gap-2">
+              <Sparkles size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+              <span>
+                {tr(
+                  locale,
+                  'Forma, Sıxlıq və Hərəkət',
+                  'Shape, Density & Motion',
+                  'Форма, плотность и движение',
+                )}
+              </span>
+            </span>
+          }
+          description={tr(
+            locale,
+            'Künc radiuslarını, sərhəd qalınlığını, kölgəni, sıxlığı və animasiya tempini fərdi tənzimləyin.',
+            'Fine-tune corner radii, border width, shadow depth, spacing density, and motion preset.',
+            'Настройте скругления, толщину рамок, глубину теней, плотность и анимации.',
+          )}
+        >
+          <PanelSection title={tr(locale, 'Künc Radiusları və Sərhəd', 'Corner Radii & Border', 'Скругления и рамки')}>
+            <div className="form-section__grid form-section__grid--3">
+              {(
+                [
+                  {
+                    key: 'cardRadiusPx',
+                    label: tr(locale, 'Kart', 'Card', 'Карточка'),
+                    value: resolved.shape?.cardRadiusPx ?? 12,
+                    max: 32,
+                  },
+                  {
+                    key: 'buttonRadiusPx',
+                    label: tr(locale, 'Düymə', 'Button', 'Кнопка'),
+                    value: resolved.shape?.buttonRadiusPx ?? 10,
+                    max: 99,
+                  },
+                  {
+                    key: 'inputRadiusPx',
+                    label: tr(locale, 'Input', 'Input', 'Поле ввода'),
+                    value: inputRadiusPx,
+                    max: 32,
+                  },
+                  {
+                    key: 'badgeRadiusPx',
+                    label: tr(locale, 'Nişan', 'Badge', 'Бейдж'),
+                    value: badgeRadiusPx > 32 ? 32 : badgeRadiusPx,
+                    max: 32,
+                  },
+                  {
+                    key: 'borderWidthPx',
+                    label: tr(locale, 'Sərhəd', 'Border', 'Рамка'),
+                    value: borderWidthPx,
+                    max: 4,
+                  },
+                ] as const
+              ).map((item) => (
+                <Field key={item.key} label={`${item.label} (${item.value}px)`}>
+                  {(id) => (
+                    <input
+                      id={id}
+                      type="range"
+                      min={0}
+                      max={item.max}
+                      step={1}
+                      value={item.value}
+                      className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                      onChange={(e) => updateShape({ [item.key]: Number(e.target.value) })}
+                    />
+                  )}
+                </Field>
+              ))}
+            </div>
+          </PanelSection>
+
+          <PanelSection title={tr(locale, 'Kölgə, Sıxlıq və Hərəkət', 'Shadow, Density & Motion', 'Тени, плотность и движение')}>
+            <div className="flex flex-col gap-4">
+              <div className="field">
+                <span className="field__label">{tr(locale, 'Kölgə', 'Shadow', 'Тень')}</span>
+                <Segmented<(typeof SHADOW_PRESETS)[number]>
+                  size="sm"
+                  label={tr(locale, 'Kölgə', 'Shadow', 'Тень')}
+                  value={shadowPreset}
+                  onChange={(next) => updateShape({ shadowPreset: next })}
+                  options={[
+                    { value: 'none', label: tr(locale, 'Yox', 'None', 'Нет') },
+                    { value: 'soft', label: tr(locale, 'Yumşaq', 'Soft', 'Мягкая') },
+                    { value: 'medium', label: tr(locale, 'Orta', 'Medium', 'Средняя') },
+                    { value: 'hard', label: tr(locale, 'Sərt', 'Hard', 'Жёсткая') },
+                  ]}
+                />
+              </div>
+
+              <div className="field">
+                <span className="field__label">{tr(locale, 'Sıxlıq', 'Density', 'Плотность')}</span>
+                <Segmented<(typeof DENSITY_PRESETS)[number]>
+                  size="sm"
+                  label={tr(locale, 'Sıxlıq', 'Density', 'Плотность')}
+                  value={densityPreset}
+                  onChange={(next) => onChange({ ...resolved, presetId: 'custom', density: next })}
+                  options={[
+                    { value: 'compact', label: tr(locale, 'Kompakt', 'Compact', 'Компактная') },
+                    { value: 'default', label: tr(locale, 'Standart', 'Default', 'Стандарт') },
+                    { value: 'airy', label: tr(locale, 'Geniş', 'Airy', 'Воздушная') },
+                    { value: 'editorial', label: tr(locale, 'Editorial', 'Editorial', 'Журнальная') },
+                  ]}
+                />
+              </div>
+
+              <div className="field">
+                <span className="field__label">{tr(locale, 'Hərəkət', 'Motion', 'Движение')}</span>
+                <Segmented<(typeof MOTION_PRESETS)[number]>
+                  size="sm"
+                  label={tr(locale, 'Hərəkət', 'Motion', 'Движение')}
+                  value={motionPreset}
+                  onChange={(next) => onChange({ ...resolved, presetId: 'custom', motionPreset: next })}
+                  options={[
+                    { value: 'none', label: tr(locale, 'Yox', 'None', 'Нет') },
+                    { value: 'subtle', label: tr(locale, 'Zərif', 'Subtle', 'Тонкая') },
+                    { value: 'smooth', label: tr(locale, 'Hamvar', 'Smooth', 'Плавная') },
+                    { value: 'energetic', label: tr(locale, 'Dinamik', 'Energetic', 'Динамичная') },
+                  ]}
+                />
+              </div>
+            </div>
+          </PanelSection>
+        </Panel>
       </div>
 
       <aside
@@ -1024,9 +1689,12 @@ export function ThemeEditorSection({
                 <div className="flex flex-col gap-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <h3
-                      className="text-[14px] font-semibold leading-snug"
+                      className="text-[14px] leading-snug"
                       style={{
                         fontFamily: `"${resolved.typography.headingFont}", sans-serif`,
+                        fontWeight: headingWeight,
+                        letterSpacing: `${headingLetterSpacingEm}em`,
+                        textTransform: headingTextTransform,
                         color: resolved.colors.textPrimary,
                       }}
                     >

@@ -55,6 +55,7 @@ public static class ConfigurationInfrastructureExtensions
         services.AddScoped<ITranslationEntryRepository, TranslationEntryRepository>();
         services.AddSingleton<ITranslationMemoryCache, MemoryTranslationCache>();
         services.AddSingleton<ITranslationProvider, CompositeTranslationProvider>();
+        services.AddSingleton<IFontCatalogProvider, GoogleFontsCatalogProvider>();
 
         return services;
     }
