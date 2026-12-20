@@ -19,6 +19,7 @@ import { studioAssetsApi, type FontCatalogItem } from '@/api/studioAssetsApi';
 import { ensureGoogleFontLoaded, loadThemeFonts } from '@/lib/googleFontLoader';
 import { resolveThemeColorSchemes } from '@/lib/colorSchemes';
 import { contrastRatio } from '@/lib/color';
+import { BRAND_STYLE_PRESETS, applyBrandStylePreset } from '@/lib/stylePresets';
 import {
   ALLOWED_BADGE_STYLES,
   ALLOWED_BUTTON_VARIANTS,
@@ -173,6 +174,7 @@ const BADGE_STYLE_LABELS: Record<ThemeBadgeStyle, Record<Locale, string>> = {
 const IMAGE_RATIO_LABELS: Record<ThemeImageRatio, Record<Locale, string>> = {
   '1:1': { az: '1:1 Kvadrat', en: '1:1 Square', ru: '1:1 Квадрат' },
   '4:5': { az: '4:5 Portret', en: '4:5 Portrait', ru: '4:5 Портрет' },
+  '2:3': { az: '2:3 Editorial', en: '2:3 Editorial', ru: '2:3 Эдиториал' },
   '4:3': { az: '4:3 Landşaft', en: '4:3 Landscape', ru: '4:3 Альбом' },
 };
 
@@ -186,6 +188,7 @@ const RADIUS_PX_MAP: Record<ThemeCardRadius, string> = {
 const ASPECT_RATIO_MAP: Record<ThemeImageRatio, string> = {
   '1:1': '1 / 1',
   '4:5': '4 / 5',
+  '2:3': '2 / 3',
   '4:3': '4 / 3',
 };
 
@@ -361,6 +364,36 @@ export function ThemeEditorSection({
 
   function handleApplyPreset(presetTheme: ThemeConfig) {
     onChange(structuredClone(presetTheme));
+  }
+
+  const productCard = resolved.productCard ?? {
+    imageFit: 'cover' as const,
+    imagePaddingPx: 0,
+    hoverEffect: 'zoom' as const,
+    textAlign: 'left' as const,
+    titleMaxLines: 2,
+    showSwatches: false,
+    showQuickAdd: true,
+    showRating: false,
+    showCompareAtPrice: true,
+    showDiscountBadge: true,
+    showNewBadge: true,
+    showLowStockBadge: false,
+    badgePosition: 'top_left' as const,
+    desktopColumns: 4,
+    mobileColumns: 2,
+    gridGapPx: 16,
+  };
+
+  function updateProductCard(patch: Partial<NonNullable<ThemeConfig['productCard']>>) {
+    onChange({
+      ...resolved,
+      presetId: 'custom',
+      productCard: {
+        ...productCard,
+        ...patch,
+      },
+    });
   }
 
   function handleApplyFontPairing(headingFont: string, bodyFont: string, monoFont: string) {
@@ -607,6 +640,96 @@ export function ThemeEditorSection({
       style={{ alignItems: 'start' }}
     >
       <div className="studio-col">
+        <Panel
+          title={
+            <span className="inline-flex items-center gap-2">
+              <Sparkles size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+              <span>
+                {tr(
+                  locale,
+                  '4 Brend Üslub Preseti',
+                  '4 Brand Style Presets',
+                  '4 пресета стиля бренда',
+                )}
+              </span>
+            </span>
+          }
+          description={tr(
+            locale,
+            'Bloklara və məzmuna toxunmadan yalnız rəng, şrift, kart və forma sistemini 1 kliklə tətbiq edin.',
+            'Apply colors, typography, cards, and shape tokens in 1 click without touching blocks or content.',
+            'Примените цвета, типографику, карточки и форму в 1 клик без изменения блоков и контента.',
+          )}
+        >
+          <PanelSection>
+            <div
+              className="grid gap-3"
+              style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}
+            >
+              {BRAND_STYLE_PRESETS.map((preset) => {
+                const active = resolved.presetId === preset.id;
+                const colors = preset.themePatch.colors;
+                const headingFont = preset.themePatch.typography?.headingFont;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={active}
+                    className={cn(
+                      'flex flex-col gap-2 p-3 rounded-xl border text-left transition-all',
+                      active && 'ring-2 ring-[var(--blue-600)]',
+                    )}
+                    style={{
+                      borderColor: active ? 'var(--blue-600)' : 'var(--border)',
+                      background: 'var(--surface)',
+                      color: 'var(--text)',
+                      cursor: 'pointer',
+                    }}
+                    onClick={() => onChange(applyBrandStylePreset(resolved, preset))}
+                  >
+                    <div
+                      className="flex items-center justify-between px-2.5 py-2 rounded-lg border"
+                      style={{
+                        background: colors?.background ?? 'var(--surface-2)',
+                        borderColor: colors?.border ?? 'var(--border)',
+                        color: colors?.textPrimary ?? 'var(--text)',
+                      }}
+                      aria-hidden
+                    >
+                      <span
+                        className="text-[13px] font-bold"
+                        style={{
+                          fontFamily: headingFont ? `"${headingFont}", sans-serif` : undefined,
+                        }}
+                      >
+                        Aa
+                      </span>
+                      <span
+                        className="w-4 h-4 rounded-full border"
+                        style={{
+                          background: colors?.primary ?? 'var(--blue-600)',
+                          borderColor: colors?.border ?? 'transparent',
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[13px] font-semibold truncate">
+                        {preset.label[locale]}
+                      </span>
+                      {active ? (
+                        <Check size={14} style={{ color: 'var(--blue-600)' }} aria-hidden />
+                      ) : null}
+                    </div>
+                    <span className="text-[11px] leading-snug" style={{ color: 'var(--text-3)' }}>
+                      {preset.description[locale]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </PanelSection>
+        </Panel>
+
         <Panel
           title={
             <span className="inline-flex items-center gap-2">
@@ -1471,6 +1594,234 @@ export function ThemeEditorSection({
         <Panel
           title={
             <span className="inline-flex items-center gap-2">
+              <ShoppingBag size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
+              <span>
+                {tr(
+                  locale,
+                  'Məhsul Kartı Konfiquratoru',
+                  'Product Card Configurator',
+                  'Конфигуратор карточки товара',
+                )}
+              </span>
+            </span>
+          }
+          description={tr(
+            locale,
+            'Şəkil uyğunlaşması, hover effekti, mətn düzülüşü, grid sütunları və avtomatik nişanları tənzimləyin.',
+            'Configure image fit, hover effect, text alignment, grid columns, and automatic badges.',
+            'Настройте посадку фото, hover-эффект, выравнивание текста, сетку колонок и бейджи.',
+          )}
+        >
+          <PanelSection title={tr(locale, 'Şəkil və Hover', 'Image & Hover', 'Изображение и Hover')}>
+            <div className="form-section__grid form-section__grid--3">
+              <Field label={tr(locale, 'Şəkil uyğunlaşması', 'Image fit', 'Посадка фото')}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={productCard.imageFit ?? 'cover'}
+                    onChange={(e) =>
+                      updateProductCard({
+                        imageFit: e.target.value as 'cover' | 'contain',
+                      })
+                    }
+                    options={[
+                      { value: 'cover', label: tr(locale, 'Cover (Doldur)', 'Cover', 'Cover (Заполнить)') },
+                      { value: 'contain', label: tr(locale, 'Contain (Tam)', 'Contain', 'Contain (Целиком)') },
+                    ]}
+                  />
+                )}
+              </Field>
+
+              <Field
+                label={`${tr(locale, 'Daxili boşluq', 'Image padding', 'Внутренний отступ')} (${productCard.imagePaddingPx ?? 0}px)`}
+              >
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={0}
+                    max={24}
+                    step={2}
+                    value={productCard.imagePaddingPx ?? 0}
+                    className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                    onChange={(e) =>
+                      updateProductCard({ imagePaddingPx: Number(e.target.value) })
+                    }
+                  />
+                )}
+              </Field>
+
+              <Field label={tr(locale, 'Hover effekti', 'Hover effect', 'Эффект наведения')}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={productCard.hoverEffect ?? 'zoom'}
+                    onChange={(e) =>
+                      updateProductCard({
+                        hoverEffect: e.target.value as 'none' | 'second_image' | 'zoom',
+                      })
+                    }
+                    options={[
+                      { value: 'none', label: tr(locale, 'Yoxdur', 'None', 'Нет') },
+                      { value: 'second_image', label: tr(locale, '2-ci şəkil', 'Second image', 'Второе фото') },
+                      { value: 'zoom', label: tr(locale, 'Zoom (Yaxınlaşdır)', 'Zoom', 'Увеличение (Zoom)') },
+                    ]}
+                  />
+                )}
+              </Field>
+            </div>
+          </PanelSection>
+
+          <PanelSection title={tr(locale, 'Mətn Düzülüşü', 'Text Alignment', 'Выравнивание текста')}>
+            <div className="form-section__grid form-section__grid--2">
+              <div className="field">
+                <span className="field__label">
+                  {tr(locale, 'Mətn düzülüşü', 'Text align', 'Выравнивание')}
+                </span>
+                <Segmented<'left' | 'center'>
+                  size="sm"
+                  label={tr(locale, 'Mətn düzülüşü', 'Text align', 'Выравнивание')}
+                  value={productCard.textAlign ?? 'left'}
+                  onChange={(val) => updateProductCard({ textAlign: val })}
+                  options={[
+                    { value: 'left', label: tr(locale, 'Sol', 'Left', 'Слева') },
+                    { value: 'center', label: tr(locale, 'Mərkəz', 'Center', 'По центру') },
+                  ]}
+                />
+              </div>
+
+              <div className="field">
+                <span className="field__label">
+                  {tr(locale, 'Başlıq sətir limiti', 'Title line clamp', 'Лимит строк заголовка')}
+                </span>
+                <Segmented<string>
+                  size="sm"
+                  label={tr(locale, 'Başlıq sətir limiti', 'Title line clamp', 'Лимит строк заголовка')}
+                  value={String(productCard.titleMaxLines ?? 2)}
+                  onChange={(val) => updateProductCard({ titleMaxLines: Number(val) })}
+                  options={[
+                    { value: '1', label: '1' },
+                    { value: '2', label: '2' },
+                    { value: '3', label: '3' },
+                  ]}
+                />
+              </div>
+            </div>
+          </PanelSection>
+
+          <PanelSection title={tr(locale, 'Grid Sütunları', 'Grid Columns', 'Колонки сетки')}>
+            <div className="form-section__grid form-section__grid--3">
+              <Field
+                label={`${tr(locale, 'Masaüstü', 'Desktop', 'Десктоп')} (${productCard.desktopColumns ?? 4})`}
+              >
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={2}
+                    max={5}
+                    step={1}
+                    value={productCard.desktopColumns ?? 4}
+                    className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                    onChange={(e) =>
+                      updateProductCard({ desktopColumns: Number(e.target.value) })
+                    }
+                  />
+                )}
+              </Field>
+
+              <Field label={tr(locale, 'Mobil', 'Mobile', 'Мобильный')}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={String(productCard.mobileColumns ?? 2)}
+                    onChange={(e) =>
+                      updateProductCard({ mobileColumns: Number(e.target.value) })
+                    }
+                    options={[
+                      { value: '1', label: '1' },
+                      { value: '2', label: '2' },
+                    ]}
+                  />
+                )}
+              </Field>
+
+              <Field
+                label={`${tr(locale, 'Aralıq', 'Gap', 'Отступ')} (${productCard.gridGapPx ?? 16}px)`}
+              >
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={4}
+                    max={32}
+                    step={2}
+                    value={productCard.gridGapPx ?? 16}
+                    className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                    onChange={(e) =>
+                      updateProductCard({ gridGapPx: Number(e.target.value) })
+                    }
+                  />
+                )}
+              </Field>
+            </div>
+          </PanelSection>
+
+          <PanelSection title={tr(locale, 'Avtomatik Nişanlar', 'Automatic Badges', 'Автоматические бейджи')}>
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Switch
+                  checked={productCard.showDiscountBadge ?? true}
+                  onChange={(checked) => updateProductCard({ showDiscountBadge: checked })}
+                  label={tr(locale, 'Endirim %', 'Discount %', 'Скидка %')}
+                />
+                <Switch
+                  checked={productCard.showNewBadge ?? true}
+                  onChange={(checked) => updateProductCard({ showNewBadge: checked })}
+                  label={tr(locale, 'Yeni', 'New', 'Новинка')}
+                />
+                <Switch
+                  checked={productCard.showLowStockBadge ?? false}
+                  onChange={(checked) => updateProductCard({ showLowStockBadge: checked })}
+                  label={tr(locale, 'Az qalıb', 'Low stock', 'Мало на складе')}
+                />
+                <Switch
+                  checked={productCard.showQuickAdd ?? true}
+                  onChange={(checked) => updateProductCard({ showQuickAdd: checked })}
+                  label={tr(locale, 'Sürətli əlavə et', 'Quick add', 'Быстрое добавление')}
+                />
+              </div>
+
+              <Field label={tr(locale, 'Nişan mövqeyi', 'Badge position', 'Позиция бейджа')}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={productCard.badgePosition ?? 'top_left'}
+                    onChange={(e) =>
+                      updateProductCard({
+                        badgePosition: e.target.value as
+                          | 'top_left'
+                          | 'top_right'
+                          | 'bottom_left'
+                          | 'inline',
+                      })
+                    }
+                    options={[
+                      { value: 'top_left', label: tr(locale, 'Yuxarı sol', 'Top left', 'Сверху слева') },
+                      { value: 'top_right', label: tr(locale, 'Yuxarı sağ', 'Top right', 'Сверху справа') },
+                      { value: 'bottom_left', label: tr(locale, 'Aşağı sol', 'Bottom left', 'Снизу слева') },
+                      { value: 'inline', label: tr(locale, 'Mətn içi (Inline)', 'Inline', 'В строке (Inline)') },
+                    ]}
+                  />
+                )}
+              </Field>
+            </div>
+          </PanelSection>
+        </Panel>
+
+        <Panel
+          title={
+            <span className="inline-flex items-center gap-2">
               <Sparkles size={18} style={{ color: 'var(--blue-600)' }} aria-hidden />
               <span>
                 {tr(
@@ -1663,31 +2014,68 @@ export function ThemeEditorSection({
                     maxWidth: imageBoxMaxWidth,
                     maxHeight: '185px',
                     margin: '0 auto',
+                    padding: `${productCard.imagePaddingPx ?? 0}px`,
                     borderRadius: `calc(${cardRadiusPx} * 0.65)`,
                     borderColor: resolved.colors.border,
                     background: `linear-gradient(135deg, ${resolved.colors.primary}22 0%, ${resolved.colors.accent}28 100%)`,
                   }}
                 >
                   <div
-                    className="w-12 h-12 rounded-xl flex items-center justify-center shadow-sm"
+                    className={cn(
+                      'rounded-xl flex items-center justify-center shadow-sm transition-all',
+                      productCard.imageFit === 'contain' ? 'w-11 h-11' : 'w-full h-full rounded-none border-0',
+                    )}
                     style={{
                       backgroundColor: resolved.colors.surface,
                       color: resolved.colors.primary,
-                      border: `1px solid ${resolved.colors.border}`,
+                      border:
+                        productCard.imageFit === 'contain'
+                          ? `1px solid ${resolved.colors.border}`
+                          : 'none',
                     }}
                   >
-                    <ShoppingBag className="w-6 h-6" />
+                    <ShoppingBag className={productCard.imageFit === 'contain' ? 'w-5 h-5' : 'w-8 h-8'} />
                   </div>
-                  <span
-                    className="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-semibold"
-                    style={previewBadgeStyle}
-                  >
-                    {tr(locale, 'ƏN ÇOX SATILAN', 'BESTSELLER', 'ХИТ ПРОДАЖ')}
-                  </span>
+                  {(productCard.showDiscountBadge ?? true) && productCard.badgePosition !== 'inline' ? (
+                    <span
+                      className={cn(
+                        'absolute px-2 py-0.5 text-[10px] font-semibold',
+                        productCard.badgePosition === 'top_right'
+                          ? 'top-2 right-2'
+                          : productCard.badgePosition === 'bottom_left'
+                            ? 'bottom-2 left-2'
+                            : 'top-2 left-2',
+                      )}
+                      style={previewBadgeStyle}
+                    >
+                      -25%
+                    </span>
+                  ) : null}
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-baseline justify-between gap-2">
+                <div
+                  className="flex flex-col gap-1"
+                  style={{ textAlign: productCard.textAlign ?? 'left' }}
+                >
+                  {(productCard.showDiscountBadge ?? true) && productCard.badgePosition === 'inline' ? (
+                    <span
+                      className="self-start px-2 py-0.5 text-[10px] font-semibold"
+                      style={{
+                        ...previewBadgeStyle,
+                        alignSelf: productCard.textAlign === 'center' ? 'center' : 'flex-start',
+                      }}
+                    >
+                      -25%
+                    </span>
+                  ) : null}
+                  <div
+                    className={cn(
+                      'flex gap-2',
+                      productCard.textAlign === 'center'
+                        ? 'flex-col items-center'
+                        : 'items-baseline justify-between',
+                    )}
+                  >
                     <h3
                       className="text-[14px] leading-snug"
                       style={{

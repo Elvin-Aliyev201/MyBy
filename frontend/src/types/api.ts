@@ -281,7 +281,40 @@ export type ThemeCardStyle =
 
 export type ThemeCardRadius = 'sharp' | 'soft' | 'rounded' | 'pill';
 
-export type ThemeImageRatio = '1:1' | '4:5' | '4:3';
+export type ThemeImageRatio = '1:1' | '4:5' | '4:3' | '2:3';
+
+export type ProductCardImageFit = 'cover' | 'contain';
+
+export type ProductCardHoverEffect = 'none' | 'zoom' | 'second_image';
+
+export type ProductCardTextAlign = 'left' | 'center';
+
+export type ProductCardBadgePosition = 'top_left' | 'top_right' | 'bottom_left' | 'inline';
+
+export type HeaderLayoutVariant =
+  | 'classic'
+  | 'centered_logo'
+  | 'retail_two_row'
+  | 'minimal';
+
+export interface ThemeProductCardConfig {
+  imageFit?: ProductCardImageFit | null;
+  imagePaddingPx?: number | null;
+  hoverEffect?: ProductCardHoverEffect | null;
+  textAlign?: ProductCardTextAlign | null;
+  titleMaxLines?: number | null;
+  showSwatches?: boolean | null;
+  showQuickAdd?: boolean | null;
+  showRating?: boolean | null;
+  showCompareAtPrice?: boolean | null;
+  showDiscountBadge?: boolean | null;
+  showNewBadge?: boolean | null;
+  showLowStockBadge?: boolean | null;
+  badgePosition?: ProductCardBadgePosition | null;
+  desktopColumns?: number | null;
+  mobileColumns?: number | null;
+  gridGapPx?: number | null;
+}
 
 export type ThemeButtonVariant =
   | 'solid_sharp'
@@ -370,6 +403,7 @@ export interface ThemeConfig {
   shape?: ThemeShapeConfig | null;
   density?: ThemeDensity | null;
   motionPreset?: ThemeMotionPreset | null;
+  productCard?: ThemeProductCardConfig | null;
 }
 
 export type SemanticZoneKey = 'header' | 'main' | 'pdp' | 'sidebar' | 'cart_drawer' | 'footer';
@@ -403,6 +437,7 @@ export interface SemanticBlockConfig {
   badgeText?: string | null;
   bodyText?: string | null;
   imageUrl?: string | null;
+  videoUrl?: string | null;
   ctaLabel?: string | null;
   ctaUrl?: string | null;
   columnsDesktop: number;
@@ -430,6 +465,11 @@ export interface HeaderZoneConfig {
   sticky: boolean;
   glass: boolean;
   showCategoryRibbon: boolean;
+  layoutVariant?: HeaderLayoutVariant | null;
+  transparentOverlay?: boolean | null;
+  announcementMessages?: string[] | null;
+  announcementIntervalSec?: number | null;
+  enableMegaMenu?: boolean | null;
   leftBlocks: SemanticBlockConfig[];
   centerBlocks: SemanticBlockConfig[];
   rightBlocks: SemanticBlockConfig[];
@@ -877,6 +917,9 @@ export interface ProductVariantResponse {
   options: Record<string, string>;
   price: number;
   compareAtPrice: number | null;
+  costPrice?: number | null;
+  swatchHex?: string | null;
+  imageUrl?: string | null;
   stockQuantity: number;
   isActive: boolean;
   sortOrder: number;

@@ -10,9 +10,11 @@ import {
   Layers,
   Mail,
   Package,
+  Quote,
   RotateCcw,
   ShieldCheck,
   Sparkles,
+  Star,
   Truck,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -160,7 +162,9 @@ function wrapWithSectionStyle(
   const overlayOpacity =
     block.type === 'hero_banner' ||
     block.type === 'hero_slider' ||
-    block.type === 'promo_split'
+    block.type === 'video_hero' ||
+    block.type === 'promo_split' ||
+    block.type === 'split_editorial'
       ? normalizeOverlayOpacity(styleCfg.overlayOpacity)
       : 0;
 
@@ -361,6 +365,158 @@ function HeroSliderSection({
   );
 }
 
+function TabbedProductsSection({
+  slug,
+  block,
+  vis,
+  products,
+  cartEnabled,
+  onAddToCart,
+  trDyn,
+}: {
+  slug: string;
+  block: SemanticBlockConfig;
+  vis: string;
+  products: DiscoveryProductResponse[];
+  cartEnabled: boolean;
+  onAddToCart: (productId: string) => void;
+  trDyn: DynamicTranslateFn;
+}) {
+  const { locale, t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<'new' | 'sale' | 'all'>('new');
+
+  const filtered = (() => {
+    const limit = Math.max(1, block.columnsDesktop || 4);
+    if (activeTab === 'sale') {
+      return products
+        .filter((p) => typeof p.compareAtPrice === 'number' && p.compareAtPrice > p.price)
+        .slice(0, limit);
+    }
+    if (activeTab === 'new') {
+      return [...products]
+        .sort((a, b) => Date.parse(b.createdAtUtc || '') - Date.parse(a.createdAtUtc || ''))
+        .slice(0, limit);
+    }
+    return products.slice(0, limit);
+  })();
+
+  if (products.length === 0) return null;
+
+  const tabs: Array<{ id: 'new' | 'sale' | 'all'; label: string }> = [
+    { id: 'new', label: tr(locale, 'Yeni gələnlər', 'New arrivals', 'Новинки') },
+    { id: 'sale', label: tr(locale, 'Endirimdə', 'On sale', 'Скидки') },
+    { id: 'all', label: tr(locale, 'Hamısı', 'All', 'Все') },
+  ];
+
+  return (
+    <section className={cn('sf-section sf-tabbed-products', vis)}>
+      <header className="sf-section__head sf-tabbed-products__head">
+        <div>
+          {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
+          {block.subtitle?.trim() ? (
+            <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
+          ) : null}
+        </div>
+        <div className="sf-tabs" role="tablist">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              className={cn('sf-tab', activeTab === tab.id && 'is-active')}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {filtered.length === 0 ? (
+        <p className="sf-section__subtitle">
+          {tr(
+            locale,
+            'Bu kateqoriyada hazırda məhsul yoxdur.',
+            'No products in this tab right now.',
+            'В этой вкладке пока нет товаров.',
+          )}
+        </p>
+      ) : (
+        <div className="sf-semantic-grid" style={gridColsVars(block)}>
+          {filtered.map((product) => {
+            const thumb = resolveMediaUrl(product.imageUrls[0]);
+            const productTitle = trDyn(product.title);
+            const hasDiscount = Boolean(
+              product.compareAtPrice && product.compareAtPrice > product.price,
+            );
+            const discountPct =
+              hasDiscount && product.compareAtPrice
+                ? Math.round(
+                    ((product.compareAtPrice - product.price) / product.compareAtPrice) * 100,
+                  )
+                : 0;
+            return (
+              <article key={product.id} className="sf-card">
+                <div className="sf-card__media">
+                  <Link
+                    to={`/s/${slug}/p/${product.slug}`}
+                    style={{ display: 'block', width: '100%', height: '100%' }}
+                  >
+                    {thumb ? (
+                      <img
+                        src={thumb}
+                        alt={productTitle}
+                        className="sf-visual sf-visual--image"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="sf-visual">
+                        <Package className="sf-visual__icon" aria-hidden="true" />
+                      </div>
+                    )}
+                  </Link>
+                  {hasDiscount && discountPct > 0 ? (
+                    <div className="sf-card__flags">
+                      <span className="sf-flag sf-flag--sale">-{discountPct}%</span>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="sf-card__body">
+                  <h3 className="sf-card__title">
+                    <Link to={`/s/${slug}/p/${product.slug}`}>{productTitle}</Link>
+                  </h3>
+                  <div className="sf-card__meta">
+                    <p className="sf-price tabular">
+                      <span className="sf-price__now">
+                        {formatCurrency(product.price, product.currency)}
+                      </span>
+                      {hasDiscount && product.compareAtPrice ? (
+                        <s className="sf-price__was">
+                          {formatCurrency(product.compareAtPrice, product.currency)}
+                        </s>
+                      ) : null}
+                    </p>
+                  </div>
+                  {cartEnabled ? (
+                    <button
+                      type="button"
+                      onClick={() => onAddToCart(product.id)}
+                      className="sf-btn sf-btn--primary sf-btn--block sf-card__cta"
+                    >
+                      {t.storefront.addToCart}
+                    </button>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function StorefrontMainSection({
   slug,
   block,
@@ -393,6 +549,177 @@ export function StorefrontMainSection({
 
   const renderSection = (): React.ReactNode => {
   switch (block.type) {
+    case 'video_hero': {
+      const safeVideo = block.videoUrl ? sanitizeHref(resolveMediaUrl(block.videoUrl) ?? block.videoUrl) : null;
+      const posterSrc = resolveMediaUrl(block.imageUrl);
+      const videoTitle = trDyn(block.title);
+      return (
+        <section className={cn('sf-video-hero', vis)}>
+          {safeVideo ? (
+            <video
+              className="sf-video-hero__media"
+              src={safeVideo}
+              poster={posterSrc || undefined}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="metadata"
+              aria-hidden="true"
+            />
+          ) : posterSrc ? (
+            <img
+              className="sf-video-hero__media"
+              src={posterSrc}
+              alt=""
+              aria-hidden="true"
+            />
+          ) : null}
+          <div className="sf-video-hero__scrim" aria-hidden="true" />
+          <div className="sf-video-hero__content">
+            {block.badgeText?.trim() ? (
+              <span className="sf-chip sf-hero__badge">
+                <Sparkles size={12} aria-hidden="true" />
+                <span>{trDyn(block.badgeText)}</span>
+              </span>
+            ) : null}
+            {block.title?.trim() ? <h2 className="sf-hero__title">{videoTitle}</h2> : null}
+            {block.subtitle?.trim() ? <p className="sf-hero__text">{trDyn(block.subtitle)}</p> : null}
+            <CtaButton
+              label={block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : block.ctaLabel}
+              url={block.ctaUrl}
+            />
+          </div>
+        </section>
+      );
+    }
+
+    case 'split_editorial': {
+      const imageSrc = resolveMediaUrl(block.imageUrl);
+      const edTitle = trDyn(block.title);
+      return (
+        <section className={cn('sf-section sf-split-editorial', vis)}>
+          <div className="sf-split-editorial__media">
+            {imageSrc ? (
+              <img
+                src={imageSrc}
+                alt={edTitle || ''}
+                className="sf-visual sf-visual--image"
+                loading="lazy"
+              />
+            ) : (
+              <div className="sf-visual sf-visual--tile" aria-hidden="true">
+                <Sparkles className="sf-visual__icon" />
+              </div>
+            )}
+          </div>
+          <div className="sf-split-editorial__copy">
+            {block.badgeText?.trim() ? (
+              <span className="sf-chip sf-promo-split__badge">
+                <Sparkles size={12} aria-hidden="true" />
+                <span>{trDyn(block.badgeText)}</span>
+              </span>
+            ) : null}
+            {block.title?.trim() ? <h2 className="sf-section__title">{edTitle}</h2> : null}
+            {block.subtitle?.trim() ? (
+              <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
+            ) : null}
+            {block.bodyText?.trim() ? (
+              <p className="sf-split-editorial__body">{trDyn(block.bodyText)}</p>
+            ) : null}
+            <div className="sf-promo-split__cta">
+              <CtaButton
+                label={block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : block.ctaLabel}
+                url={block.ctaUrl}
+              />
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    case 'tabbed_products':
+      return (
+        <TabbedProductsSection
+          slug={slug}
+          block={block}
+          vis={vis}
+          products={featuredProducts}
+          cartEnabled={cartEnabled}
+          onAddToCart={onAddToCart}
+          trDyn={trDyn}
+        />
+      );
+
+    case 'testimonials_strip': {
+      const items = [
+        {
+          id: 't-1',
+          author: tr(locale, 'Aysel M.', 'Aysel M.', 'Айсель М.'),
+          role: tr(locale, 'Təsdiqlənmiş alıcı', 'Verified buyer', 'Подтверждённый покупатель'),
+          quote: tr(
+            locale,
+            'Sifariş elə həmin gün çatdırıldı, qablaşdırma və məhsulun keyfiyyəti gözlədiyimdən də yaxşı idi.',
+            'Delivered the very same day. Packaging and product quality exceeded my expectations.',
+            'Доставили в тот же день. Упаковка и качество товара превзошли все ожидания.',
+          ),
+        },
+        {
+          id: 't-2',
+          author: tr(locale, 'Rəşad Ə.', 'Rashad A.', 'Рашад А.'),
+          role: tr(locale, 'Təsdiqlənmiş alıcı', 'Verified buyer', 'Подтверждённый покупатель'),
+          quote: tr(
+            locale,
+            'Seçim rahatdır, filtrlər sürətli işləyir və dəstək komandası hər suala dərhal cavab verir.',
+            'Browsing is effortless, filters are fast, and support replies immediately.',
+            'Удобный выбор, быстрые фильтры и моментальные ответы поддержки.',
+          ),
+        },
+        {
+          id: 't-3',
+          author: tr(locale, 'Nigar K.', 'Nigar K.', 'Нигяр К.'),
+          role: tr(locale, 'Təsdiqlənmiş alıcı', 'Verified buyer', 'Подтверждённый покупатель'),
+          quote: tr(
+            locale,
+            'Artıq üçüncü dəfədir buradan sifariş edirəm. Həmişə vaxtında və problemsiz gəlir.',
+            'This is my third order here. Always on time and completely hassle-free.',
+            'Заказываю здесь уже в третий раз. Всегда вовремя и без проблем.',
+          ),
+        },
+      ];
+      return (
+        <section className={cn('sf-section', vis)}>
+          {block.title?.trim() || block.subtitle?.trim() ? (
+            <header className="sf-section__head">
+              {block.title?.trim() ? <h2 className="sf-section__title">{trDyn(block.title)}</h2> : null}
+              {block.subtitle?.trim() ? (
+                <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
+              ) : null}
+            </header>
+          ) : null}
+          <div className="sf-semantic-grid" style={gridColsVars(block)}>
+            {items.map((item) => (
+              <article key={item.id} className="sf-testimonial-card">
+                <div className="sf-testimonial-card__stars" aria-hidden="true">
+                  <Star size={14} fill="currentColor" />
+                  <Star size={14} fill="currentColor" />
+                  <Star size={14} fill="currentColor" />
+                  <Star size={14} fill="currentColor" />
+                  <Star size={14} fill="currentColor" />
+                </div>
+                <Quote size={16} className="sf-testimonial-card__quote-icon" aria-hidden="true" />
+                <p className="sf-testimonial-card__text">{item.quote}</p>
+                <div className="sf-testimonial-card__author">
+                  <strong>{item.author}</strong>
+                  <span>{item.role}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
     case 'hero_slider':
       return <HeroSliderSection block={block} vis={vis} trDyn={trDyn} />;
 

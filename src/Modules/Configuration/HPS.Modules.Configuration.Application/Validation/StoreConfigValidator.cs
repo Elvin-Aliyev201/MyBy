@@ -44,6 +44,7 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateThemeComponents(theme.Components, errors);
         ValidateThemeColorSchemes(theme.ColorSchemes, errors);
         ValidateThemeShape(theme.Shape, errors);
+        ValidateThemeProductCard(theme.ProductCard, errors);
         ValidateOptionalThemeEnum("density", theme.Density, StoreConfigValidationRules.AllowedThemeDensities, errors);
         ValidateOptionalThemeEnum("motionPreset", theme.MotionPreset, StoreConfigValidationRules.AllowedMotionPresets, errors);
     }
@@ -113,6 +114,24 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateOptionalThemeIntRange("shape.badgeRadiusPx", shape.BadgeRadiusPx, StoreConfigValidationRules.ThemeMinRadiusPx, StoreConfigValidationRules.ThemeMaxRadiusPx, errors);
         ValidateOptionalThemeIntRange("shape.borderWidthPx", shape.BorderWidthPx, StoreConfigValidationRules.ThemeMinBorderWidthPx, StoreConfigValidationRules.ThemeMaxBorderWidthPx, errors);
         ValidateOptionalThemeEnum("shape.shadowPreset", shape.ShadowPreset, StoreConfigValidationRules.AllowedShadowPresets, errors);
+    }
+
+    private static void ValidateThemeProductCard(ThemeProductCardConfig? productCard, List<Error> errors)
+    {
+        if (productCard is null)
+        {
+            return;
+        }
+
+        ValidateOptionalThemeEnum("productCard.imageFit", productCard.ImageFit, StoreConfigValidationRules.AllowedProductCardImageFits, errors);
+        ValidateOptionalThemeIntRange("productCard.imagePaddingPx", productCard.ImagePaddingPx, StoreConfigValidationRules.ProductCardMinImagePaddingPx, StoreConfigValidationRules.ProductCardMaxImagePaddingPx, errors);
+        ValidateOptionalThemeEnum("productCard.hoverEffect", productCard.HoverEffect, StoreConfigValidationRules.AllowedProductCardHoverEffects, errors);
+        ValidateOptionalThemeEnum("productCard.textAlign", productCard.TextAlign, StoreConfigValidationRules.AllowedProductCardTextAligns, errors);
+        ValidateOptionalThemeIntRange("productCard.titleMaxLines", productCard.TitleMaxLines, StoreConfigValidationRules.ProductCardMinTitleMaxLines, StoreConfigValidationRules.ProductCardMaxTitleMaxLines, errors);
+        ValidateOptionalThemeEnum("productCard.badgePosition", productCard.BadgePosition, StoreConfigValidationRules.AllowedProductCardBadgePositions, errors);
+        ValidateOptionalThemeIntRange("productCard.desktopColumns", productCard.DesktopColumns, StoreConfigValidationRules.ProductCardMinDesktopColumns, StoreConfigValidationRules.ProductCardMaxDesktopColumns, errors);
+        ValidateOptionalThemeIntRange("productCard.mobileColumns", productCard.MobileColumns, StoreConfigValidationRules.ProductCardMinMobileColumns, StoreConfigValidationRules.ProductCardMaxMobileColumns, errors);
+        ValidateOptionalThemeIntRange("productCard.gridGapPx", productCard.GridGapPx, StoreConfigValidationRules.ProductCardMinGridGapPx, StoreConfigValidationRules.ProductCardMaxGridGapPx, errors);
     }
 
     private static void ValidateOptionalThemeEnum(
@@ -1084,6 +1103,41 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                     $"Header announcementCtaUrl '{header.AnnouncementCtaUrl}' is unsafe."));
             }
+
+            if (header.LayoutVariant is not null && !StoreConfigValidationRules.AllowedHeaderLayoutVariants.Contains(header.LayoutVariant))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "header",
+                    $"layoutVariant '{header.LayoutVariant}' is not an allowed option."));
+            }
+
+            if (header.AnnouncementMessages is not null)
+            {
+                if (header.AnnouncementMessages.Count > StoreConfigValidationRules.HeaderMaxAnnouncementMessages)
+                {
+                    errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                        "header",
+                        $"announcementMessages allows at most {StoreConfigValidationRules.HeaderMaxAnnouncementMessages} entries."));
+                }
+
+                foreach (var message in header.AnnouncementMessages)
+                {
+                    if (ContainsUnsafeHtml(message))
+                    {
+                        errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                            "Header announcementMessages contains unsafe HTML or script content."));
+                        break;
+                    }
+                }
+            }
+
+            ValidateOptionalDimensionRange(
+                "header",
+                "announcementIntervalSec",
+                header.AnnouncementIntervalSec,
+                StoreConfigValidationRules.HeaderMinAnnouncementIntervalSec,
+                StoreConfigValidationRules.HeaderMaxAnnouncementIntervalSec,
+                errors);
         }
 
         if (semanticLayout.Main is { } main)
@@ -1382,6 +1436,12 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         {
             errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                 $"Semantic block '{blockId}' in '{zoneName}' has an unsafe imageUrl '{block.ImageUrl}'."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(block.VideoUrl) && !IsSafeUrl(block.VideoUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe videoUrl '{block.VideoUrl}'."));
         }
 
         if (!string.IsNullOrWhiteSpace(block.CtaUrl) && !IsSafeUrl(block.CtaUrl))

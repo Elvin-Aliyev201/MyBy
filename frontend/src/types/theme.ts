@@ -14,7 +14,7 @@ export type ButtonVariant =
 
 export type HoverEffect = 'none' | 'lift' | 'glow';
 
-export type ImageRatio = '1:1' | '4:5' | '4:3';
+export type ImageRatio = '1:1' | '4:5' | '4:3' | '2:3';
 
 export type KnownFontFamilyId =
   | 'Inter'

@@ -58,6 +58,15 @@ internal sealed class ProductVariantConfiguration : IEntityTypeConfiguration<Pro
         builder.Property(v => v.SortOrder)
             .IsRequired();
 
+        builder.Property(v => v.SwatchHex)
+            .HasMaxLength(16);
+
+        builder.Property(v => v.ImageUrl)
+            .HasMaxLength(1024);
+
+        builder.Property(v => v.CostPrice)
+            .HasColumnType("decimal(18,2)");
+
         builder.Property(v => v.CreatedAtUtc)
             .IsRequired();
 

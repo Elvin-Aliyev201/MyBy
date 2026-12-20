@@ -157,6 +157,9 @@ internal static class CatalogMappingExtensions
             variant.IsActive,
             variant.SortOrder,
             variant.CreatedAtUtc,
-            variant.UpdatedAtUtc);
+            variant.UpdatedAtUtc,
+            variant.SwatchHex,
+            variant.ImageUrl,
+            variant.CostPrice);
     }
 }

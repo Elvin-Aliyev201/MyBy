@@ -50,7 +50,9 @@ import {
   MessageSquare,
   Monitor,
   MousePointerClick,
+  Play,
   Plus,
+  Quote,
   Redo2,
   RotateCcw,
   Search,
@@ -68,6 +70,7 @@ import {
   Truck,
   Undo2,
   User,
+  Columns2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -186,6 +189,14 @@ function getBlockIcon(type: string, size = 14): ReactNode {
       return <ShoppingCart size={size} aria-hidden />;
     case 'hero_slider':
       return <GalleryHorizontalEnd size={size} aria-hidden />;
+    case 'video_hero':
+      return <Play size={size} aria-hidden />;
+    case 'split_editorial':
+      return <Columns2 size={size} aria-hidden />;
+    case 'tabbed_products':
+      return <Layers size={size} aria-hidden />;
+    case 'testimonials_strip':
+      return <Quote size={size} aria-hidden />;
     case 'hero_banner':
     case 'promo_split':
     case 'sidebar_promo_card':
@@ -247,6 +258,7 @@ interface BlockFieldVisibility {
   ctaLabel: boolean;
   ctaUrl: boolean;
   imageUrl: boolean;
+  videoUrl: boolean;
   variantStyle: boolean;
   columns: boolean;
   thresholdAmount: boolean;
@@ -261,6 +273,7 @@ const NO_EXTRA_FIELDS: BlockFieldVisibility = {
   ctaLabel: false,
   ctaUrl: false,
   imageUrl: false,
+  videoUrl: false,
   variantStyle: false,
   columns: false,
   thresholdAmount: false,
@@ -285,6 +298,34 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
   cart_trigger: NO_EXTRA_FIELDS,
 
   hero_slider: fields({ slides: true }),
+  video_hero: fields({
+    title: true,
+    subtitle: true,
+    badgeText: true,
+    ctaLabel: true,
+    ctaUrl: true,
+    imageUrl: true,
+    videoUrl: true,
+  }),
+  split_editorial: fields({
+    title: true,
+    subtitle: true,
+    badgeText: true,
+    bodyText: true,
+    ctaLabel: true,
+    ctaUrl: true,
+    imageUrl: true,
+  }),
+  tabbed_products: fields({
+    title: true,
+    subtitle: true,
+    columns: true,
+  }),
+  testimonials_strip: fields({
+    title: true,
+    subtitle: true,
+    columns: true,
+  }),
   hero_banner: fields({
     title: true,
     subtitle: true,
@@ -1234,6 +1275,58 @@ export function SemanticBuilderSection({
     if (activeZone === 'header') {
       return (
         <div className="builder-options-stack">
+          <Field label={tr(locale, 'Header düzülüşü', 'Header layout', 'Макет шапки')}>
+            {(id) => (
+              <Select
+                id={id}
+                value={semantic.header.layoutVariant ?? 'classic'}
+                options={[
+                  { value: 'classic', label: tr(locale, 'Klassik', 'Classic', 'Классический') },
+                  { value: 'centered_logo', label: tr(locale, 'Mərkəz loqo', 'Centered logo', 'Лого по центру') },
+                  { value: 'retail_two_row', label: tr(locale, 'İki sətirli (Retail)', 'Two-row retail', 'Двухстрочный (Retail)') },
+                  { value: 'minimal', label: tr(locale, 'Minimal', 'Minimal', 'Минимальный') },
+                ]}
+                onChange={(e) => {
+                  commitSemantic({
+                    ...semantic,
+                    header: {
+                      ...semantic.header,
+                      layoutVariant: e.target.value as
+                        | 'classic'
+                        | 'centered_logo'
+                        | 'retail_two_row'
+                        | 'minimal',
+                    },
+                  });
+                  scrollCanvasToTarget({ zone: 'header' });
+                }}
+              />
+            )}
+          </Field>
+
+          <Switch
+            checked={Boolean(semantic.header.transparentOverlay)}
+            onChange={(checked) => {
+              commitSemantic({
+                ...semantic,
+                header: { ...semantic.header, transparentOverlay: checked },
+              });
+              scrollCanvasToTarget({ zone: 'header' });
+            }}
+            label={tr(locale, 'Şəffaf Overlay', 'Transparent overlay', 'Прозрачный оверлей')}
+          />
+
+          <Switch
+            checked={Boolean(semantic.header.enableMegaMenu)}
+            onChange={(checked) => {
+              commitSemantic({
+                ...semantic,
+                header: { ...semantic.header, enableMegaMenu: checked },
+              });
+            }}
+            label={tr(locale, 'Mega Menu', 'Mega Menu', 'Мега-меню')}
+          />
+
           <Switch
             checked={semantic.header.announcementEnabled}
             onChange={(checked) => {
@@ -1258,6 +1351,67 @@ export function SemanticBuilderSection({
                         header: {
                           ...semantic.header,
                           announcementText: e.target.value || null,
+                        },
+                      });
+                    }}
+                  />
+                )}
+              </Field>
+              <Field
+                label={tr(
+                  locale,
+                  'Elan mesajları (hər sətirdə 1, maks. 5)',
+                  'Rotating announcements (1 per line, max 5)',
+                  'Сменяемые объявления (1 на строку, макс. 5)',
+                )}
+              >
+                {(id) => (
+                  <textarea
+                    id={id}
+                    rows={3}
+                    className="builder-textarea"
+                    placeholder={tr(
+                      locale,
+                      'Pulsuz çatdırılma 100₼+\nYeni kolleksiya gəldi',
+                      'Free delivery over $100\nNew collection is live',
+                      'Бесплатная доставка от 100₼\nНовая коллекция в продаже',
+                    )}
+                    value={(semantic.header.announcementMessages ?? []).join('\n')}
+                    onChange={(e) => {
+                      const lines = e.target.value
+                        .split('\n')
+                        .map((line) => line.trim())
+                        .filter(Boolean)
+                        .slice(0, 5);
+                      commitSemantic({
+                        ...semantic,
+                        header: {
+                          ...semantic.header,
+                          announcementMessages: lines.length > 0 ? lines : null,
+                        },
+                      });
+                    }}
+                  />
+                )}
+              </Field>
+              <Field
+                label={`${tr(locale, 'Keçid intervalı', 'Rotation interval', 'Интервал смены')} (${semantic.header.announcementIntervalSec ?? 5}s)`}
+              >
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={3}
+                    max={10}
+                    step={1}
+                    value={semantic.header.announcementIntervalSec ?? 5}
+                    className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)]"
+                    onChange={(e) => {
+                      commitSemantic({
+                        ...semantic,
+                        header: {
+                          ...semantic.header,
+                          announcementIntervalSec: Number(e.target.value),
                         },
                       });
                     }}
@@ -1770,6 +1924,7 @@ export function SemanticBuilderSection({
       secStyle &&
       (block.type === 'hero_banner' ||
         block.type === 'hero_slider' ||
+        block.type === 'video_hero' ||
         block.type === 'promo_split')
         ? typeof secStyle.overlayOpacity === 'number' && secStyle.overlayOpacity > 0
           ? secStyle.overlayOpacity > 1
@@ -1953,6 +2108,181 @@ export function SemanticBuilderSection({
 
   const renderMainBlockPreview = (block: SemanticBlockConfig) => {
     const title = block.title?.trim() || getCatalogMeta(block.type)?.[locale].title || block.type;
+    if (block.type === 'video_hero') {
+      return (
+        <div className="builder-sf-section-card builder-sf-section-card--hero">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <Badge tone="info">
+              {block.badgeText?.trim() || tr(locale, 'VİDEO HERO', 'VIDEO HERO', 'ВИДЕО HERO')}
+            </Badge>
+            <span className="builder-canvas-meta inline-flex items-center gap-1">
+              <Play size={11} aria-hidden />
+              {block.videoUrl ? 'MP4' : tr(locale, 'Video yoxdur', 'No video', 'Нет видео')}
+            </span>
+          </div>
+          <strong className="text-[18px] leading-snug">
+            <InlineEditableText
+              value={title}
+              placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
+              onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
+            />
+          </strong>
+          {block.subtitle ? (
+            <p className="text-[13px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+              <InlineEditableText
+                value={block.subtitle}
+                placeholder={tr(locale, 'Alt başlıq', 'Subtitle', 'Подзаголовок')}
+                multiline
+                onCommit={(next) => handleUpdateBlock('main', block.id, { subtitle: next || null })}
+              />
+            </p>
+          ) : null}
+          {block.ctaLabel ? (
+            <div className="pt-1">
+              <span className="builder-sf-pill builder-sf-pill--primary">{block.ctaLabel}</span>
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+
+    if (block.type === 'split_editorial') {
+      const img = resolveMediaUrl(block.imageUrl);
+      return (
+        <div className="builder-sf-section-card">
+          <div
+            className="grid gap-3 items-center"
+            style={{
+              gridTemplateColumns: viewport === 'mobile' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr)',
+            }}
+          >
+            <div className="flex flex-col gap-1.5 min-w-0">
+              {block.badgeText ? <Badge tone="neutral">{block.badgeText}</Badge> : null}
+              <strong className="text-[15px] leading-snug">
+                <InlineEditableText
+                  value={title}
+                  placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
+                  onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
+                />
+              </strong>
+              {block.subtitle ? (
+                <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+                  {block.subtitle}
+                </p>
+              ) : null}
+              {block.ctaLabel ? (
+                <div className="pt-1">
+                  <span className="builder-sf-pill builder-sf-pill--primary">{block.ctaLabel}</span>
+                </div>
+              ) : null}
+            </div>
+            {img ? (
+              <img
+                src={img}
+                alt={title}
+                className="w-full h-[96px] object-cover rounded-lg border"
+                style={{ borderColor: 'var(--border)' }}
+              />
+            ) : (
+              <div
+                className="w-full h-[96px] rounded-lg border flex items-center justify-center"
+                style={{
+                  borderColor: 'var(--border)',
+                  background: 'var(--surface-2)',
+                  color: 'var(--text-3)',
+                }}
+              >
+                <ImageIcon size={20} aria-hidden />
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    if (block.type === 'tabbed_products') {
+      const cols =
+        viewport === 'mobile'
+          ? block.columnsMobile
+          : viewport === 'tablet'
+            ? block.columnsTablet
+            : block.columnsDesktop;
+      const safeCols = Math.max(1, Math.min(4, cols || 3));
+      return (
+        <div className="builder-sf-section-card">
+          <div className="flex items-center justify-between gap-2">
+            <strong className="text-[14px]">
+              <InlineEditableText
+                value={title}
+                placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
+                onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
+              />
+            </strong>
+            <div className="flex items-center gap-1">
+              <span className="builder-sf-pill builder-sf-pill--primary">
+                {tr(locale, 'Yeni', 'New', 'Новое')}
+              </span>
+              <span className="builder-sf-pill">
+                {tr(locale, 'Endirim', 'Sale', 'Скидки')}
+              </span>
+            </div>
+          </div>
+          <div
+            className="builder-sf-mini-grid"
+            style={{ gridTemplateColumns: `repeat(${safeCols}, minmax(0, 1fr))` }}
+          >
+            {Array.from({ length: Math.max(2, safeCols) }).map((_, idx) => (
+              <div key={idx} className="builder-sf-mini-card">
+                <div className="builder-sf-mini-thumb" />
+                <span className="text-[11px] font-semibold">
+                  {tr(locale, 'Məhsul', 'Product', 'Товар')} #{idx + 1}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (block.type === 'testimonials_strip') {
+      const cols =
+        viewport === 'mobile'
+          ? block.columnsMobile
+          : viewport === 'tablet'
+            ? block.columnsTablet
+            : block.columnsDesktop;
+      const safeCols = Math.max(1, Math.min(4, cols || 3));
+      return (
+        <div className="builder-sf-section-card">
+          <strong className="text-[14px]">
+            <InlineEditableText
+              value={title}
+              placeholder={tr(locale, 'Başlıq', 'Title', 'Заголовок')}
+              onCommit={(next) => handleUpdateBlock('main', block.id, { title: next || null })}
+            />
+          </strong>
+          {block.subtitle ? (
+            <p className="text-[12px]" style={{ color: 'var(--text-2)', margin: 0 }}>
+              {block.subtitle}
+            </p>
+          ) : null}
+          <div
+            className="builder-sf-mini-grid"
+            style={{ gridTemplateColumns: `repeat(${safeCols}, minmax(0, 1fr))` }}
+          >
+            {Array.from({ length: safeCols }).map((_, idx) => (
+              <div key={idx} className="builder-sf-mini-card">
+                <Quote size={12} style={{ color: 'var(--text-3)' }} aria-hidden />
+                <span className="text-[11px]" style={{ color: 'var(--text-2)' }}>
+                  {tr(locale, 'Müştəri rəyi', 'Customer review', 'Отзыв клиента')} #{idx + 1}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
     if (block.type === 'hero_banner' || block.type === 'promo_split') {
       return (
         <div className="builder-sf-section-card builder-sf-section-card--hero">
@@ -3296,6 +3626,22 @@ export function SemanticBuilderSection({
                           />
                         ) : null}
 
+                        {fieldVis.videoUrl ? (
+                          <Field label={tr(locale, 'Video URL (MP4 / WebM)', 'Video URL (MP4 / WebM)', 'URL видео (MP4 / WebM)')}>
+                            {(id) => (
+                              <TextInput
+                                id={id}
+                                type="url"
+                                placeholder="https://.../hero.mp4"
+                                value={selectedEntry.block.videoUrl ?? ''}
+                                onChange={(e) =>
+                                  handleUpdateSelectedBlock({ videoUrl: e.target.value || null })
+                                }
+                              />
+                            )}
+                          </Field>
+                        ) : null}
+
                         <BuilderInlineWidgets
                           doc={doc}
                           blockType={selectedEntry.block.type}
@@ -3570,6 +3916,7 @@ export function SemanticBuilderSection({
 
                             {(selectedEntry.block.type === 'hero_banner' ||
                               selectedEntry.block.type === 'hero_slider' ||
+                              selectedEntry.block.type === 'video_hero' ||
                               selectedEntry.block.type === 'promo_split') ? (
                               <div className="builder-dim-control">
                                 <div className="builder-dim-control__head">

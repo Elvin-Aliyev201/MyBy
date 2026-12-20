@@ -29,12 +29,16 @@ export const HEADER_BLOCK_TYPES = [
 export const MAIN_BLOCK_TYPES = [
   'hero_banner',
   'hero_slider',
+  'video_hero',
+  'split_editorial',
   'promo_split',
   'category_bento',
   'brand_marquee',
   'trust_badges',
   'featured_products',
+  'tabbed_products',
   'catalog_explorer',
+  'testimonials_strip',
   'faq_accordion',
   'newsletter_cta',
 ] as const;
@@ -260,6 +264,24 @@ export const SEMANTIC_BLOCK_CATALOG: readonly SemanticBlockCatalogItem[] = [
     ru: { title: 'Слайдер / Карусель', description: 'Многослайдовая карусель с автопрокруткой' },
   },
   {
+    type: 'video_hero',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Video Hero', description: 'Səssiz avto-oynanan fon videosu və CTA bölməsi' },
+    en: { title: 'Video Hero', description: 'Muted autoplay background video banner with CTA' },
+    ru: { title: 'Видео-баннер', description: 'Фоновое автовоспроизводимое видео с кнопкой CTA' },
+  },
+  {
+    type: 'split_editorial',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Redaksiya Split Bölməsi', description: 'İki sütunlu brend hekayəsi və vizual təqdimat' },
+    en: { title: 'Split Editorial', description: 'Two-column brand story and visual showcase' },
+    ru: { title: 'Редакционный сплит', description: 'Двухколоночная история бренда и визуальная подача' },
+  },
+  {
     type: 'promo_split',
     zone: 'main',
     required: false,
@@ -303,6 +325,24 @@ export const SEMANTIC_BLOCK_CATALOG: readonly SemanticBlockCatalogItem[] = [
     az: { title: 'Seçilmiş Məhsullar', description: 'Vitrinin önə çıxarılan məhsul vitrini' },
     en: { title: 'Featured Products', description: 'Curated top-row product showcase' },
     ru: { title: 'Избранные товары', description: 'Подборка рекомендуемых товаров' },
+  },
+  {
+    type: 'tabbed_products',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Sekməli Məhsul Vitrini', description: 'Yeni gələnlər, endirimdə və hamısı tabları ilə canlı filtr' },
+    en: { title: 'Tabbed Products', description: 'Live filter tabs for New Arrivals, On Sale, and All' },
+    ru: { title: 'Товары с вкладками', description: 'Живые вкладки: Новинки, Скидки и Все товары' },
+  },
+  {
+    type: 'testimonials_strip',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Müştəri Rəyləri Zolağı', description: 'Müştəri məmnuniyyəti və təsdiqlənmiş sitatlar' },
+    en: { title: 'Testimonials Strip', description: 'Customer quotes and satisfaction highlights' },
+    ru: { title: 'Отзывы клиентов', description: 'Лента отзывов и оценок покупателей' },
   },
   {
     type: 'catalog_explorer',
@@ -687,6 +727,69 @@ export function createSemanticBlock(
         ),
         columnsDesktop: 4,
       };
+    case 'video_hero':
+      return {
+        ...base,
+        badgeText: tr(locale, 'YENİ MÖVSÜM', 'NEW SEASON', 'НОВЫЙ СЕЗОН'),
+        title: tr(
+          locale,
+          'Hərəkətdə Dizayn və Keyfiyyət',
+          'Design and Quality in Motion',
+          'Дизайн и качество в движении',
+        ),
+        subtitle: tr(
+          locale,
+          'Yeni kolleksiyamızı canlı kadrlarla kəşf edin.',
+          'Discover our latest collection in motion.',
+          'Откройте для себя нашу новую коллекцию в движении.',
+        ),
+        ctaLabel: tr(locale, 'Kolleksiyanı Kəşf Et', 'Explore Collection', 'Смотреть коллекцию'),
+        ctaUrl: '#catalog',
+        videoUrl: null,
+      };
+    case 'split_editorial':
+      return {
+        ...base,
+        badgeText: tr(locale, 'HEKAYƏMİZ', 'OUR STORY', 'НАША ИСТОРИЯ'),
+        title: tr(
+          locale,
+          'Seçilmiş materiallar, zamansız üslub',
+          'Curated materials, timeless craft',
+          'Избранные материалы, вневременной стиль',
+        ),
+        subtitle: tr(
+          locale,
+          'Hər bir detal rahatlıq və uzunömürlülük üçün hazırlanıb.',
+          'Every detail is crafted for everyday comfort and longevity.',
+          'Каждая деталь создана для комфорта и долговечности.',
+        ),
+        ctaLabel: tr(locale, 'Daha Ətraflı', 'Learn More', 'Подробнее'),
+        ctaUrl: '#catalog',
+      };
+    case 'tabbed_products':
+      return {
+        ...base,
+        title: tr(locale, 'Kolleksiyaya Bax', 'Explore the Collection', 'Обзор коллекции'),
+        subtitle: tr(
+          locale,
+          'Yeni gələnlər və endirimli məhsullar arasında sürətli keçid.',
+          'Switch quickly between new arrivals, sale items, and all picks.',
+          'Быстрое переключение между новинками, скидками и всем каталогом.',
+        ),
+        columnsDesktop: 4,
+      };
+    case 'testimonials_strip':
+      return {
+        ...base,
+        title: tr(locale, 'Müştərilərimiz Nə Deyir?', 'What Our Customers Say', 'Что говорят клиенты'),
+        subtitle: tr(
+          locale,
+          'Real sifarişlərdən sonra paylaşılan təəssüratlar.',
+          'Verified impressions shared after real deliveries.',
+          'Реальные отзывы покупателей после получения заказов.',
+        ),
+        columnsDesktop: 3,
+      };
     case 'faq_accordion':
       return {
         ...base,
@@ -952,6 +1055,11 @@ export function resolveSemanticLayout(
         sticky: true,
         glass: Boolean(doc?.theme?.effects?.enableGlassmorphism),
         showCategoryRibbon: true,
+        layoutVariant: 'classic',
+        transparentOverlay: false,
+        announcementMessages: null,
+        announcementIntervalSec: 4,
+        enableMegaMenu: false,
         leftBlocks: defaultHeader.left,
         centerBlocks: defaultHeader.center,
         rightBlocks: defaultHeader.right,
@@ -1012,6 +1120,11 @@ export function resolveSemanticLayout(
       sticky: existing.header?.sticky ?? true,
       glass: existing.header?.glass ?? false,
       showCategoryRibbon: existing.header?.showCategoryRibbon ?? true,
+      layoutVariant: existing.header?.layoutVariant ?? 'classic',
+      transparentOverlay: existing.header?.transparentOverlay ?? false,
+      announcementMessages: existing.header?.announcementMessages ?? null,
+      announcementIntervalSec: existing.header?.announcementIntervalSec ?? null,
+      enableMegaMenu: existing.header?.enableMegaMenu ?? false,
       leftBlocks: existing.header?.leftBlocks?.length
         ? existing.header.leftBlocks
         : defaultHeader.left,

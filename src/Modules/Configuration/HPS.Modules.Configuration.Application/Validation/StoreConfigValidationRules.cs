@@ -82,6 +82,19 @@ internal static partial class StoreConfigValidationRules
     public const int CartDrawerMaxWidthPx = 640;
     public const int FooterMinPaddingY = 16;
     public const int FooterMaxPaddingY = 96;
+    public const int HeaderMaxAnnouncementMessages = 10;
+    public const int HeaderMinAnnouncementIntervalSec = 2;
+    public const int HeaderMaxAnnouncementIntervalSec = 30;
+    public const int ProductCardMinImagePaddingPx = 0;
+    public const int ProductCardMaxImagePaddingPx = 48;
+    public const int ProductCardMinTitleMaxLines = 1;
+    public const int ProductCardMaxTitleMaxLines = 4;
+    public const int ProductCardMinDesktopColumns = 2;
+    public const int ProductCardMaxDesktopColumns = 6;
+    public const int ProductCardMinMobileColumns = 1;
+    public const int ProductCardMaxMobileColumns = 3;
+    public const int ProductCardMinGridGapPx = 0;
+    public const int ProductCardMaxGridGapPx = 48;
 
     public const string SemanticBlockLogo = "logo";
     public const string SemanticBlockCartTrigger = "cart_trigger";
@@ -96,6 +109,43 @@ internal static partial class StoreConfigValidationRules
         "compact",
         "standard",
         "tall"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedHeaderLayoutVariants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "default",
+        "centered_logo",
+        "split_nav",
+        "minimal"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedProductCardImageFits = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "cover",
+        "contain"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedProductCardHoverEffects = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "none",
+        "zoom",
+        "swap_image",
+        "lift"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedProductCardTextAligns = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "left",
+        "center",
+        "right"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedProductCardBadgePositions = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "top_left",
+        "top_right",
+        "bottom_left",
+        "bottom_right"
     };
 
     public static readonly IReadOnlySet<string> AllowedPdpGalleryLayouts = new HashSet<string>(StringComparer.Ordinal)
@@ -139,11 +189,15 @@ internal static partial class StoreConfigValidationRules
     {
         "hero_banner",
         "hero_slider",
+        "video_hero",
+        "split_editorial",
         "promo_split",
         "category_bento",
         "brand_marquee",
         "trust_badges",
         "featured_products",
+        "tabbed_products",
+        "testimonials_strip",
         "catalog_explorer",
         "faq_accordion",
         "newsletter_cta"

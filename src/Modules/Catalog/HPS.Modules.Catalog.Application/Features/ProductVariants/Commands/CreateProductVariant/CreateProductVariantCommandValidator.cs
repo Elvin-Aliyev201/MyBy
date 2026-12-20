@@ -33,5 +33,19 @@ public sealed class CreateProductVariantCommandValidator : AbstractValidator<Cre
 
         RuleFor(x => x.StockQuantity)
             .GreaterThanOrEqualTo(0);
+
+        RuleFor(x => x.SwatchHex)
+            .MaximumLength(CatalogApplicationConstants.SwatchHexMaxLength)
+            .Matches(CatalogApplicationConstants.SwatchHexPattern)
+            .When(x => !string.IsNullOrWhiteSpace(x.SwatchHex));
+
+        RuleFor(x => x.ImageUrl)
+            .MaximumLength(CatalogApplicationConstants.VariantImageUrlMaxLength)
+            .When(x => !string.IsNullOrWhiteSpace(x.ImageUrl));
+
+        RuleFor(x => x.CostPrice)
+            .GreaterThanOrEqualTo(0)
+            .PrecisionScale(18, 2, false)
+            .When(x => x.CostPrice.HasValue);
     }
 }

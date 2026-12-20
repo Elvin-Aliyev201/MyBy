@@ -7,6 +7,7 @@ internal static class CatalogApplicationConstants
     public const string SlugPattern = "^[a-z0-9]+(?:-[a-z0-9]+)*$";
     public const string AttributeKeyPattern = "^[a-z][a-z0-9_]{1,48}$";
     public const string CurrencyPattern = "^[A-Z]{3}$";
+    public const string SwatchHexPattern = "^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$";
 
     public const int SlugMaxLength = 128;
     public const int BrandNameMaxLength = 120;
@@ -17,6 +18,8 @@ internal static class CatalogApplicationConstants
     public const int SkuMaxLength = 64;
     public const int TitleMaxLength = 200;
     public const int VariantNameMaxLength = 150;
+    public const int SwatchHexMaxLength = 16;
+    public const int VariantImageUrlMaxLength = 1024;
     public const int MaxPage = 10_000;
     public const int MaxPageSize = 100;
     public const int MaxSearchTermLength = 200;

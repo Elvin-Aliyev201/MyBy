@@ -19,7 +19,10 @@ public sealed class ProductVariant : AggregateRoot, IAuditableEntity
         decimal? compareAtPrice,
         int stockQuantity,
         bool isActive,
-        int sortOrder)
+        int sortOrder,
+        string? swatchHex,
+        string? imageUrl,
+        decimal? costPrice)
         : base(id)
     {
         TenantId = tenantId;
@@ -33,6 +36,9 @@ public sealed class ProductVariant : AggregateRoot, IAuditableEntity
         StockQuantity = stockQuantity;
         IsActive = isActive;
         SortOrder = sortOrder;
+        SwatchHex = NormalizeOptionalString(swatchHex);
+        ImageUrl = NormalizeOptionalString(imageUrl);
+        CostPrice = costPrice;
     }
 
     public Guid TenantId { get; private set; }
@@ -46,6 +52,9 @@ public sealed class ProductVariant : AggregateRoot, IAuditableEntity
     public int StockQuantity { get; private set; }
     public bool IsActive { get; private set; }
     public int SortOrder { get; private set; }
+    public string? SwatchHex { get; private set; }
+    public string? ImageUrl { get; private set; }
+    public decimal? CostPrice { get; private set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
 
@@ -59,7 +68,10 @@ public sealed class ProductVariant : AggregateRoot, IAuditableEntity
         decimal? compareAtPrice,
         int stockQuantity,
         bool isActive = true,
-        int sortOrder = 0)
+        int sortOrder = 0,
+        string? swatchHex = null,
+        string? imageUrl = null,
+        decimal? costPrice = null)
     {
         if (tenantId == Guid.Empty)
         {
@@ -89,6 +101,11 @@ public sealed class ProductVariant : AggregateRoot, IAuditableEntity
             throw new ArgumentOutOfRangeException(nameof(stockQuantity));
         }
 
+        if (costPrice is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(costPrice));
+        }
+
         return new ProductVariant(
             Guid.NewGuid(),
             tenantId,
@@ -100,7 +117,10 @@ public sealed class ProductVariant : AggregateRoot, IAuditableEntity
             compareAtPrice,
             stockQuantity,
             isActive,
-            sortOrder);
+            sortOrder,
+            swatchHex,
+            imageUrl,
+            costPrice);
     }
 
     public void Update(
@@ -111,7 +131,10 @@ public sealed class ProductVariant : AggregateRoot, IAuditableEntity
         decimal? compareAtPrice,
         int stockQuantity,
         bool isActive,
-        int sortOrder)
+        int sortOrder,
+        string? swatchHex = null,
+        string? imageUrl = null,
+        decimal? costPrice = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sku);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -131,6 +154,11 @@ public sealed class ProductVariant : AggregateRoot, IAuditableEntity
             throw new ArgumentOutOfRangeException(nameof(stockQuantity));
         }
 
+        if (costPrice is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(costPrice));
+        }
+
         Sku = sku.Trim();
         NormalizedSku = sku.Trim().ToUpperInvariant();
         Name = name.Trim();
@@ -140,5 +168,13 @@ public sealed class ProductVariant : AggregateRoot, IAuditableEntity
         StockQuantity = stockQuantity;
         IsActive = isActive;
         SortOrder = sortOrder;
+        SwatchHex = NormalizeOptionalString(swatchHex);
+        ImageUrl = NormalizeOptionalString(imageUrl);
+        CostPrice = costPrice;
+    }
+
+    private static string? NormalizeOptionalString(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 }

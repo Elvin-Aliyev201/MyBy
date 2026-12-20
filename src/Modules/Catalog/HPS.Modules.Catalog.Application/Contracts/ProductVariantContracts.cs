@@ -15,7 +15,10 @@ public sealed record ProductVariantResponse(
     bool IsActive,
     int SortOrder,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    string? SwatchHex = null,
+    string? ImageUrl = null,
+    decimal? CostPrice = null);
 
 public sealed record CreateProductVariantCommand(
     Guid TenantId,
@@ -27,7 +30,10 @@ public sealed record CreateProductVariantCommand(
     decimal? CompareAtPrice,
     int StockQuantity,
     bool IsActive = true,
-    int SortOrder = 0) : ICommand<ProductVariantResponse>;
+    int SortOrder = 0,
+    string? SwatchHex = null,
+    string? ImageUrl = null,
+    decimal? CostPrice = null) : ICommand<ProductVariantResponse>;
 
 public sealed record UpdateProductVariantCommand(
     Guid TenantId,
@@ -40,7 +46,10 @@ public sealed record UpdateProductVariantCommand(
     decimal? CompareAtPrice,
     int StockQuantity,
     bool IsActive,
-    int SortOrder) : ICommand<ProductVariantResponse>;
+    int SortOrder,
+    string? SwatchHex = null,
+    string? ImageUrl = null,
+    decimal? CostPrice = null) : ICommand<ProductVariantResponse>;
 
 public sealed record DeleteProductVariantCommand(
     Guid TenantId,

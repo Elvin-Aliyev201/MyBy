@@ -8,7 +8,10 @@ public sealed record CreateProductVariantRequest(
     decimal? CompareAtPrice = null,
     int StockQuantity = 0,
     bool IsActive = true,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? SwatchHex = null,
+    string? ImageUrl = null,
+    decimal? CostPrice = null);
 
 public sealed record UpdateProductVariantRequest(
     string Sku,
@@ -18,4 +21,7 @@ public sealed record UpdateProductVariantRequest(
     decimal? CompareAtPrice = null,
     int StockQuantity = 0,
     bool IsActive = true,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? SwatchHex = null,
+    string? ImageUrl = null,
+    decimal? CostPrice = null);
