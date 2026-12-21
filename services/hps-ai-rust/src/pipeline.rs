@@ -95,6 +95,8 @@ Golden Schema Details (V1/V2/V3 features):
 - "semanticLayout.header.announcementMessages": array of short promotional/shipping messages for the rotating top announcement bar.
 - "shippingMethods": each entry should describe real storefront delivery options including "zone" (city/region), "cutOffHour" (0-23 daily dispatch cutoff), "sameDayEligible" (boolean), and "isPickup" (boolean).
 - Icons & Motion: use verified Iconify IDs in "iconId" (matching "^[a-z0-9-]+:[a-z0-9-]+$") and optional "lottieUrl" (valid https URL) only when appropriate.
+- Images: ALWAYS select context-appropriate URLs from "verifiedImages" (matching their "tags" to the store's domain/products) for "hero_banner.imageUrl" and every product's "imageUrls": ["..."] in "catalogBlueprint.products".
+- Hero Banner Copy: ALWAYS populate non-empty "title", "subtitle", "badgeText", "ctaLabel", and "ctaUrl": "#catalog" on "hero_banner" in the user's detected language.
 
 - NEVER claim that a store is already created or published before the user clicks Apply! Always state clearly that the plan is ready and invite the user to click "Yeni mağaza yarat və Yayımla" (to launch it as a new store in My Stores) or "Cari mağazaya tətbiq et" (to apply it to the selected store).
 - Output JSON structure:
@@ -130,7 +132,7 @@ Golden Schema Details (V1/V2/V3 features):
       "components": {
         "cardStyle": "clean_bordered", "cardRadius": "rounded", "cardImageRatio": "4:5",
         "buttonVariant": "solid_rounded", "badgeStyle": "soft_pill",
-        "productCard": { "showQuickAdd": true, "showWishlist": true, "showRating": true, "showBadges": true }
+        "productCard": { "desktopColumns": 3, "mobileColumns": 2, "showQuickAdd": true, "showWishlist": true, "showRating": true, "showBadges": true }
       },
       "effects": { "enableGlassmorphism": true }
     },
@@ -143,7 +145,12 @@ Golden Schema Details (V1/V2/V3 features):
         "height": "standard", "sticky": true, "glass": false, "showCategoryRibbon": true,
         "leftBlocks": [], "centerBlocks": [], "rightBlocks": []
       },
-      "main": { "sections": [] },
+      "main": {
+        "sections": [
+          { "id": "sec_hero", "type": "hero_banner", "title": "...", "subtitle": "...", "badgeText": "...", "ctaLabel": "...", "ctaUrl": "#catalog", "imageUrl": "<matching url from verifiedImages>", "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1, "enabled": true, "visibleDesktop": true, "visibleMobile": true },
+          { "id": "sec_catalog", "type": "catalog_explorer", "title": "...", "columnsDesktop": 3, "columnsTablet": 2, "columnsMobile": 2, "enabled": true, "visibleDesktop": true, "visibleMobile": true }
+        ]
+      },
       "pdp": { "galleryLayout": "thumbnails_bottom", "blocks": [] },
       "aside": { "sidebarPosition": "left", "sidebarBlocks": [], "cartDrawerBlocks": [] },
       "footer": { "columnsDesktop": 4, "tone": "surface", "showPoweredBy": true, "blocks": [] }
@@ -289,6 +296,7 @@ pub async fn handle_plan(
                 "currentConfigDocument": base_config,
                 "allowedFonts": registry["fonts"],
                 "verifiedIcons": registry["icons"],
+                "verifiedImages": registry["verifiedImages"],
             });
             let (val, toks) = gemini
                 .generate_json(REFINER_SYSTEM_INSTRUCTION, &payload.to_string(), 0.25)
@@ -301,6 +309,7 @@ pub async fn handle_plan(
                 "brief": brief.raw,
                 "allowedFonts": registry["fonts"],
                 "verifiedIcons": registry["icons"],
+                "verifiedImages": registry["verifiedImages"],
                 "availableMoods": registry["moods"],
             });
             let (val, toks) = gemini
@@ -318,7 +327,31 @@ pub async fn handle_plan(
         .or(fallback_config)
         .unwrap_or_else(|| json!({}));
 
-    sanitize_and_ground(&mut config_doc, &req.tenant_id, Some(&brief.palette_mood));
+    let suggested_store_name = brief
+        .raw
+        .get("brandName")
+        .and_then(Value::as_str)
+        .map(|s| s.trim().to_string())
+        .filter(|s| s.len() >= 2)
+        .or_else(|| {
+            if brief.intent == "store_build" {
+                Some("HPS New Store".to_string())
+            } else {
+                None
+            }
+        });
+
+    let brand_for_hero = suggested_store_name
+        .as_deref()
+        .filter(|n| *n != "HPS New Store");
+
+    sanitize_and_ground(
+        &mut config_doc,
+        &req.tenant_id,
+        Some(&brief.palette_mood),
+        Some(&brief.language),
+        brand_for_hero,
+    );
 
     let assistant_message = result_json
         .get("assistantReply")
@@ -339,20 +372,6 @@ pub async fn handle_plan(
         .and_then(|mut bp| {
             sanitize_catalog_blueprint(&mut bp, Some(&brief.palette_mood));
             serde_json::to_string(&bp).ok()
-        });
-
-    let suggested_store_name = brief
-        .raw
-        .get("brandName")
-        .and_then(Value::as_str)
-        .map(|s| s.trim().to_string())
-        .filter(|s| s.len() >= 2)
-        .or_else(|| {
-            if brief.intent == "store_build" {
-                Some("HPS New Store".to_string())
-            } else {
-                None
-            }
         });
 
     Ok(PlanResponse {
@@ -407,7 +426,13 @@ pub async fn handle_repair(
         .cloned()
         .unwrap_or(invalid_config);
 
-    sanitize_and_ground(&mut repaired_doc, &req.tenant_id, mood.as_deref());
+    sanitize_and_ground(
+        &mut repaired_doc,
+        &req.tenant_id,
+        mood.as_deref(),
+        req.preferred_locale.as_deref(),
+        None,
+    );
 
     let summary_array = result_json
         .get("repairedSummary")

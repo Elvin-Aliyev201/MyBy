@@ -156,6 +156,37 @@ pub const VERIFIED_ICONS: &[&str] = &[
     "lucide:zap",
 ];
 
+pub const VERIFIED_STOCK_PHOTOS: &[(&str, &str)] = &[
+    ("https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=1600&q=80", "beauty perfume luxury bottle fragrance"),
+    ("https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=1600&q=80", "beauty cosmetics makeup flat lay luxury"),
+    ("https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=1600&q=80", "beauty skincare serum amber bottle"),
+    ("https://images.unsplash.com/photo-1556228578-0d85b1a4d571?auto=format&fit=crop&w=1600&q=80", "beauty skincare cream jar cosmetic"),
+    ("https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1600&q=80", "electronics headphones audio studio"),
+    ("https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1600&q=80", "electronics watch minimalist accessory"),
+    ("https://images.unsplash.com/photo-1546868871-7041f2a55e12?auto=format&fit=crop&w=1600&q=80", "electronics smartwatch modern tech"),
+    ("https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=1600&q=80", "electronics laptop desk workspace"),
+    ("https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1600&q=80", "fashion sneakers shoes athletic"),
+    ("https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=1600&q=80", "fashion jacket leather outerwear"),
+    ("https://images.unsplash.com/photo-1591561954557-26941169b49e?auto=format&fit=crop&w=1600&q=80", "fashion handbag bag luxury leather"),
+    ("https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1600&q=80", "fashion clothing rack boutique apparel"),
+    ("https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1600&q=80", "home sofa furniture interior living"),
+    ("https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1600&q=80", "home lamp lighting minimalist decor"),
+    ("https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1600&q=80", "home ceramic vase decor handcrafted"),
+    ("https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1600&q=80", "home interior scandinavian warm furniture"),
+    ("https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=1600&q=80", "minimal chair shadow design"),
+    ("https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=1600&q=80", "minimal wall art neutral decor"),
+    ("https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1600&q=80", "minimal interior bedroom workspace"),
+    ("https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=1600&q=80", "minimal camera vintage photography"),
+    ("https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1600&q=80", "lifestyle boutique store retail interior"),
+    ("https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1600&q=80", "lifestyle shopping bags fashion outdoor"),
+    ("https://images.unsplash.com/photo-1511556532299-8f662fc26c06?auto=format&fit=crop&w=1600&q=80", "lifestyle sneakers outdoor sport"),
+    ("https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1600&q=80", "lifestyle coffee cafe morning table"),
+    ("https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=1600&q=80", "banner sale hero promo commerce"),
+    ("https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?auto=format&fit=crop&w=1600&q=80", "banner fashion showroom store wide"),
+    ("https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1600&q=80", "banner workspace tech laptop wide"),
+    ("https://images.unsplash.com/photo-1522204523234-8729aa6e3d5f?auto=format&fit=crop&w=1600&q=80", "banner flat lay studio commerce wide"),
+];
+
 pub const MOOD_KEYS: &[&str] = &[
     "dark_luxury",
     "bright_minimal",
@@ -324,18 +355,36 @@ fn resolve_mood(preferred_mood: Option<&str>) -> (&'static str, MoodPalette) {
 }
 
 pub fn registry_summary() -> Value {
+    let verified_images: Vec<Value> = VERIFIED_STOCK_PHOTOS
+        .iter()
+        .map(|(url, tags)| json!({ "url": url, "tags": tags }))
+        .collect();
     json!({
         "moods": MOOD_KEYS,
         "fonts": ALLOWED_FONTS,
         "icons": VERIFIED_ICONS,
+        "verifiedImages": verified_images,
     })
 }
 
-pub fn sanitize_and_ground(config: &mut Value, store_id: &str, mood: Option<&str>) {
+pub fn sanitize_and_ground(
+    config: &mut Value,
+    store_id: &str,
+    mood: Option<&str>,
+    language: Option<&str>,
+    brand_name: Option<&str>,
+) {
     if !config.is_object() {
         *config = Value::Object(Map::new());
     }
 
+    let lang = language
+        .map(str::trim)
+        .filter(|l| matches!(*l, "az" | "en" | "ru"))
+        .unwrap_or("en");
+    let clean_brand = brand_name
+        .map(str::trim)
+        .filter(|b| !b.is_empty());
     let (mood_key, palette) = resolve_mood(mood);
     let doc = config.as_object_mut().expect("guaranteed object above");
 
@@ -413,13 +462,18 @@ pub fn sanitize_and_ground(config: &mut Value, store_id: &str, mood: Option<&str
         }
     }
 
-    let layout = normalize_layout(doc.remove("layout"));
+    let layout = normalize_layout(doc.remove("layout"), lang);
     doc.insert("layout".to_string(), Value::Object(layout));
 
     let theme = normalize_theme(doc.remove("theme"), mood_key, &palette);
     doc.insert("theme".to_string(), Value::Object(theme));
 
-    let mut semantic = normalize_semantic_layout(doc.remove("semanticLayout"), &palette);
+    let mut semantic = normalize_semantic_layout(
+        doc.remove("semanticLayout"),
+        &palette,
+        lang,
+        clean_brand,
+    );
     ensure_unique_block_ids(&mut semantic);
     doc.insert("semanticLayout".to_string(), Value::Object(semantic));
 
@@ -451,7 +505,7 @@ fn normalize_object_array(raw: Option<Value>) -> Vec<Value> {
     }
 }
 
-fn normalize_layout(raw: Option<Value>) -> Map<String, Value> {
+fn normalize_layout(raw: Option<Value>, lang: &str) -> Map<String, Value> {
     let mut layout = match raw {
         Some(Value::Object(m)) => m,
         _ => Map::new(),
@@ -477,11 +531,24 @@ fn normalize_layout(raw: Option<Value>) -> Map<String, Value> {
 
     layout.insert("activeSlots".to_string(), Value::Array(slots));
 
-    if let Some(titles) = layout.remove("slotTitles") {
-        if titles.is_object() {
-            layout.insert("slotTitles".to_string(), titles);
-        }
+    let mut slot_titles = match layout.remove("slotTitles") {
+        Some(Value::Object(m)) => m,
+        _ => Map::new(),
+    };
+    let left_empty = slot_titles
+        .get("left_sidebar")
+        .and_then(Value::as_str)
+        .map(|s| s.trim().is_empty())
+        .unwrap_or(true);
+    if left_empty {
+        let localized_filters = match lang {
+            "az" => "Filtrlər",
+            "ru" => "Фильтры",
+            _ => "Filters",
+        };
+        slot_titles.insert("left_sidebar".to_string(), json!(localized_filters));
     }
+    layout.insert("slotTitles".to_string(), Value::Object(slot_titles));
 
     layout
 }
@@ -680,9 +747,28 @@ fn normalize_theme(
             _ => None,
         },
     );
-    if let Some(Value::Object(pc)) = components.get_mut("productCard") {
-        sanitize_product_card(pc);
-    }
+    let mut product_card = match components.remove("productCard") {
+        Some(Value::Object(pc)) => pc,
+        _ => Map::new(),
+    };
+    let dc = product_card
+        .get("desktopColumns")
+        .and_then(Value::as_i64)
+        .map(|n| if n < 2 { 3 } else { n.clamp(2, 6) })
+        .unwrap_or(3);
+    product_card.insert("desktopColumns".to_string(), json!(dc));
+    let mc = product_card
+        .get("mobileColumns")
+        .and_then(Value::as_i64)
+        .map(|n| n.clamp(1, 3))
+        .unwrap_or(2);
+    product_card.insert("mobileColumns".to_string(), json!(mc));
+    ensure_default_bool(&mut product_card, "showQuickAdd", true);
+    ensure_default_bool(&mut product_card, "showWishlist", true);
+    ensure_default_bool(&mut product_card, "showRating", true);
+    ensure_default_bool(&mut product_card, "showBadges", true);
+    sanitize_product_card(&mut product_card);
+    components.insert("productCard".to_string(), Value::Object(product_card));
     theme.insert("components".to_string(), Value::Object(components));
 
     if !matches!(theme.get("effects"), Some(Value::Object(_))) {
@@ -706,7 +792,12 @@ fn ensure_allowed_font(typo: &mut Map<String, Value>, key: &str, fallback: &str)
     }
 }
 
-fn normalize_semantic_layout(raw: Option<Value>, palette: &MoodPalette) -> Map<String, Value> {
+fn normalize_semantic_layout(
+    raw: Option<Value>,
+    palette: &MoodPalette,
+    lang: &str,
+    brand_name: Option<&str>,
+) -> Map<String, Value> {
     let mut semantic = match raw {
         Some(Value::Object(m)) => m,
         _ => Map::new(),
@@ -825,6 +916,7 @@ fn normalize_semantic_layout(raw: Option<Value>, palette: &MoodPalette) -> Map<S
             "enabled": true, "visibleDesktop": true, "visibleMobile": true
         }));
     }
+    ensure_hero_copy(&mut sections, lang, brand_name);
     assign_fallback_media(&mut sections, palette);
     main.insert("sections".to_string(), Value::Array(sections));
     semantic.insert("main".to_string(), Value::Object(main));
@@ -1031,14 +1123,29 @@ fn normalize_zone_blocks(raw: Option<Value>, allowed: &[&str], max_count: usize)
             ensure_default_bool(b, "enabled", true);
             ensure_default_bool(b, "visibleDesktop", true);
             ensure_default_bool(b, "visibleMobile", true);
-            for (col_key, max_col) in [
-                ("columnsDesktop", 4_i64),
-                ("columnsTablet", 2_i64),
-                ("columnsMobile", 2_i64),
-            ] {
-                let n = b.get(col_key).and_then(Value::as_i64).unwrap_or(1).clamp(1, max_col);
-                b.insert(col_key.to_string(), json!(n));
-            }
+            let is_grid_block = matches!(
+                mapped.as_str(),
+                "catalog_explorer" | "featured_products" | "tabbed_products" | "related_products"
+            );
+            let is_quad_block = matches!(mapped.as_str(), "trust_badges" | "category_bento");
+            let (default_d, default_t, default_m) = if is_grid_block {
+                (3_i64, 2_i64, 2_i64)
+            } else if is_quad_block {
+                (4_i64, 2_i64, 1_i64)
+            } else {
+                (1_i64, 1_i64, 1_i64)
+            };
+            let raw_d = b.get("columnsDesktop").and_then(Value::as_i64).unwrap_or(default_d);
+            let final_d = if (is_grid_block || is_quad_block) && raw_d <= 1 {
+                default_d
+            } else {
+                raw_d.clamp(1, 4)
+            };
+            b.insert("columnsDesktop".to_string(), json!(final_d));
+            let raw_t = b.get("columnsTablet").and_then(Value::as_i64).unwrap_or(default_t);
+            b.insert("columnsTablet".to_string(), json!(raw_t.clamp(1, 2)));
+            let raw_m = b.get("columnsMobile").and_then(Value::as_i64).unwrap_or(default_m);
+            b.insert("columnsMobile".to_string(), json!(raw_m.clamp(1, 2)));
             Some(value)
         })
         .take(max_count)
@@ -1619,6 +1726,66 @@ fn ensure_required_block(blocks: &mut Vec<Value>, required_type: &str, default_i
         "visibleMobile": true,
         "enabled": true
     }));
+}
+
+fn copy_alias_if_empty(obj: &mut Map<String, Value>, target: &str, aliases: &[&str]) {
+    let empty = obj
+        .get(target)
+        .and_then(Value::as_str)
+        .map(|s| s.trim().is_empty())
+        .unwrap_or(true);
+    if !empty {
+        return;
+    }
+    for alias in aliases {
+        if let Some(val) = obj.get(*alias).and_then(Value::as_str) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                obj.insert(target.to_string(), json!(trimmed));
+                return;
+            }
+        }
+    }
+}
+
+fn ensure_hero_copy(sections: &mut [Value], lang: &str, brand_name: Option<&str>) {
+    let (default_title, default_subtitle, default_cta) = match lang {
+        "az" => (
+            "Yeni kolleksiya",
+            "Seçilmiş məhsullar, sürətli çatdırılma və zəmanətli keyfiyyət.",
+            "Kataloqa bax",
+        ),
+        "ru" => (
+            "Новая коллекция",
+            "Избранные товары, быстрая доставка и гарантия качества.",
+            "Смотреть каталог",
+        ),
+        _ => (
+            "New Collection",
+            "Curated products, fast delivery, and guaranteed quality.",
+            "Explore Catalog",
+        ),
+    };
+
+    for block in sections.iter_mut() {
+        let Some(obj) = block.as_object_mut() else {
+            continue;
+        };
+        let btype = obj.get("type").and_then(Value::as_str).unwrap_or("");
+        if btype != "hero_banner" && btype != "promo_split" {
+            continue;
+        }
+        copy_alias_if_empty(obj, "title", &["heading", "headline"]);
+        copy_alias_if_empty(obj, "subtitle", &["description", "subheadline", "text"]);
+        copy_alias_if_empty(obj, "ctaLabel", &["buttonText", "ctaText"]);
+        copy_alias_if_empty(obj, "ctaUrl", &["buttonUrl", "link"]);
+
+        let title_fallback = brand_name.unwrap_or(default_title);
+        ensure_non_empty_string(obj, "title", title_fallback);
+        ensure_non_empty_string(obj, "subtitle", default_subtitle);
+        ensure_non_empty_string(obj, "ctaLabel", default_cta);
+        ensure_non_empty_string(obj, "ctaUrl", "#catalog");
+    }
 }
 
 fn assign_fallback_media(sections: &mut [Value], palette: &MoodPalette) {

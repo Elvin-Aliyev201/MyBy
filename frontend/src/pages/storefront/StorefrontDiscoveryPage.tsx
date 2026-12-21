@@ -204,6 +204,9 @@ export function StorefrontDiscoveryPage() {
   const layout = layoutQuery.data;
   const searchData = searchQuery.data;
   const categories = categoriesQuery.data ?? [];
+  const categoryNameBySlug = new Map(
+    categories.map((c) => [c.slug.toLowerCase(), c.displayName]),
+  );
   const facetsById = new Map((searchData?.facets ?? []).map((f) => [f.id, f]));
 
   const slotsByKey = new Map<string, DiscoverySlotResponse>(
@@ -224,7 +227,23 @@ export function StorefrontDiscoveryPage() {
     widgetId: string,
     fallback: DiscoveryFilterWidgetResponse,
   ): DiscoveryFilterWidgetResponse {
-    return facetsById.get(widgetId) ?? fallback;
+    const resolved = facetsById.get(widgetId) ?? fallback;
+    if (
+      resolved.targetAttributes.includes('built_in:category') &&
+      resolved.options.length > 0
+    ) {
+      return {
+        ...resolved,
+        options: resolved.options.map((opt) => {
+          const catName = categoryNameBySlug.get(opt.value.toLowerCase());
+          return {
+            ...opt,
+            label: catName ? trDyn(catName) : opt.label,
+          };
+        }),
+      };
+    }
+    return resolved;
   }
 
   const headerSlot = slotsByKey.get('header');
@@ -637,8 +656,14 @@ export function StorefrontDiscoveryPage() {
 
     if (renderedBlocks.length === 0) return null;
 
-    const heading = slotTitle
-      ? trDyn(slotTitle)
+    const normalizedSlotTitle = slotTitle?.trim().toLowerCase();
+    const isGenericSlotTitle =
+      !normalizedSlotTitle ||
+      normalizedSlotTitle === 'left sidebar' ||
+      normalizedSlotTitle === 'right sidebar';
+
+    const heading = !isGenericSlotTitle
+      ? trDyn(slotTitle!)
       : side === 'left'
         ? tr(locale, 'Filtrlər', 'Filters', 'Фильтры')
         : tr(locale, 'Əlavə Seçim', 'Refinements', 'Дополнительно');
@@ -663,7 +688,11 @@ export function StorefrontDiscoveryPage() {
   function renderResultsSection(catalogBlock: SemanticBlockConfig) {
     const desktopCols = Math.min(
       6,
-      Math.max(1, productCardCfg?.desktopColumns ?? (catalogBlock.columnsDesktop || 3)),
+      Math.max(
+        1,
+        productCardCfg?.desktopColumns ??
+          (catalogBlock.columnsDesktop > 1 ? catalogBlock.columnsDesktop : 3),
+      ),
     );
     const mobileCols = Math.min(
       3,
