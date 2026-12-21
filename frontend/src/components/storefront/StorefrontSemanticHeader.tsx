@@ -278,8 +278,6 @@ export function StorefrontSemanticHeader({
             key={block.id}
             ref={megaRef}
             className={cn('sf-megamenu-wrap', vis)}
-            onMouseEnter={() => setMegaOpen(true)}
-            onMouseLeave={() => setMegaOpen(false)}
           >
             <button
               type="button"

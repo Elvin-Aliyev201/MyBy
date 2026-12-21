@@ -1202,6 +1202,14 @@ export function resolveSemanticLayout(
       announcementMessages: existing.header?.announcementMessages ?? null,
       announcementIntervalSec: existing.header?.announcementIntervalSec ?? null,
       enableMegaMenu: existing.header?.enableMegaMenu ?? false,
+      utilityBarEnabled: Boolean(existing.header?.utilityBarEnabled),
+      utilityPhone: existing.header?.utilityPhone ?? null,
+      utilityLocation: existing.header?.utilityLocation ?? null,
+      utilityLinks: existing.header?.utilityLinks ?? null,
+      megaMenuPromoTitle: existing.header?.megaMenuPromoTitle ?? null,
+      megaMenuPromoSubtitle: existing.header?.megaMenuPromoSubtitle ?? null,
+      megaMenuPromoCtaLabel: existing.header?.megaMenuPromoCtaLabel ?? null,
+      megaMenuPromoCtaUrl: existing.header?.megaMenuPromoCtaUrl ?? null,
       leftBlocks: existing.header?.leftBlocks?.length
         ? existing.header.leftBlocks
         : defaultHeader.left,

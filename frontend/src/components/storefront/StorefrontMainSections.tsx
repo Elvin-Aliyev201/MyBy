@@ -1124,8 +1124,11 @@ export function StorefrontMainSection({
     }
 
     case 'hero_banner': {
+      const variant = block.variantStyle ?? 'split_classic';
       const hasTopBarBanners =
-        bannersEnabled && banners.some((b) => b.enabled && b.placementSlot === 'top_bar');
+        variant === 'split_classic' &&
+        bannersEnabled &&
+        banners.some((b) => b.enabled && b.placementSlot === 'top_bar');
       if (hasTopBarBanners) {
         const translatedBanners = banners.map((b) => ({
           ...b,
@@ -1143,7 +1146,6 @@ export function StorefrontMainSection({
 
       const imageSrc = resolveMediaUrl(block.imageUrl);
       const heroTitle = trDyn(block.title);
-      const variant = block.variantStyle ?? 'split_classic';
 
       if (variant === 'editorial_fullbleed') {
         return (
