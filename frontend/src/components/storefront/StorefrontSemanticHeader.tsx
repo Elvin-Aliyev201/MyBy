@@ -20,6 +20,7 @@ import { tr, useTranslation } from '@/i18n/useTranslation';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { StorefrontPredictiveSearch } from '@/components/storefront/StorefrontPredictiveSearch';
+import { ZoneBackgroundMedia } from '@/components/storefront/ZoneBackgroundMedia';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
@@ -714,9 +715,16 @@ export function StorefrontSemanticHeader({
           `sf-header--${header.height}`,
           `sf-header--${layoutVariant}`,
           transparentOverlay && isAtTop && 'is-overlay',
+          Boolean(header.backgroundImageUrl?.trim() || header.backgroundVideoUrl?.trim()) &&
+            'sf-zone-has-media',
         )}
         style={headerSizeStyle}
       >
+        <ZoneBackgroundMedia
+          imageUrl={header.backgroundImageUrl}
+          videoUrl={header.backgroundVideoUrl}
+          overlayOpacity={header.backgroundOverlayOpacity}
+        />
         <div className="sf-header__bar">
           {leftGroup}
           {centerGroup}

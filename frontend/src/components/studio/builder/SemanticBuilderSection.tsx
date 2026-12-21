@@ -1535,6 +1535,64 @@ export function SemanticBuilderSection({
             </div>
           ) : null}
 
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2,rgba(0,0,0,0.02))] p-3 space-y-2.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+              {tr(locale, 'Header Arxa Fon Mediası', 'Header Background Media', 'Фоновое медиа шапки')}
+            </div>
+            <BuilderImageUploadField
+              tenantId={tenantId ?? ''}
+              label={tr(locale, 'Arxa fon şəkli', 'Background image', 'Фоновое изображение')}
+              value={semantic.header.backgroundImageUrl}
+              locale={locale}
+              onChange={(url) =>
+                commitSemantic({
+                  ...semantic,
+                  header: { ...semantic.header, backgroundImageUrl: url },
+                })
+              }
+            />
+            <StockVideoPickerField
+              label={tr(locale, 'Arxa fon videosu (MP4)', 'Background video (MP4)', 'Фоновое видео (MP4)')}
+              value={semantic.header.backgroundVideoUrl}
+              locale={locale}
+              onChange={(url) =>
+                commitSemantic({
+                  ...semantic,
+                  header: { ...semantic.header, backgroundVideoUrl: url },
+                })
+              }
+            />
+            {(semantic.header.backgroundImageUrl || semantic.header.backgroundVideoUrl) ? (
+              <div className="builder-dim-control">
+                <div className="builder-dim-control__head">
+                  <span className="builder-dim-control__label">
+                    {tr(locale, 'Overlay tündlüyü', 'Overlay darkness', 'Затемнение')}
+                  </span>
+                  <span className="builder-dim-unit tabular">
+                    {semantic.header.backgroundOverlayOpacity ?? 45}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={90}
+                  step={5}
+                  value={semantic.header.backgroundOverlayOpacity ?? 45}
+                  className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)]"
+                  onChange={(e) =>
+                    commitSemantic({
+                      ...semantic,
+                      header: {
+                        ...semantic.header,
+                        backgroundOverlayOpacity: Math.round(Number(e.target.value)),
+                      },
+                    })
+                  }
+                />
+              </div>
+            ) : null}
+          </div>
+
           <Switch
             checked={semantic.header.announcementEnabled}
             onChange={(checked) => {
@@ -2059,6 +2117,63 @@ export function SemanticBuilderSection({
           }}
           label={tr(locale, 'Powered by HPS etiketi', 'Show Powered by HPS', 'Показать Powered by HPS')}
         />
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2,rgba(0,0,0,0.02))] p-3 space-y-2.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+            {tr(locale, 'Footer Arxa Fon Mediası', 'Footer Background Media', 'Фоновое медиа подвала')}
+          </div>
+          <BuilderImageUploadField
+            tenantId={tenantId ?? ''}
+            label={tr(locale, 'Arxa fon şəkli', 'Background image', 'Фоновое изображение')}
+            value={semantic.footer.backgroundImageUrl}
+            locale={locale}
+            onChange={(url) =>
+              commitSemantic({
+                ...semantic,
+                footer: { ...semantic.footer, backgroundImageUrl: url },
+              })
+            }
+          />
+          <StockVideoPickerField
+            label={tr(locale, 'Arxa fon videosu (MP4)', 'Background video (MP4)', 'Фоновое видео (MP4)')}
+            value={semantic.footer.backgroundVideoUrl}
+            locale={locale}
+            onChange={(url) =>
+              commitSemantic({
+                ...semantic,
+                footer: { ...semantic.footer, backgroundVideoUrl: url },
+              })
+            }
+          />
+          {(semantic.footer.backgroundImageUrl || semantic.footer.backgroundVideoUrl) ? (
+            <div className="builder-dim-control">
+              <div className="builder-dim-control__head">
+                <span className="builder-dim-control__label">
+                  {tr(locale, 'Overlay tündlüyü', 'Overlay darkness', 'Затемнение')}
+                </span>
+                <span className="builder-dim-unit tabular">
+                  {semantic.footer.backgroundOverlayOpacity ?? 45}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={90}
+                step={5}
+                value={semantic.footer.backgroundOverlayOpacity ?? 45}
+                className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)]"
+                onChange={(e) =>
+                  commitSemantic({
+                    ...semantic,
+                    footer: {
+                      ...semantic.footer,
+                      backgroundOverlayOpacity: Math.round(Number(e.target.value)),
+                    },
+                  })
+                }
+              />
+            </div>
+          ) : null}
+        </div>
         <div
           className="pt-2 flex flex-col gap-3"
           style={{ borderTop: '1px solid var(--border)' }}
@@ -4390,6 +4505,39 @@ export function SemanticBuilderSection({
                                   )}
                                 </Field>
                               </div>
+                            </div>
+
+                            <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+                              <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                                {tr(locale, 'Bölmə Arxa Fon Şəkli / Videosu', 'Section Background Media', 'Фоновое медиа секции')}
+                              </span>
+                              <BuilderImageUploadField
+                                tenantId={tenantId ?? ''}
+                                label={tr(locale, 'Arxa fon şəkli', 'Background image', 'Фоновое изображение')}
+                                value={selectedEntry.block.sectionStyle?.backgroundImageUrl}
+                                locale={locale}
+                                onChange={(url) =>
+                                  handleUpdateSelectedBlock({
+                                    sectionStyle: {
+                                      ...(selectedEntry.block.sectionStyle ?? {}),
+                                      backgroundImageUrl: url,
+                                    },
+                                  })
+                                }
+                              />
+                              <StockVideoPickerField
+                                label={tr(locale, 'Arxa fon videosu (MP4)', 'Background video (MP4)', 'Фоновое видео (MP4)')}
+                                value={selectedEntry.block.sectionStyle?.backgroundVideoUrl}
+                                locale={locale}
+                                onChange={(url) =>
+                                  handleUpdateSelectedBlock({
+                                    sectionStyle: {
+                                      ...(selectedEntry.block.sectionStyle ?? {}),
+                                      backgroundVideoUrl: url,
+                                    },
+                                  })
+                                }
+                              />
                             </div>
                           </div>
                         ) : null}

@@ -3960,3 +3960,42 @@
 .sf-divider--bottom {
   margin-top: -1px;
 }
+
+.sf-zone-has-media {
+  position: relative;
+  overflow: hidden;
+}
+
+.sf-header.sf-zone-has-media,
+.sf-footer-wrap.sf-zone-has-media {
+  --sf-text: #ffffff;
+  --sf-text-muted: rgba(255, 255, 255, 0.84);
+  --sf-border: rgba(255, 255, 255, 0.22);
+  background: #0f1115;
+  color: #ffffff;
+}
+
+.sf-zone-media {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sf-zone-media__el {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sf-zone-media__scrim {
+  position: absolute;
+  inset: 0;
+}
+
+.sf-zone-has-media > :not(.sf-zone-media) {
+  position: relative;
+  z-index: 2;
+}

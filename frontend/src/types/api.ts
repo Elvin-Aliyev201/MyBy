@@ -440,6 +440,8 @@ export interface SemanticBlockStyleConfig {
   dividerTop?: 'none' | 'wave' | 'slant' | 'curve' | null;
   dividerBottom?: 'none' | 'wave' | 'slant' | 'curve' | null;
   backgroundPattern?: 'none' | 'mesh_glow' | 'dots' | 'grid_subtle' | null;
+  backgroundImageUrl?: string | null;
+  backgroundVideoUrl?: string | null;
 }
 
 export interface SemanticBlockConfig {
@@ -498,6 +500,9 @@ export interface HeaderZoneConfig {
   megaMenuPromoSubtitle?: string | null;
   megaMenuPromoCtaLabel?: string | null;
   megaMenuPromoCtaUrl?: string | null;
+  backgroundImageUrl?: string | null;
+  backgroundVideoUrl?: string | null;
+  backgroundOverlayOpacity?: number | null;
   leftBlocks: SemanticBlockConfig[];
   centerBlocks: SemanticBlockConfig[];
   rightBlocks: SemanticBlockConfig[];
@@ -532,6 +537,9 @@ export interface FooterZoneConfig {
   paddingY?: number | null;
   copyrightText?: string | null;
   showPoweredBy: boolean;
+  backgroundImageUrl?: string | null;
+  backgroundVideoUrl?: string | null;
+  backgroundOverlayOpacity?: number | null;
   blocks: SemanticBlockConfig[];
 }
 

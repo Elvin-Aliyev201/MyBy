@@ -5,6 +5,7 @@ import { CheckCircle2, Search, Star, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { reviewsApi } from '@/api/reviewsApi';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { TextInput } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -80,6 +81,7 @@ export function ReviewsManagementPage() {
     queryFn: () => reviewsApi.getAdminReviews(tenantId!),
     enabled: Boolean(tenantId),
   });
+  const [deleteTarget, setDeleteTarget] = useState<typeof selectedReview>(null);
 
   const approvalMutation = useMutation({
     mutationFn: ({ reviewId, isApproved }: { reviewId: string; isApproved: boolean }) =>
@@ -274,7 +276,7 @@ export function ReviewsManagementPage() {
             size="sm"
             variant="danger"
             disabled={deleteMutation.isPending}
-            onClick={() => deleteMutation.mutate(review.id)}
+            onClick={() => setDeleteTarget(review)}
             aria-label={copy.deleteLabel}
             leadingIcon={<Trash2 size={16} />}
           />
@@ -387,7 +389,7 @@ export function ReviewsManagementPage() {
                   variant="danger"
                   size="sm"
                   disabled={deleteMutation.isPending}
-                  onClick={() => deleteMutation.mutate(selectedReview.id)}
+                  onClick={() => setDeleteTarget(selectedReview)}
                 >
                   {copy.deleteLabel}
                 </Button>
@@ -466,6 +468,27 @@ export function ReviewsManagementPage() {
           </div>
         ) : null}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) {
+            deleteMutation.mutate(deleteTarget.id);
+            setDeleteTarget(null);
+          }
+        }}
+        tone="danger"
+        loading={deleteMutation.isPending}
+        title={copy.deleteLabel}
+        description={tr(
+          locale,
+          'Bu rəyi tamamilə silmək istədiyinizə əminsiniz?',
+          'Are you sure you want to permanently delete this review?',
+          'Вы уверены, что хотите навсегда удалить этот отзыв?',
+        )}
+        confirmLabel={copy.deleteLabel}
+      />
     </div>
   );
 }

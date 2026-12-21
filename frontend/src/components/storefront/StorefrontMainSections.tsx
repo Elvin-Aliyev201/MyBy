@@ -28,6 +28,7 @@ import { tr, useTranslation } from '@/i18n/useTranslation';
 import { ExternalIcon } from '@/components/ui/ExternalIcon';
 import { LottiePlayer } from '@/components/ui/LottiePlayer';
 import { StorefrontBannerSlot } from '@/components/storefront/StorefrontBannerSlot';
+import { ZoneBackgroundMedia } from '@/components/storefront/ZoneBackgroundMedia';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
 import type {
   BannerWidgetConfig,
@@ -196,6 +197,9 @@ function wrapWithSectionStyle(
     styleCfg.dividerBottom && styleCfg.dividerBottom !== 'none'
       ? styleCfg.dividerBottom
       : undefined;
+  const hasBgMedia = Boolean(
+    styleCfg.backgroundImageUrl?.trim() || styleCfg.backgroundVideoUrl?.trim(),
+  );
   const scheme = styleCfg.colorSchemeId
     ? findColorScheme(theme, styleCfg.colorSchemeId)
     : undefined;
@@ -208,7 +212,7 @@ function wrapWithSectionStyle(
       ? normalizeOverlayOpacity(styleCfg.overlayOpacity)
       : 0;
 
-  if (!widthClass && !padClass && !scheme && !patternClass && !dividerTop && !dividerBottom && overlayOpacity <= 0) {
+  if (!widthClass && !padClass && !scheme && !patternClass && !dividerTop && !dividerBottom && !hasBgMedia && overlayOpacity <= 0) {
     return node;
   }
 
@@ -225,9 +229,22 @@ function wrapWithSectionStyle(
 
   return (
     <div
-      className={cn('sf-section-wrap', widthClass, padClass, patternClass)}
+      className={cn(
+        'sf-section-wrap',
+        widthClass,
+        padClass,
+        patternClass,
+        hasBgMedia && 'sf-zone-has-media',
+      )}
       style={Object.keys(inlineStyle).length > 0 ? inlineStyle : undefined}
     >
+      {hasBgMedia ? (
+        <ZoneBackgroundMedia
+          imageUrl={styleCfg.backgroundImageUrl}
+          videoUrl={styleCfg.backgroundVideoUrl}
+          overlayOpacity={styleCfg.overlayOpacity}
+        />
+      ) : null}
       {dividerTop ? <SectionDividerSvg kind={dividerTop} position="top" /> : null}
       {overlayOpacity > 0 ? (
         <div

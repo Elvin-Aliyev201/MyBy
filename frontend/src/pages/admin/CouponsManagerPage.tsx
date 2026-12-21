@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { couponsApi } from '@/api/couponsApi';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Switch } from '@/components/ui/Controls';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Field, Select, TextInput } from '@/components/ui/Field';
@@ -149,6 +150,7 @@ export function CouponsManagerPage() {
   const [maxUsageCount, setMaxUsageCount] = useState('');
   const [expiresAtLocal, setExpiresAtLocal] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<CouponResponse | null>(null);
 
   const couponsQuery = useQuery({
     queryKey: ['coupons', tenantId],
@@ -374,7 +376,7 @@ export function CouponsManagerPage() {
           variant="danger"
           size="sm"
           disabled={deleteMutation.isPending}
-          onClick={() => deleteMutation.mutate(coupon.id)}
+          onClick={() => setDeleteTarget(coupon)}
           aria-label={`${copy.deleteAria} ${coupon.code}`}
           title={copy.deleteAria}
           leadingIcon={<Trash2 size={16} />}
@@ -600,6 +602,32 @@ export function CouponsManagerPage() {
           </FormSection>
         </Panel>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) {
+            deleteMutation.mutate(deleteTarget.id);
+            setDeleteTarget(null);
+          }
+        }}
+        tone="danger"
+        loading={deleteMutation.isPending}
+        title={tr(
+          locale,
+          `Kuponu sil: ${deleteTarget?.code ?? ''}`,
+          `Delete coupon: ${deleteTarget?.code ?? ''}`,
+          `Удалить купон: ${deleteTarget?.code ?? ''}`,
+        )}
+        description={tr(
+          locale,
+          'Bu kuponu silmək istədiyinizə əminsiniz?',
+          'Are you sure you want to delete this coupon?',
+          'Вы уверены, что хотите удалить этот купон?',
+        )}
+        confirmLabel={tr(locale, 'Sil', 'Delete', 'Удалить')}
+      />
     </div>
   );
 }

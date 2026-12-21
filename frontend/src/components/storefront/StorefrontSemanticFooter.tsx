@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, CreditCard, Mail, MessageCircle, Phone, ShieldCheck, Truck } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { ZoneBackgroundMedia } from '@/components/storefront/ZoneBackgroundMedia';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
@@ -210,13 +211,23 @@ export function StorefrontSemanticFooter({
 
   return (
     <footer
-      className={cn('sf-footer-wrap', `sf-footer-wrap--${footer.tone}`)}
+      className={cn(
+        'sf-footer-wrap',
+        `sf-footer-wrap--${footer.tone}`,
+        Boolean(footer.backgroundImageUrl?.trim() || footer.backgroundVideoUrl?.trim()) &&
+          'sf-zone-has-media',
+      )}
       style={{
         width: '100%',
         ...(footer.maxWidthPx ? { '--sf-footer-max-width': `${footer.maxWidthPx}px` } : {}),
         ...(footer.paddingY ? { '--sf-footer-py': `${footer.paddingY}px` } : {}),
       } as CSSProperties}
     >
+      <ZoneBackgroundMedia
+        imageUrl={footer.backgroundImageUrl}
+        videoUrl={footer.backgroundVideoUrl}
+        overlayOpacity={footer.backgroundOverlayOpacity}
+      />
       {enabledBlocks.length > 0 ? (
         <div
           className="sf-footer-grid"

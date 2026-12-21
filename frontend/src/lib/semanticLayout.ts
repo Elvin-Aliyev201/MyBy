@@ -1210,6 +1210,9 @@ export function resolveSemanticLayout(
       megaMenuPromoSubtitle: existing.header?.megaMenuPromoSubtitle ?? null,
       megaMenuPromoCtaLabel: existing.header?.megaMenuPromoCtaLabel ?? null,
       megaMenuPromoCtaUrl: existing.header?.megaMenuPromoCtaUrl ?? null,
+      backgroundImageUrl: existing.header?.backgroundImageUrl ?? null,
+      backgroundVideoUrl: existing.header?.backgroundVideoUrl ?? null,
+      backgroundOverlayOpacity: existing.header?.backgroundOverlayOpacity ?? null,
       leftBlocks: existing.header?.leftBlocks?.length
         ? existing.header.leftBlocks
         : defaultHeader.left,
@@ -1288,6 +1291,9 @@ export function resolveSemanticLayout(
       ),
       copyrightText: existing.footer?.copyrightText ?? null,
       showPoweredBy: existing.footer?.showPoweredBy ?? true,
+      backgroundImageUrl: existing.footer?.backgroundImageUrl ?? null,
+      backgroundVideoUrl: existing.footer?.backgroundVideoUrl ?? null,
+      backgroundOverlayOpacity: existing.footer?.backgroundOverlayOpacity ?? null,
       blocks: existing.footer?.blocks?.length
         ? existing.footer.blocks
         : defaultFooter,

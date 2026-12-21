@@ -41,6 +41,9 @@ public sealed record HeaderZoneConfig
     public string? MegaMenuPromoSubtitle { get; init; }
     public string? MegaMenuPromoCtaLabel { get; init; }
     public string? MegaMenuPromoCtaUrl { get; init; }
+    public string? BackgroundImageUrl { get; init; }
+    public string? BackgroundVideoUrl { get; init; }
+    public int? BackgroundOverlayOpacity { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? LeftBlocks { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? CenterBlocks { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? RightBlocks { get; init; }
@@ -79,6 +82,9 @@ public sealed record FooterZoneConfig
     public int? PaddingY { get; init; }
     public string? CopyrightText { get; init; }
     public bool ShowPoweredBy { get; init; } = true;
+    public string? BackgroundImageUrl { get; init; }
+    public string? BackgroundVideoUrl { get; init; }
+    public int? BackgroundOverlayOpacity { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? Blocks { get; init; }
 }
 
@@ -102,6 +108,8 @@ public sealed record SemanticBlockStyleConfig
     public string? DividerTop { get; init; }
     public string? DividerBottom { get; init; }
     public string? BackgroundPattern { get; init; }
+    public string? BackgroundImageUrl { get; init; }
+    public string? BackgroundVideoUrl { get; init; }
 }
 
 public sealed record SemanticBlockConfig

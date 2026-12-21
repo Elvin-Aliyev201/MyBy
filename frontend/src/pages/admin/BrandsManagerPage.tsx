@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Award, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { brandsApi } from '@/api/brandsApi';
 import { Button } from '@/components/ui/Button';
@@ -83,6 +83,7 @@ export function BrandsManagerPage() {
   const [logoUrl, setLogoUrl] = useState('');
   const [sortOrder, setSortOrder] = useState(1);
   const [isActive, setIsActive] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const brandsQuery = useQuery({
     queryKey: ['brands', tenantId],
@@ -290,25 +291,42 @@ export function BrandsManagerPage() {
           onRetry={() => void brandsQuery.refetch()}
         />
       ) : (
-        <Panel flush>
-          <Table
-            columns={columns}
-            data={brands}
-            rowKey={(brand) => brand.id}
-            loading={brandsQuery.isLoading}
-            emptyTitle={copy.emptyTitle}
-            emptyDescription={copy.emptyDesc}
-            emptyActions={
-              <Button
-                variant="primary"
-                leadingIcon={<Plus size={18} />}
-                onClick={openCreate}
-              >
-                {copy.createBrand}
-              </Button>
-            }
-          />
-        </Panel>
+        <>
+          <div className="filter-bar">
+            <div className="filter-bar__search">
+              <TextInput
+                type="search"
+                leading={<Search size={16} />}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={tr(locale, 'Brend axtar...', 'Search brands...', 'Поиск брендов...')}
+                aria-label={tr(locale, 'Brend axtar', 'Search brands', 'Поиск брендов')}
+              />
+            </div>
+          </div>
+          <Panel flush>
+            <Table
+              columns={columns}
+              data={brands.filter((b) => {
+                const q = searchTerm.trim().toLowerCase();
+                return !q || b.name.toLowerCase().includes(q) || b.slug.toLowerCase().includes(q);
+              })}
+              rowKey={(brand) => brand.id}
+              loading={brandsQuery.isLoading}
+              emptyTitle={copy.emptyTitle}
+              emptyDescription={copy.emptyDesc}
+              emptyActions={
+                <Button
+                  variant="primary"
+                  leadingIcon={<Plus size={18} />}
+                  onClick={openCreate}
+                >
+                  {copy.createBrand}
+                </Button>
+              }
+            />
+          </Panel>
+        </>
       )}
 
       <Modal
