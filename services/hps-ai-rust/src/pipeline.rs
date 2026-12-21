@@ -125,16 +125,16 @@ Output JSON structure:
       "colorSchemes": [],
       "typography": { "headingFont": "...", "bodyFont": "...", "monoFont": "IBM Plex Sans" },
       "components": {
-        "cardStyle": "bordered", "cardRadius": "md", "cardImageRatio": "4:5",
-        "buttonVariant": "solid", "badgeStyle": "subtle",
+        "cardStyle": "clean_bordered", "cardRadius": "rounded", "cardImageRatio": "4:5",
+        "buttonVariant": "solid_rounded", "badgeStyle": "soft_pill",
         "productCard": { "showQuickAdd": true, "showWishlist": true, "showRating": true, "showBadges": true }
       },
       "effects": { "enableGlassmorphism": true }
     },
-    "layout": { "activeSlots": ["header", "top_bar", "sidebar", "main", "footer"], "slotTitles": {} },
+    "layout": { "activeSlots": ["header", "top_bar", "sidebar"], "slotTitles": {} },
     "semanticLayout": {
       "header": {
-        "layoutVariant": "classic",
+        "layoutVariant": "default",
         "announcementEnabled": true,
         "announcementMessages": [],
         "height": "standard", "sticky": true, "glass": false, "showCategoryRibbon": true,

@@ -225,7 +225,7 @@ public sealed class SendAiMessageCommandHandler(
             var repair = repairResult.Value;
             candidateConfigJson = repair.ConfigJson;
             diffSummaryJson = repair.DiffSummaryJson ?? diffSummaryJson;
-            if (!string.IsNullOrWhiteSpace(repair.AssistantMessage))
+            if (string.IsNullOrWhiteSpace(assistantText) && !string.IsNullOrWhiteSpace(repair.AssistantMessage))
             {
                 assistantText = repair.AssistantMessage;
             }
