@@ -202,6 +202,8 @@ internal static partial class StoreConfigValidationRules
         "story_strip",
         "flash_deal_carousel",
         "horizontal_product_rail",
+        "promo_bento_grid",
+        "recently_viewed",
         "testimonials_strip",
         "catalog_explorer",
         "faq_accordion",

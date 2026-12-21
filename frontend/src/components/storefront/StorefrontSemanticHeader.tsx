@@ -6,6 +6,8 @@ import {
   ChevronDown,
   Heart,
   LayoutList,
+  MapPin,
+  Phone,
   Search,
   ShoppingBag,
   Sparkles,
@@ -257,7 +259,7 @@ export function StorefrontSemanticHeader({
       }
 
       case 'catalog_button': {
-        const showMega = enableMegaMenu && categoriesEnabled && categoryTree.hasChildren;
+        const showMega = enableMegaMenu && categoriesEnabled && categories.length > 0;
         if (!showMega) {
           return (
             <button
@@ -292,48 +294,98 @@ export function StorefrontSemanticHeader({
             </button>
             {megaOpen ? (
               <div className="sf-megamenu" role="menu">
-                <div className="sf-megamenu__grid">
-                  {categoryTree.roots.map((root) => {
-                    const kids = categoryTree.childrenByParent.get(root.id) ?? [];
-                    return (
-                      <div key={root.id} className="sf-megamenu__col">
-                        <button
-                          type="button"
-                          className={cn(
-                            'sf-megamenu__heading',
-                            categorySlug === root.slug && 'is-active',
-                          )}
-                          onClick={() => {
-                            onSelectCategory(root.slug);
-                            setMegaOpen(false);
-                          }}
-                        >
-                          {trDyn(root.displayName)}
-                        </button>
-                        {kids.length > 0 ? (
-                          <ul className="sf-megamenu__list">
-                            {kids.map((child) => (
-                              <li key={child.id}>
-                                <button
-                                  type="button"
-                                  className={cn(
-                                    'sf-megamenu__link',
-                                    categorySlug === child.slug && 'is-active',
-                                  )}
-                                  onClick={() => {
-                                    onSelectCategory(child.slug);
-                                    setMegaOpen(false);
-                                  }}
-                                >
-                                  {trDyn(child.displayName)}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </div>
-                    );
-                  })}
+                <div className={header.megaMenuPromoTitle?.trim() ? 'sf-mega__layout' : undefined}>
+                  <div className="sf-megamenu__grid">
+                    {categoryTree.roots.map((root) => {
+                      const kids = categoryTree.childrenByParent.get(root.id) ?? [];
+                      return (
+                        <div key={root.id} className="sf-megamenu__col">
+                          <button
+                            type="button"
+                            className={cn(
+                              'sf-megamenu__heading',
+                              categorySlug === root.slug && 'is-active',
+                            )}
+                            onClick={() => {
+                              onSelectCategory(root.slug);
+                              setMegaOpen(false);
+                            }}
+                          >
+                            {trDyn(root.displayName)}
+                          </button>
+                          {kids.length > 0 ? (
+                            <ul className="sf-megamenu__list">
+                              {kids.map((child) => (
+                                <li key={child.id}>
+                                  <button
+                                    type="button"
+                                    className={cn(
+                                      'sf-megamenu__link',
+                                      categorySlug === child.slug && 'is-active',
+                                    )}
+                                    onClick={() => {
+                                      onSelectCategory(child.slug);
+                                      setMegaOpen(false);
+                                    }}
+                                  >
+                                    {trDyn(child.displayName)}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {header.megaMenuPromoTitle?.trim() ? (
+                    <div className="sf-mega__promo">
+                      <span className="sf-mega__promo-title">
+                        {trDyn(header.megaMenuPromoTitle)}
+                      </span>
+                      {header.megaMenuPromoSubtitle?.trim() ? (
+                        <span className="sf-mega__promo-sub">
+                          {trDyn(header.megaMenuPromoSubtitle)}
+                        </span>
+                      ) : null}
+                      {header.megaMenuPromoCtaLabel?.trim() ? (
+                        (() => {
+                          const promoLink = resolveSafeHeaderLink(
+                            header.megaMenuPromoCtaUrl || '#catalog',
+                          );
+                          if (!promoLink) return null;
+                          if (promoLink.kind === 'internal') {
+                            return (
+                              <Link
+                                to={promoLink.href}
+                                className="sf-btn sf-btn--primary"
+                                onClick={() => setMegaOpen(false)}
+                              >
+                                <span>{trDyn(header.megaMenuPromoCtaLabel)}</span>
+                                <ArrowRight size={14} aria-hidden="true" />
+                              </Link>
+                            );
+                          }
+                          return (
+                            <a
+                              href={promoLink.href}
+                              className="sf-btn sf-btn--primary"
+                              onClick={(e) => {
+                                if (promoLink.kind === 'hash') {
+                                  e.preventDefault();
+                                  scrollToHash(promoLink.href);
+                                }
+                                setMegaOpen(false);
+                              }}
+                            >
+                              <span>{trDyn(header.megaMenuPromoCtaLabel)}</span>
+                              <ArrowRight size={14} aria-hidden="true" />
+                            </a>
+                          );
+                        })()
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
                 <div className="sf-megamenu__footer">
                   <button
@@ -549,6 +601,65 @@ export function StorefrontSemanticHeader({
 
   return (
     <>
+      {header.utilityBarEnabled ? (
+        <div className="sf-utility">
+          <div
+            className="sf-utility__inner"
+            style={header.maxWidthPx ? { maxWidth: `${header.maxWidthPx}px` } : undefined}
+          >
+            <div className="sf-utility__group">
+              {header.utilityLocation?.trim() ? (
+                <span className="sf-utility__item">
+                  <MapPin size={12} aria-hidden="true" />
+                  <span>{trDyn(header.utilityLocation)}</span>
+                </span>
+              ) : null}
+              {header.utilityPhone?.trim() ? (
+                <a
+                  href={`tel:${header.utilityPhone.replace(/\s+/g, '')}`}
+                  className="sf-utility__item"
+                >
+                  <Phone size={12} aria-hidden="true" />
+                  <span>{header.utilityPhone}</span>
+                </a>
+              ) : null}
+            </div>
+            <div className="sf-utility__group">
+              {(header.utilityLinks ?? []).slice(0, 5).map((item, idx) => {
+                const safe = resolveSafeHeaderLink(item.url);
+                if (!safe || !item.label?.trim()) return null;
+                if (safe.kind === 'internal') {
+                  return (
+                    <Link key={`${item.label}-${idx}`} to={safe.href} className="sf-utility__item">
+                      {trDyn(item.label)}
+                    </Link>
+                  );
+                }
+                return (
+                  <a
+                    key={`${item.label}-${idx}`}
+                    href={safe.href}
+                    className="sf-utility__item"
+                    target={safe.kind === 'external' ? '_blank' : undefined}
+                    rel={safe.kind === 'external' ? 'noopener noreferrer' : undefined}
+                    onClick={
+                      safe.kind === 'hash'
+                        ? (e) => {
+                            e.preventDefault();
+                            scrollToHash(safe.href);
+                          }
+                        : undefined
+                    }
+                  >
+                    {trDyn(item.label)}
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {header.announcementEnabled && activeAnnouncement ? (
         <div className="sf-announcement" role="region" aria-label={t.storefront.catalog}>
           <div

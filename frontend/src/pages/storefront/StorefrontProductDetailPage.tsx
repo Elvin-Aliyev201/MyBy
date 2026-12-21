@@ -32,6 +32,7 @@ import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSuppo
 import { StorefrontBrandMark } from '@/components/storefront/StorefrontNavItems';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { resolveSemanticLayout } from '@/lib/semanticLayout';
+import { recordRecentlyViewed } from '@/lib/recentlyViewed';
 import {
   themeConfigToTokens,
   themeDataAttributes,
@@ -170,6 +171,19 @@ export function StorefrontProductDetailPage() {
   });
 
   const product = productQuery.data;
+
+  useEffect(() => {
+    if (!slug || !product) return;
+    recordRecentlyViewed(slug, {
+      id: product.id,
+      slug: product.slug,
+      title: product.title,
+      price: product.price,
+      compareAtPrice: product.compareAtPrice,
+      currency: product.currency,
+      imageUrl: product.imageUrls[0] ?? null,
+    });
+  }, [slug, product]);
 
   const variantsQuery = useQuery({
     queryKey: ['storefront', 'variants', slug, productSlug],

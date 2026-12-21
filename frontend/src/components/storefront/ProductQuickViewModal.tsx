@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Package, ShoppingBag, X } from 'lucide-react';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
+import { recordRecentlyViewed } from '@/lib/recentlyViewed';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
 import type { DiscoveryProductResponse, ThemeProductCardConfig } from '@/types/api';
@@ -29,12 +30,21 @@ export function ProductQuickViewModal({
 
   useEffect(() => {
     if (!product) return;
+    recordRecentlyViewed(slug, {
+      id: product.id,
+      slug: product.slug,
+      title: product.title,
+      price: product.price,
+      compareAtPrice: product.compareAtPrice,
+      currency: product.currency,
+      imageUrl: product.imageUrls[0] ?? null,
+    });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [product, onClose]);
+  }, [product, slug, onClose]);
 
   if (!product) return null;
 

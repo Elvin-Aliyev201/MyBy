@@ -465,11 +465,20 @@ export interface SemanticBlockConfig {
   enabled: boolean;
 }
 
+export interface HeaderUtilityLinkConfig {
+  label: string;
+  url: string;
+}
+
 export interface HeaderZoneConfig {
   announcementEnabled: boolean;
   announcementText?: string | null;
   announcementCtaLabel?: string | null;
   announcementCtaUrl?: string | null;
+  utilityBarEnabled?: boolean | null;
+  utilityPhone?: string | null;
+  utilityLocation?: string | null;
+  utilityLinks?: HeaderUtilityLinkConfig[] | null;
   height: HeaderHeightOption;
   heightPx?: number | null;
   maxWidthPx?: number | null;
@@ -482,6 +491,10 @@ export interface HeaderZoneConfig {
   announcementMessages?: string[] | null;
   announcementIntervalSec?: number | null;
   enableMegaMenu?: boolean | null;
+  megaMenuPromoTitle?: string | null;
+  megaMenuPromoSubtitle?: string | null;
+  megaMenuPromoCtaLabel?: string | null;
+  megaMenuPromoCtaUrl?: string | null;
   leftBlocks: SemanticBlockConfig[];
   centerBlocks: SemanticBlockConfig[];
   rightBlocks: SemanticBlockConfig[];

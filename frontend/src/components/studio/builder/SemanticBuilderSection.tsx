@@ -331,6 +331,8 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
   story_strip: fields({ title: true }),
   flash_deal_carousel: fields({ title: true }),
   horizontal_product_rail: fields({ title: true }),
+  promo_bento_grid: fields({ title: true, subtitle: true, slides: true }),
+  recently_viewed: fields({ title: true }),
   testimonials_strip: fields({
     title: true,
     subtitle: true,
@@ -1346,6 +1348,192 @@ export function SemanticBuilderSection({
             }}
             label={tr(locale, 'Mega Menu', 'Mega Menu', 'Мега-меню')}
           />
+          {semantic.header.enableMegaMenu ? (
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2,rgba(0,0,0,0.02))] p-3 space-y-2.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                {tr(locale, 'Mega Menu Promo Kartı', 'Mega Menu Promo Card', 'Промо-карта Мега-меню')}
+              </div>
+              <Field label={tr(locale, 'Promo başlıq', 'Promo title', 'Заголовок промо')}>
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    value={semantic.header.megaMenuPromoTitle ?? ''}
+                    placeholder={tr(locale, 'Mövsüm endirimləri', 'Seasonal Offers', 'Сезонные скидки')}
+                    onChange={(e) =>
+                      commitSemantic({
+                        ...semantic,
+                        header: { ...semantic.header, megaMenuPromoTitle: e.target.value },
+                      })
+                    }
+                  />
+                )}
+              </Field>
+              <Field label={tr(locale, 'Qısa mətn', 'Subtitle', 'Подзаголовок')}>
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    value={semantic.header.megaMenuPromoSubtitle ?? ''}
+                    placeholder={tr(locale, 'Seçilmiş məhsullarda 30%-dək endirim', 'Up to 30% off selected picks', 'Скидки до 30%')}
+                    onChange={(e) =>
+                      commitSemantic({
+                        ...semantic,
+                        header: { ...semantic.header, megaMenuPromoSubtitle: e.target.value },
+                      })
+                    }
+                  />
+                )}
+              </Field>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={tr(locale, 'Düymə', 'CTA', 'Кнопка')}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      value={semantic.header.megaMenuPromoCtaLabel ?? ''}
+                      placeholder={tr(locale, 'Bax', 'Explore', 'Смотреть')}
+                      onChange={(e) =>
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, megaMenuPromoCtaLabel: e.target.value },
+                        })
+                      }
+                    />
+                  )}
+                </Field>
+                <Field label={tr(locale, 'Keçid URL', 'URL', 'Ссылка')}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      value={semantic.header.megaMenuPromoCtaUrl ?? ''}
+                      placeholder="#catalog"
+                      onChange={(e) =>
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, megaMenuPromoCtaUrl: e.target.value },
+                        })
+                      }
+                    />
+                  )}
+                </Field>
+              </div>
+            </div>
+          ) : null}
+
+          <Switch
+            checked={Boolean(semantic.header.utilityBarEnabled)}
+            onChange={(checked) => {
+              commitSemantic({
+                ...semantic,
+                header: { ...semantic.header, utilityBarEnabled: checked },
+              });
+              scrollCanvasToTarget({ zone: 'header' });
+            }}
+            label={tr(locale, 'Üst Utilit Zolağı (2-mərtəbəli Header)', 'Top Utility Bar', 'Верхняя утилитарная панель')}
+          />
+          {semantic.header.utilityBarEnabled ? (
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2,rgba(0,0,0,0.02))] p-3 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={tr(locale, 'Şəhər / Ünvan', 'City / Location', 'Город / Адрес')}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      value={semantic.header.utilityLocation ?? ''}
+                      placeholder="Bakı, Azərbaycan"
+                      onChange={(e) =>
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, utilityLocation: e.target.value },
+                        })
+                      }
+                    />
+                  )}
+                </Field>
+                <Field label={tr(locale, 'Qaynar xətt', 'Phone', 'Телефон')}>
+                  {(id) => (
+                    <TextInput
+                      id={id}
+                      value={semantic.header.utilityPhone ?? ''}
+                      placeholder="*6060"
+                      onChange={(e) =>
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, utilityPhone: e.target.value },
+                        })
+                      }
+                    />
+                  )}
+                </Field>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                    {tr(locale, 'Keçidlər', 'Links', 'Ссылки')}
+                  </span>
+                  {(semantic.header.utilityLinks ?? []).length < 5 ? (
+                    <button
+                      type="button"
+                      className="text-[11px] font-semibold text-blue-600 hover:underline"
+                      onClick={() =>
+                        commitSemantic({
+                          ...semantic,
+                          header: {
+                            ...semantic.header,
+                            utilityLinks: [
+                              ...(semantic.header.utilityLinks ?? []),
+                              { label: tr(locale, 'Kampaniyalar', 'Campaigns', 'Акции'), url: '#catalog' },
+                            ],
+                          },
+                        })
+                      }
+                    >
+                      + {tr(locale, 'Əlavə et', 'Add', 'Добавить')}
+                    </button>
+                  ) : null}
+                </div>
+                {(semantic.header.utilityLinks ?? []).map((link, idx) => (
+                  <div key={idx} className="grid grid-cols-[1fr_1fr_auto] gap-1.5 items-center">
+                    <TextInput
+                      value={link.label}
+                      placeholder={tr(locale, 'Ad', 'Label', 'Название')}
+                      onChange={(e) => {
+                        const next = [...(semantic.header.utilityLinks ?? [])];
+                        next[idx] = { ...next[idx], label: e.target.value };
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, utilityLinks: next },
+                        });
+                      }}
+                    />
+                    <TextInput
+                      value={link.url}
+                      placeholder="#catalog"
+                      onChange={(e) => {
+                        const next = [...(semantic.header.utilityLinks ?? [])];
+                        next[idx] = { ...next[idx], url: e.target.value };
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, utilityLinks: next },
+                        });
+                      }}
+                    />
+                    <button
+                      type="button"
+                      aria-label={tr(locale, 'Sil', 'Remove', 'Удалить')}
+                      className="h-8 w-8 rounded border border-[var(--border)] text-[var(--text-2)] hover:text-red-600 hover:border-red-300 text-xs"
+                      onClick={() => {
+                        const next = (semantic.header.utilityLinks ?? []).filter((_, i) => i !== idx);
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, utilityLinks: next },
+                        });
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <Switch
             checked={semantic.header.announcementEnabled}
@@ -3995,44 +4183,86 @@ export function SemanticBuilderSection({
                             </Field>
 
                             {selectedEntry.block.type === 'hero_banner' ? (
-                              <Field
-                                label={tr(
-                                  locale,
-                                  'Hero Kompozisiyası',
-                                  'Hero Variant',
-                                  'Вариант Hero',
-                                )}
-                              >
-                                {(id) => (
-                                  <select
-                                    id={id}
-                                    value={selectedEntry.block.variantStyle ?? 'split_classic'}
-                                    onChange={(e) =>
-                                      updateZoneBlocks(selectedEntry.zone, (blocks) =>
-                                        blocks.map((b) =>
-                                          b.id === selectedEntry.block.id
-                                            ? { ...b, variantStyle: e.target.value }
-                                            : b,
-                                        ),
-                                      )
-                                    }
-                                    className="w-full h-9 px-2.5 rounded-md border text-[13px] bg-transparent"
-                                  >
-                                    <option value="split_classic">
-                                      {tr(locale, 'Klassik 50/50', 'Split Classic', 'Классический 50/50')}
-                                    </option>
-                                    <option value="marketplace_triad">
-                                      {tr(locale, 'Marketplace Triad (Kateqoriya + Taymer)', 'Marketplace Triad', 'Триада маркетплейса')}
-                                    </option>
-                                    <option value="editorial_fullbleed">
-                                      {tr(locale, 'Tam ekran (Full-Bleed)', 'Editorial Full-Bleed', 'Во всю ширину')}
-                                    </option>
-                                    <option value="promo_mosaic">
-                                      {tr(locale, 'Promo Mozaika', 'Promo Mosaic', 'Промо мозаика')}
-                                    </option>
-                                  </select>
-                                )}
-                              </Field>
+                              <div className="space-y-2">
+                                <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+                                  {tr(locale, 'Hero Kompozisiyası', 'Hero Layout', 'Композиция Hero')}
+                                </span>
+                                <div className="grid grid-cols-2 gap-2">
+                                  {[
+                                    {
+                                      id: 'split_classic',
+                                      label: tr(locale, 'Klassik 50/50', 'Split 50/50', 'Классика 50/50'),
+                                      wire: (
+                                        <div className="grid grid-cols-2 gap-1 h-7">
+                                          <div className="rounded-sm bg-current opacity-20" />
+                                          <div className="rounded-sm bg-current opacity-40" />
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'marketplace_triad',
+                                      label: tr(locale, 'Triad + Taymer', 'Triad + Deal', 'Триада + Таймер'),
+                                      wire: (
+                                        <div className="grid grid-cols-[1fr_2.2fr_1.1fr] gap-1 h-7">
+                                          <div className="rounded-sm bg-current opacity-25" />
+                                          <div className="rounded-sm bg-current opacity-45" />
+                                          <div className="rounded-sm bg-current opacity-25" />
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'editorial_fullbleed',
+                                      label: tr(locale, 'Tam ekran', 'Full-Bleed', 'Во всю ширину'),
+                                      wire: (
+                                        <div className="h-7 rounded-sm bg-current opacity-45 flex items-end p-1">
+                                          <div className="h-1.5 w-8 rounded-full bg-white/80" />
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'promo_mosaic',
+                                      label: tr(locale, 'Promo Mozaika', 'Promo Mosaic', 'Промо мозаика'),
+                                      wire: (
+                                        <div className="grid grid-cols-[2fr_1fr] gap-1 h-7">
+                                          <div className="rounded-sm bg-current opacity-45" />
+                                          <div className="grid grid-rows-2 gap-0.5">
+                                            <div className="rounded-sm bg-current opacity-25" />
+                                            <div className="rounded-sm bg-current opacity-25" />
+                                          </div>
+                                        </div>
+                                      ),
+                                    },
+                                  ].map((opt) => {
+                                    const active =
+                                      (selectedEntry.block.variantStyle ?? 'split_classic') === opt.id;
+                                    return (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() =>
+                                          updateZoneBlocks(selectedEntry.zone, (blocks) =>
+                                            blocks.map((b) =>
+                                              b.id === selectedEntry.block.id
+                                                ? { ...b, variantStyle: opt.id }
+                                                : b,
+                                            ),
+                                          )
+                                        }
+                                        className={`rounded-lg border p-2 text-left transition-colors ${
+                                          active
+                                            ? 'border-blue-600 bg-blue-50 text-blue-700'
+                                            : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                                        }`}
+                                      >
+                                        {opt.wire}
+                                        <div className="mt-1.5 text-[11px] font-semibold truncate">
+                                          {opt.label}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
                             ) : null}
 
                             {(selectedEntry.block.type === 'hero_banner' ||

@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { colorSchemeToCssVars, findColorScheme } from '@/lib/colorSchemes';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
+import { getRecentlyViewed } from '@/lib/recentlyViewed';
 import { sanitizeHref } from '@/lib/safeUrl';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { ExternalIcon } from '@/components/ui/ExternalIcon';
@@ -993,6 +994,116 @@ export function StorefrontMainSection({
           trDyn={trDyn}
           onAddToCart={onAddToCart}
         />
+      );
+    }
+
+    case 'promo_bento_grid': {
+      const slideItems = (block.slides ?? []).filter((s) => s.title?.trim() || s.imageUrl?.trim());
+      const cards =
+        slideItems.length >= 2
+          ? slideItems.slice(0, 3).map((s) => ({
+              key: s.id,
+              title: s.title ? trDyn(s.title) : '',
+              subtitle: s.subtitle ? trDyn(s.subtitle) : '',
+              imageUrl: s.imageUrl ? resolveMediaUrl(s.imageUrl) : null,
+              onClick: () => {
+                const safe = resolveSafeCta(s.ctaUrl || '#catalog');
+                if (safe?.kind === 'hash') scrollToTarget(safe.href);
+              },
+            }))
+          : categories.slice(0, 3).map((c) => ({
+              key: c.id,
+              title: trDyn(c.displayName),
+              subtitle: tr(locale, 'Kolleksiyaya bax →', 'Shop collection →', 'Перейти →'),
+              imageUrl: null as string | null,
+              onClick: () => onSelectCategory(c.slug),
+            }));
+
+      if (cards.length === 0) return null;
+
+      return (
+        <section className={cn('sf-section', vis)}>
+          {block.title?.trim() ? (
+            <h2 className="sf-section__title" style={{ marginBottom: '14px' }}>
+              {trDyn(block.title)}
+            </h2>
+          ) : null}
+          <div className="sf-bento">
+            {cards.map((card) => (
+              <button
+                key={card.key}
+                type="button"
+                className={cn('sf-bento__card', card.imageUrl && 'sf-bento__card--has-img')}
+                onClick={card.onClick}
+              >
+                {card.imageUrl ? (
+                  <>
+                    <img src={card.imageUrl} alt={card.title} className="sf-bento__bg" />
+                    <span className="sf-bento__scrim" aria-hidden="true" />
+                  </>
+                ) : null}
+                <span className="sf-bento__copy">
+                  <span className="sf-bento__title">{card.title}</span>
+                  {card.subtitle ? <span className="sf-bento__sub">{card.subtitle}</span> : null}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    case 'recently_viewed': {
+      const recentItems = getRecentlyViewed(slug);
+      if (recentItems.length === 0) return null;
+      return (
+        <section className={cn('sf-section sf-rail', vis)}>
+          <div className="sf-rail__head">
+            <h2 className="sf-section__title" style={{ margin: 0 }}>
+              {block.title?.trim()
+                ? trDyn(block.title)
+                : tr(locale, 'Son baxdıqlarınız', 'Recently Viewed', 'Вы недавно смотрели')}
+            </h2>
+          </div>
+          <div className="sf-rail__track">
+            {recentItems.map((item) => (
+              <article key={item.id} className="sf-card sf-rail__item">
+                <div className="sf-card__media">
+                  <Link to={`/s/${slug}/p/${item.slug}`} className="sf-card__media-link">
+                    {item.imageUrl ? (
+                      <img
+                        src={resolveMediaUrl(item.imageUrl)}
+                        alt={trDyn(item.title)}
+                        className="sf-visual sf-visual--image"
+                      />
+                    ) : (
+                      <div className="sf-visual">
+                        <Package className="sf-visual__icon" aria-hidden="true" />
+                      </div>
+                    )}
+                  </Link>
+                </div>
+                <div className="sf-card__body">
+                  <h3 className="sf-card__title sf-card__title--clamped">
+                    <Link to={`/s/${slug}/p/${item.slug}`}>{trDyn(item.title)}</Link>
+                  </h3>
+                  <div className="sf-card__meta">
+                    <p className="sf-price tabular">
+                      <span className="sf-price__now">
+                        {formatCurrency(item.price, item.currency)}
+                      </span>
+                      {item.compareAtPrice && item.compareAtPrice > item.price ? (
+                        <s className="sf-price__was">
+                          {formatCurrency(item.compareAtPrice, item.currency)}
+                        </s>
+                      ) : null}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       );
     }
 

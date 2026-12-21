@@ -9,12 +9,22 @@ public sealed record SemanticLayoutConfig
     public FooterZoneConfig? Footer { get; init; }
 }
 
+public sealed record HeaderUtilityLinkConfig
+{
+    public string Label { get; init; } = string.Empty;
+    public string Url { get; init; } = string.Empty;
+}
+
 public sealed record HeaderZoneConfig
 {
     public bool AnnouncementEnabled { get; init; }
     public string? AnnouncementText { get; init; }
     public string? AnnouncementCtaLabel { get; init; }
     public string? AnnouncementCtaUrl { get; init; }
+    public bool? UtilityBarEnabled { get; init; }
+    public string? UtilityPhone { get; init; }
+    public string? UtilityLocation { get; init; }
+    public IReadOnlyList<HeaderUtilityLinkConfig>? UtilityLinks { get; init; }
     public string Height { get; init; } = "standard";
     public int? HeightPx { get; init; }
     public int? MaxWidthPx { get; init; }
@@ -27,6 +37,10 @@ public sealed record HeaderZoneConfig
     public IReadOnlyList<string>? AnnouncementMessages { get; init; }
     public int? AnnouncementIntervalSec { get; init; }
     public bool? EnableMegaMenu { get; init; }
+    public string? MegaMenuPromoTitle { get; init; }
+    public string? MegaMenuPromoSubtitle { get; init; }
+    public string? MegaMenuPromoCtaLabel { get; init; }
+    public string? MegaMenuPromoCtaUrl { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? LeftBlocks { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? CenterBlocks { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? RightBlocks { get; init; }

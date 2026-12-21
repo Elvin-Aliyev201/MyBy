@@ -40,6 +40,8 @@ export const MAIN_BLOCK_TYPES = [
   'story_strip',
   'flash_deal_carousel',
   'horizontal_product_rail',
+  'promo_bento_grid',
+  'recently_viewed',
   'catalog_explorer',
   'testimonials_strip',
   'faq_accordion',
@@ -364,6 +366,24 @@ export const SEMANTIC_BLOCK_CATALOG: readonly SemanticBlockCatalogItem[] = [
     az: { title: 'Məhsul Rəfi (Karusel)', description: 'Oxlarla sürüşdürülən seçilmiş məhsullar sırası' },
     en: { title: 'Product Rail', description: 'Horizontally scrollable product showcase rail' },
     ru: { title: 'Карусель товаров', description: 'Горизонтальная лента избранных товаров' },
+  },
+  {
+    type: 'promo_bento_grid',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Promo Bento Grid', description: 'Asimetrik 1 böyük + 2 kiçik kampaniya banner düzülüşü' },
+    en: { title: 'Promo Bento Grid', description: 'Asymmetric 1 large + 2 stacked promo banners' },
+    ru: { title: 'Промо Bento сетка', description: 'Асимметричная сетка: 1 большой и 2 малых баннера' },
+  },
+  {
+    type: 'recently_viewed',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Son Baxdıqlarınız', description: 'Alıcının baxdığı məhsulları avtomatik göstərən zolaq' },
+    en: { title: 'Recently Viewed', description: 'Automatically displays products viewed by the shopper' },
+    ru: { title: 'Вы недавно смотрели', description: 'Автоматически показывает просмотренные товары' },
   },
   {
     type: 'testimonials_strip',
@@ -824,6 +844,16 @@ export function createSemanticBlock(
         ...base,
         title: tr(locale, 'Ən çox satılanlar', 'Best Sellers', 'Хиты продаж'),
         columnsDesktop: 4,
+      };
+    case 'promo_bento_grid':
+      return {
+        ...base,
+        title: tr(locale, 'Seçilmiş Kampaniyalar', 'Featured Campaigns', 'Избранные акции'),
+      };
+    case 'recently_viewed':
+      return {
+        ...base,
+        title: tr(locale, 'Son baxdıqlarınız', 'Recently Viewed', 'Вы недавно смотрели'),
       };
     case 'testimonials_strip':
       return {
