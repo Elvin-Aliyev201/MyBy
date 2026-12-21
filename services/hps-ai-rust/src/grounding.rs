@@ -831,12 +831,12 @@ fn normalize_semantic_layout(
     let mut left_blocks = normalize_zone_blocks(
         header.remove("leftBlocks"),
         ALLOWED_HEADER_BLOCK_TYPES,
-        6,
+        8,
     );
     let mut center_blocks = normalize_zone_blocks(
         header.remove("centerBlocks"),
         ALLOWED_HEADER_BLOCK_TYPES,
-        6,
+        8,
     );
     if center_blocks.is_empty() {
         center_blocks.push(json!({
@@ -855,7 +855,7 @@ fn normalize_semantic_layout(
     let mut right_blocks = normalize_zone_blocks(
         header.remove("rightBlocks"),
         ALLOWED_HEADER_BLOCK_TYPES,
-        6,
+        8,
     );
     ensure_required_block(&mut left_blocks, "logo", "header-logo");
     if !right_blocks.iter().any(|b| b.get("type").and_then(Value::as_str) == Some("wishlist_trigger")) {
@@ -884,7 +884,7 @@ fn normalize_semantic_layout(
     let mut sections = normalize_zone_blocks(
         main.remove("sections"),
         ALLOWED_MAIN_BLOCK_TYPES,
-        16,
+        32,
     );
     let has_hero = sections.iter().any(|b| {
         matches!(
@@ -938,7 +938,7 @@ fn normalize_semantic_layout(
         "thumbnails_bottom",
         |_| None,
     );
-    let mut pdp_blocks = normalize_zone_blocks(pdp.remove("blocks"), ALLOWED_PDP_BLOCK_TYPES, 12);
+    let mut pdp_blocks = normalize_zone_blocks(pdp.remove("blocks"), ALLOWED_PDP_BLOCK_TYPES, 20);
     ensure_required_block(&mut pdp_blocks, "product_summary", "pdp-product_summary");
     ensure_required_block(&mut pdp_blocks, "buy_actions", "pdp-buy_actions");
     pdp.insert("blocks".to_string(), Value::Array(pdp_blocks));
@@ -955,12 +955,12 @@ fn normalize_semantic_layout(
     let sidebar_blocks = normalize_zone_blocks(
         aside.remove("sidebarBlocks"),
         ALLOWED_SIDEBAR_BLOCK_TYPES,
-        8,
+        16,
     );
     let mut cart_drawer_blocks = normalize_zone_blocks(
         aside.remove("cartDrawerBlocks"),
         ALLOWED_CART_DRAWER_BLOCK_TYPES,
-        8,
+        12,
     );
     ensure_required_block(&mut cart_drawer_blocks, "cart_items_list", "cart-cart_items_list");
     ensure_required_block(
@@ -989,7 +989,7 @@ fn normalize_semantic_layout(
     let mut footer_blocks = normalize_zone_blocks(
         footer.remove("blocks"),
         ALLOWED_FOOTER_BLOCK_TYPES,
-        6,
+        10,
     );
     if footer_blocks.is_empty() {
         for (id, btype) in [
@@ -1350,7 +1350,7 @@ fn normalize_filters(
     let mut sort_order = 1_i64;
 
     for item in normalize_object_array(raw) {
-        if out.len() >= 6 {
+        if out.len() >= 12 {
             break;
         }
         let Some(obj) = item.as_object() else {
@@ -1439,7 +1439,7 @@ fn normalize_filters(
         ("built_in:category", "Kateqoriya", "checkbox"),
         ("built_in:price", "Qiymət", "range_slider"),
     ] {
-        if out.len() >= 6 {
+        if out.len() >= 12 {
             break;
         }
         if seen_targets.insert(target.to_string()) && seen_names.insert(default_name.to_ascii_lowercase()) {
@@ -1462,7 +1462,7 @@ fn normalize_filters(
     }
 
     for (key, (dt, dn)) in filterable_types {
-        if out.len() >= 6 {
+        if out.len() >= 12 {
             break;
         }
         if !seen_targets.insert(key.to_ascii_lowercase()) {

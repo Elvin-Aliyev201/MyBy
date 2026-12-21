@@ -50,18 +50,18 @@ internal static partial class StoreConfigValidationRules
         SupportedSchemaVersionV2
     };
 
-    public const int HeaderSubZoneMaxBlocks = 6;
-    public const int MainZoneMaxBlocks = 16;
-    public const int PdpZoneMaxBlocks = 12;
-    public const int SidebarZoneMaxBlocks = 8;
-    public const int CartDrawerZoneMaxBlocks = 8;
-    public const int FooterZoneMaxBlocks = 6;
+    public const int HeaderSubZoneMaxBlocks = 8;
+    public const int MainZoneMaxBlocks = 32;
+    public const int PdpZoneMaxBlocks = 20;
+    public const int SidebarZoneMaxBlocks = 16;
+    public const int CartDrawerZoneMaxBlocks = 12;
+    public const int FooterZoneMaxBlocks = 10;
     public const int FooterMinColumnsDesktop = 1;
     public const int FooterMaxColumnsDesktop = 4;
     public const int SemanticBlockMinColumns = 1;
     public const int SemanticBlockMaxColumnsDesktop = 4;
     public const int SemanticBlockMaxColumnsCompact = 2;
-    public const int HeroSliderMaxSlides = 10;
+    public const int HeroSliderMaxSlides = 16;
     public const int HeroSliderMinAutoplayMs = 2000;
     public const int HeroSliderMaxAutoplayMs = 15000;
     public const int HeaderMinHeightPx = 48;
