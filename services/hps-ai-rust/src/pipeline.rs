@@ -94,7 +94,8 @@ Golden Schema Details (V1/V2/V3 features):
 - "shippingMethods": each entry should describe real storefront delivery options including "zone" (city/region), "cutOffHour" (0-23 daily dispatch cutoff), "sameDayEligible" (boolean), and "isPickup" (boolean).
 - Icons & Motion: use verified Iconify IDs in "iconId" (matching "^[a-z0-9-]+:[a-z0-9-]+$") and optional "lottieUrl" (valid https URL) only when appropriate.
 
-Output JSON structure:
+- NEVER claim that a store is already created or published before the user clicks Apply! Always state clearly that the plan is ready and invite the user to click "Yeni mağaza yarat və Yayımla" (to launch it as a new store in My Stores) or "Cari mağazaya tətbiq et" (to apply it to the selected store).
+- Output JSON structure:
 {
   "assistantReply": "concise friendly summary in user language as Memar",
   "diffSummary": ["short bullet summarizing key design/config decisions"],

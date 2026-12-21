@@ -8,7 +8,8 @@ public sealed record SendAiMessageRequest(
 
 public sealed record ApplyAiPlanRequest(
     bool Publish = true,
-    bool SeedDemoCatalog = false);
+    bool SeedDemoCatalog = false,
+    string? NewStoreName = null);
 
 public sealed record AskPlatformRequest(
     string Prompt,

@@ -54,7 +54,8 @@ public sealed class ApplyAiPlanCommandHandler(
                 session.LatestPlanJson,
                 session.LatestCatalogBlueprintJson,
                 command.Publish,
-                command.SeedDemoCatalog),
+                command.SeedDemoCatalog,
+                command.NewStoreName),
             cancellationToken);
 
         if (applyResult.IsFailure)
@@ -94,6 +95,8 @@ public sealed class ApplyAiPlanCommandHandler(
             applied.CreatedCategoriesCount,
             applied.CreatedBrandsCount,
             applied.CreatedProductsCount,
-            applied.Warnings));
+            applied.Warnings,
+            applied.AppliedTenantId,
+            applied.AppliedStoreSlug));
     }
 }

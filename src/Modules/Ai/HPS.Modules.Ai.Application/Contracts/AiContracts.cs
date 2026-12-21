@@ -59,7 +59,8 @@ public sealed record AiApplyRequest(
     string ConfigJson,
     string? CatalogBlueprintJson,
     bool Publish,
-    bool SeedDemoCatalog);
+    bool SeedDemoCatalog,
+    string? NewStoreName = null);
 
 public sealed record AiApplyResult(
     Guid ConfigVersionId,
@@ -68,7 +69,9 @@ public sealed record AiApplyResult(
     int CreatedCategoriesCount,
     int CreatedBrandsCount,
     int CreatedProductsCount,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    Guid AppliedTenantId = default,
+    string? AppliedStoreSlug = null);
 
 public sealed record AiSessionSummaryResponse(
     Guid Id,
@@ -138,7 +141,9 @@ public sealed record AiApplyPlanResponse(
     int CreatedCategoriesCount,
     int CreatedBrandsCount,
     int CreatedProductsCount,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    Guid AppliedTenantId = default,
+    string? AppliedStoreSlug = null);
 
 public sealed record AiAskPlatformResponse(
     string Status,
@@ -172,4 +177,5 @@ public sealed record ApplyAiPlanCommand(
     Guid TenantId,
     Guid SessionId,
     bool Publish,
-    bool SeedDemoCatalog) : ICommand<AiApplyPlanResponse>;
+    bool SeedDemoCatalog,
+    string? NewStoreName = null) : ICommand<AiApplyPlanResponse>;

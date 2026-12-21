@@ -127,6 +127,7 @@ export function formatAiSessionStatus(
 export interface AiApplyPlanRequest {
   publish: boolean;
   seedDemoCatalog: boolean;
+  newStoreName?: string | null;
 }
 
 export interface AiApplyPlanResponse {
@@ -137,6 +138,8 @@ export interface AiApplyPlanResponse {
   createdCategoriesCount: number;
   createdBrandsCount: number;
   createdProductsCount: number;
+  appliedTenantId?: string;
+  appliedStoreSlug?: string | null;
 }
 
 export const aiApi = {

@@ -88,7 +88,12 @@ public sealed class AiStoreBuilderController(ISender sender) : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await Sender.SendAsync(
-            new ApplyAiPlanCommand(tenantId, sessionId, request.Publish, request.SeedDemoCatalog),
+            new ApplyAiPlanCommand(
+                tenantId,
+                sessionId,
+                request.Publish,
+                request.SeedDemoCatalog,
+                request.NewStoreName),
             cancellationToken);
 
         return ToActionResult(result, Ok);

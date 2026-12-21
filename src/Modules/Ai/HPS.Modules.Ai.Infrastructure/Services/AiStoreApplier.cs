@@ -1,4 +1,6 @@
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Ai.Application.Abstractions;
@@ -64,8 +66,42 @@ internal sealed class AiStoreApplier(
         AiApplyRequest request,
         CancellationToken cancellationToken = default)
     {
+        var targetTenantId = request.TenantId;
+        var configJson = request.ConfigJson;
+        string? appliedStoreSlug = null;
+
+        if (!string.IsNullOrWhiteSpace(request.NewStoreName))
+        {
+            var storeName = request.NewStoreName.Trim();
+            var baseSlug = SlugifyStoreName(storeName);
+            var uniqueSlug = $"{baseSlug}-{Guid.NewGuid().ToString("N")[..5]}";
+
+            var createTenantResult = await sender.SendAsync(
+                new CreateTenantCommand(uniqueSlug, storeName),
+                cancellationToken);
+
+            if (createTenantResult.IsFailure)
+            {
+                return Result.Failure<AiApplyResult>(createTenantResult.Error);
+            }
+
+            targetTenantId = createTenantResult.Value.Id;
+            appliedStoreSlug = createTenantResult.Value.Slug;
+            configJson = RewriteStoreId(configJson, targetTenantId);
+        }
+        else
+        {
+            var myTenantsResult = await sender.SendAsync(new GetMyTenantsQuery(), cancellationToken);
+            if (myTenantsResult.IsSuccess)
+            {
+                appliedStoreSlug = myTenantsResult.Value
+                    .FirstOrDefault(t => t.Id == targetTenantId)
+                    ?.Slug;
+            }
+        }
+
         var upsertResult = await sender.SendAsync(
-            new UpsertDraftConfigCommand(request.TenantId, request.ConfigJson),
+            new UpsertDraftConfigCommand(targetTenantId, configJson),
             cancellationToken);
 
         if (upsertResult.IsFailure)
@@ -76,7 +112,7 @@ internal sealed class AiStoreApplier(
         var version = upsertResult.Value;
 
         var validateResult = await sender.SendAsync(
-            new ValidateConfigVersionCommand(request.TenantId, version.Id),
+            new ValidateConfigVersionCommand(targetTenantId, version.Id),
             cancellationToken);
 
         if (validateResult.IsFailure)
@@ -90,7 +126,7 @@ internal sealed class AiStoreApplier(
         if (request.Publish)
         {
             var publishResult = await sender.SendAsync(
-                new PublishConfigVersionCommand(request.TenantId, version.Id),
+                new PublishConfigVersionCommand(targetTenantId, version.Id),
                 cancellationToken);
 
             if (publishResult.IsFailure)
@@ -110,7 +146,7 @@ internal sealed class AiStoreApplier(
         if (request.SeedDemoCatalog && !string.IsNullOrWhiteSpace(request.CatalogBlueprintJson))
         {
             var seedOutcome = await SeedCatalogBlueprintAsync(
-                request.TenantId,
+                targetTenantId,
                 request.CatalogBlueprintJson,
                 warnings,
                 cancellationToken);
@@ -127,7 +163,69 @@ internal sealed class AiStoreApplier(
             createdCategories,
             createdBrands,
             createdProducts,
-            warnings));
+            warnings,
+            targetTenantId,
+            appliedStoreSlug));
+    }
+
+    private static string RewriteStoreId(string configJson, Guid newTenantId)
+    {
+        try
+        {
+            var node = JsonNode.Parse(configJson);
+            if (node is JsonObject obj)
+            {
+                obj["storeId"] = newTenantId.ToString();
+                return obj.ToJsonString();
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return configJson;
+    }
+
+    private static string SlugifyStoreName(string name)
+    {
+        var sb = new StringBuilder(name.Length);
+        var prevDash = false;
+        foreach (var ch in name.Trim().ToLowerInvariant())
+        {
+            var mapped = ch switch
+            {
+                'ə' => 'e',
+                'ö' => 'o',
+                'ü' => 'u',
+                'ş' => 's',
+                'ç' => 'c',
+                'ğ' => 'g',
+                'ı' => 'i',
+                _ when ch is >= 'a' and <= 'z' or >= '0' and <= '9' => ch,
+                _ => '-'
+            };
+            if (mapped == '-')
+            {
+                if (!prevDash && sb.Length > 0)
+                {
+                    sb.Append('-');
+                    prevDash = true;
+                }
+            }
+            else
+            {
+                sb.Append(mapped);
+                prevDash = false;
+            }
+        }
+
+        var slug = sb.ToString().Trim('-');
+        if (slug.Length > 40)
+        {
+            slug = slug[..40].TrimEnd('-');
+        }
+
+        return string.IsNullOrWhiteSpace(slug) ? "store" : slug;
     }
 
     private async Task<(int Categories, int Brands, int Products)> SeedCatalogBlueprintAsync(
