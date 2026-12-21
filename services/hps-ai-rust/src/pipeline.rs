@@ -3,7 +3,9 @@ use std::time::Instant;
 use serde_json::{json, Value};
 
 use crate::gemini::{GeminiClient, GeminiError};
-use crate::grounding::{registry_summary, sanitize_and_ground, MOOD_KEYS};
+use crate::grounding::{
+    registry_summary, sanitize_and_ground, sanitize_catalog_blueprint, MOOD_KEYS,
+};
 use crate::guardrails::{pre_check, refusal_message};
 use crate::models::{ConversationMessage, PlanRequest, PlanResponse, RepairRequest, RepairResponse};
 
@@ -148,8 +150,9 @@ Golden Schema Details (V1/V2/V3 features):
     }
   },
   "catalogBlueprint": {
-    "categories": [],
-    "sampleProducts": []
+    "categories": [{ "name": "...", "slug": "..." }],
+    "brands": [{ "name": "...", "slug": "..." }],
+    "products": [{ "title": "...", "slug": "...", "sku": "SKU-001", "description": "...", "categorySlug": "...", "price": 100, "currency": "AZN", "stockQuantity": 10 }]
   }
 }"##;
 
@@ -205,6 +208,8 @@ pub async fn handle_plan(
                 refusal_reason: Some(refusal.reason.to_string()),
                 tokens_used: Some(0),
                 latency_ms: Some(started.elapsed().as_millis() as i32),
+                suggested_store_name: None,
+                intent: Some("out_of_scope".to_string()),
             });
         }
     };
@@ -249,6 +254,8 @@ pub async fn handle_plan(
             refusal_reason: Some("out_of_scope".to_string()),
             tokens_used: Some(total_tokens),
             latency_ms: Some(started.elapsed().as_millis() as i32),
+            suggested_store_name: None,
+            intent: Some("out_of_scope".to_string()),
         });
     }
 
@@ -266,6 +273,8 @@ pub async fn handle_plan(
             refusal_reason: None,
             tokens_used: Some(total_tokens),
             latency_ms: Some(started.elapsed().as_millis() as i32),
+            suggested_store_name: None,
+            intent: Some("platform_qa".to_string()),
         });
     }
 
@@ -326,7 +335,25 @@ pub async fn handle_plan(
     let catalog_blueprint_json = result_json
         .get("catalogBlueprint")
         .filter(|v| v.is_object())
-        .and_then(|v| serde_json::to_string(v).ok());
+        .cloned()
+        .and_then(|mut bp| {
+            sanitize_catalog_blueprint(&mut bp, Some(&brief.palette_mood));
+            serde_json::to_string(&bp).ok()
+        });
+
+    let suggested_store_name = brief
+        .raw
+        .get("brandName")
+        .and_then(Value::as_str)
+        .map(|s| s.trim().to_string())
+        .filter(|s| s.len() >= 2)
+        .or_else(|| {
+            if brief.intent == "store_build" {
+                Some("HPS New Store".to_string())
+            } else {
+                None
+            }
+        });
 
     Ok(PlanResponse {
         status: "ready".to_string(),
@@ -337,6 +364,8 @@ pub async fn handle_plan(
         refusal_reason: None,
         tokens_used: Some(total_tokens),
         latency_ms: Some(started.elapsed().as_millis() as i32),
+        suggested_store_name,
+        intent: Some(brief.intent),
     })
 }
 

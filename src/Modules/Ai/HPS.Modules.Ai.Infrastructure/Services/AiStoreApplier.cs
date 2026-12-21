@@ -350,17 +350,20 @@ internal sealed class AiStoreApplier(
         }
 
         var createdProducts = 0;
-        if (blueprint.Products is not null && categoryMap.Count > 0)
+        var productItems = blueprint.Products ?? blueprint.SampleProducts;
+        if (productItems is not null && categoryMap.Count > 0)
         {
             var fallbackCategoryId = categoryMap.Values.First();
-            foreach (var item in blueprint.Products)
+            foreach (var item in productItems)
             {
-                if (string.IsNullOrWhiteSpace(item.Title) || string.IsNullOrWhiteSpace(item.Slug))
+                if (string.IsNullOrWhiteSpace(item.Title))
                 {
                     continue;
                 }
 
-                var slug = item.Slug.Trim().ToLowerInvariant();
+                var slug = string.IsNullOrWhiteSpace(item.Slug)
+                    ? SlugifyStoreName(item.Title)
+                    : item.Slug.Trim().ToLowerInvariant();
                 var sku = string.IsNullOrWhiteSpace(item.Sku)
                     ? $"AI-{slug.ToUpperInvariant()}"
                     : item.Sku.Trim();
@@ -383,8 +386,8 @@ internal sealed class AiStoreApplier(
                         slug,
                         item.Description,
                         item.Price > 0 ? item.Price : 19.99m,
-                        string.IsNullOrWhiteSpace(item.Currency) ? "USD" : item.Currency.Trim().ToUpperInvariant(),
-                        item.StockQuantity >= 0 ? item.StockQuantity : 25,
+                        string.IsNullOrWhiteSpace(item.Currency) ? "AZN" : item.Currency.Trim().ToUpperInvariant(),
+                        item.StockQuantity >= 0 ? item.StockQuantity : 10,
                         item.ImageUrls,
                         [],
                         ProductStatus.Active,
@@ -408,7 +411,8 @@ internal sealed class AiStoreApplier(
     private sealed record CatalogBlueprint(
         IReadOnlyList<CategoryBlueprint>? Categories,
         IReadOnlyList<BrandBlueprint>? Brands,
-        IReadOnlyList<ProductBlueprint>? Products);
+        IReadOnlyList<ProductBlueprint>? Products,
+        IReadOnlyList<ProductBlueprint>? SampleProducts);
 
     private sealed record CategoryBlueprint(
         string? Name,

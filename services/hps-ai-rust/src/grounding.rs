@@ -342,16 +342,25 @@ pub fn sanitize_and_ground(config: &mut Value, store_id: &str, mood: Option<&str
         .get("search")
         .and_then(Value::as_bool)
         .unwrap_or(true);
+    let filters_enabled = modules
+        .get("filters")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     doc.insert("modules".to_string(), Value::Object(modules));
 
     let attributes = normalize_attributes(doc.remove("attributes"));
-    let filterable_types: std::collections::HashMap<String, String> = attributes
+    let filterable_types: std::collections::HashMap<String, (String, String)> = attributes
         .iter()
         .filter_map(|a| {
             let key = a.get("key")?.as_str()?.to_string();
             let dt = a.get("dataType")?.as_str()?.to_string();
+            let dn = a
+                .get("displayName")
+                .and_then(Value::as_str)
+                .unwrap_or(&key)
+                .to_string();
             let filterable = a.get("filterable").and_then(Value::as_bool).unwrap_or(true);
-            if filterable { Some((key, dt)) } else { None }
+            if filterable { Some((key, (dt, dn))) } else { None }
         })
         .collect();
     let searchable_keys: HashSet<String> = attributes
@@ -364,7 +373,7 @@ pub fn sanitize_and_ground(config: &mut Value, store_id: &str, mood: Option<&str
         .collect();
     doc.insert("attributes".to_string(), Value::Array(attributes));
 
-    let filters = normalize_filters(doc.remove("filters"), &filterable_types);
+    let filters = normalize_filters(doc.remove("filters"), &filterable_types, filters_enabled);
     doc.insert("filters".to_string(), Value::Array(filters));
 
     let search = normalize_search_widgets(doc.remove("search"), &searchable_keys, search_enabled);
@@ -717,17 +726,47 @@ fn normalize_semantic_layout(raw: Option<Value>, palette: &MoodPalette) -> Map<S
         ALLOWED_HEADER_BLOCK_TYPES,
         6,
     );
-    let center_blocks = normalize_zone_blocks(
+    let mut center_blocks = normalize_zone_blocks(
         header.remove("centerBlocks"),
         ALLOWED_HEADER_BLOCK_TYPES,
         6,
     );
+    if center_blocks.is_empty() {
+        center_blocks.push(json!({
+            "id": "header-search-bar",
+            "type": "search_bar",
+            "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1,
+            "enabled": true, "visibleDesktop": true, "visibleMobile": true
+        }));
+        center_blocks.push(json!({
+            "id": "header-nav-links",
+            "type": "nav_links",
+            "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1,
+            "enabled": true, "visibleDesktop": true, "visibleMobile": true
+        }));
+    }
     let mut right_blocks = normalize_zone_blocks(
         header.remove("rightBlocks"),
         ALLOWED_HEADER_BLOCK_TYPES,
         6,
     );
     ensure_required_block(&mut left_blocks, "logo", "header-logo");
+    if !right_blocks.iter().any(|b| b.get("type").and_then(Value::as_str) == Some("wishlist_trigger")) {
+        right_blocks.push(json!({
+            "id": "header-wishlist",
+            "type": "wishlist_trigger",
+            "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1,
+            "enabled": true, "visibleDesktop": true, "visibleMobile": true
+        }));
+    }
+    if !right_blocks.iter().any(|b| b.get("type").and_then(Value::as_str) == Some("account_trigger")) {
+        right_blocks.push(json!({
+            "id": "header-account",
+            "type": "account_trigger",
+            "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1,
+            "enabled": true, "visibleDesktop": true, "visibleMobile": true
+        }));
+    }
     ensure_required_block(&mut right_blocks, "cart_trigger", "header-cart-trigger");
     header.insert("leftBlocks".to_string(), Value::Array(left_blocks));
     header.insert("centerBlocks".to_string(), Value::Array(center_blocks));
@@ -740,7 +779,45 @@ fn normalize_semantic_layout(raw: Option<Value>, palette: &MoodPalette) -> Map<S
         ALLOWED_MAIN_BLOCK_TYPES,
         16,
     );
+    let has_hero = sections.iter().any(|b| {
+        matches!(
+            b.get("type").and_then(Value::as_str),
+            Some("hero_banner" | "hero_slider" | "video_hero")
+        )
+    });
+    if !has_hero {
+        sections.insert(0, json!({
+            "id": "main-hero-banner",
+            "type": "hero_banner",
+            "title": "Yeni kolleksiya",
+            "subtitle": "Sürətli çatdırılma və zəmanətli keyfiyyət.",
+            "ctaLabel": "Kataloqa bax",
+            "ctaUrl": "#catalog",
+            "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1,
+            "enabled": true, "visibleDesktop": true, "visibleMobile": true
+        }));
+    }
     ensure_required_block(&mut sections, "catalog_explorer", "main-catalog-explorer");
+    if !sections.iter().any(|b| b.get("type").and_then(Value::as_str) == Some("trust_badges")) {
+        sections.push(json!({
+            "id": "main-trust-badges",
+            "type": "trust_badges",
+            "title": "Niyə bizi seçirlər",
+            "columnsDesktop": 4, "columnsTablet": 2, "columnsMobile": 1,
+            "enabled": true, "visibleDesktop": true, "visibleMobile": true
+        }));
+    }
+    if !sections.iter().any(|b| b.get("type").and_then(Value::as_str) == Some("newsletter_cta")) {
+        sections.push(json!({
+            "id": "main-newsletter-cta",
+            "type": "newsletter_cta",
+            "title": "Yeniliklərdən xəbərdar olun",
+            "subtitle": "Xüsusi təkliflər və yeni elanlar üçün abunə olun.",
+            "ctaLabel": "Abunə ol",
+            "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1,
+            "enabled": true, "visibleDesktop": true, "visibleMobile": true
+        }));
+    }
     assign_fallback_media(&mut sections, palette);
     main.insert("sections".to_string(), Value::Array(sections));
     semantic.insert("main".to_string(), Value::Object(main));
@@ -801,11 +878,26 @@ fn normalize_semantic_layout(raw: Option<Value>, palette: &MoodPalette) -> Map<S
     }
     enforce_allowed_enum(&mut footer, "tone", ALLOWED_FOOTER_TONES, "surface", |_| None);
     ensure_default_bool(&mut footer, "showPoweredBy", true);
-    let footer_blocks = normalize_zone_blocks(
+    let mut footer_blocks = normalize_zone_blocks(
         footer.remove("blocks"),
         ALLOWED_FOOTER_BLOCK_TYPES,
         6,
     );
+    if footer_blocks.is_empty() {
+        for (id, btype) in [
+            ("footer-about", "brand_about_column"),
+            ("footer-nav", "footer_nav_column"),
+            ("footer-contact", "contact_hours_column"),
+            ("footer-payments", "payment_badges_column"),
+        ] {
+            footer_blocks.push(json!({
+                "id": id,
+                "type": btype,
+                "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1,
+                "enabled": true, "visibleDesktop": true, "visibleMobile": true
+            }));
+        }
+    }
     footer.insert("blocks".to_string(), Value::Array(footer_blocks));
     semantic.insert("footer".to_string(), Value::Object(footer));
 
@@ -1107,8 +1199,13 @@ fn normalize_attributes(raw: Option<Value>) -> Vec<Value> {
 
 fn normalize_filters(
     raw: Option<Value>,
-    filterable_types: &std::collections::HashMap<String, String>,
+    filterable_types: &std::collections::HashMap<String, (String, String)>,
+    filters_enabled: bool,
 ) -> Vec<Value> {
+    if !filters_enabled {
+        return Vec::new();
+    }
+
     let mut seen_ids = HashSet::new();
     let mut seen_names = HashSet::new();
     let mut seen_targets = HashSet::new();
@@ -1127,12 +1224,12 @@ fn normalize_filters(
             .and_then(Value::as_str)
             .map(|s| s.trim())
             .unwrap_or("");
-        let data_type = if target == "built_in:price" {
-            "range"
+        let (data_type, fallback_name) = if target == "built_in:price" {
+            ("range", "Qiymət")
         } else if target == "built_in:category" {
-            "category"
-        } else if let Some(dt) = filterable_types.get(target) {
-            dt.as_str()
+            ("category", "Kateqoriya")
+        } else if let Some((dt, dn)) = filterable_types.get(target) {
+            (dt.as_str(), dn.as_str())
         } else {
             continue;
         };
@@ -1147,7 +1244,7 @@ fn normalize_filters(
             .and_then(Value::as_str)
             .map(|s| s.trim())
             .filter(|s| !s.is_empty())
-            .unwrap_or(target);
+            .unwrap_or(fallback_name);
         if !seen_names.insert(display_name.to_ascii_lowercase()) {
             continue;
         }
@@ -1197,7 +1294,174 @@ fn normalize_filters(
         sort_order += 1;
     }
 
+    for (target, default_name, filter_type) in [
+        ("built_in:category", "Kateqoriya", "checkbox"),
+        ("built_in:price", "Qiymət", "range_slider"),
+    ] {
+        if out.len() >= 6 {
+            break;
+        }
+        if seen_targets.insert(target.to_string()) && seen_names.insert(default_name.to_ascii_lowercase()) {
+            let mut id = format!("flt-{}", target.replace(':', "-"));
+            while !seen_ids.insert(id.to_ascii_lowercase()) {
+                id = format!("flt-{sort_order}");
+            }
+            out.push(json!({
+                "id": id,
+                "displayName": default_name,
+                "targetAttribute": target,
+                "filterType": filter_type,
+                "placementSlot": "sidebar",
+                "sortOrder": sort_order,
+                "enabled": true,
+            }));
+            sort_order += 1;
+        }
+    }
+
+    for (key, (dt, dn)) in filterable_types {
+        if out.len() >= 6 {
+            break;
+        }
+        if !seen_targets.insert(key.to_ascii_lowercase()) {
+            continue;
+        }
+        let filter_type = match dt.as_str() {
+            "range" => "range_slider",
+            "boolean" => "toggle",
+            "select" | "multi-select" => "checkbox",
+            _ => continue,
+        };
+        if !seen_names.insert(dn.to_ascii_lowercase()) {
+            continue;
+        }
+        let mut id = format!("flt-{key}");
+        while !seen_ids.insert(id.to_ascii_lowercase()) {
+            id = format!("flt-{sort_order}-{}", seen_ids.len());
+        }
+        out.push(json!({
+            "id": id,
+            "displayName": dn,
+            "targetAttribute": key,
+            "filterType": filter_type,
+            "placementSlot": "sidebar",
+            "sortOrder": sort_order,
+            "enabled": true,
+        }));
+        sort_order += 1;
+    }
+
     out
+}
+
+pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>) {
+    let (_, palette) = resolve_mood(mood);
+    let Some(obj) = blueprint.as_object_mut() else {
+        *blueprint = json!({ "categories": [], "brands": [], "products": [] });
+        return;
+    };
+
+    let mut categories = Vec::new();
+    let mut first_cat_slug: Option<String> = None;
+    for (idx, item) in normalize_object_array(obj.remove("categories"))
+        .into_iter()
+        .enumerate()
+    {
+        let Some(c) = item.as_object() else { continue };
+        let name = c.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        if name.is_empty() { continue; }
+        let raw_slug = c.get("slug").and_then(Value::as_str).unwrap_or(&name);
+        let slug = normalize_attr_key(raw_slug).replace('_', "-");
+        if slug.is_empty() { continue; }
+        if first_cat_slug.is_none() {
+            first_cat_slug = Some(slug.clone());
+        }
+        categories.push(json!({
+            "name": name,
+            "slug": slug,
+            "sortOrder": c.get("sortOrder").and_then(Value::as_i64).unwrap_or(idx as i64),
+        }));
+    }
+
+    let mut brands = Vec::new();
+    for (idx, item) in normalize_object_array(obj.remove("brands"))
+        .into_iter()
+        .enumerate()
+    {
+        let Some(b) = item.as_object() else { continue };
+        let name = b.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        if name.is_empty() { continue; }
+        let raw_slug = b.get("slug").and_then(Value::as_str).unwrap_or(&name);
+        let slug = normalize_attr_key(raw_slug).replace('_', "-");
+        if slug.is_empty() { continue; }
+        brands.push(json!({
+            "name": name,
+            "slug": slug,
+            "sortOrder": b.get("sortOrder").and_then(Value::as_i64).unwrap_or(idx as i64),
+        }));
+    }
+
+    let raw_products = obj.remove("products").or_else(|| obj.remove("sampleProducts"));
+    let mut products = Vec::new();
+    for (idx, item) in normalize_object_array(raw_products)
+        .into_iter()
+        .enumerate()
+    {
+        let Some(p) = item.as_object() else { continue };
+        let title = p
+            .get("title")
+            .or_else(|| p.get("name"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if title.is_empty() { continue; }
+        let raw_slug = p.get("slug").and_then(Value::as_str).unwrap_or(&title);
+        let slug = normalize_attr_key(raw_slug).replace('_', "-");
+        if slug.is_empty() { continue; }
+        let sku = p
+            .get("sku")
+            .and_then(Value::as_str)
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| format!("AI-{:03}", idx + 1));
+        let cat_slug = p
+            .get("categorySlug")
+            .and_then(Value::as_str)
+            .map(|s| normalize_attr_key(s).replace('_', "-"))
+            .filter(|s| !s.is_empty())
+            .or_else(|| first_cat_slug.clone())
+            .unwrap_or_else(|| "general".to_string());
+        let price = p
+            .get("price")
+            .and_then(Value::as_f64)
+            .filter(|v| *v > 0.0)
+            .unwrap_or(99.0);
+        let img = p
+            .get("imageUrls")
+            .and_then(Value::as_array)
+            .and_then(|arr| arr.first())
+            .and_then(Value::as_str)
+            .filter(|u| is_safe_https_url(u))
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| palette.images[idx % palette.images.len()].to_string());
+
+        products.push(json!({
+            "title": title,
+            "slug": slug,
+            "sku": sku,
+            "description": p.get("description").and_then(Value::as_str).unwrap_or("").trim(),
+            "categorySlug": cat_slug,
+            "price": price,
+            "currency": "AZN",
+            "stockQuantity": p.get("stockQuantity").and_then(Value::as_i64).unwrap_or(10).max(0),
+            "imageUrls": [img],
+        }));
+    }
+
+    obj.insert("categories".to_string(), Value::Array(categories));
+    obj.insert("brands".to_string(), Value::Array(brands));
+    obj.insert("products".to_string(), Value::Array(products));
 }
 
 fn normalize_search_widgets(

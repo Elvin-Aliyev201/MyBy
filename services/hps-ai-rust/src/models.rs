@@ -41,6 +41,8 @@ pub struct PlanResponse {
     pub refusal_reason: Option<String>,
     pub tokens_used: Option<i32>,
     pub latency_ms: Option<i32>,
+    pub suggested_store_name: Option<String>,
+    pub intent: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -283,12 +283,48 @@ public sealed class SendAiMessageCommandHandler(
 
         session.UpdateLatestPlan(candidateConfigJson, plan.CatalogBlueprintJson, diffSummaryJson);
 
+        AiApplyPlanResponse? autoApplied = null;
+        if (string.Equals(plan.Intent, "store_build", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(plan.SuggestedStoreName))
+        {
+            var autoApplyResult = await storeApplier.ApplyAsync(
+                new AiApplyRequest(
+                    command.TenantId,
+                    candidateConfigJson,
+                    plan.CatalogBlueprintJson,
+                    Publish: true,
+                    SeedDemoCatalog: true,
+                    NewStoreName: plan.SuggestedStoreName.Trim()),
+                cancellationToken);
+
+            if (autoApplyResult.IsSuccess)
+            {
+                var applied = autoApplyResult.Value;
+                autoApplied = new AiApplyPlanResponse(
+                    session.Id,
+                    applied.ConfigVersionId,
+                    applied.VersionNumber,
+                    applied.Published,
+                    applied.CreatedCategoriesCount,
+                    applied.CreatedBrandsCount,
+                    applied.CreatedProductsCount,
+                    applied.Warnings,
+                    applied.AppliedTenantId,
+                    applied.AppliedStoreSlug);
+
+                session.MarkApplied(applied.ConfigVersionId);
+                var suffix = $"\n\n✅ \"{plan.SuggestedStoreName.Trim()}\" yaradıldı və yayımlandı ({applied.CreatedCategoriesCount} kateqoriya, {applied.CreatedBrandsCount} brend, {applied.CreatedProductsCount} məhsul).";
+                assistantText = string.IsNullOrWhiteSpace(assistantText) ? suffix.Trim() : assistantText + suffix;
+            }
+        }
+
+        var finalStatus = autoApplied is not null ? AiExecutionStatus.Applied : AiExecutionStatus.Ready;
         var assistantMessage = session.AddMessage(
             AiMessageRole.Assistant,
             string.IsNullOrWhiteSpace(assistantText)
                 ? "Your store configuration plan is ready to review and apply."
                 : assistantText,
-            AiExecutionStatus.Ready,
+            finalStatus,
             tokensUsed: totalTokens,
             latencyMs: totalLatency,
             createdAtUtc: dateTimeProvider.UtcNow);
@@ -296,8 +332,12 @@ public sealed class SendAiMessageCommandHandler(
 
         var readyRun = session.AddRun(
             mode,
-            AiExecutionStatus.Ready,
+            finalStatus,
             repairAttempts,
+            autoApplied?.ConfigVersionId,
+            autoApplied?.CreatedCategoriesCount ?? 0,
+            autoApplied?.CreatedBrandsCount ?? 0,
+            autoApplied?.CreatedProductsCount ?? 0,
             createdAtUtc: dateTimeProvider.UtcNow);
         sessionRepository.AddRun(readyRun);
 
@@ -306,12 +346,13 @@ public sealed class SendAiMessageCommandHandler(
         return Result.Success(new AiSendMessageResponse(
             session.Id,
             mode,
-            AiExecutionStatus.Ready,
+            finalStatus,
             repairAttempts,
             userMessage.ToResponse(),
             assistantMessage.ToResponse(),
             session.LatestPlanJson,
             session.LatestCatalogBlueprintJson,
-            session.LatestDiffSummaryJson));
+            session.LatestDiffSummaryJson,
+            autoApplied));
     }
 }

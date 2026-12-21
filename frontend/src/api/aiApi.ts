@@ -97,6 +97,7 @@ export interface AiSendMessageResponse {
   assistantReply?: string;
   tokensUsed?: number;
   latencyMs?: number;
+  autoApplied?: AiApplyPlanResponse | null;
 }
 
 export function isUserMessageRole(role: AiEnumValue | null | undefined): boolean {

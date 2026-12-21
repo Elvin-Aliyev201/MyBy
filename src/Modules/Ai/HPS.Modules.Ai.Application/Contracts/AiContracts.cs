@@ -30,7 +30,9 @@ public sealed record AiEnginePlanResponse(
     string? DiffSummaryJson,
     string? RefusalReason,
     int? TokensUsed,
-    int? LatencyMs);
+    int? LatencyMs,
+    string? SuggestedStoreName = null,
+    string? Intent = null);
 
 public sealed record AiEngineRepairRequest(
     Guid TenantId,
@@ -131,7 +133,8 @@ public sealed record AiSendMessageResponse(
     AiMessageResponse AssistantMessage,
     string? LatestPlanJson,
     string? LatestCatalogBlueprintJson,
-    string? LatestDiffSummaryJson);
+    string? LatestDiffSummaryJson,
+    AiApplyPlanResponse? AutoApplied = null);
 
 public sealed record AiApplyPlanResponse(
     Guid SessionId,

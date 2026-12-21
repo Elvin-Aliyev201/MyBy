@@ -223,6 +223,23 @@ export function AiStoreArchitectSection({
       setSelectedSessionId(res.sessionId);
       void queryClient.invalidateQueries({ queryKey: ['ai', 'sessions', tenantId] });
       void queryClient.invalidateQueries({ queryKey: ['ai', 'session', tenantId, res.sessionId] });
+      if (res.autoApplied) {
+        setLastApplied(res.autoApplied);
+        void queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
+        void queryClient.invalidateQueries({ queryKey: ['tenants'] });
+        void queryClient.invalidateQueries({ queryKey: ['categories'] });
+        void queryClient.invalidateQueries({ queryKey: ['brands'] });
+        void queryClient.invalidateQueries({ queryKey: ['products'] });
+        toast.success(
+          tr(
+            locale,
+            `Yeni mağaza yaradıldı və yayımlandı! ${res.autoApplied.createdCategoriesCount} kateqoriya, ${res.autoApplied.createdBrandsCount} brend, ${res.autoApplied.createdProductsCount} məhsul.`,
+            `New store created and published! ${res.autoApplied.createdCategoriesCount} categories, ${res.autoApplied.createdBrandsCount} brands, ${res.autoApplied.createdProductsCount} products.`,
+            `Новый магазин создан и опубликован! ${res.autoApplied.createdCategoriesCount} кат., ${res.autoApplied.createdBrandsCount} брендов, ${res.autoApplied.createdProductsCount} товаров.`,
+          ),
+        );
+        onApplied?.(res.autoApplied);
+      }
       if (isRefusedStatus(res.status)) {
         toast.warning(
           tr(
