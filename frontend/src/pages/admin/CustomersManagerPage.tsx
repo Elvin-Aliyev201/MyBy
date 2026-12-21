@@ -147,6 +147,8 @@ export function CustomersManagerPage() {
       setDeletingCustomer(null);
       if (selectedCustomerId === customerId) setSelectedCustomerId(null);
       queryClient.invalidateQueries({ queryKey: ['admin-customers', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-customer-detail', tenantId, customerId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });

@@ -1,5 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/stores/authStore';
+import { generateUuid, safeGetItem, safeSetItem } from '@/lib/safeStorage';
 import type { AuthResponse } from '@/types/api';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -98,11 +99,11 @@ apiClient.interceptors.response.use(
 
 export function getCartSessionToken(storeSlug: string): string {
   const key = `hps_cart_session_${storeSlug}`;
-  const existing = localStorage.getItem(key);
+  const existing = safeGetItem(key);
   if (existing && existing.trim().length > 0) {
     return existing;
   }
-  const generated = crypto.randomUUID();
-  localStorage.setItem(key, generated);
+  const generated = generateUuid();
+  safeSetItem(key, generated);
   return generated;
 }

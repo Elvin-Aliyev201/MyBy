@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
@@ -794,6 +794,7 @@ export function StorefrontMainSection({
   tr: trDyn = identityTranslate,
 }: StorefrontMainSectionProps) {
   const { locale, t } = useTranslation();
+  const navigate = useNavigate();
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
@@ -1063,7 +1064,14 @@ export function StorefrontMainSection({
               imageUrl: s.imageUrl ? resolveMediaUrl(s.imageUrl) : null,
               onClick: () => {
                 const safe = resolveSafeCta(s.ctaUrl || '#catalog');
-                if (safe?.kind === 'hash') scrollToTarget(safe.href);
+                if (!safe) return;
+                if (safe.kind === 'hash') {
+                  scrollToTarget(safe.href);
+                } else if (safe.kind === 'internal') {
+                  navigate(safe.href);
+                } else {
+                  window.open(safe.href, '_blank', 'noopener,noreferrer');
+                }
               },
             }))
           : categories.slice(0, 3).map((c) => ({

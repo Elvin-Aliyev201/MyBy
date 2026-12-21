@@ -102,13 +102,12 @@ export function StorefrontSemanticFooter({
                 </Link>
               </li>
               {slug && footerNavs.length > 0 ? (
-                <li className="sf-footer-links__custom">
-                  <StorefrontNavItems
-                    slug={slug}
-                    items={footerNavs.map((item) => ({ ...item, label: trDyn(item.label) }))}
-                    className="sf-footer-link"
-                  />
-                </li>
+                <StorefrontNavItems
+                  slug={slug}
+                  items={footerNavs.map((item) => ({ ...item, label: trDyn(item.label) }))}
+                  className="sf-footer-link"
+                  asListItems
+                />
               ) : null}
             </ul>
           </div>

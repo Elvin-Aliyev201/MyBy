@@ -133,7 +133,7 @@ export function ProductQuickViewModal({
             </ul>
           ) : null}
 
-          <div style={{ fontSize: '12px', fontWeight: 600, color: product.stockQuantity > 0 ? 'var(--sf-text-muted)' : '#ef4444' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: product.stockQuantity > 0 ? 'var(--sf-text-muted)' : 'var(--danger, #dc2626)' }}>
             {product.stockQuantity > 0
               ? tr(locale, `Stokda: ${product.stockQuantity} ədəd`, `In stock: ${product.stockQuantity}`, `В наличии: ${product.stockQuantity}`)
               : tr(locale, 'Stokda yoxdur', 'Out of stock', 'Нет в наличии')}

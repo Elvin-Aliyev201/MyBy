@@ -13,6 +13,7 @@ import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTr
 import { tr as localize, useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/cn';
 import { formatPrice, resolveMediaUrl } from '@/lib/format';
+import { storefrontProductPath } from '@/lib/routes';
 import type {
   DiscoverySuggestBrandResponse,
   DiscoverySuggestCategoryResponse,
@@ -215,7 +216,7 @@ export function StorefrontPredictiveSearch({
           handleSelectBrandItem(selected.item.name);
         } else if (selected.kind === 'product') {
           closeDropdown();
-          navigate(`/s/${slug}/products/${selected.item.slug}`);
+          navigate(storefrontProductPath(slug, selected.item.slug));
         } else {
           handleSubmitAll();
         }
@@ -530,7 +531,7 @@ export function StorefrontPredictiveSearch({
                       <Link
                         key={product.id}
                         id={`${listboxId}-opt-${idx}`}
-                        to={`/s/${slug}/products/${product.slug}`}
+                        to={storefrontProductPath(slug, product.slug)}
                         role="option"
                         aria-selected={isActive}
                         className={cn(

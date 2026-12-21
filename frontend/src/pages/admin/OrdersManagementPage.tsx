@@ -167,12 +167,12 @@ export function OrdersManagementPage() {
       setSelectedOrder(updated);
       invalidateOrderQueries();
     },
-    onError: (err) => {
+    onError: (err, variables) => {
       toast.error(extractProblemMessage(err));
       queryClient.invalidateQueries({ queryKey: ['orders', tenantId] });
-      if (err instanceof AxiosError && err.response?.status === 409 && tenantId && selectedOrder) {
+      if (err instanceof AxiosError && err.response?.status === 409 && tenantId) {
         void ordersApi
-          .getTenantOrderById(tenantId, selectedOrder.id)
+          .getTenantOrderById(tenantId, variables.orderId)
           .then((fresh) => {
             setSelectedOrder((curr) => (curr?.id === fresh.id ? fresh : curr));
           })

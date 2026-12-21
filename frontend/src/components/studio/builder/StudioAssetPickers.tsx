@@ -578,12 +578,14 @@ export function StockVideoPickerField({
   const [category, setCategory] = useState('');
   const [items, setItems] = useState<StockVideoItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true);
+      setHasError(false);
       studioAssetsApi
         .searchStockVideos({
           search: search.trim() || undefined,
@@ -593,7 +595,10 @@ export function StockVideoPickerField({
           if (active) setItems(res);
         })
         .catch(() => {
-          if (active) setItems([]);
+          if (active) {
+            setItems([]);
+            setHasError(true);
+          }
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -691,6 +696,10 @@ export function StockVideoPickerField({
           {loading ? (
             <div style={{ padding: '28px 0', textAlign: 'center', color: 'var(--text-2)', fontSize: 'var(--fs-13)' }}>
               {tr(locale, 'Yüklənir...', 'Loading...', 'Загрузка...')}
+            </div>
+          ) : hasError ? (
+            <div style={{ padding: '28px 0', textAlign: 'center', color: 'var(--danger, #dc2626)', fontSize: 'var(--fs-13)' }}>
+              {tr(locale, 'Videolar yüklənərkən xəta baş verdi.', 'Failed to load videos.', 'Не удалось загрузить видео.')}
             </div>
           ) : items.length === 0 ? (
             <div style={{ padding: '28px 0', textAlign: 'center', color: 'var(--text-2)', fontSize: 'var(--fs-13)' }}>

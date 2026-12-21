@@ -660,7 +660,11 @@ export function StorefrontSemanticHeader({
       ) : null}
 
       {header.announcementEnabled && activeAnnouncement ? (
-        <div className="sf-announcement" role="region" aria-label={t.storefront.catalog}>
+        <div
+          className="sf-announcement"
+          role="region"
+          aria-label={tr(locale, 'Elanlar', 'Announcements', 'Объявления')}
+        >
           <div
             className="sf-announcement__inner"
             style={

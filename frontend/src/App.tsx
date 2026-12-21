@@ -18,6 +18,7 @@ import { LiveSiteTourOverlay } from '@/components/guide/LiveSiteTourOverlay';
 import { HpsBrandLoader } from '@/components/brand/HpsLogo';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { useGlassPointer } from '@/lib/useGlassPointer';
+import { AppErrorBoundary } from '@/components/ui/AppErrorBoundary';
 
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
@@ -170,8 +171,9 @@ export function App() {
       <BrowserRouter>
         <HelpOverlay />
         <LiveSiteTourOverlay />
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
+        <AppErrorBoundary>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
             <Route path="/" element={<RootRedirect />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -217,7 +219,8 @@ export function App() {
 
             <Route path="*" element={<RootRedirect />} />
           </Routes>
-        </Suspense>
+          </Suspense>
+        </AppErrorBoundary>
       </BrowserRouter>
       <Toaster
         position="top-right"

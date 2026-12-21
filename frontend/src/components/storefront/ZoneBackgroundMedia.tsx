@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { resolveMediaUrl } from '@/lib/format';
+import { sanitizeHref } from '@/lib/safeUrl';
 
 interface ZoneBackgroundMediaProps {
   imageUrl?: string | null;
@@ -17,18 +19,30 @@ export function ZoneBackgroundMedia({
   videoUrl,
   overlayOpacity,
 }: ZoneBackgroundMediaProps) {
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const onChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const cleanVideo = videoUrl?.trim();
+  const safeVideo = cleanVideo ? sanitizeHref(resolveMediaUrl(cleanVideo) ?? cleanVideo) : null;
   const cleanImage = imageUrl?.trim();
-  if (!cleanVideo && !cleanImage) return null;
+  if (!safeVideo && !cleanImage) return null;
 
   const scrimAlpha = normalizeOpacity(overlayOpacity);
 
   return (
     <div className="sf-zone-media" aria-hidden="true">
-      {cleanVideo ? (
+      {safeVideo ? (
         <video
-          src={cleanVideo}
-          autoPlay
+          src={safeVideo}
+          autoPlay={!reducedMotion}
           muted
           loop
           playsInline

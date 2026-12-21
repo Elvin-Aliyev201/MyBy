@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
@@ -13,7 +14,8 @@ public sealed class DeleteProductReviewCommandHandler(
     ITenantLookupService tenantLookupService,
     ICurrentUserContext currentUserContext,
     IProductReviewRepository productReviewRepository,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<DeleteProductReviewCommand>
 {
     public async Task<Result> HandleAsync(
@@ -42,6 +44,7 @@ public sealed class DeleteProductReviewCommandHandler(
 
         productReviewRepository.Remove(review);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
 
         return Result.Success();
     }

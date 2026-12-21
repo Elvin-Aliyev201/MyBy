@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Home, Search, ShoppingBag, SlidersHorizontal, User } from 'lucide-react';
+import { cn } from '@/lib/cn';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 
 interface StorefrontMobileBottomBarProps {
@@ -26,13 +27,21 @@ export function StorefrontMobileBottomBar({
   onOpenCart,
 }: StorefrontMobileBottomBarProps) {
   const { locale } = useTranslation();
+  const { pathname } = useLocation();
+  const basePath = `/s/${slug}`;
+  const isHomeActive = pathname === basePath || pathname === `${basePath}/`;
+  const isAccountActive = pathname === `${basePath}/account`;
 
   return (
     <nav
       className="sf-mobile-nav"
       aria-label={tr(locale, 'Mobil menyu', 'Mobile navigation', 'Мобильное меню')}
     >
-      <button type="button" className="sf-mobile-nav__item is-active" onClick={onResetHome}>
+      <button
+        type="button"
+        className={cn('sf-mobile-nav__item', isHomeActive && 'is-active')}
+        onClick={onResetHome}
+      >
         <Home size={19} aria-hidden="true" />
         <span>{tr(locale, 'Ana səhifə', 'Home', 'Главная')}</span>
       </button>
@@ -64,7 +73,10 @@ export function StorefrontMobileBottomBar({
       )}
 
       {customersEnabled ? (
-        <Link to={`/s/${slug}/account`} className="sf-mobile-nav__item">
+        <Link
+          to={`${basePath}/account`}
+          className={cn('sf-mobile-nav__item', isAccountActive && 'is-active')}
+        >
           <User size={19} aria-hidden="true" />
           <span>{tr(locale, 'Hesab', 'Account', 'Аккаунт')}</span>
         </Link>

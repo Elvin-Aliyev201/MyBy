@@ -1,4 +1,5 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Catalog.Application.Abstractions;
@@ -14,7 +15,8 @@ public sealed class SubmitStorefrontProductReviewCommandHandler(
     ICategoryRepository categoryRepository,
     IProductRepository productRepository,
     IProductReviewRepository productReviewRepository,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<SubmitStorefrontProductReviewCommand, ProductReviewDto>
 {
     public async Task<Result<ProductReviewDto>> HandleAsync(
@@ -47,6 +49,7 @@ public sealed class SubmitStorefrontProductReviewCommandHandler(
 
         productReviewRepository.Add(review);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(target.TenantId), cancellationToken);
 
         return review.ToProductReviewDto(target.Product.Title);
     }

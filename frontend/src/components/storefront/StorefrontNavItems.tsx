@@ -41,12 +41,14 @@ interface StorefrontNavItemsProps {
   slug: string;
   items: NavigationItemConfig[];
   className?: string;
+  asListItems?: boolean;
 }
 
 export function StorefrontNavItems({
   slug,
   items,
   className = 'inline-flex items-center text-[13px] font-medium text-[var(--sf-text-muted,var(--text-2))] hover:text-[var(--sf-primary,var(--sf-text,var(--text)))] transition-colors',
+  asListItems = false,
 }: StorefrontNavItemsProps) {
   const sorted = [...items]
     .filter((item) => item.enabled)
@@ -55,6 +57,7 @@ export function StorefrontNavItems({
   return (
     <>
       {sorted.map((item) => {
+        let node: React.ReactNode = null;
         if (item.targetType === 'url') {
           const trimmed = item.targetValue.trim();
           const safeHref =
@@ -63,7 +66,7 @@ export function StorefrontNavItems({
               ? sanitizeHref(`https://${trimmed}`)
               : null);
           if (!safeHref) return null;
-          return (
+          node = (
             <a
               key={item.id}
               href={safeHref}
@@ -74,22 +77,28 @@ export function StorefrontNavItems({
               {item.label}
             </a>
           );
+        } else {
+          let to = `/s/${slug}`;
+          if (item.targetType === 'track_order') {
+            to = `/s/${slug}/track`;
+          } else if (item.targetType === 'page') {
+            to = `/s/${slug}/page/${encodeURIComponent(item.targetValue || item.id)}`;
+          } else if (item.targetType === 'category' && item.targetValue) {
+            to = `/s/${slug}?category=${encodeURIComponent(item.targetValue)}`;
+          }
+
+          node = (
+            <Link key={item.id} to={to} className={className}>
+              {item.label}
+            </Link>
+          );
         }
 
-        let to = `/s/${slug}`;
-        if (item.targetType === 'track_order') {
-          to = `/s/${slug}/track`;
-        } else if (item.targetType === 'page') {
-          to = `/s/${slug}/page/${encodeURIComponent(item.targetValue || item.id)}`;
-        } else if (item.targetType === 'category' && item.targetValue) {
-          to = `/s/${slug}?category=${encodeURIComponent(item.targetValue)}`;
+        if (asListItems) {
+          return <li key={item.id}>{node}</li>;
         }
 
-        return (
-          <Link key={item.id} to={to} className={className}>
-            {item.label}
-          </Link>
-        );
+        return node;
       })}
     </>
   );

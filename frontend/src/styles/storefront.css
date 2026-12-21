@@ -3963,16 +3963,27 @@
 
 .sf-zone-has-media {
   position: relative;
-  overflow: hidden;
 }
 
 .sf-header.sf-zone-has-media,
 .sf-footer-wrap.sf-zone-has-media {
+  background: #0f1115;
+  color: #ffffff;
+}
+
+.sf-header.sf-zone-has-media .sf-header__inner,
+.sf-footer-wrap.sf-zone-has-media {
   --sf-text: #ffffff;
   --sf-text-muted: rgba(255, 255, 255, 0.84);
   --sf-border: rgba(255, 255, 255, 0.22);
-  background: #0f1115;
-  color: #ffffff;
+}
+
+.sf-header.sf-zone-has-media .sf-megamenu,
+.sf-header.sf-zone-has-media .sf-suggest-dropdown {
+  --sf-text: var(--text, #0f172a);
+  --sf-text-muted: var(--text-2, #475569);
+  --sf-border: var(--border, rgba(15, 23, 42, 0.12));
+  color: var(--sf-text);
 }
 
 .sf-zone-media {

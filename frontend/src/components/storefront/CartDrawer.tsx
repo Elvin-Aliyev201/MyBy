@@ -8,6 +8,7 @@ import { storefrontApi } from '@/api/storefrontApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { resolveSemanticLayout } from '@/lib/semanticLayout';
+import { storefrontProductPath } from '@/lib/routes';
 import { extractProblemMessage, formatCurrency, resolveMediaUrl } from '@/lib/format';
 import type { SemanticBlockConfig } from '@/types/api';
 
@@ -425,7 +426,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                   }}
                 >
                   <Link
-                    to={`/s/${slug}/products/${item.slug}`}
+                    to={storefrontProductPath(slug, item.slug)}
                     onClick={closeDrawer}
                     className="w-11 h-11 shrink-0 flex items-center justify-center overflow-hidden border"
                     style={{
@@ -449,7 +450,7 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
                   </Link>
                   <div className="flex-1 min-w-0">
                     <Link
-                      to={`/s/${slug}/products/${item.slug}`}
+                      to={storefrontProductPath(slug, item.slug)}
                       onClick={closeDrawer}
                       className="text-[12px] font-semibold truncate block hover:underline"
                       style={{ color: 'var(--sf-text, var(--text))' }}
