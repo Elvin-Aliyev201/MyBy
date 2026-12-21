@@ -834,7 +834,7 @@ function NavLinksInline({
                   targetType === 'url'
                     ? 'https://...'
                     : targetType === 'category'
-                      ? 'electronics'
+                      ? 'category-slug'
                       : 'about-us'
                 }
                 onChange={(e) => setTargetValue(e.target.value)}

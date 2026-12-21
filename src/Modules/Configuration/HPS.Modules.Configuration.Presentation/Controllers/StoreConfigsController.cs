@@ -15,6 +15,7 @@ namespace HPS.Modules.Configuration.Presentation.Controllers;
 public sealed class StoreConfigsController(ISender sender) : ApiControllerBase(sender)
 {
     private const string BaseRoute = "api/v1/tenants/{tenantId:guid}/configs";
+    private const string VersionRoute = "{versionId:guid}";
     private const string ValidateRoute = "{versionId:guid}/validate";
     private const string PublishRoute = "{versionId:guid}/publish";
     private const string ActiveRoute = "active";
@@ -71,6 +72,23 @@ public sealed class StoreConfigsController(ISender sender) : ApiControllerBase(s
         var command = new PublishConfigVersionCommand(tenantId, versionId);
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
+    }
+
+    [HttpDelete(VersionRoute)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteDraft(
+        [FromRoute] Guid tenantId,
+        [FromRoute] Guid versionId,
+        CancellationToken cancellationToken)
+    {
+        var command = new DeleteDraftConfigCommand(tenantId, versionId);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, NoContent);
     }
 
     [HttpGet]

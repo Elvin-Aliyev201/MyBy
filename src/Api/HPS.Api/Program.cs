@@ -27,6 +27,7 @@ using HPS.Modules.Identity.Presentation.DependencyInjection;
 using HPS.Modules.Orders.Application.DependencyInjection;
 using HPS.Modules.Orders.Infrastructure.DependencyInjection;
 using HPS.Modules.Orders.Presentation.DependencyInjection;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
@@ -36,6 +37,9 @@ const string DefaultCorsPolicy = "DefaultCors";
 const string ApiRateLimitPolicy = "api";
 const string SensitiveRateLimitPolicy = "sensitive";
 const string HealthEndpointPath = "/health";
+const string HealthLiveEndpointPath = "/health/live";
+const string HealthReadyEndpointPath = "/health/ready";
+const string HealthCacheEndpointPath = "/health/cache";
 const string UploadsRequestPath = "/uploads";
 const string NoSniffHeaderName = "X-Content-Type-Options";
 const string NoSniffHeaderValue = "nosniff";
@@ -193,7 +197,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
-app.MapHealthChecks(HealthEndpointPath);
-app.MapGet("/health/cache", (ICacheService cache) => Results.Ok(new { provider = cache.ProviderName })).AllowAnonymous();
+app.MapHealthChecks(HealthEndpointPath).AllowAnonymous();
+app.MapHealthChecks(HealthLiveEndpointPath, new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks(HealthReadyEndpointPath).AllowAnonymous();
+app.MapGet(HealthCacheEndpointPath, (ICacheService cache) => Results.Ok(new { provider = cache.ProviderName })).AllowAnonymous();
 
 app.Run();

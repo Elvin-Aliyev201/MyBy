@@ -88,6 +88,10 @@ public static class ConfigurationErrors
         "Configuration.ConfigVersionNotEditable",
         "Only draft or validated configuration versions can be edited.");
 
+    public static readonly Error ConfigVersionNotDeletable = Error.Conflict(
+        "Configuration.ConfigVersionNotDeletable",
+        "Only inactive draft configuration versions can be deleted.");
+
     public static readonly Error ConfigVersionNotValidated = Error.Validation(
         "Configuration.ConfigVersionNotValidated",
         "Configuration version must pass validation before it can be published.");

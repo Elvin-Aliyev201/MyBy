@@ -271,7 +271,8 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
   const [slugTouched, setSlugTouched] = useState(false);
   const [step1Attempted, setStep1Attempted] = useState(false);
 
-  const [selectedPreset, setSelectedPreset] = useState<TemplateSelection>('electronics');
+  const defaultPresetId: TemplateSelection = VERTICAL_PRESETS[0]?.id ?? 'blank';
+  const [selectedPreset, setSelectedPreset] = useState<TemplateSelection>(defaultPresetId);
   const [autoPublish, setAutoPublish] = useState(true);
   const [createStarterCategory, setCreateStarterCategory] = useState(true);
 
@@ -311,7 +312,7 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
     setSlug('');
     setSlugTouched(false);
     setStep1Attempted(false);
-    setSelectedPreset('electronics');
+    setSelectedPreset(defaultPresetId);
     setAutoPublish(true);
     setCreateStarterCategory(true);
     setIsLaunching(false);

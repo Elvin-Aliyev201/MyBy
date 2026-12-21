@@ -1,5 +1,6 @@
 import { apiClient } from '@/lib/api';
-import type { TenantResponse, TenantStatusValue } from '@/types/api';
+import { mediaApi } from '@/api/mediaApi';
+import type { TenantResponse, TenantStatusValue, UploadedMediaResponse } from '@/types/api';
 
 export const tenantsApi = {
   async getMyTenants(): Promise<TenantResponse[]> {
@@ -27,23 +28,8 @@ export const tenantsApi = {
     return data;
   },
 
-  async uploadMedia(
-    tenantId: string,
-    file: File,
-  ): Promise<{ url: string; fileName: string; sizeBytes: number; contentType: string }> {
-    const formData = new FormData();
-    formData.append('file', file);
-    const { data } = await apiClient.post<{
-      url: string;
-      fileName: string;
-      sizeBytes: number;
-      contentType: string;
-    }>(`/api/v1/tenants/${tenantId}/media`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
-    return data;
+  async uploadMedia(tenantId: string, file: File): Promise<UploadedMediaResponse> {
+    return mediaApi.uploadTenantMedia(tenantId, file);
   },
 
   async changeStatus(

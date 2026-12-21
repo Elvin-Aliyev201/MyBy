@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api';
+import { mediaApi } from '@/api/mediaApi';
 import type {
   AttributeDefinitionResponse,
   AttributeOptionDto,
@@ -196,15 +197,6 @@ export const catalogApi = {
   },
 
   async uploadMedia(tenantId: string, file: File): Promise<UploadedMediaResponse> {
-    const formData = new FormData();
-    formData.append('file', file);
-    const { data } = await apiClient.post<UploadedMediaResponse>(
-      `/api/v1/tenants/${tenantId}/media`,
-      formData,
-      {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      },
-    );
-    return data;
+    return mediaApi.uploadTenantMedia(tenantId, file);
   },
 };

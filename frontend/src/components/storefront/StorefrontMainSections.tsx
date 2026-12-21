@@ -212,7 +212,9 @@ function wrapWithSectionStyle(
       ? normalizeOverlayOpacity(styleCfg.overlayOpacity)
       : 0;
 
-  if (!widthClass && !padClass && !scheme && !patternClass && !dividerTop && !dividerBottom && !hasBgMedia && overlayOpacity <= 0) {
+  const showExtraOverlay = !hasBgMedia && overlayOpacity > 0;
+
+  if (!widthClass && !padClass && !scheme && !patternClass && !dividerTop && !dividerBottom && !hasBgMedia && !showExtraOverlay) {
     return node;
   }
 
@@ -224,7 +226,7 @@ function wrapWithSectionStyle(
           color: 'var(--sf-text)',
         }
       : {}),
-    ...(overlayOpacity > 0 ? { position: 'relative' } : {}),
+    ...(showExtraOverlay ? { position: 'relative' } : {}),
   };
 
   return (
@@ -246,7 +248,7 @@ function wrapWithSectionStyle(
         />
       ) : null}
       {dividerTop ? <SectionDividerSvg kind={dividerTop} position="top" /> : null}
-      {overlayOpacity > 0 ? (
+      {showExtraOverlay ? (
         <div
           aria-hidden="true"
           style={{
@@ -259,7 +261,7 @@ function wrapWithSectionStyle(
           }}
         />
       ) : null}
-      <div style={overlayOpacity > 0 ? { position: 'relative', zIndex: 2 } : undefined}>
+      <div style={showExtraOverlay ? { position: 'relative', zIndex: 2 } : undefined}>
         {node}
       </div>
       {dividerBottom ? <SectionDividerSvg kind={dividerBottom} position="bottom" /> : null}
@@ -920,41 +922,16 @@ export function StorefrontMainSection({
       );
 
     case 'testimonials_strip': {
-      const items = [
-        {
-          id: 't-1',
-          author: tr(locale, 'Aysel M.', 'Aysel M.', 'Айсель М.'),
-          role: tr(locale, 'Təsdiqlənmiş alıcı', 'Verified buyer', 'Подтверждённый покупатель'),
-          quote: tr(
-            locale,
-            'Sifariş elə həmin gün çatdırıldı, qablaşdırma və məhsulun keyfiyyəti gözlədiyimdən də yaxşı idi.',
-            'Delivered the very same day. Packaging and product quality exceeded my expectations.',
-            'Доставили в тот же день. Упаковка и качество товара превзошли все ожидания.',
-          ),
-        },
-        {
-          id: 't-2',
-          author: tr(locale, 'Rəşad Ə.', 'Rashad A.', 'Рашад А.'),
-          role: tr(locale, 'Təsdiqlənmiş alıcı', 'Verified buyer', 'Подтверждённый покупатель'),
-          quote: tr(
-            locale,
-            'Seçim rahatdır, filtrlər sürətli işləyir və dəstək komandası hər suala dərhal cavab verir.',
-            'Browsing is effortless, filters are fast, and support replies immediately.',
-            'Удобный выбор, быстрые фильтры и моментальные ответы поддержки.',
-          ),
-        },
-        {
-          id: 't-3',
-          author: tr(locale, 'Nigar K.', 'Nigar K.', 'Нигяр К.'),
-          role: tr(locale, 'Təsdiqlənmiş alıcı', 'Verified buyer', 'Подтверждённый покупатель'),
-          quote: tr(
-            locale,
-            'Artıq üçüncü dəfədir buradan sifariş edirəm. Həmişə vaxtında və problemsiz gəlir.',
-            'This is my third order here. Always on time and completely hassle-free.',
-            'Заказываю здесь уже в третий раз. Всегда вовремя и без проблем.',
-          ),
-        },
-      ];
+      const items = (block.slides ?? [])
+        .filter((s) => s.title?.trim() || s.subtitle?.trim())
+        .map((s) => ({
+          id: s.id,
+          author: s.title?.trim() ? trDyn(s.title) : '',
+          quote: s.subtitle?.trim() ? trDyn(s.subtitle) : '',
+          badge: s.badgeText?.trim() ? trDyn(s.badgeText) : '',
+          avatarUrl: s.imageUrl ? resolveMediaUrl(s.imageUrl) : null,
+        }));
+      if (items.length === 0) return null;
       return (
         <section className={cn('sf-section', vis)}>
           {block.title?.trim() || block.subtitle?.trim() || block.iconId ? (
@@ -986,10 +963,19 @@ export function StorefrontMainSection({
                   <Star size={14} fill="currentColor" />
                 </div>
                 <Quote size={16} className="sf-testimonial-card__quote-icon" aria-hidden="true" />
-                <p className="sf-testimonial-card__text">{item.quote}</p>
-                <div className="sf-testimonial-card__author">
-                  <strong>{item.author}</strong>
-                  <span>{item.role}</span>
+                {item.quote ? <p className="sf-testimonial-card__text">{item.quote}</p> : null}
+                <div className="sf-testimonial-card__author" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  {item.avatarUrl ? (
+                    <img
+                      src={item.avatarUrl}
+                      alt={item.author}
+                      style={{ width: 32, height: 32, borderRadius: '999px', objectFit: 'cover', flexShrink: 0 }}
+                    />
+                  ) : null}
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    {item.author ? <strong>{item.author}</strong> : null}
+                    {item.badge ? <span>{item.badge}</span> : null}
+                  </div>
                 </div>
               </article>
             ))}
