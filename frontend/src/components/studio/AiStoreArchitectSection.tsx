@@ -405,12 +405,9 @@ export function AiStoreArchitectSection({
               {healthQuery.isLoading
                 ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
                 : isHealthy
-                  ? tr(locale, 'Rust AI Aktiv', 'Rust AI Active', 'Rust AI активен')
-                  : tr(locale, 'Offline', 'Offline', 'Офлайн')}
+                  ? tr(locale, 'Hazır', 'Ready', 'Готов')
+                  : tr(locale, 'Əlçatan deyil', 'Unavailable', 'Недоступен')}
             </Badge>
-            {healthQuery.data?.model ? (
-              <Badge tone="neutral">{healthQuery.data.model}</Badge>
-            ) : null}
           </div>
           <Button
             variant="secondary"
@@ -432,9 +429,9 @@ export function AiStoreArchitectSection({
         }
         description={tr(
           locale,
-          'Memar — Rust Gemini AI mühərriki ilə mağazanızı söhbət vasitəsilə qurun, dəyişiklikləri yoxlayın və bir kliklə yayımlayın.',
-          'Memar — chat with the Rust Gemini AI engine to build or refine your storefront, review diffs and validations, and publish directly.',
-          'Мемар — создавайте и улучшайте магазин в диалоге с Rust Gemini AI, проверяйте изменения и публикуйте в один клик.',
+          'Mağazanızı söhbət vasitəsilə qurun, dizaynı dəyişin və bir kliklə yayımlayın.',
+          'Build or refine your storefront through conversation, review changes, and publish in one click.',
+          'Создавайте и улучшайте магазин в диалоге, проверяйте изменения и публикуйте в один клик.',
         )}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -442,19 +439,9 @@ export function AiStoreArchitectSection({
               {healthQuery.isLoading
                 ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
                 : isHealthy
-                  ? healthQuery.data?.provider
-                    ? tr(
-                        locale,
-                        `${healthQuery.data.provider} Aktiv`,
-                        `${healthQuery.data.provider} Active`,
-                        `${healthQuery.data.provider} активен`,
-                      )
-                    : tr(locale, 'Rust AI Aktiv', 'Rust AI Active', 'Rust AI активен')
-                  : tr(locale, 'Offline', 'Offline', 'Офлайн')}
+                  ? tr(locale, 'Hazır', 'Ready', 'Готов')
+                  : tr(locale, 'Əlçatan deyil', 'Unavailable', 'Недоступен')}
             </Badge>
-            {healthQuery.data?.model ? (
-              <Badge tone="neutral">{healthQuery.data.model}</Badge>
-            ) : null}
             <Button
               variant="secondary"
               size="sm"
@@ -590,9 +577,9 @@ export function AiStoreArchitectSection({
                         <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
                           {tr(
                             locale,
-                            'AI Memar yalnız mağaza konfiqurasiyası və kataloq strukturu yaradır; bütün nəticələr VAL-* qaydaları ilə yoxlanılır.',
-                            'AI Architect generates storefront configurations and catalog blueprints validated by VAL-* rules.',
-                            'AI Архитектор создаёт конфигурацию витрины и структуру каталога с проверкой правил VAL-*.',
+                            'Mağazanızı təsvir edin və ya platforma haqqında sual verin — bütün dəyişikliklər tətbiq edilməzdən əvvəl yoxlanılır.',
+                            'Describe your store or ask about the platform — every change is verified before applying.',
+                            'Опишите магазин или задайте вопрос о платформе — каждое изменение проверяется перед применением.',
                           )}
                         </p>
                       </div>
@@ -783,8 +770,13 @@ export function AiStoreArchitectSection({
                 previewData.validationErrors.length === 0 ? (
                   <Badge tone="success" icon={<CheckCircle2 size={12} />}>
                     {previewData.repairAttempts > 0
-                      ? `VAL-* OK (${previewData.repairAttempts})`
-                      : 'VAL-* OK'}
+                      ? tr(
+                          locale,
+                          `Yoxlamadan keçdi (${previewData.repairAttempts})`,
+                          `Verified (${previewData.repairAttempts})`,
+                          `Проверено (${previewData.repairAttempts})`,
+                        )
+                      : tr(locale, 'Yoxlamadan keçdi', 'Verified', 'Проверено')}
                   </Badge>
                 ) : (
                   <Badge tone="danger" icon={<ShieldAlert size={12} />}>

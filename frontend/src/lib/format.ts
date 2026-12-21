@@ -204,7 +204,7 @@ function resolveAxiosProblemDetails(
 
 function formatProblemDetailsMessage(details: ResolvedProblemDetails): string {
   const { fixLabel } = getErrorHelpLabels();
-  const headline = details.code ? `[${details.code}] ${details.title}` : details.title;
+  const headline = details.title;
   if (details.fix) {
     const body = details.summary && details.summary !== details.title ? `\n${details.summary}` : '';
     const detailLine =

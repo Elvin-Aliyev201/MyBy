@@ -1784,38 +1784,123 @@ const ERROR_REGISTRY: Record<string, LocalizedGuidance> = {
       fix: 'Подождите несколько секунд и повторите попытку.',
     },
   },
-  HTTP_500: {
+  'Ai.EngineUnavailable': {
     az: {
-      title: 'Server xətası baş verdi',
-      summary: 'Backend tərəfində gözlənilməyən texniki xəta yarandı.',
-      fix: 'Backend serverin işlədiyini (http://localhost:5095) və SQL Server bağlantısını yoxlayın.',
+      title: 'Memar müvəqqəti əlçatan deyil',
+      summary: 'AI köməkçisinə hazırda qoşulmaq mümkün olmadı.',
+      fix: 'Bir neçə saniyə sonra yenidən cəhd edin.',
     },
     en: {
-      title: 'Server error occurred',
-      summary: 'An unexpected technical error happened on the backend.',
-      fix: 'Verify the backend API (http://localhost:5095) and database connection are running.',
+      title: 'Memar is temporarily unavailable',
+      summary: 'Could not reach the assistant right now.',
+      fix: 'Please try again in a few seconds.',
     },
     ru: {
-      title: 'Внутренняя ошибка сервера',
-      summary: 'На стороне сервера произошла непредвиденная техническая ошибка.',
-      fix: 'Проверьте, запущен ли сервер API (http://localhost:5095) и подключение к SQL Server.',
+      title: 'Мемар временно недоступен',
+      summary: 'Сейчас не удалось связаться с ассистентом.',
+      fix: 'Пожалуйста, попробуйте ещё раз через несколько секунд.',
+    },
+  },
+  'Ai.EngineInvalidResponse': {
+    az: {
+      title: 'Cavab hazırlana bilmədi',
+      summary: 'Memar gözlənilməz cavab aldı.',
+      fix: 'İstəyinizi bir az daha qısa yazıb yenidən cəhd edin.',
+    },
+    en: {
+      title: 'Could not prepare a response',
+      summary: 'Memar received an unexpected response.',
+      fix: 'Try rephrasing your request slightly and send again.',
+    },
+    ru: {
+      title: 'Не удалось подготовить ответ',
+      summary: 'Мемар получил неожиданный ответ.',
+      fix: 'Попробуйте немного переформулировать запрос и отправить снова.',
+    },
+  },
+  'Ai.ValidationFailedAfterRepair': {
+    az: {
+      title: 'Plan yoxlamadan keçmədi',
+      summary: 'Hazırlanan mağaza planında bir neçə düzəliş tələb olunur.',
+      fix: 'İstəyinizi daha konkret yazıb yenidən cəhd edin.',
+    },
+    en: {
+      title: 'Store plan could not be verified',
+      summary: 'The generated store plan needs a few adjustments.',
+      fix: 'Try describing the requested change more specifically.',
+    },
+    ru: {
+      title: 'План не прошёл проверку',
+      summary: 'Сформированный план магазина требует небольших правок.',
+      fix: 'Опишите желаемое изменение подробнее и повторите попытку.',
+    },
+  },
+  'Ai.SessionNotFound': {
+    az: {
+      title: 'Söhbət tapılmadı',
+      summary: 'Seçdiyiniz söhbət artıq mövcud deyil.',
+      fix: 'Yeni söhbət başladıb davam edin.',
+    },
+    en: {
+      title: 'Conversation not found',
+      summary: 'The selected conversation is no longer available.',
+      fix: 'Start a new conversation to continue.',
+    },
+    ru: {
+      title: 'Диалог не найден',
+      summary: 'Выбранный диалог больше недоступен.',
+      fix: 'Начните новый диалог, чтобы продолжить.',
+    },
+  },
+  'Ai.PlanNotReady': {
+    az: {
+      title: 'Tətbiq ediləcək plan yoxdur',
+      summary: 'Əvvəlcə mağazanız üçün plan yaradılmalıdır.',
+      fix: 'Memara mağaza istəyinizi yazın və hazır olduqda tətbiq edin.',
+    },
+    en: {
+      title: 'No plan ready to apply',
+      summary: 'A store plan needs to be prepared first.',
+      fix: 'Describe your store to Memar and apply once it is ready.',
+    },
+    ru: {
+      title: 'Нет готового плана',
+      summary: 'Сначала нужно подготовить план магазина.',
+      fix: 'Опишите магазин Мемару и примените план, когда он будет готов.',
+    },
+  },
+  HTTP_500: {
+    az: {
+      title: 'Müvəqqəti xəta baş verdi',
+      summary: 'Sorğunuz hazırda icra edilə bilmədi.',
+      fix: 'Bir neçə saniyə sonra yenidən cəhd edin.',
+    },
+    en: {
+      title: 'Something went wrong',
+      summary: 'We could not complete your request right now.',
+      fix: 'Please try again in a moment.',
+    },
+    ru: {
+      title: 'Произошла временная ошибка',
+      summary: 'Не удалось выполнить запрос в данный момент.',
+      fix: 'Пожалуйста, повторите попытку через несколько секунд.',
     },
   },
   NETWORK_ERROR: {
     az: {
-      title: 'Serverlə əlaqə kəsilib',
-      summary: 'Backend API-ya (http://localhost:5095) qoşulmaq mümkün olmadı.',
-      fix: 'HPS.Api backend proyektinin işə salındığını yoxlayın: dotnet run --project src/Api/HPS.Api/HPS.Api.csproj --urls http://localhost:5095',
+      title: 'Bağlantı kəsilib',
+      summary: 'Hazırda xidmətlə əlaqə yaradıla bilmədi.',
+      fix: 'İnternet bağlantınızı yoxlayın və yenidən cəhd edin.',
     },
     en: {
-      title: 'Cannot reach backend server',
-      summary: 'Failed to connect to the backend API (http://localhost:5095).',
-      fix: 'Make sure HPS.Api is running on http://localhost:5095.',
+      title: 'Connection lost',
+      summary: 'Unable to reach the service right now.',
+      fix: 'Check your connection and try again.',
     },
     ru: {
-      title: 'Нет соединения с сервером',
-      summary: 'Не удалось подключиться к серверу API (http://localhost:5095).',
-      fix: 'Убедитесь, что проект HPS.Api запущен на http://localhost:5095.',
+      title: 'Соединение прервано',
+      summary: 'Сейчас не удалось связаться с сервисом.',
+      fix: 'Проверьте подключение и повторите попытку.',
     },
   },
 };

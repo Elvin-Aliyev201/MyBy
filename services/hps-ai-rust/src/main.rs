@@ -53,7 +53,7 @@ async fn main() {
     let model = env::var("GEMINI_MODEL")
         .ok()
         .filter(|v| !v.trim().is_empty())
-        .unwrap_or_else(|| "gemini-2.5-flash".to_string());
+        .unwrap_or_else(|| "gemini-3.5-flash-lite".to_string());
 
     let internal_secret = env::var("AI_INTERNAL_SECRET")
         .ok()
@@ -121,6 +121,7 @@ async fn repair_handler(
 }
 
 fn map_gemini_error(err: GeminiError) -> Response {
+    tracing::error!("AI upstream error: {err}");
     let (status, code) = match err {
         GeminiError::MissingApiKey => (StatusCode::SERVICE_UNAVAILABLE, "gemini_not_configured"),
         GeminiError::InvalidJson(_) => (StatusCode::BAD_GATEWAY, "llm_invalid_json"),

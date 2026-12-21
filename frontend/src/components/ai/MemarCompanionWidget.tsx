@@ -137,11 +137,8 @@ function PlatformGuidePanel({ locale }: { locale: Locale }) {
               ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
               : isHealthy
                 ? tr(locale, 'Platforma Bələdçisi', 'Platform Guide', 'Гид по платформе')
-                : tr(locale, 'Offline', 'Offline', 'Офлайн')}
+                : tr(locale, 'Əlçatan deyil', 'Unavailable', 'Недоступен')}
           </Badge>
-          {healthQuery.data?.model ? (
-            <Badge tone="neutral">{healthQuery.data.model}</Badge>
-          ) : null}
         </div>
       </div>
 
