@@ -134,7 +134,7 @@ Golden Schema Details (V1/V2/V3 features):
       },
       "effects": { "enableGlassmorphism": true }
     },
-    "layout": { "activeSlots": ["header", "top_bar", "sidebar"], "slotTitles": {} },
+    "layout": { "activeSlots": ["header", "top_bar", "left_sidebar"], "slotTitles": {} },
     "semanticLayout": {
       "header": {
         "layoutVariant": "default",

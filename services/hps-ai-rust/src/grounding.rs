@@ -22,8 +22,15 @@ const DEFAULT_MODULES: &[(&str, bool)] = &[
     ("support", true),
 ];
 
-const VALID_SLOTS: &[&str] = &["header", "top_bar", "sidebar"];
-const REQUIRED_SLOTS: &[&str] = &["header", "sidebar", "top_bar"];
+const VALID_SLOTS: &[&str] = &[
+    "header",
+    "top_bar",
+    "left_sidebar",
+    "right_sidebar",
+    "above_product_grid",
+    "category_header",
+];
+const REQUIRED_SLOTS: &[&str] = &["header", "left_sidebar", "top_bar"];
 
 const ALLOWED_HEADER_BLOCK_TYPES: &[&str] = &[
     "logo",
@@ -1182,14 +1189,28 @@ fn normalize_attributes(raw: Option<Value>) -> Vec<Value> {
             }
             clean.insert("options".to_string(), Value::Array(opts));
         } else if data_type == "range" {
-            let min = obj.get("min").and_then(Value::as_f64).unwrap_or(0.0);
-            let raw_max = obj.get("max").and_then(Value::as_f64).unwrap_or(1000.0);
+            let bounds = obj.get("rangeBounds").and_then(Value::as_object);
+            let min = bounds
+                .and_then(|b| b.get("min"))
+                .or_else(|| obj.get("min"))
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let raw_max = bounds
+                .and_then(|b| b.get("max"))
+                .or_else(|| obj.get("max"))
+                .and_then(Value::as_f64)
+                .unwrap_or(1000.0);
             let max = if raw_max > min { raw_max } else { min + 100.0 };
-            let raw_step = obj.get("step").and_then(Value::as_f64).unwrap_or(1.0);
+            let raw_step = bounds
+                .and_then(|b| b.get("step"))
+                .or_else(|| obj.get("step"))
+                .and_then(Value::as_f64)
+                .unwrap_or(1.0);
             let step = if raw_step > 0.0 { raw_step } else { 1.0 };
-            clean.insert("min".to_string(), json!(min));
-            clean.insert("max".to_string(), json!(max));
-            clean.insert("step".to_string(), json!(step));
+            clean.insert(
+                "rangeBounds".to_string(),
+                json!({ "min": min, "max": max, "step": step }),
+            );
         }
 
         out.push(Value::Object(clean));
@@ -1220,8 +1241,11 @@ fn normalize_filters(
             continue;
         };
         let target = obj
-            .get("targetAttribute")
+            .get("targetAttributes")
+            .and_then(Value::as_array)
+            .and_then(|arr| arr.first())
             .and_then(Value::as_str)
+            .or_else(|| obj.get("targetAttribute").and_then(Value::as_str))
             .map(|s| s.trim())
             .unwrap_or("");
         let (data_type, fallback_name) = if target == "built_in:price" {
@@ -1285,10 +1309,11 @@ fn normalize_filters(
         out.push(json!({
             "id": id,
             "displayName": display_name,
-            "targetAttribute": target,
+            "targetAttributes": [target],
             "filterType": filter_type,
-            "placementSlot": "sidebar",
+            "placementSlot": "left_sidebar",
             "sortOrder": sort_order,
+            "collapsedByDefault": false,
             "enabled": obj.get("enabled").and_then(Value::as_bool).unwrap_or(true),
         }));
         sort_order += 1;
@@ -1309,10 +1334,11 @@ fn normalize_filters(
             out.push(json!({
                 "id": id,
                 "displayName": default_name,
-                "targetAttribute": target,
+                "targetAttributes": [target],
                 "filterType": filter_type,
-                "placementSlot": "sidebar",
+                "placementSlot": "left_sidebar",
                 "sortOrder": sort_order,
+                "collapsedByDefault": false,
                 "enabled": true,
             }));
             sort_order += 1;
@@ -1342,10 +1368,11 @@ fn normalize_filters(
         out.push(json!({
             "id": id,
             "displayName": dn,
-            "targetAttribute": key,
+            "targetAttributes": [key],
             "filterType": filter_type,
-            "placementSlot": "sidebar",
+            "placementSlot": "left_sidebar",
             "sortOrder": sort_order,
+            "collapsedByDefault": false,
             "enabled": true,
         }));
         sort_order += 1;
