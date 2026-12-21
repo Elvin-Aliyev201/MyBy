@@ -66,4 +66,19 @@ public sealed class CustomersController(ISender sender) : ApiControllerBase(send
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
     }
+
+    [HttpDelete(CustomerByIdRoute)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteCustomer(
+        [FromRoute] Guid tenantId,
+        [FromRoute] Guid customerId,
+        CancellationToken cancellationToken)
+    {
+        var command = new DeleteCustomerCommand(tenantId, customerId);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, NoContent);
+    }
 }

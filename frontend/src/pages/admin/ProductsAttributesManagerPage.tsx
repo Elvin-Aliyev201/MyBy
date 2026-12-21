@@ -134,6 +134,7 @@ export function ProductsAttributesManagerPage() {
   const [attrEditorOpen, setAttrEditorOpen] = useState(false);
   const [editingAttribute, setEditingAttribute] = useState<AttributeDefinitionResponse | null>(null);
   const [deletingAttribute, setDeletingAttribute] = useState<AttributeDefinitionResponse | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState<ProductResponse | null>(null);
   const [inlineOptionAttrId, setInlineOptionAttrId] = useState<string | null>(null);
   const [inlineOptionText, setInlineOptionText] = useState('');
   const [inlineAttrSavingId, setInlineAttrSavingId] = useState<string | null>(null);
@@ -435,6 +436,16 @@ export function ProductsAttributesManagerPage() {
       );
       setDeletingAttribute(null);
       queryClient.invalidateQueries({ queryKey: ['attributes', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  const deleteProductMutation = useMutation({
+    mutationFn: (productId: string) => catalogApi.deleteProduct(tenantId!, productId),
+    onSuccess: () => {
+      toast.success(tr(locale, 'Məhsul silindi', 'Product deleted', 'Товар удалён'));
+      setDeletingProduct(null);
+      queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -1110,6 +1121,17 @@ export function ProductsAttributesManagerPage() {
             )}
             title={tr(locale, 'Kopyala', 'Duplicate', 'Дублировать')}
             leadingIcon={<Copy size={16} />}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeletingProduct(product);
+            }}
+            aria-label={`${tr(locale, 'Sil', 'Delete', 'Удалить')} ${product.title}`}
+            title={tr(locale, 'Sil', 'Delete', 'Удалить')}
+            leadingIcon={<Trash2 size={16} />}
           />
           <Button
             size="sm"
@@ -2307,6 +2329,29 @@ export function ProductsAttributesManagerPage() {
           'Bu atributu silmək istədiyinizə əminsiniz? Məhsullarda istifadə edilən atributları silmək mümkün deyil.',
           'Are you sure you want to delete this attribute? Attributes already used by products cannot be deleted.',
           'Вы уверены, что хотите удалить этот атрибут? Атрибуты, используемые в товарах, удалить нельзя.',
+        )}
+        confirmLabel={tr(locale, 'Sil', 'Delete', 'Удалить')}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingProduct)}
+        onClose={() => setDeletingProduct(null)}
+        onConfirm={() => {
+          if (deletingProduct) deleteProductMutation.mutate(deletingProduct.id);
+        }}
+        tone="danger"
+        loading={deleteProductMutation.isPending}
+        title={tr(
+          locale,
+          `Məhsulu sil: ${deletingProduct?.title ?? ''}`,
+          `Delete product: ${deletingProduct?.title ?? ''}`,
+          `Удалить товар: ${deletingProduct?.title ?? ''}`,
+        )}
+        description={tr(
+          locale,
+          'Bu məhsulu tamamilə silmək istədiyinizə əminsiniz?',
+          'Are you sure you want to permanently delete this product?',
+          'Вы уверены, что хотите навсегда удалить этот товар?',
         )}
         confirmLabel={tr(locale, 'Sil', 'Delete', 'Удалить')}
       />

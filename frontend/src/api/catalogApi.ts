@@ -55,6 +55,10 @@ export const catalogApi = {
     return data;
   },
 
+  async deleteCategory(tenantId: string, categoryId: string): Promise<void> {
+    await apiClient.delete(`/api/v1/tenants/${tenantId}/categories/${categoryId}`);
+  },
+
   async getAttributes(tenantId: string): Promise<AttributeDefinitionResponse[]> {
     const { data } = await apiClient.get<AttributeDefinitionResponse[]>(
       `/api/v1/tenants/${tenantId}/attributes`,
@@ -173,6 +177,10 @@ export const catalogApi = {
       payload,
     );
     return data;
+  },
+
+  async deleteProduct(tenantId: string, productId: string): Promise<void> {
+    await apiClient.delete(`/api/v1/tenants/${tenantId}/products/${productId}`);
   },
 
   async changeProductStatus(

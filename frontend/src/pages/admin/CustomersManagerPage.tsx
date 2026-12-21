@@ -7,6 +7,7 @@ import {
   Search,
   ShoppingBag,
   Tag,
+  Trash2,
   TrendingUp,
   UserCheck,
   Wallet,
@@ -18,6 +19,7 @@ import { growthApi } from '@/api/growthApi';
 import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Field, TextInput } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -62,6 +64,7 @@ export function CustomersManagerPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [segment, setSegment] = useState<CustomerSegment>('all');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [deletingCustomer, setDeletingCustomer] = useState<AdminCustomerSummaryResponse | null>(null);
   const [crmTags, setCrmTags] = useState<string[]>([]);
   const [customTagInput, setCustomTagInput] = useState('');
   const [adminNotes, setAdminNotes] = useState('');
@@ -136,6 +139,17 @@ export function CustomersManagerPage() {
       hydratedCustomerIdRef.current = detailQuery.data.id;
     }
   }, [selectedCustomerId, detailQuery.data]);
+
+  const deleteCustomerMutation = useMutation({
+    mutationFn: (customerId: string) => customersApi.deleteCustomer(tenantId!, customerId),
+    onSuccess: (_data, customerId) => {
+      toast.success(tr(locale, 'Müştəri silindi', 'Customer deleted', 'Клиент удалён'));
+      setDeletingCustomer(null);
+      if (selectedCustomerId === customerId) setSelectedCustomerId(null);
+      queryClient.invalidateQueries({ queryKey: ['admin-customers', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
 
   const updateCrmMutation = useMutation({
     mutationFn: (vars: { customerId: string; tags: string[]; adminNotes: string | null }) =>
@@ -285,17 +299,32 @@ export function CustomersManagerPage() {
       header: copy.colAction,
       align: 'right',
       render: (customer) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          leadingIcon={<UserCheck size={14} />}
-          onClick={(e) => {
-            e.stopPropagation();
-            setSelectedCustomerId(customer.id);
-          }}
-        >
-          {copy.openCrm}
-        </Button>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={<UserCheck size={14} />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedCustomerId(customer.id);
+            }}
+          >
+            {copy.openCrm}
+          </Button>
+          {canManageCustomers ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeletingCustomer(customer);
+              }}
+              aria-label={`${tr(locale, 'Sil', 'Delete', 'Удалить')} ${customer.fullName}`}
+              title={tr(locale, 'Sil', 'Delete', 'Удалить')}
+              leadingIcon={<Trash2 size={16} />}
+            />
+          ) : null}
+        </div>
       ),
     },
   ];
@@ -741,6 +770,29 @@ export function CustomersManagerPage() {
           </div>
         ) : null}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deletingCustomer)}
+        onClose={() => setDeletingCustomer(null)}
+        onConfirm={() => {
+          if (deletingCustomer) deleteCustomerMutation.mutate(deletingCustomer.id);
+        }}
+        tone="danger"
+        loading={deleteCustomerMutation.isPending}
+        title={tr(
+          locale,
+          `Müştərini sil: ${deletingCustomer?.fullName ?? ''}`,
+          `Delete customer: ${deletingCustomer?.fullName ?? ''}`,
+          `Удалить клиента: ${deletingCustomer?.fullName ?? ''}`,
+        )}
+        description={tr(
+          locale,
+          'Bu müştəri profili silinəcək. Davam etmək istədiyinizə əminsiniz?',
+          'This customer profile will be deleted. Are you sure you want to continue?',
+          'Профиль клиента будет удалён. Вы уверены?',
+        )}
+        confirmLabel={tr(locale, 'Sil', 'Delete', 'Удалить')}
+      />
     </div>
   );
 }

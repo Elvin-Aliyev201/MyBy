@@ -30,6 +30,10 @@ public sealed record UpdateCategoryCommand(
     int SortOrder,
     bool IsActive) : ICommand<CategoryResponse>;
 
+public sealed record DeleteCategoryCommand(
+    Guid TenantId,
+    Guid CategoryId) : ICommand;
+
 public sealed record GetCategoriesQuery(Guid TenantId) : IQuery<IReadOnlyList<CategoryResponse>>;
 
 public sealed record GetStorefrontCategoriesQuery(string StoreSlug) : IQuery<IReadOnlyList<CategoryResponse>>;

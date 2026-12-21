@@ -88,3 +88,7 @@ public sealed record UpdateCustomerCrmCommand(
     Guid CustomerId,
     IReadOnlyList<string> Tags,
     string? AdminNotes) : ICommand<AdminCustomerDetailResponse>;
+
+public sealed record DeleteCustomerCommand(
+    Guid TenantId,
+    Guid CustomerId) : ICommand;

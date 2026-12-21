@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, Pencil, Plus } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Switch } from '@/components/ui/Controls';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Field, Select, TextInput } from '@/components/ui/Field';
@@ -23,6 +24,7 @@ export function CategoriesManagerPage() {
   const { t, locale } = useTranslation();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [deletingCategory, setDeletingCategory] = useState<CategoryResponse | null>(null);
   const [editing, setEditing] = useState<CategoryResponse | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [slug, setSlug] = useState('');
@@ -71,6 +73,16 @@ export function CategoriesManagerPage() {
       toast.success(
         `${updated.displayName}: ${updated.isActive ? t.statuses.active : t.statuses.hidden}`,
       );
+      queryClient.invalidateQueries({ queryKey: ['categories', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (categoryId: string) => catalogApi.deleteCategory(tenantId!, categoryId),
+    onSuccess: () => {
+      toast.success(tr(locale, 'Kateqoriya silindi', 'Category deleted', 'Категория удалена'));
+      setDeletingCategory(null);
       queryClient.invalidateQueries({ queryKey: ['categories', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
@@ -183,6 +195,14 @@ export function CategoriesManagerPage() {
             onClick={() => toggleActiveMutation.mutate(cat)}
             aria-label={`${cat.displayName} status`}
             leadingIcon={cat.isActive ? <EyeOff size={16} /> : <Eye size={16} />}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setDeletingCategory(cat)}
+            aria-label={`${tr(locale, 'Sil', 'Delete', 'Удалить')} ${cat.displayName}`}
+            title={tr(locale, 'Sil', 'Delete', 'Удалить')}
+            leadingIcon={<Trash2 size={16} />}
           />
         </div>
       ),
@@ -343,6 +363,29 @@ export function CategoriesManagerPage() {
           </div>
         </FormSection>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deletingCategory)}
+        onClose={() => setDeletingCategory(null)}
+        onConfirm={() => {
+          if (deletingCategory) deleteMutation.mutate(deletingCategory.id);
+        }}
+        tone="danger"
+        loading={deleteMutation.isPending}
+        title={tr(
+          locale,
+          `Kateqoriyanı sil: ${deletingCategory?.displayName ?? ''}`,
+          `Delete category: ${deletingCategory?.displayName ?? ''}`,
+          `Удалить категорию: ${deletingCategory?.displayName ?? ''}`,
+        )}
+        description={tr(
+          locale,
+          'İçində məhsul və ya alt-kateqoriya olmayan kateqoriya tamamilə silinəcək.',
+          'Only categories without products or subcategories can be deleted.',
+          'Можно удалить только категории без товаров и подкатегорий.',
+        )}
+        confirmLabel={tr(locale, 'Sil', 'Delete', 'Удалить')}
+      />
     </div>
   );
 }

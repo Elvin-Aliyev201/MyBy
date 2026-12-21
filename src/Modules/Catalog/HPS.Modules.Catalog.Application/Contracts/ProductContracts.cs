@@ -77,6 +77,10 @@ public sealed record ChangeProductStatusCommand(
     Guid ProductId,
     ProductStatus Status) : ICommand<ProductResponse>;
 
+public sealed record DeleteProductCommand(
+    Guid TenantId,
+    Guid ProductId) : ICommand;
+
 public sealed record GetProductsQuery(
     Guid TenantId,
     Guid? CategoryId = null,

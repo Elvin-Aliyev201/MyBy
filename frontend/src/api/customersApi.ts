@@ -78,6 +78,10 @@ export const customersApi = {
     return data;
   },
 
+  async deleteCustomer(tenantId: string, customerId: string): Promise<void> {
+    await apiClient.delete(`/api/v1/tenants/${tenantId}/customers/${customerId}`);
+  },
+
   async logoutCustomer(slug: string, sessionToken: string): Promise<void> {
     await apiClient.post(
       `/api/v1/storefront/${slug}/customers/logout`,

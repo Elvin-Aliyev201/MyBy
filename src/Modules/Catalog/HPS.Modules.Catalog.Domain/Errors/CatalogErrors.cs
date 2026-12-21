@@ -30,6 +30,14 @@ public static class CatalogErrors
         "Catalog.CategoryCycleDetected",
         "Category hierarchy cannot contain circular parent references.");
 
+    public static readonly Error CategoryHasChildren = Error.Conflict(
+        "Catalog.CategoryHasChildren",
+        "Cannot delete a category that still has subcategories.");
+
+    public static readonly Error CategoryHasProducts = Error.Conflict(
+        "Catalog.CategoryHasProducts",
+        "Cannot delete a category that still contains products.");
+
     public static readonly Error AttributeKeyAlreadyExists = Error.Conflict(
         "Catalog.AttributeKeyAlreadyExists",
         "An attribute definition with this key already exists in the store.");
