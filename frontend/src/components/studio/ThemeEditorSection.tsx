@@ -383,6 +383,11 @@ export function ThemeEditorSection({
     desktopColumns: 4,
     mobileColumns: 2,
     gridGapPx: 16,
+    showInstallmentBadge: false,
+    installmentMonths: 12,
+    showFreeShippingBadge: false,
+    freeShippingThreshold: null as number | null,
+    showQuickView: true,
   };
 
   function updateProductCard(patch: Partial<NonNullable<ThemeConfig['productCard']>>) {
@@ -1790,7 +1795,65 @@ export function ThemeEditorSection({
                   onChange={(checked) => updateProductCard({ showQuickAdd: checked })}
                   label={tr(locale, 'Sürətli əlavə et', 'Quick add', 'Быстрое добавление')}
                 />
+                <Switch
+                  checked={productCard.showQuickView ?? true}
+                  onChange={(checked) => updateProductCard({ showQuickView: checked })}
+                  label={tr(locale, 'Sürətli baxış', 'Quick view', 'Быстрый просмотр')}
+                />
+                <Switch
+                  checked={productCard.showInstallmentBadge ?? false}
+                  onChange={(checked) => updateProductCard({ showInstallmentBadge: checked })}
+                  label={tr(locale, 'Hissə-hissə ödəniş', 'Installment badge', 'Рассрочка')}
+                />
+                <Switch
+                  checked={productCard.showFreeShippingBadge ?? false}
+                  onChange={(checked) => updateProductCard({ showFreeShippingBadge: checked })}
+                  label={tr(locale, 'Pulsuz çatdırılma nişanı', 'Free shipping badge', 'Бесплатная доставка')}
+                />
               </div>
+
+              {productCard.showInstallmentBadge ? (
+                <Field label={tr(locale, 'Hissə-hissə ay sayı', 'Installment months', 'Срок рассрочки (мес)')}>
+                  {(id) => (
+                    <select
+                      id={id}
+                      className="w-full h-9 px-3 rounded-md border text-sm bg-transparent"
+                      value={String(productCard.installmentMonths ?? 12)}
+                      onChange={(e) =>
+                        updateProductCard({ installmentMonths: Number(e.target.value) })
+                      }
+                    >
+                      {[3, 6, 12, 18, 24].map((m) => (
+                        <option key={m} value={m}>
+                          {m} {tr(locale, 'ay', 'months', 'мес')}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+              ) : null}
+
+              {productCard.showFreeShippingBadge ? (
+                <Field label={tr(locale, 'Pulsuz çatdırılma həddi (opsional)', 'Free shipping min amount', 'Порог бесплатной доставки')}>
+                  {(id) => (
+                    <input
+                      id={id}
+                      type="number"
+                      min={0}
+                      step={5}
+                      className="w-full h-9 px-3 rounded-md border text-sm bg-transparent"
+                      value={productCard.freeShippingThreshold ?? ''}
+                      placeholder="0"
+                      onChange={(e) =>
+                        updateProductCard({
+                          freeShippingThreshold:
+                            e.target.value === '' ? null : Number(e.target.value),
+                        })
+                      }
+                    />
+                  )}
+                </Field>
+              ) : null}
 
               <Field label={tr(locale, 'Nişan mövqeyi', 'Badge position', 'Позиция бейджа')}>
                 {(id) => (

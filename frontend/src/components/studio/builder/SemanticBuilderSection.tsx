@@ -328,6 +328,9 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
     subtitle: true,
     columns: true,
   }),
+  story_strip: fields({ title: true }),
+  flash_deal_carousel: fields({ title: true }),
+  horizontal_product_rail: fields({ title: true }),
   testimonials_strip: fields({
     title: true,
     subtitle: true,
@@ -3990,6 +3993,47 @@ export function SemanticBuilderSection({
                                 />
                               )}
                             </Field>
+
+                            {selectedEntry.block.type === 'hero_banner' ? (
+                              <Field
+                                label={tr(
+                                  locale,
+                                  'Hero Kompozisiyası',
+                                  'Hero Variant',
+                                  'Вариант Hero',
+                                )}
+                              >
+                                {(id) => (
+                                  <select
+                                    id={id}
+                                    value={selectedEntry.block.variantStyle ?? 'split_classic'}
+                                    onChange={(e) =>
+                                      updateZoneBlocks(selectedEntry.zone, (blocks) =>
+                                        blocks.map((b) =>
+                                          b.id === selectedEntry.block.id
+                                            ? { ...b, variantStyle: e.target.value }
+                                            : b,
+                                        ),
+                                      )
+                                    }
+                                    className="w-full h-9 px-2.5 rounded-md border text-[13px] bg-transparent"
+                                  >
+                                    <option value="split_classic">
+                                      {tr(locale, 'Klassik 50/50', 'Split Classic', 'Классический 50/50')}
+                                    </option>
+                                    <option value="marketplace_triad">
+                                      {tr(locale, 'Marketplace Triad (Kateqoriya + Taymer)', 'Marketplace Triad', 'Триада маркетплейса')}
+                                    </option>
+                                    <option value="editorial_fullbleed">
+                                      {tr(locale, 'Tam ekran (Full-Bleed)', 'Editorial Full-Bleed', 'Во всю ширину')}
+                                    </option>
+                                    <option value="promo_mosaic">
+                                      {tr(locale, 'Promo Mozaika', 'Promo Mosaic', 'Промо мозаика')}
+                                    </option>
+                                  </select>
+                                )}
+                              </Field>
+                            ) : null}
 
                             {(selectedEntry.block.type === 'hero_banner' ||
                               selectedEntry.block.type === 'hero_slider' ||

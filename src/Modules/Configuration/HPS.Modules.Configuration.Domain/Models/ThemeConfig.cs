@@ -99,4 +99,9 @@ public sealed record ThemeProductCardConfig
     public int? DesktopColumns { get; init; }
     public int? MobileColumns { get; init; }
     public int? GridGapPx { get; init; }
+    public bool? ShowInstallmentBadge { get; init; }
+    public int? InstallmentMonths { get; init; }
+    public bool? ShowFreeShippingBadge { get; init; }
+    public decimal? FreeShippingThreshold { get; init; }
+    public bool? ShowQuickView { get; init; }
 }

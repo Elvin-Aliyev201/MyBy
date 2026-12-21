@@ -96,7 +96,8 @@ Golden Schema Details (V1/V2/V3 features):
 - "shippingMethods": each entry should describe real storefront delivery options including "zone" (city/region), "cutOffHour" (0-23 daily dispatch cutoff), "sameDayEligible" (boolean), and "isPickup" (boolean).
 - Icons & Motion: use verified Iconify IDs in "iconId" (matching "^[a-z0-9-]+:[a-z0-9-]+$") and optional "lottieUrl" (valid https URL) only when appropriate.
 - Images: ALWAYS select context-appropriate URLs from "verifiedImages" (matching their "tags" to the store's domain/products) for "hero_banner.imageUrl" and every product's "imageUrls": ["..."] in "catalogBlueprint.products".
-- Hero Banner Copy: ALWAYS populate non-empty "title", "subtitle", "badgeText", "ctaLabel", and "ctaUrl": "#catalog" on "hero_banner" in the user's detected language.
+- Hero Banner Copy: ALWAYS populate non-empty "title", "subtitle", "badgeText", "ctaLabel", and "ctaUrl": "#catalog" on "hero_banner" in the user's detected language. Choose "variantStyle" from "split_classic", "marketplace_triad", "editorial_fullbleed", or "promo_mosaic".
+- High-Conversion Sections: you may include "story_strip", "flash_deal_carousel", and "horizontal_product_rail" in "semanticLayout.main.sections" for richer non-template storefronts.
 
 - NEVER claim that a store is already created or published before the user clicks Apply! Always state clearly that the plan is ready and invite the user to click "Yeni mağaza yarat və Yayımla" (to launch it as a new store in My Stores) or "Cari mağazaya tətbiq et" (to apply it to the selected store).
 - Output JSON structure:

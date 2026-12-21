@@ -319,6 +319,11 @@ export interface ThemeProductCardConfig {
   desktopColumns?: number | null;
   mobileColumns?: number | null;
   gridGapPx?: number | null;
+  showInstallmentBadge?: boolean | null;
+  installmentMonths?: number | null;
+  showFreeShippingBadge?: boolean | null;
+  freeShippingThreshold?: number | null;
+  showQuickView?: boolean | null;
 }
 
 export type ThemeButtonVariant =

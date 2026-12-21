@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Flame,
   Layers,
   Mail,
   Package,
@@ -207,6 +208,188 @@ function wrapWithSectionStyle(
         {node}
       </div>
     </div>
+  );
+}
+
+function computeSecondsToMidnight(): number {
+  const now = new Date();
+  const end = new Date(now);
+  end.setHours(23, 59, 59, 999);
+  return Math.max(0, Math.floor((end.getTime() - now.getTime()) / 1000));
+}
+
+function CountdownTimer({ label }: { label?: string }) {
+  const [secondsLeft, setSecondsLeft] = useState<number>(() => computeSecondsToMidnight());
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setSecondsLeft(computeSecondsToMidnight());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const hh = String(Math.floor(secondsLeft / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0');
+  const ss = String(secondsLeft % 60).padStart(2, '0');
+
+  return (
+    <div className="sf-countdown" aria-label={label || 'Countdown'}>
+      <span className="sf-countdown__unit">{hh}</span>
+      <span className="sf-countdown__sep">:</span>
+      <span className="sf-countdown__unit">{mm}</span>
+      <span className="sf-countdown__sep">:</span>
+      <span className="sf-countdown__unit">{ss}</span>
+    </div>
+  );
+}
+
+function HorizontalRailSection({
+  slug,
+  block,
+  theme,
+  products,
+  cartEnabled,
+  showCountdown,
+  vis,
+  trDyn,
+  onAddToCart,
+}: {
+  slug: string;
+  block: SemanticBlockConfig;
+  theme?: ThemeConfig | null;
+  products: DiscoveryProductResponse[];
+  cartEnabled: boolean;
+  showCountdown: boolean;
+  vis: string;
+  trDyn: DynamicTranslateFn;
+  onAddToCart: (productId: string) => void;
+}) {
+  const { locale, t } = useTranslation();
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const productCardCfg = theme?.productCard;
+  const showInstallment = Boolean(productCardCfg?.showInstallmentBadge);
+  const months = productCardCfg?.installmentMonths ?? 12;
+
+  if (products.length === 0) return null;
+
+  const scrollByAmount = (dir: -1 | 1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * 300, behavior: 'smooth' });
+  };
+
+  const title = block.title?.trim()
+    ? trDyn(block.title)
+    : showCountdown
+      ? tr(locale, 'Günün Təklifləri', 'Flash Deals', 'Горящие предложения')
+      : tr(locale, 'Seçilmiş Məhsullar', 'Featured Rail', 'Популярные товары');
+
+  return (
+    <section className={cn('sf-section sf-rail', vis)}>
+      <div className="sf-rail__head">
+        <div className="sf-rail__head-left">
+          {showCountdown ? (
+            <Flame size={20} aria-hidden="true" style={{ color: 'var(--sf-primary)' }} />
+          ) : null}
+          <h2 className="sf-section__title" style={{ margin: 0 }}>
+            {title}
+          </h2>
+          {showCountdown ? <CountdownTimer label={title} /> : null}
+        </div>
+        <div className="sf-rail__arrows">
+          <button
+            type="button"
+            className="sf-rail__arrow"
+            aria-label={tr(locale, 'Əvvəlki', 'Previous', 'Назад')}
+            onClick={() => scrollByAmount(-1)}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="sf-rail__arrow"
+            aria-label={tr(locale, 'Növbəti', 'Next', 'Далее')}
+            onClick={() => scrollByAmount(1)}
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div ref={trackRef} className="sf-rail__track">
+        {products.map((product) => {
+          const thumb = product.imageUrls[0] ? resolveMediaUrl(product.imageUrls[0]) : null;
+          const hasDiscount = Boolean(
+            product.compareAtPrice && product.compareAtPrice > product.price,
+          );
+          const discountPct =
+            hasDiscount && product.compareAtPrice
+              ? Math.round(
+                  ((product.compareAtPrice - product.price) / product.compareAtPrice) * 100,
+                )
+              : 0;
+          const monthly = months > 0 ? product.price / months : 0;
+
+          return (
+            <article key={product.id} className="sf-card sf-rail__item">
+              <div className="sf-card__media">
+                <Link to={`/s/${slug}/p/${product.slug}`} className="sf-card__media-link">
+                  {thumb ? (
+                    <img src={thumb} alt={trDyn(product.title)} className="sf-visual sf-visual--image" />
+                  ) : (
+                    <div className="sf-visual">
+                      <Package className="sf-visual__icon" aria-hidden="true" />
+                    </div>
+                  )}
+                </Link>
+                {discountPct > 0 ? (
+                  <div className="sf-card__flags">
+                    <span className="sf-flag sf-flag--sale">-{discountPct}%</span>
+                  </div>
+                ) : null}
+              </div>
+              <div className="sf-card__body">
+                <h3 className="sf-card__title sf-card__title--clamped">
+                  <Link to={`/s/${slug}/p/${product.slug}`}>{trDyn(product.title)}</Link>
+                </h3>
+                <div className="sf-card__meta">
+                  <p className="sf-price tabular">
+                    <span className="sf-price__now">
+                      {formatCurrency(product.price, product.currency)}
+                    </span>
+                    {hasDiscount && product.compareAtPrice ? (
+                      <s className="sf-price__was">
+                        {formatCurrency(product.compareAtPrice, product.currency)}
+                      </s>
+                    ) : null}
+                  </p>
+                  {showInstallment && months >= 2 ? (
+                    <span className="sf-card__installment">
+                      {tr(
+                        locale,
+                        `0% · ${months} ay · ${formatCurrency(monthly, product.currency)}/ay`,
+                        `0% · ${months} mo · ${formatCurrency(monthly, product.currency)}/mo`,
+                        `0% · ${months} мес · ${formatCurrency(monthly, product.currency)}/мес`,
+                      )}
+                    </span>
+                  ) : null}
+                </div>
+                {cartEnabled ? (
+                  <button
+                    type="button"
+                    className="sf-btn sf-btn--primary sf-btn--block sf-card__cta"
+                    disabled={product.stockQuantity <= 0}
+                    onClick={() => onAddToCart(product.id)}
+                  >
+                    {t.storefront.addToCart}
+                  </button>
+                ) : null}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -761,6 +944,74 @@ export function StorefrontMainSection({
     case 'hero_slider':
       return <HeroSliderSection block={block} vis={vis} trDyn={trDyn} />;
 
+    case 'story_strip': {
+      if (!categoriesEnabled || categories.length === 0) return null;
+      return (
+        <section className={cn('sf-section', vis)}>
+          {block.title?.trim() ? (
+            <h2 className="sf-section__title" style={{ marginBottom: '12px' }}>
+              {trDyn(block.title)}
+            </h2>
+          ) : null}
+          <div className="sf-stories">
+            {categories.slice(0, 12).map((cat) => {
+              const label = trDyn(cat.displayName);
+              const initial = label.trim().charAt(0).toUpperCase() || '•';
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className="sf-story"
+                  onClick={() => onSelectCategory(cat.slug)}
+                >
+                  <span className="sf-story__ring">
+                    <span className="sf-story__inner">{initial}</span>
+                  </span>
+                  <span className="sf-story__label">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      );
+    }
+
+    case 'flash_deal_carousel': {
+      const discounted = featuredProducts.filter(
+        (p) => p.compareAtPrice && p.compareAtPrice > p.price,
+      );
+      const list = discounted.length > 0 ? discounted : featuredProducts;
+      return (
+        <HorizontalRailSection
+          slug={slug}
+          block={block}
+          theme={theme}
+          products={list.slice(0, 10)}
+          cartEnabled={cartEnabled}
+          showCountdown
+          vis={vis}
+          trDyn={trDyn}
+          onAddToCart={onAddToCart}
+        />
+      );
+    }
+
+    case 'horizontal_product_rail': {
+      return (
+        <HorizontalRailSection
+          slug={slug}
+          block={block}
+          theme={theme}
+          products={featuredProducts.slice(0, 12)}
+          cartEnabled={cartEnabled}
+          showCountdown={false}
+          vis={vis}
+          trDyn={trDyn}
+          onAddToCart={onAddToCart}
+        />
+      );
+    }
+
     case 'hero_banner': {
       const hasTopBarBanners =
         bannersEnabled && banners.some((b) => b.enabled && b.placementSlot === 'top_bar');
@@ -781,6 +1032,181 @@ export function StorefrontMainSection({
 
       const imageSrc = resolveMediaUrl(block.imageUrl);
       const heroTitle = trDyn(block.title);
+      const variant = block.variantStyle ?? 'split_classic';
+
+      if (variant === 'editorial_fullbleed') {
+        return (
+          <section className={cn('sf-hero--fullbleed', vis)}>
+            {imageSrc ? (
+              <img src={imageSrc} alt={heroTitle || ''} className="sf-hero__bg-img" />
+            ) : null}
+            <div className="sf-hero__scrim" aria-hidden="true" />
+            <div className="sf-hero__copy">
+              {block.badgeText?.trim() || block.iconId ? (
+                <span className="sf-chip sf-hero__badge">
+                  {block.iconId ? (
+                    <ExternalIcon iconId={block.iconId} size={16} />
+                  ) : (
+                    <Sparkles size={12} aria-hidden="true" />
+                  )}
+                  {block.badgeText?.trim() ? <span>{trDyn(block.badgeText)}</span> : null}
+                </span>
+              ) : null}
+              {block.title?.trim() ? <h1 className="sf-hero__title">{heroTitle}</h1> : null}
+              {block.subtitle?.trim() ? <p className="sf-hero__text">{trDyn(block.subtitle)}</p> : null}
+              <CtaButton
+                label={block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : block.ctaLabel}
+                url={block.ctaUrl}
+              />
+            </div>
+          </section>
+        );
+      }
+
+      if (variant === 'marketplace_triad') {
+        const dealProduct =
+          featuredProducts.find((p) => p.compareAtPrice && p.compareAtPrice > p.price) ??
+          featuredProducts[0];
+        const dealImg = dealProduct?.imageUrls[0]
+          ? resolveMediaUrl(dealProduct.imageUrls[0])
+          : null;
+        return (
+          <section className={cn('sf-hero--triad', vis)}>
+            <aside className="sf-triad__cats" aria-label={tr(locale, 'Kateqoriyalar', 'Categories', 'Категории')}>
+              <span className="sf-triad__cats-title">
+                {tr(locale, 'Kateqoriyalar', 'Categories', 'Категории')}
+              </span>
+              {categories.slice(0, 8).map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className="sf-triad__cat-btn"
+                  onClick={() => onSelectCategory(cat.slug)}
+                >
+                  <span>{trDyn(cat.displayName)}</span>
+                  <ChevronRight size={14} aria-hidden="true" />
+                </button>
+              ))}
+            </aside>
+
+            <div className="sf-triad__main">
+              {imageSrc ? (
+                <img src={imageSrc} alt={heroTitle || ''} className="sf-triad__main-bg" />
+              ) : null}
+              <div className="sf-triad__main-overlay">
+                {block.badgeText?.trim() ? (
+                  <span className="sf-chip">{trDyn(block.badgeText)}</span>
+                ) : null}
+                {block.title?.trim() ? (
+                  <h1 className="sf-hero__title" style={{ margin: 0 }}>
+                    {heroTitle}
+                  </h1>
+                ) : null}
+                {block.subtitle?.trim() ? (
+                  <p className="sf-hero__text" style={{ margin: 0 }}>
+                    {trDyn(block.subtitle)}
+                  </p>
+                ) : null}
+                <CtaButton
+                  label={block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : block.ctaLabel}
+                  url={block.ctaUrl}
+                />
+              </div>
+            </div>
+
+            {dealProduct ? (
+              <div className="sf-triad__deal">
+                <div className="sf-triad__deal-head">
+                  <span className="sf-triad__deal-label">
+                    {tr(locale, 'Günün Təklifi', 'Daily Deal', 'Товар дня')}
+                  </span>
+                  <CountdownTimer />
+                </div>
+                {dealImg ? (
+                  <Link to={`/s/${slug}/p/${dealProduct.slug}`}>
+                    <img
+                      src={dealImg}
+                      alt={trDyn(dealProduct.title)}
+                      className="sf-triad__deal-img"
+                    />
+                  </Link>
+                ) : null}
+                <Link
+                  to={`/s/${slug}/p/${dealProduct.slug}`}
+                  style={{ fontWeight: 600, fontSize: '14px', color: 'var(--sf-text)' }}
+                >
+                  {trDyn(dealProduct.title)}
+                </Link>
+                <div className="sf-price tabular">
+                  <span className="sf-price__now">
+                    {formatCurrency(dealProduct.price, dealProduct.currency)}
+                  </span>
+                  {dealProduct.compareAtPrice && dealProduct.compareAtPrice > dealProduct.price ? (
+                    <s className="sf-price__was">
+                      {formatCurrency(dealProduct.compareAtPrice, dealProduct.currency)}
+                    </s>
+                  ) : null}
+                </div>
+                <Link
+                  to={`/s/${slug}/p/${dealProduct.slug}`}
+                  className="sf-btn sf-btn--primary sf-btn--block"
+                  style={{ marginTop: 'auto' }}
+                >
+                  {tr(locale, 'Təklifə bax', 'View deal', 'Смотреть')}
+                </Link>
+              </div>
+            ) : null}
+          </section>
+        );
+      }
+
+      if (variant === 'promo_mosaic') {
+        const sideCards = categories.slice(0, 2);
+        return (
+          <section className={cn('sf-hero--mosaic', vis)}>
+            <div className="sf-triad__main">
+              {imageSrc ? (
+                <img src={imageSrc} alt={heroTitle || ''} className="sf-triad__main-bg" />
+              ) : null}
+              <div className="sf-triad__main-overlay">
+                {block.badgeText?.trim() ? (
+                  <span className="sf-chip">{trDyn(block.badgeText)}</span>
+                ) : null}
+                {block.title?.trim() ? (
+                  <h1 className="sf-hero__title" style={{ margin: 0 }}>
+                    {heroTitle}
+                  </h1>
+                ) : null}
+                {block.subtitle?.trim() ? (
+                  <p className="sf-hero__text" style={{ margin: 0 }}>
+                    {trDyn(block.subtitle)}
+                  </p>
+                ) : null}
+                <CtaButton
+                  label={block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : block.ctaLabel}
+                  url={block.ctaUrl}
+                />
+              </div>
+            </div>
+            <div className="sf-mosaic__side">
+              {sideCards.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className="sf-mosaic__card"
+                  onClick={() => onSelectCategory(cat.slug)}
+                >
+                  <span className="sf-mosaic__card-title">{trDyn(cat.displayName)}</span>
+                  <span className="sf-mosaic__card-sub">
+                    {tr(locale, 'Kolleksiyaya bax →', 'Shop collection →', 'Перейти →')}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      }
+
       return (
         <section className={cn('sf-hero', vis)}>
           <div className="sf-hero__copy">

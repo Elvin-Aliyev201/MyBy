@@ -37,6 +37,9 @@ export const MAIN_BLOCK_TYPES = [
   'trust_badges',
   'featured_products',
   'tabbed_products',
+  'story_strip',
+  'flash_deal_carousel',
+  'horizontal_product_rail',
   'catalog_explorer',
   'testimonials_strip',
   'faq_accordion',
@@ -334,6 +337,33 @@ export const SEMANTIC_BLOCK_CATALOG: readonly SemanticBlockCatalogItem[] = [
     az: { title: 'Sekməli Məhsul Vitrini', description: 'Yeni gələnlər, endirimdə və hamısı tabları ilə canlı filtr' },
     en: { title: 'Tabbed Products', description: 'Live filter tabs for New Arrivals, On Sale, and All' },
     ru: { title: 'Товары с вкладками', description: 'Живые вкладки: Новинки, Скидки и Все товары' },
+  },
+  {
+    type: 'story_strip',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Story Zolağı', description: 'Dairəvi sürətli kateqoriya və kampaniya nişanları' },
+    en: { title: 'Story Strip', description: 'Circular quick category and promo shortcuts' },
+    ru: { title: 'Лента историй', description: 'Круглые быстрые ссылки на категории и акции' },
+  },
+  {
+    type: 'flash_deal_carousel',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Günün Təklifləri (Taymerli)', description: 'Geri sayım taymerli horizontal endirim karuseli' },
+    en: { title: 'Flash Deals Carousel', description: 'Countdown-driven horizontal deals rail' },
+    ru: { title: 'Горящие предложения', description: 'Горизонтальная карусель акций с таймером' },
+  },
+  {
+    type: 'horizontal_product_rail',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Məhsul Rəfi (Karusel)', description: 'Oxlarla sürüşdürülən seçilmiş məhsullar sırası' },
+    en: { title: 'Product Rail', description: 'Horizontally scrollable product showcase rail' },
+    ru: { title: 'Карусель товаров', description: 'Горизонтальная лента избранных товаров' },
   },
   {
     type: 'testimonials_strip',
@@ -776,6 +806,23 @@ export function createSemanticBlock(
           'Switch quickly between new arrivals, sale items, and all picks.',
           'Быстрое переключение между новинками, скидками и всем каталогом.',
         ),
+        columnsDesktop: 4,
+      };
+    case 'story_strip':
+      return {
+        ...base,
+        title: tr(locale, 'Sürətli keçid', 'Quick Categories', 'Быстрый доступ'),
+      };
+    case 'flash_deal_carousel':
+      return {
+        ...base,
+        title: tr(locale, 'Günün Təklifləri', 'Flash Deals', 'Горящие предложения'),
+        columnsDesktop: 4,
+      };
+    case 'horizontal_product_rail':
+      return {
+        ...base,
+        title: tr(locale, 'Ən çox satılanlar', 'Best Sellers', 'Хиты продаж'),
         columnsDesktop: 4,
       };
     case 'testimonials_strip':

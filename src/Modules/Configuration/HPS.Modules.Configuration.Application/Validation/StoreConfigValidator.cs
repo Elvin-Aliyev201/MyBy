@@ -132,6 +132,7 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateOptionalThemeIntRange("productCard.desktopColumns", productCard.DesktopColumns, StoreConfigValidationRules.ProductCardMinDesktopColumns, StoreConfigValidationRules.ProductCardMaxDesktopColumns, errors);
         ValidateOptionalThemeIntRange("productCard.mobileColumns", productCard.MobileColumns, StoreConfigValidationRules.ProductCardMinMobileColumns, StoreConfigValidationRules.ProductCardMaxMobileColumns, errors);
         ValidateOptionalThemeIntRange("productCard.gridGapPx", productCard.GridGapPx, StoreConfigValidationRules.ProductCardMinGridGapPx, StoreConfigValidationRules.ProductCardMaxGridGapPx, errors);
+        ValidateOptionalThemeIntRange("productCard.installmentMonths", productCard.InstallmentMonths, StoreConfigValidationRules.ProductCardMinInstallmentMonths, StoreConfigValidationRules.ProductCardMaxInstallmentMonths, errors);
     }
 
     private static void ValidateOptionalThemeEnum(

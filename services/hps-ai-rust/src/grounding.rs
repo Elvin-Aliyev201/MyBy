@@ -57,6 +57,9 @@ const ALLOWED_MAIN_BLOCK_TYPES: &[&str] = &[
     "trust_badges",
     "featured_products",
     "tabbed_products",
+    "story_strip",
+    "flash_deal_carousel",
+    "horizontal_product_rail",
     "testimonials_strip",
     "catalog_explorer",
     "faq_accordion",
@@ -747,7 +750,7 @@ fn normalize_theme(
             _ => None,
         },
     );
-    let mut product_card = match components.remove("productCard") {
+    let mut product_card = match theme.remove("productCard").or_else(|| components.remove("productCard")) {
         Some(Value::Object(pc)) => pc,
         _ => Map::new(),
     };
@@ -764,11 +767,15 @@ fn normalize_theme(
         .unwrap_or(2);
     product_card.insert("mobileColumns".to_string(), json!(mc));
     ensure_default_bool(&mut product_card, "showQuickAdd", true);
-    ensure_default_bool(&mut product_card, "showWishlist", true);
+    ensure_default_bool(&mut product_card, "showQuickView", true);
     ensure_default_bool(&mut product_card, "showRating", true);
-    ensure_default_bool(&mut product_card, "showBadges", true);
+    ensure_default_bool(&mut product_card, "showInstallmentBadge", true);
+    if !product_card.contains_key("installmentMonths") {
+        product_card.insert("installmentMonths".to_string(), json!(12));
+    }
+    ensure_default_bool(&mut product_card, "showFreeShippingBadge", true);
     sanitize_product_card(&mut product_card);
-    components.insert("productCard".to_string(), Value::Object(product_card));
+    theme.insert("productCard".to_string(), Value::Object(product_card));
     theme.insert("components".to_string(), Value::Object(components));
 
     if !matches!(theme.get("effects"), Some(Value::Object(_))) {

@@ -95,6 +95,8 @@ internal static partial class StoreConfigValidationRules
     public const int ProductCardMaxMobileColumns = 3;
     public const int ProductCardMinGridGapPx = 0;
     public const int ProductCardMaxGridGapPx = 48;
+    public const int ProductCardMinInstallmentMonths = 2;
+    public const int ProductCardMaxInstallmentMonths = 36;
 
     public const string SemanticBlockLogo = "logo";
     public const string SemanticBlockCartTrigger = "cart_trigger";
@@ -197,6 +199,9 @@ internal static partial class StoreConfigValidationRules
         "trust_badges",
         "featured_products",
         "tabbed_products",
+        "story_strip",
+        "flash_deal_carousel",
+        "horizontal_product_rail",
         "testimonials_strip",
         "catalog_explorer",
         "faq_accordion",

@@ -5,6 +5,7 @@ import { isAxiosError } from 'axios';
 import {
   ArrowRight,
   ChevronDown,
+  Eye,
   Heart,
   LayoutGrid,
   List,
@@ -13,6 +14,7 @@ import {
   Search,
   SearchX,
   SlidersHorizontal,
+  Truck,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -44,6 +46,8 @@ import { CompareBarAndModal } from '@/components/storefront/CompareBarAndModal';
 import { StorefrontBannerSlot } from '@/components/storefront/StorefrontBannerSlot';
 import { StorefrontCampaignBanner } from '@/components/storefront/StorefrontCampaignBanner';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
+import { ProductQuickViewModal } from '@/components/storefront/ProductQuickViewModal';
+import { StorefrontMobileBottomBar } from '@/components/storefront/StorefrontMobileBottomBar';
 import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget';
 import { StorefrontSemanticHeader } from '@/components/storefront/StorefrontSemanticHeader';
 import { StorefrontSemanticFooter } from '@/components/storefront/StorefrontSemanticFooter';
@@ -60,6 +64,7 @@ import type {
   DiscoveryFilterInput,
   DiscoveryFilterWidgetResponse,
   DiscoverySearchWidgetResponse,
+  DiscoveryProductResponse,
   DiscoverySlotResponse,
   SemanticBlockConfig,
 } from '@/types/api';
@@ -114,6 +119,7 @@ export function StorefrontDiscoveryPage() {
   const [sortBy, setSortBy] = useState<string>('newest');
   const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState<DiscoveryProductResponse | null>(null);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -1012,6 +1018,30 @@ export function StorefrontDiscoveryPage() {
                       )}
                     </Link>
                     {cardBadgePos !== 'inline' ? badgeNode : null}
+                    {productCardCfg?.showFreeShippingBadge &&
+                    (!productCardCfg.freeShippingThreshold ||
+                      product.price >= productCardCfg.freeShippingThreshold) ? (
+                      <span className="sf-card__perk">
+                        <Truck size={12} aria-hidden="true" />
+                        <span>
+                          {tr(locale, 'Pulsuz çatdırılma', 'Free shipping', 'Бесплатная доставка')}
+                        </span>
+                      </span>
+                    ) : null}
+                    {productCardCfg?.showQuickView !== false ? (
+                      <button
+                        type="button"
+                        className="sf-card__quickview-btn"
+                        aria-label={tr(locale, 'Sürətli baxış', 'Quick view', 'Быстрый просмотр')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setQuickViewProduct(product);
+                        }}
+                      >
+                        <Eye size={15} aria-hidden="true" />
+                      </button>
+                    ) : null}
                     {wishlistEnabled && slug ? (
                       <button
                         type="button"
@@ -1094,6 +1124,21 @@ export function StorefrontDiscoveryPage() {
                           </s>
                         ) : null}
                       </p>
+                      {productCardCfg?.showInstallmentBadge &&
+                      (productCardCfg.installmentMonths ?? 12) >= 2 ? (
+                        <span className="sf-card__installment">
+                          {(() => {
+                            const months = productCardCfg.installmentMonths ?? 12;
+                            const monthly = product.price / months;
+                            return tr(
+                              locale,
+                              `0% · ${months} ay · ${formatCurrency(monthly, product.currency)}/ay`,
+                              `0% · ${months} mo · ${formatCurrency(monthly, product.currency)}/mo`,
+                              `0% · ${months} мес · ${formatCurrency(monthly, product.currency)}/мес`,
+                            );
+                          })()}
+                        </span>
+                      ) : null}
                       {product.stockQuantity > 0 && product.stockQuantity <= 4 ? (
                         <span className="sf-stock">
                           {tr(
@@ -1424,6 +1469,40 @@ export function StorefrontDiscoveryPage() {
       {slug && compareEnabled ? <CompareBarAndModal slug={slug} /> : null}
       {supportEnabled ? (
         <StorefrontSupportWidget support={configQuery.data?.config.support} />
+      ) : null}
+      {slug ? (
+        <ProductQuickViewModal
+          slug={slug}
+          product={quickViewProduct}
+          productCardCfg={productCardCfg}
+          cartEnabled={cartEnabled}
+          onClose={() => setQuickViewProduct(null)}
+          onAddToCart={(pid) => addToCartMutation.mutate(pid)}
+          trDyn={trDyn}
+        />
+      ) : null}
+      {slug ? (
+        <StorefrontMobileBottomBar
+          slug={slug}
+          cartItemCount={cartItemCount}
+          cartEnabled={cartEnabled}
+          customersEnabled={customersEnabled}
+          hasAnySidebar={hasAnySidebar}
+          onResetHome={() => {
+            setCategorySlug(null);
+            setSearchInput('');
+            setFilterInputs({});
+            setPage(1);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenFilters={() => setFiltersOpen(true)}
+          onFocusSearch={() => {
+            const input = document.querySelector<HTMLInputElement>('.sf-search__input');
+            input?.focus();
+            input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }}
+          onOpenCart={openDrawer}
+        />
       ) : null}
     </div>
   );
