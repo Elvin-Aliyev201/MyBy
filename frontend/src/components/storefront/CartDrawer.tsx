@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Minus, Package, Plus, ShoppingBag, Tag, Trash2, Truck, X } from 'lucide-react';
@@ -116,6 +116,17 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
     updateMutation.isPending ||
     removeMutation.isPending ||
     upsellAddMutation.isPending;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeDrawer();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, closeDrawer]);
 
   if (!isOpen) return null;
 

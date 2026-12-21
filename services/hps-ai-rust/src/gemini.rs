@@ -66,11 +66,6 @@ impl GeminiClient {
         temperature: f64,
     ) -> Result<(Value, Option<i32>), GeminiError> {
         let api_key = self.api_key.as_deref().ok_or(GeminiError::MissingApiKey)?;
-        let url = format!(
-            "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
-            self.model, api_key
-        );
-
         let body = json!({
             "systemInstruction": {
                 "parts": [
@@ -91,10 +86,59 @@ impl GeminiClient {
             }
         });
 
+        let mut candidate_models = vec![self.model.clone()];
+        for fallback in ["gemini-2.5-flash-lite", "gemini-2.5-flash"] {
+            if !candidate_models.iter().any(|m| m == fallback) {
+                candidate_models.push(fallback.to_string());
+            }
+        }
+
+        let mut last_err: Option<GeminiError> = None;
+
+        for (idx, model_name) in candidate_models.iter().enumerate() {
+            let max_attempts: u32 = if idx == 0 { 2 } else { 1 };
+            for attempt in 0..max_attempts {
+                if attempt > 0 {
+                    tokio::time::sleep(Duration::from_millis(600 * attempt as u64)).await;
+                }
+
+                match self.send_model_request(model_name, api_key, &body).await {
+                    Ok(result) => return Ok(result),
+                    Err(GeminiError::HttpError(status, err_body))
+                        if matches!(status, 404 | 429 | 500 | 502 | 503 | 504) =>
+                    {
+                        last_err = Some(GeminiError::HttpError(status, err_body));
+                        if status == 404 {
+                            break;
+                        }
+                    }
+                    Err(GeminiError::RequestFailed(msg)) => {
+                        last_err = Some(GeminiError::RequestFailed(msg));
+                    }
+                    Err(other) => return Err(other),
+                }
+            }
+        }
+
+        Err(last_err.unwrap_or_else(|| {
+            GeminiError::RequestFailed("No Gemini model succeeded.".into())
+        }))
+    }
+
+    async fn send_model_request(
+        &self,
+        model_name: &str,
+        api_key: &str,
+        body: &Value,
+    ) -> Result<(Value, Option<i32>), GeminiError> {
+        let url = format!(
+            "https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+        );
+
         let response = self
             .http
             .post(&url)
-            .json(&body)
+            .json(body)
             .send()
             .await
             .map_err(|e| GeminiError::RequestFailed(e.to_string()))?;

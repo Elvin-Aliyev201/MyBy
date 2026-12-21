@@ -223,7 +223,7 @@ export function App() {
         </AppErrorBoundary>
       </BrowserRouter>
       <Toaster
-        position="top-right"
+        position="bottom-left"
         richColors
         closeButton
         duration={6500}

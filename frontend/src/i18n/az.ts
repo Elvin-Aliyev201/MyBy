@@ -476,7 +476,7 @@ export const az: Dictionary = {
       loadSample: 'Tez başlanğıc üçün 5 sektor şablonundan (preset) birini atribut və bloklarla yükləyir.',
       rawJson: 'Vahid Semantik Builder (D&D) ilə deklarativ StoreConfigDocument JSON redaktoru arasında keçid edir.',
       saveDraft: 'Dəyişiklikləri veritabanında yeni Draft (Qaralama) versiyası kimi saxlayır.',
-      validateConfig: 'Sxemi backend VAL-* qaydalarına qarşı yoxlayır (səhvlər sağda göstərilir).',
+      validateConfig: 'Mağaza tənzimləmələrini yoxlayır və düzəliş lazım olan yerləri sağ paneldə göstərir.',
       publishLive: 'Konfiqurasiyanı canlı yayımlayır və atributları avtomatik Kataloqla sinxronlaşdırır.',
       addAttribute: 'Mağazanıza xüsusi məhsul atributu (məs: ram_gb, olcu, material) əlavə edir.',
       addWidget: 'Semantik zona daxilinə fərdi adlı Filtr, Naviqasiya və ya Axtarış bloku yerləşdirir.',
@@ -547,7 +547,7 @@ export const az: Dictionary = {
       {
         code: 'ZERO-HARDCODE',
         title: 'Sıfır Vertikal Sabitləmə',
-        desc: 'Nə backend-də, nə də frontend-də konkret sektor adı (electronics/fashion) yoxdur — bütün UI publish olunmuş JSON sxemindən doğulur.',
+        desc: 'Sistem konkret bir sektora bağlanmır — bütün filtrlər, kateqoriyalar və vitrin bölmələri sizin mağaza qaydalarınıza uyğun dinamik qurulur.',
       },
       {
         code: 'JWT-ROTATION',

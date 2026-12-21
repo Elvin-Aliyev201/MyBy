@@ -10,7 +10,7 @@
   flex-direction: column;
   gap: 14px;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   padding: 18px 20px;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -28,6 +28,7 @@
   display: flex;
   align-items: center;
   gap: 20px;
+  min-width: 0;
 }
 
 .store-cover {
@@ -70,6 +71,7 @@
   display: flex;
   gap: 10px;
   margin: 0;
+  min-width: 0;
 }
 
 .store-stat {
@@ -112,6 +114,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 6px;
+  min-width: 0;
   margin: 0;
   padding: 12px 16px;
   border-radius: 14px;
@@ -122,17 +125,20 @@
   display: flex;
   justify-content: space-between;
   gap: 16px;
+  min-width: 0;
 }
 
 .store-config dt {
   color: var(--text-2);
+  flex-shrink: 0;
 }
 
 .store-config dd {
   margin: 0;
+  min-width: 0;
   font-weight: 650;
   text-align: right;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 
@@ -141,22 +147,27 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   height: 38px;
   padding: 0 8px 0 12px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface-2);
+  overflow: hidden;
 }
 
 .store-url__label {
   color: var(--text-2);
   font-size: var(--fs-14);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .store-url__link {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   color: var(--text);
@@ -164,6 +175,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   border-radius: 4px;
+}
+
+.store-url__link svg {
+  flex-shrink: 0;
 }
 
 .store-url__link:hover {
@@ -179,6 +194,8 @@
 .store-url__copy {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
   width: 32px;
   height: 32px;
   border: 0;
@@ -238,6 +255,7 @@
 
 .store-card__actions .btn {
   --btn-h: 36px;
+  min-width: 0;
   padding: 0 12px;
   font-size: var(--fs-13);
   white-space: nowrap;

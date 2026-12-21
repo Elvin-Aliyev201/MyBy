@@ -102,8 +102,8 @@ function getStarterPrompts(locale: Locale): string[] {
     tr(
       locale,
       'Bu platforma nədir və mağazamı necə qurum?',
-      'What is HPS and how do I build my store?',
-      'Что такое HPS и как создать магазин?',
+      'What is this platform and how do I build my store?',
+      'Что это за платформа и как создать магазин?',
     ),
     tr(
       locale,
@@ -245,8 +245,8 @@ export function AiStoreArchitectSection({
           tr(
             locale,
             'Sorğu mağaza qurucusu çərçivəsindən kənar olduğu üçün dayandırıldı.',
-            'Request was refused by store architect scope guardrails.',
-            'Запрос отклонён правилами безопасности ассистента.',
+            'This request is outside the store builder scope.',
+            'Этот запрос выходит за рамки создания магазина.',
           ),
         );
       }
@@ -926,7 +926,7 @@ export function AiStoreArchitectSection({
         {previewData ? (
           <div className="lg:col-span-4 flex flex-col gap-4">
             <Panel
-              title={tr(locale, 'Plan Önizləmə və Diff', 'Plan Preview & Diff', 'Предпросмотр и Diff')}
+              title={tr(locale, 'Plan Önizləmə və Dəyişikliklər', 'Plan Preview & Changes', 'Предпросмотр и изменения')}
               actions={
                 previewData.validationErrors.length === 0 ? (
                   <Badge tone="success" icon={<CheckCircle2 size={12} />}>

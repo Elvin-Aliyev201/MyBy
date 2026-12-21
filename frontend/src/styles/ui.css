@@ -223,6 +223,7 @@
 
 .panel__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
@@ -247,9 +248,11 @@
 
 .panel__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .panel__section {

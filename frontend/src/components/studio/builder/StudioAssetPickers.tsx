@@ -623,9 +623,17 @@ export function StockVideoPickerField({
               onChange={(e) => onChange(e.target.value.trim() || null)}
             />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
-                <Video size={14} aria-hidden="true" />
-                <span>{tr(locale, 'Stock Video Seç', 'Browse Stock Videos', 'Выбрать сток-видео')}</span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setOpen(true)}
+                className="whitespace-nowrap"
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                  <Video size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+                  <span>{tr(locale, 'Stock Video Seç', 'Browse Stock Videos', 'Выбрать сток-видео')}</span>
+                </span>
               </Button>
               {value ? (
                 <button

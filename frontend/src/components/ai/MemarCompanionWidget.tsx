@@ -181,7 +181,7 @@ function PlatformGuidePanel({ locale }: { locale: Locale }) {
                 {tr(
                   locale,
                   'Hələ mağazanız yoxdur. Platforma, mağaza qurulması və atributlar barədə istənilən sualı verin.',
-                  'No stores yet. Ask anything about HPS, building your first store, or dynamic attributes.',
+                  'No stores yet. Ask anything about the platform, building your first store, or dynamic attributes.',
                   'Магазинов пока нет. Задайте любой вопрос о платформе, создании магазина и атрибутах.',
                 )}
               </p>
@@ -431,7 +431,7 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
                     aria-label={tr(locale, 'Mağaza seç', 'Select store', 'Выберите магазин')}
                     value={activeTenantId ?? ''}
                     onChange={(e) => setSelectedTenantId(e.target.value || undefined)}
-                    className="border text-[11px] font-medium outline-none ml-1 max-w-[140px] truncate"
+                    className="border text-[11px] font-medium outline-none ml-1 max-w-[200px] truncate"
                     style={{
                       padding: '2px 6px',
                       borderRadius: 'var(--r-small)',

@@ -476,7 +476,7 @@ export const en: Dictionary = {
       loadSample: 'Loads one of 5 ready-to-test sector presets with custom attributes and semantic blocks.',
       rawJson: 'Toggles between the Semantik Builder (D&D) canvas and the declarative StoreConfigDocument JSON editor.',
       saveDraft: 'Saves current changes as a new Draft version in the database.',
-      validateConfig: 'Runs VAL-* backend validation checks (any rule errors appear in the right panel).',
+      validateConfig: 'Checks your store settings and highlights any adjustments needed in the right panel.',
       publishLive: 'Publishes the configuration live and syncs custom attributes to Catalog automatically.',
       addAttribute: 'Defines a custom product attribute (e.g., ram_gb, body_size, material) for this store.',
       addWidget: 'Places a custom-named Filter, Navigation, or Search block into a semantic zone.',
@@ -547,7 +547,7 @@ export const en: Dictionary = {
       {
         code: 'ZERO-HARDCODE',
         title: '100% Vertical-Agnostic Engine',
-        desc: 'Zero hardcoded vertical branches anywhere in backend or frontend — every filter, search, and facet builds from published JSON.',
+        desc: 'Built for any retail sector — every filter, search facet, and storefront section adapts dynamically from your store configuration.',
       },
       {
         code: 'JWT-ROTATION',

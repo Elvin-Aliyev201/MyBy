@@ -269,7 +269,6 @@ export function StorefrontOrderTrackingPage() {
                     <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                     <div>
                       <p className="text-[13px] font-semibold">
-                        {details.code ? `[${details.code}] ` : ''}
                         {details.title}
                       </p>
                       {details.summary && details.summary !== details.title ? (
