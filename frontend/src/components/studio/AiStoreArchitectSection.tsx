@@ -158,7 +158,11 @@ export function AiStoreArchitectSection({
   const [newStoreName, setNewStoreName] = useState('');
   const [lastApplied, setLastApplied] = useState<AiApplyPlanResponse | null>(null);
   const [lastSendMeta, setLastSendMeta] = useState<AiSendMessageResponse | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const [pendingUserMessage, setPendingUserMessage] = useState<string | null>(null);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
+  const [applyingAction, setApplyingAction] = useState<'new_store' | 'current' | 'draft' | 'publish' | null>(null);
+  const [compactShowPreview, setCompactShowPreview] = useState(false);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
 
   const healthQuery = useQuery({
     queryKey: ['ai', 'health', tenantId],
@@ -193,6 +197,11 @@ export function AiStoreArchitectSection({
     onSuccess: (created) => {
       setSelectedSessionId(created.id);
       setLastSendMeta(null);
+      setLastApplied(null);
+      setNewStoreName('');
+      setPendingUserMessage(null);
+      setLastFailedPrompt(null);
+      setCompactShowPreview(false);
       void queryClient.invalidateQueries({ queryKey: ['ai', 'sessions', tenantId] });
       toast.success(
         tr(locale, 'Yeni AI sessiya yaradıldı.', 'New AI session created.', 'Создана новая AI-сессия.'),
@@ -217,26 +226,43 @@ export function AiStoreArchitectSection({
         preferredLocale: locale,
       });
     },
-    onSuccess: (res) => {
+    onMutate: (rawPrompt) => {
+      setLastFailedPrompt(null);
+      setPendingUserMessage(rawPrompt.trim());
       setPromptInput('');
+    },
+    onSuccess: (res) => {
+      setPendingUserMessage(null);
       setLastSendMeta(res);
       setSelectedSessionId(res.sessionId);
       void queryClient.invalidateQueries({ queryKey: ['ai', 'sessions', tenantId] });
       void queryClient.invalidateQueries({ queryKey: ['ai', 'session', tenantId, res.sessionId] });
       if (res.autoApplied) {
         setLastApplied(res.autoApplied);
+        const createdNewStore =
+          Boolean(res.autoApplied.appliedTenantId) &&
+          res.autoApplied.appliedTenantId !== tenantId;
         void queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
         void queryClient.invalidateQueries({ queryKey: ['tenants'] });
+        void queryClient.invalidateQueries({ queryKey: ['config', tenantId] });
+        void queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
         void queryClient.invalidateQueries({ queryKey: ['categories'] });
         void queryClient.invalidateQueries({ queryKey: ['brands'] });
         void queryClient.invalidateQueries({ queryKey: ['products'] });
         toast.success(
-          tr(
-            locale,
-            `Yeni mağaza yaradıldı və yayımlandı! ${res.autoApplied.createdCategoriesCount} kateqoriya, ${res.autoApplied.createdBrandsCount} brend, ${res.autoApplied.createdProductsCount} məhsul.`,
-            `New store created and published! ${res.autoApplied.createdCategoriesCount} categories, ${res.autoApplied.createdBrandsCount} brands, ${res.autoApplied.createdProductsCount} products.`,
-            `Новый магазин создан и опубликован! ${res.autoApplied.createdCategoriesCount} кат., ${res.autoApplied.createdBrandsCount} брендов, ${res.autoApplied.createdProductsCount} товаров.`,
-          ),
+          createdNewStore
+            ? tr(
+                locale,
+                `Yeni mağaza yaradıldı və yayımlandı! ${res.autoApplied.createdCategoriesCount} kateqoriya, ${res.autoApplied.createdBrandsCount} brend, ${res.autoApplied.createdProductsCount} məhsul.`,
+                `New store created and published! ${res.autoApplied.createdCategoriesCount} categories, ${res.autoApplied.createdBrandsCount} brands, ${res.autoApplied.createdProductsCount} products.`,
+                `Новый магазин создан и опубликован! ${res.autoApplied.createdCategoriesCount} кат., ${res.autoApplied.createdBrandsCount} брендов, ${res.autoApplied.createdProductsCount} товаров.`,
+              )
+            : tr(
+                locale,
+                `Plan mağazaya tətbiq edildi! ${res.autoApplied.createdCategoriesCount} kateqoriya, ${res.autoApplied.createdBrandsCount} brend, ${res.autoApplied.createdProductsCount} məhsul.`,
+                `Plan applied to your store! ${res.autoApplied.createdCategoriesCount} categories, ${res.autoApplied.createdBrandsCount} brands, ${res.autoApplied.createdProductsCount} products.`,
+                `План применён к магазину! ${res.autoApplied.createdCategoriesCount} кат., ${res.autoApplied.createdBrandsCount} брендов, ${res.autoApplied.createdProductsCount} товаров.`,
+              ),
         );
         onApplied?.(res.autoApplied);
       }
@@ -251,13 +277,21 @@ export function AiStoreArchitectSection({
         );
       }
     },
-    onError: (err) => toast.error(extractProblemMessage(err)),
+    onError: (err, failedPrompt) => {
+      setPendingUserMessage(null);
+      setLastFailedPrompt(failedPrompt.trim());
+      setPromptInput((prev) => (prev.trim() ? prev : failedPrompt.trim()));
+      toast.error(extractProblemMessage(err));
+    },
   });
 
   const applyMutation = useMutation({
     mutationFn: (vars: boolean | { publish: boolean; asNewStore?: boolean }) => {
       const publish = typeof vars === 'boolean' ? vars : vars.publish;
       const asNewStore = typeof vars === 'boolean' ? false : Boolean(vars.asNewStore);
+      setApplyingAction(
+        asNewStore ? 'new_store' : typeof vars === 'boolean' ? (publish ? 'publish' : 'draft') : 'current',
+      );
       const trimmedName = newStoreName.trim();
       return aiApi.applyPlan(tenantId, selectedSessionId!, {
         publish,
@@ -265,8 +299,11 @@ export function AiStoreArchitectSection({
         newStoreName: asNewStore ? trimmedName : null,
       });
     },
-    onSuccess: (res) => {
+    onSuccess: (res, vars) => {
       setLastApplied(res);
+      if (typeof vars !== 'boolean' && vars.asNewStore) {
+        setNewStoreName('');
+      }
       toast.success(
         tr(
           locale,
@@ -287,14 +324,18 @@ export function AiStoreArchitectSection({
       onApplied?.(res);
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
+    onSettled: () => setApplyingAction(null),
   });
 
   const sessionDetail = detailQuery.data ?? null;
   const messages: AiMessageResponse[] = sessionDetail?.messages ?? [];
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, sendMessageMutation.isPending]);
+    const el = messagesContainerRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
+  }, [messages.length, selectedSessionId, pendingUserMessage, sendMessageMutation.isPending]);
 
   const latestPlanJson =
     lastSendMeta && lastSendMeta.sessionId === selectedSessionId && lastSendMeta.latestPlanJson
@@ -430,24 +471,63 @@ export function AiStoreArchitectSection({
   }
 
   return (
-    <div
-      className={cn('flex flex-col', compact ? 'gap-3' : 'gap-4')}
-      style={compact ? undefined : { maxWidth: '1440px', margin: '0 auto' }}
-    >
-      {compact ? (
-        <div
-          className="flex flex-wrap items-center justify-between gap-2"
-          style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={isHealthy ? 'success' : 'danger'} dot>
-              {healthQuery.isLoading
-                ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
-                : isHealthy
-                  ? tr(locale, 'Hazır', 'Ready', 'Готов')
-                  : tr(locale, 'Əlçatan deyil', 'Unavailable', 'Недоступен')}
-            </Badge>
-          </div>
+    <div className={cn('flex flex-col h-full min-h-0', compact ? 'gap-2.5' : 'gap-3')}>
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 shrink-0"
+        style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}
+      >
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <Badge tone={healthQuery.isLoading ? 'neutral' : isHealthy ? 'success' : 'danger'} dot>
+            {healthQuery.isLoading
+              ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
+              : isHealthy
+                ? tr(locale, 'Hazır', 'Ready', 'Готов')
+                : tr(locale, 'Əlçatan deyil', 'Unavailable', 'Недоступен')}
+          </Badge>
+          {compact && sessions.length > 0 ? (
+            <select
+              id="memar-compact-session"
+              name="memarCompactSession"
+              aria-label={tr(locale, 'Sessiya seç', 'Select session', 'Выберите сессию')}
+              value={selectedSessionId ?? ''}
+              onChange={(e) => {
+                setSelectedSessionId(e.target.value || null);
+                setLastSendMeta(null);
+                setLastApplied(null);
+                setNewStoreName('');
+                setPendingUserMessage(null);
+                setLastFailedPrompt(null);
+                setCompactShowPreview(false);
+              }}
+              className="border text-[11px] font-medium outline-none max-w-[200px] min-w-0 truncate"
+              style={{
+                padding: '3px 8px',
+                borderRadius: 'var(--r-small)',
+                borderColor: 'var(--border)',
+                background: 'var(--surface)',
+                color: 'var(--text)',
+              }}
+            >
+              {sessions.map((session) => (
+                <option key={session.id} value={session.id}>
+                  {session.title || tr(locale, 'Adsız sessiya', 'Untitled session', 'Без названия')}
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {compact && previewData ? (
+            <Button
+              variant={compactShowPreview ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => setCompactShowPreview((prev) => !prev)}
+            >
+              {compactShowPreview
+                ? tr(locale, 'Söhbətə qayıt', 'Back to chat', 'К чату')
+                : tr(locale, 'Plan', 'Plan', 'План')}
+            </Button>
+          ) : null}
           <Button
             variant="secondary"
             size="sm"
@@ -458,51 +538,37 @@ export function AiStoreArchitectSection({
             {tr(locale, 'Yeni', 'New', 'Новая')}
           </Button>
         </div>
-      ) : (
-      <Panel
-        title={
-          <span className="inline-flex items-center gap-2">
-            <Sparkles size={20} style={{ color: 'var(--accent, var(--blue-600))' }} aria-hidden />
-            <span>{tr(locale, 'Memar', 'Memar', 'Мемар')}</span>
-          </span>
-        }
-        description={tr(
-          locale,
-          'Mağazanızı söhbət vasitəsilə qurun, dizaynı dəyişin və bir kliklə yayımlayın.',
-          'Build or refine your storefront through conversation, review changes, and publish in one click.',
-          'Создавайте и улучшайте магазин в диалоге, проверяйте изменения и публикуйте в один клик.',
-        )}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={isHealthy ? 'success' : 'danger'} dot>
-              {healthQuery.isLoading
-                ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
-                : isHealthy
-                  ? tr(locale, 'Hazır', 'Ready', 'Готов')
-                  : tr(locale, 'Əlçatan deyil', 'Unavailable', 'Недоступен')}
-            </Badge>
-            <Button
-              variant="secondary"
-              size="sm"
-              leadingIcon={<MessageSquarePlus size={15} />}
-              disabled={createSessionMutation.isPending}
-              onClick={() => createSessionMutation.mutate(null)}
-            >
-              {tr(locale, '+ Yeni sessiya', '+ New session', '+ Новая сессия')}
-            </Button>
-          </div>
-        }
-      />
-      )}
+      </div>
 
-      <div className={cn('grid grid-cols-1 gap-4 items-start', compact ? '' : 'lg:grid-cols-12')}>
+      <div
+        className={cn(
+          'flex-1 min-h-0',
+          compact
+            ? 'flex flex-col gap-2.5 overflow-hidden'
+            : 'grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden',
+        )}
+      >
         {compact ? null : (
-        <div className="lg:col-span-3 flex flex-col gap-3">
-          <Panel
-            title={tr(locale, 'Sessiyalar', 'Sessions', 'Сессии')}
-            actions={<Badge tone="neutral">{sessions.length}</Badge>}
+        <div className="lg:col-span-3 flex flex-col min-h-0 h-full">
+          <div
+            className="flex flex-col h-full min-h-0 border"
+            style={{
+              borderRadius: 'var(--r-card)',
+              borderColor: 'var(--border)',
+              background: 'var(--surface)',
+              overflow: 'hidden',
+            }}
           >
-            <PanelSection>
+            <div
+              className="flex items-center justify-between gap-2 shrink-0"
+              style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)' }}
+            >
+              <span className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
+                {tr(locale, 'Sessiyalar', 'Sessions', 'Сессии')}
+              </span>
+              <Badge tone="neutral">{sessions.length}</Badge>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto p-2.5">
               {sessionsQuery.isLoading ? (
                 <div className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-2)' }}>
                   <Loader2 size={14} className="animate-spin" />
@@ -518,7 +584,7 @@ export function AiStoreArchitectSection({
                   )}
                 </p>
               ) : (
-                <div className="flex flex-col gap-2 max-h-[520px] overflow-y-auto">
+                <div className="flex flex-col gap-2">
                   {sessions.map((session) => {
                     const active = session.id === selectedSessionId;
                     return (
@@ -528,6 +594,10 @@ export function AiStoreArchitectSection({
                         onClick={() => {
                           setSelectedSessionId(session.id);
                           setLastSendMeta(null);
+                          setLastApplied(null);
+                          setNewStoreName('');
+                          setPendingUserMessage(null);
+                          setLastFailedPrompt(null);
                         }}
                         className="w-full text-left flex flex-col gap-1 border transition-colors"
                         style={{
@@ -558,37 +628,35 @@ export function AiStoreArchitectSection({
                   })}
                 </div>
               )}
-            </PanelSection>
-          </Panel>
+            </div>
+          </div>
         </div>
         )}
 
-        <div className={cn('flex flex-col gap-4', compact ? '' : previewData ? 'lg:col-span-5' : 'lg:col-span-9')}>
-          <Panel
-            title={tr(locale, 'Memar', 'Memar', 'Мемар')}
-            description={
-              sessionDetail?.title ??
-              tr(
-                locale,
-                'Mağazanızın stilini, rənglərini, kateqoriyalarını və filtrlərini təsvir edin.',
-                'Describe your store style, colors, categories, and filters.',
-                'Опишите стиль магазина, цвета, категории и фильтры.',
-              )
-            }
+        <div
+          className={cn(
+            'flex flex-col gap-2.5 min-h-0 h-full',
+            compact
+              ? compactShowPreview && previewData
+                ? 'hidden'
+                : 'flex-1'
+              : previewData
+                ? 'lg:col-span-5'
+                : 'lg:col-span-9',
+          )}
+        >
+          <div
+            ref={messagesContainerRef}
+            role="log"
+            aria-live="polite"
+            className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto border"
+            style={{
+              padding: '12px',
+              borderRadius: 'var(--r-card)',
+              borderColor: 'var(--border)',
+              background: 'var(--bg, var(--canvas))',
+            }}
           >
-            <PanelSection>
-              <div className="flex flex-col gap-3">
-                <div
-                  className="flex flex-col gap-3 overflow-y-auto border"
-                  style={{
-                    minHeight: '340px',
-                    maxHeight: '500px',
-                    padding: '14px',
-                    borderRadius: 'var(--r-card)',
-                    borderColor: 'var(--border)',
-                    background: 'var(--bg, var(--canvas))',
-                  }}
-                >
                   {messages.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-4 py-6 text-center">
                       <span
@@ -706,43 +774,68 @@ export function AiStoreArchitectSection({
                     })
                   )}
 
+                  {pendingUserMessage ? (
+                    <div className="flex flex-col gap-1 items-end">
+                      <div
+                        className="max-w-[88%] border text-[13px] leading-relaxed whitespace-pre-wrap"
+                        style={{
+                          padding: '10px 14px',
+                          borderRadius: 'var(--r-card)',
+                          borderColor: 'var(--blue-200)',
+                          background: 'var(--blue-50)',
+                          color: 'var(--text)',
+                          opacity: 0.85,
+                        }}
+                      >
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className="text-[11px] font-semibold uppercase tracking-wide">
+                            {tr(locale, 'Siz', 'You', 'Вы')}
+                          </span>
+                        </div>
+                        <p>{pendingUserMessage}</p>
+                      </div>
+                    </div>
+                  ) : null}
+
                   {sendMessageMutation.isPending ? (
                     <div className="flex items-center gap-2 text-[12px]" style={{ color: 'var(--text-2)' }}>
                       <Loader2 size={14} className="animate-spin" />
                       <span>
                         {tr(
                           locale,
-                          'Memar mağaza planını hazırlayır və yoxlayır...',
-                          'Memar is generating and verifying your store plan...',
-                          'Мемар формирует и проверяет план магазина...',
+                          'Memar cavab hazırlayır...',
+                          'Memar is thinking...',
+                          'Мемар готовит ответ...',
                         )}
                       </span>
                     </div>
                   ) : null}
-                  <div ref={messagesEndRef} />
-                </div>
 
-                {messages.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {starterPrompts.map((chip, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setPromptInput(chip)}
-                        className="text-[11px] border truncate max-w-[260px]"
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: 'var(--r-small)',
-                          borderColor: 'var(--border)',
-                          background: 'var(--surface-2)',
-                          color: 'var(--text-2)',
-                        }}
+                  {lastFailedPrompt ? (
+                    <div
+                      className="flex items-center justify-between gap-2 border text-[12px]"
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 'var(--r-small)',
+                        borderColor: 'var(--red-line)',
+                        background: 'var(--red-50)',
+                        color: 'var(--red-700)',
+                      }}
+                    >
+                      <span className="truncate">
+                        {tr(locale, 'Mesaj göndərilmədi.', 'Message failed to send.', 'Не удалось отправить сообщение.')}
+                      </span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={sendMessageMutation.isPending}
+                        onClick={() => handleSend(lastFailedPrompt)}
                       >
-                        {chip}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
+                        {tr(locale, 'Yenidən cəhd et', 'Retry', 'Повторить')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
 
                 {lastApplied ? (
                   <div
@@ -780,7 +873,7 @@ export function AiStoreArchitectSection({
 
                 {previewData && previewData.validationErrors.length === 0 ? (
                   <div
-                    className="flex flex-col gap-2.5 border"
+                    className="flex flex-col gap-2 border shrink-0"
                     style={{
                       padding: '10px 12px',
                       borderRadius: 'var(--r-card)',
@@ -801,31 +894,39 @@ export function AiStoreArchitectSection({
                         {tr(locale, 'Yoxlamadan keçdi', 'Verified', 'Проверено')}
                       </Badge>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        value={newStoreName}
-                        onChange={(e) => setNewStoreName(e.target.value)}
-                        placeholder={tr(
-                          locale,
-                          'Yeni mağaza adı (məs: Baku Estate)',
-                          'New store name (e.g. Baku Estate)',
-                          'Название нового магазина',
-                        )}
-                        className="flex-1 min-w-0 border text-[12px] outline-none"
-                        style={{
-                          padding: '7px 10px',
-                          borderRadius: 'var(--r-small)',
-                          borderColor: 'var(--border)',
-                          background: 'var(--surface)',
-                          color: 'var(--text)',
-                        }}
-                      />
+                    <input
+                      id="memar-new-store-name"
+                      name="memarNewStoreName"
+                      aria-label={tr(
+                        locale,
+                        'Yeni mağaza adı',
+                        'New store name',
+                        'Название нового магазина',
+                      )}
+                      type="text"
+                      value={newStoreName}
+                      onChange={(e) => setNewStoreName(e.target.value)}
+                      placeholder={tr(
+                        locale,
+                        'Yeni mağaza adı (məs: Baku Estate)',
+                        'New store name (e.g. Baku Estate)',
+                        'Название нового магазина',
+                      )}
+                      className="w-full min-w-0 border text-[12px] outline-none"
+                      style={{
+                        padding: '7px 10px',
+                        borderRadius: 'var(--r-small)',
+                        borderColor: 'var(--border)',
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
+                      }}
+                    />
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         variant="primary"
                         size="sm"
                         leadingIcon={
-                          applyMutation.isPending ? (
+                          applyingAction === 'new_store' ? (
                             <Loader2 size={13} className="animate-spin" />
                           ) : (
                             <Rocket size={13} />
@@ -850,6 +951,11 @@ export function AiStoreArchitectSection({
                       <Button
                         variant="secondary"
                         size="sm"
+                        leadingIcon={
+                          applyingAction === 'current' ? (
+                            <Loader2 size={13} className="animate-spin" />
+                          ) : undefined
+                        }
                         disabled={applyMutation.isPending || !selectedSessionId}
                         onClick={() =>
                           applyMutation.mutate({ publish: true, asNewStore: false })
@@ -866,17 +972,25 @@ export function AiStoreArchitectSection({
                   </div>
                 ) : null}
 
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5 shrink-0">
                   <textarea
+                    id="memar-architect-prompt"
+                    name="memarArchitectPrompt"
+                    aria-label={tr(
+                      locale,
+                      'Mağaza təsviri və ya sualınız',
+                      'Describe your store or ask a question',
+                      'Опишите магазин или задайте вопрос',
+                    )}
                     value={promptInput}
                     onChange={(e) => setPromptInput(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                         e.preventDefault();
                         handleSend();
                       }
                     }}
-                    rows={3}
+                    rows={compact ? 2 : 3}
                     placeholder={tr(
                       locale,
                       'Məsələn: "Modern saat mağazası yarat: qara-qızılı tema, brend filtri və 3 çatdırılma zonası"',
@@ -918,13 +1032,10 @@ export function AiStoreArchitectSection({
                     </Button>
                   </div>
                 </div>
-              </div>
-            </PanelSection>
-          </Panel>
         </div>
 
-        {previewData ? (
-          <div className="lg:col-span-4 flex flex-col gap-4">
+        {previewData && (!compact || compactShowPreview) ? (
+          <div className={cn('flex flex-col min-h-0 h-full overflow-y-auto', compact ? 'flex-1' : 'lg:col-span-4')}>
             <Panel
               title={tr(locale, 'Plan Önizləmə və Dəyişikliklər', 'Plan Preview & Changes', 'Предпросмотр и изменения')}
               actions={
@@ -1183,8 +1294,18 @@ export function AiStoreArchitectSection({
                       <Button
                         variant="secondary"
                         block
-                        leadingIcon={<Save size={15} />}
-                        disabled={!selectedSessionId || applyMutation.isPending}
+                        leadingIcon={
+                          applyingAction === 'draft' ? (
+                            <Loader2 size={15} className="animate-spin" />
+                          ) : (
+                            <Save size={15} />
+                          )
+                        }
+                        disabled={
+                          !selectedSessionId ||
+                          applyMutation.isPending ||
+                          previewData.validationErrors.length > 0
+                        }
                         onClick={() => applyMutation.mutate(false)}
                       >
                         {tr(locale, 'Qaralama kimi tətbiq et', 'Apply as Draft', 'Применить как черновик')}
@@ -1192,8 +1313,18 @@ export function AiStoreArchitectSection({
                       <Button
                         variant="primary"
                         block
-                        leadingIcon={<Rocket size={15} />}
-                        disabled={!selectedSessionId || applyMutation.isPending}
+                        leadingIcon={
+                          applyingAction === 'publish' ? (
+                            <Loader2 size={15} className="animate-spin" />
+                          ) : (
+                            <Rocket size={15} />
+                          )
+                        }
+                        disabled={
+                          !selectedSessionId ||
+                          applyMutation.isPending ||
+                          previewData.validationErrors.length > 0
+                        }
                         onClick={() => applyMutation.mutate(true)}
                       >
                         {tr(locale, 'Tətbiq et və Yayımla', 'Apply & Publish', 'Применить и опубликовать')}

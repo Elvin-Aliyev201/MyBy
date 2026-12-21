@@ -89,7 +89,7 @@ STRICT PROHIBITIONS:
 - Include required core blocks: logo, cart_trigger, catalog_explorer, product_summary, buy_actions, cart_items_list, cart_summary_footer.
 
 Golden Schema Details (V1/V2/V3 features):
-- "theme.colorSchemes": optional array/map of named color schemes (each with background, surface, primary, onPrimary, accent, textPrimary, textSecondary, border) so sections can alternate visual mood harmoniously.
+- "theme.colorSchemes": optional JSON array (never an object/map) of named color schemes (each with background, surface, primary, onPrimary, accent, textPrimary, textSecondary, border) so sections can alternate visual mood harmoniously.
 - "theme.components.productCard": controls product card styling and display options (e.g., imageRatio, showQuickAdd, showWishlist, showRating, showBadges, hoverEffect, textAlign).
 - "semanticLayout.header.layoutVariant": header layout style (e.g., "classic", "centered_logo", "minimal", "split_nav").
 - "semanticLayout.header.announcementMessages": array of short promotional/shipping messages for the rotating top announcement bar.
@@ -100,7 +100,7 @@ Golden Schema Details (V1/V2/V3 features):
 - High-Conversion Sections: you may include "story_strip", "flash_deal_carousel", "horizontal_product_rail", "promo_bento_grid", and "recently_viewed" in "semanticLayout.main.sections" for richer non-template storefronts.
 - Two-Tier Header & Mega Menu Promo: optional "utilityBarEnabled", "utilityPhone", "utilityLocation", "utilityLinks", and "megaMenuPromoTitle" on "semanticLayout.header".
 
-- NEVER claim that a store is already created or published before the user clicks Apply! Always state clearly that the plan is ready and invite the user to click "Yeni mağaza yarat və Yayımla" (to launch it as a new store in My Stores) or "Cari mağazaya tətbiq et" (to apply it to the selected store).
+- Give a clear, friendly summary of the storefront plan (design mood, key sections, filters, and categories) in the user's language without contradicting automatic publishing.
 - Output JSON structure:
 {
   "assistantReply": "concise friendly summary in user language as Memar",
@@ -122,7 +122,7 @@ Golden Schema Details (V1/V2/V3 features):
     "shippingMethods": [
       { "id": "ship_std", "name": "...", "zone": "...", "price": 0, "estimatedDays": "1-3", "cutOffHour": 16, "sameDayEligible": false, "isPickup": false }
     ],
-    "support": { "email": "support@example.com", "phone": null, "hours": "09:00-18:00" },
+    "support": { "supportEmail": "support@example.com", "supportPhone": null, "whatsAppPhone": null, "workingHours": "09:00-18:00" },
     "theme": {
       "presetId": "mood_key",
       "colors": {
@@ -293,6 +293,7 @@ pub async fn handle_plan(
             let base_config = current_config.clone().unwrap_or_else(|| json!({}));
             let payload = json!({
                 "userPrompt": req.prompt,
+                "recentHistory": recent_history,
                 "storeId": req.tenant_id,
                 "brief": brief.raw,
                 "currentConfigDocument": base_config,
@@ -307,6 +308,7 @@ pub async fn handle_plan(
         } else {
             let payload = json!({
                 "userPrompt": req.prompt,
+                "recentHistory": recent_history,
                 "storeId": req.tenant_id,
                 "brief": brief.raw,
                 "allowedFonts": registry["fonts"],
@@ -409,12 +411,16 @@ pub async fn handle_repair(
         .and_then(Value::as_str)
         .map(ToOwned::to_owned);
 
+    let registry = registry_summary();
     let payload = json!({
         "storeId": req.tenant_id,
         "attemptNumber": req.attempt_number,
         "originalPrompt": req.original_prompt,
         "preferredLocale": req.preferred_locale,
         "validationErrors": req.validation_errors,
+        "allowedFonts": registry["fonts"],
+        "verifiedIcons": registry["icons"],
+        "verifiedImages": registry["verifiedImages"],
         "configDocument": invalid_config,
     });
 

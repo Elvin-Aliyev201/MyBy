@@ -3,7 +3,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -78,7 +77,8 @@ function getPlatformStarterChips(locale: Locale): string[] {
 function PlatformGuidePanel({ locale }: { locale: Locale }) {
   const [messages, setMessages] = useState<PlatformMessage[]>([]);
   const [promptInput, setPromptInput] = useState('');
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
+  const messagesRef = useRef<HTMLDivElement | null>(null);
 
   const healthQuery = useQuery({
     queryKey: ['ai', 'platform-health'],
@@ -91,6 +91,7 @@ function PlatformGuidePanel({ locale }: { locale: Locale }) {
     mutationFn: (prompt: string) =>
       aiApi.askPlatform({ prompt, preferredLocale: locale }),
     onSuccess: (res) => {
+      setLastFailedPrompt(null);
       setMessages((prev) => [
         ...prev,
         {
@@ -100,11 +101,17 @@ function PlatformGuidePanel({ locale }: { locale: Locale }) {
         },
       ]);
     },
-    onError: (err) => toast.error(extractProblemMessage(err)),
+    onError: (err, failedPrompt) => {
+      setLastFailedPrompt(failedPrompt);
+      toast.error(extractProblemMessage(err));
+    },
   });
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = messagesRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
   }, [messages.length, askMutation.isPending]);
 
   const isHealthy =
@@ -117,6 +124,7 @@ function PlatformGuidePanel({ locale }: { locale: Locale }) {
   function handleSend(rawPrompt?: string) {
     const trimmed = (rawPrompt ?? promptInput).trim();
     if (!trimmed || askMutation.isPending) return;
+    setLastFailedPrompt(null);
     setMessages((prev) => [
       ...prev,
       { id: `user-${Date.now()}`, role: 'user', content: trimmed },
@@ -126,27 +134,38 @@ function PlatformGuidePanel({ locale }: { locale: Locale }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col flex-1 min-h-0 gap-2.5">
       <div
-        className="flex flex-wrap items-center justify-between gap-2"
+        className="flex items-center justify-between gap-2 shrink-0"
         style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={isHealthy ? 'success' : 'danger'} dot>
-            {healthQuery.isLoading
-              ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
-              : isHealthy
-                ? tr(locale, 'Platforma Bələdçisi', 'Platform Guide', 'Гид по платформе')
-                : tr(locale, 'Əlçatan deyil', 'Unavailable', 'Недоступен')}
-          </Badge>
-        </div>
+        <Badge tone={healthQuery.isLoading ? 'neutral' : isHealthy ? 'success' : 'danger'} dot>
+          {healthQuery.isLoading
+            ? tr(locale, 'Yoxlanılır...', 'Checking...', 'Проверка...')
+            : isHealthy
+              ? tr(locale, 'Platforma Bələdçisi', 'Platform Guide', 'Гид по платформе')
+              : tr(locale, 'Əlçatan deyil', 'Unavailable', 'Недоступен')}
+        </Badge>
+        {messages.length > 0 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setMessages([]);
+              setLastFailedPrompt(null);
+            }}
+          >
+            {tr(locale, 'Təmizlə', 'Clear', 'Очистить')}
+          </Button>
+        ) : null}
       </div>
 
       <div
-        className="flex flex-col gap-3 overflow-y-auto border"
+        ref={messagesRef}
+        role="log"
+        aria-live="polite"
+        className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto border"
         style={{
-          minHeight: '280px',
-          maxHeight: '420px',
           padding: '12px',
           borderRadius: 'var(--r-card)',
           borderColor: 'var(--border)',
@@ -257,38 +276,49 @@ function PlatformGuidePanel({ locale }: { locale: Locale }) {
             </span>
           </div>
         ) : null}
-        <div ref={endRef} />
-      </div>
-
-      {messages.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {chips.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              onClick={() => handleSend(chip)}
+        {lastFailedPrompt ? (
+          <div
+            className="flex items-center justify-between gap-2 border text-[12px]"
+            style={{
+              padding: '8px 10px',
+              borderRadius: 'var(--r-small)',
+              borderColor: 'var(--red-line)',
+              background: 'var(--red-50)',
+              color: 'var(--red-700)',
+            }}
+          >
+            <span className="truncate">
+              {tr(locale, 'Mesaj göndərilmədi.', 'Message failed to send.', 'Не удалось отправить сообщение.')}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
               disabled={askMutation.isPending}
-              className="text-[11px] border truncate max-w-[220px]"
-              style={{
-                padding: '4px 9px',
-                borderRadius: 'var(--r-small)',
-                borderColor: 'var(--border)',
-                background: 'var(--surface-2)',
-                color: 'var(--text-2)',
+              onClick={() => {
+                setLastFailedPrompt(null);
+                askMutation.mutate(lastFailedPrompt);
               }}
             >
-              {chip}
-            </button>
-          ))}
-        </div>
-      ) : null}
+              {tr(locale, 'Yenidən cəhd et', 'Retry', 'Повторить')}
+            </Button>
+          </div>
+        ) : null}
+      </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 shrink-0">
         <textarea
+          id="memar-platform-prompt"
+          name="memarPlatformPrompt"
+          aria-label={tr(
+            locale,
+            'Platforma haqqında sualınızı yazın',
+            'Ask a question about the platform',
+            'Задайте вопрос о платформе',
+          )}
           value={promptInput}
           onChange={(e) => setPromptInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               handleSend();
             }
@@ -370,6 +400,7 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpen(false);
+        setExpanded(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -378,14 +409,10 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
 
   function handleToggle() {
     botRef.current?.wake();
-    setOpen((prev) => !prev);
-  }
-
-  function handleLauncherKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      handleToggle();
-    }
+    setOpen((prev) => {
+      if (prev) setExpanded(false);
+      return !prev;
+    });
   }
 
   const label = tr(locale, 'Memar', 'Memar', 'Мемар');
@@ -426,22 +453,28 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
                 <span className="memar-drawer__dot" aria-hidden="true" />
                 <span>{label}</span>
                 <span className="memar-drawer__badge">AI</span>
-                {!tenantId && stores.length > 1 ? (
+                {!tenantId && stores.length >= 1 ? (
                   <select
+                    id="memar-store-select"
+                    name="memarStoreSelect"
                     aria-label={tr(locale, 'Mağaza seç', 'Select store', 'Выберите магазин')}
                     value={activeTenantId ?? ''}
                     onChange={(e) => setSelectedTenantId(e.target.value || undefined)}
-                    className="border text-[11px] font-medium outline-none ml-1 max-w-[200px] truncate"
+                    className="border text-[11px] font-medium outline-none ml-1 max-w-[200px] min-w-0 truncate"
                     style={{
-                      padding: '2px 6px',
+                      padding: '3px 8px',
                       borderRadius: 'var(--r-small)',
-                      borderColor: 'var(--border)',
-                      background: 'var(--surface)',
-                      color: 'var(--text)',
+                      borderColor: 'rgba(255,255,255,0.22)',
+                      background: 'rgba(255,255,255,0.12)',
+                      color: '#ffffff',
                     }}
                   >
                     {stores.map((store) => (
-                      <option key={store.id} value={store.id}>
+                      <option
+                        key={store.id}
+                        value={store.id}
+                        style={{ color: '#0f172a', background: '#ffffff' }}
+                      >
                         {store.name}
                       </option>
                     ))}
@@ -487,12 +520,24 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
               >
                 {activeTenantId ? (
                   <AiStoreArchitectSection
+                    key={activeTenantId}
                     tenantId={activeTenantId}
                     locale={locale}
                     compact={!expanded}
-                    onApplied={() => {
+                    onApplied={(result) => {
                       botRef.current?.wake();
-                      void queryClient.invalidateQueries({ queryKey: ['config', activeTenantId] });
+                      const appliedId = result?.appliedTenantId ?? activeTenantId;
+                      void queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
+                      void queryClient.invalidateQueries({ queryKey: ['tenants'] });
+                      void queryClient.invalidateQueries({ queryKey: ['config', appliedId] });
+                      void queryClient.invalidateQueries({ queryKey: ['configs', appliedId] });
+                      if (appliedId !== activeTenantId) {
+                        void queryClient.invalidateQueries({ queryKey: ['config', activeTenantId] });
+                        void queryClient.invalidateQueries({ queryKey: ['configs', activeTenantId] });
+                        if (!tenantId) {
+                          setSelectedTenantId(appliedId);
+                        }
+                      }
                     }}
                   />
                 ) : (
@@ -503,6 +548,7 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
           </section>
         ) : null}
 
+        {!(open && expanded) ? (
         <button
           type="button"
           className="memar-launcher"
@@ -510,7 +556,6 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
           aria-label={openAria}
           title={label}
           onClick={handleToggle}
-          onKeyDown={handleLauncherKeyDown}
           onMouseEnter={() => botRef.current?.wake()}
         >
           <span className="memar-launcher__orb">
@@ -522,12 +567,14 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
                 mode="interactive"
                 shadow={false}
                 label={label}
+                decorative
                 style={{ pointerEvents: 'none' }}
               />
             </WebGlErrorBoundary>
           </span>
           {!open ? <span className="memar-launcher__pill">{label}</span> : null}
         </button>
+        ) : null}
       </div>
     </>
   );

@@ -893,12 +893,17 @@ fn normalize_semantic_layout(
         )
     });
     if !has_hero {
+        let (title, subtitle, cta) = match lang {
+            "az" => ("Yeni kolleksiya", "Sürətli çatdırılma və zəmanətli keyfiyyət.", "Kataloqa bax"),
+            "ru" => ("Новая коллекция", "Быстрая доставка и гарантия качества.", "Смотреть каталог"),
+            _ => ("New Collection", "Fast delivery and guaranteed quality.", "Explore Catalog"),
+        };
         sections.insert(0, json!({
             "id": "main-hero-banner",
             "type": "hero_banner",
-            "title": "Yeni kolleksiya",
-            "subtitle": "Sürətli çatdırılma və zəmanətli keyfiyyət.",
-            "ctaLabel": "Kataloqa bax",
+            "title": title,
+            "subtitle": subtitle,
+            "ctaLabel": cta,
             "ctaUrl": "#catalog",
             "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1,
             "enabled": true, "visibleDesktop": true, "visibleMobile": true
@@ -906,21 +911,31 @@ fn normalize_semantic_layout(
     }
     ensure_required_block(&mut sections, "catalog_explorer", "main-catalog-explorer");
     if !sections.iter().any(|b| b.get("type").and_then(Value::as_str) == Some("trust_badges")) {
+        let trust_title = match lang {
+            "az" => "Niyə bizi seçirlər",
+            "ru" => "Почему выбирают нас",
+            _ => "Why Choose Us",
+        };
         sections.push(json!({
             "id": "main-trust-badges",
             "type": "trust_badges",
-            "title": "Niyə bizi seçirlər",
+            "title": trust_title,
             "columnsDesktop": 4, "columnsTablet": 2, "columnsMobile": 1,
             "enabled": true, "visibleDesktop": true, "visibleMobile": true
         }));
     }
     if !sections.iter().any(|b| b.get("type").and_then(Value::as_str) == Some("newsletter_cta")) {
+        let (news_title, news_subtitle, news_cta) = match lang {
+            "az" => ("Yeniliklərdən xəbərdar olun", "Xüsusi təkliflər və yeni elanlar üçün abunə olun.", "Abunə ol"),
+            "ru" => ("Будьте в курсе новинок", "Подпишитесь на специальные предложения и новости.", "Подписаться"),
+            _ => ("Stay Updated", "Subscribe for special offers and new arrivals.", "Subscribe"),
+        };
         sections.push(json!({
             "id": "main-newsletter-cta",
             "type": "newsletter_cta",
-            "title": "Yeniliklərdən xəbərdar olun",
-            "subtitle": "Xüsusi təkliflər və yeni elanlar üçün abunə olun.",
-            "ctaLabel": "Abunə ol",
+            "title": news_title,
+            "subtitle": news_subtitle,
+            "ctaLabel": news_cta,
             "columnsDesktop": 1, "columnsTablet": 1, "columnsMobile": 1,
             "enabled": true, "visibleDesktop": true, "visibleMobile": true
         }));
@@ -1560,14 +1575,26 @@ pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>) {
             .to_string();
         if title.is_empty() { continue; }
         let raw_slug = p.get("slug").and_then(Value::as_str).unwrap_or(&title);
-        let slug = normalize_attr_key(raw_slug).replace('_', "-");
-        if slug.is_empty() { continue; }
-        let sku = p
+        let base_slug = normalize_attr_key(raw_slug).replace('_', "-");
+        if base_slug.is_empty() { continue; }
+        let mut slug = base_slug.clone();
+        let mut slug_suffix = 2usize;
+        while products.iter().any(|existing: &Value| existing.get("slug").and_then(Value::as_str) == Some(slug.as_str())) {
+            slug = format!("{base_slug}-{slug_suffix}");
+            slug_suffix += 1;
+        }
+        let base_sku = p
             .get("sku")
             .and_then(Value::as_str)
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| format!("AI-{:03}", idx + 1));
+        let mut sku = base_sku.clone();
+        let mut sku_suffix = 2usize;
+        while products.iter().any(|existing: &Value| existing.get("sku").and_then(Value::as_str) == Some(sku.as_str())) {
+            sku = format!("{base_sku}-{sku_suffix}");
+            sku_suffix += 1;
+        }
         let cat_slug = p
             .get("categorySlug")
             .and_then(Value::as_str)
@@ -1589,7 +1616,7 @@ pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>) {
             .map(ToOwned::to_owned)
             .unwrap_or_else(|| palette.images[idx % palette.images.len()].to_string());
 
-        products.push(json!({
+        let mut item = json!({
             "title": title,
             "slug": slug,
             "sku": sku,
@@ -1599,7 +1626,13 @@ pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>) {
             "currency": "AZN",
             "stockQuantity": p.get("stockQuantity").and_then(Value::as_i64).unwrap_or(10).max(0),
             "imageUrls": [img],
-        }));
+        });
+        if let Some(attrs) = p.get("attributes").filter(|v| v.is_object()) {
+            if let Some(item_obj) = item.as_object_mut() {
+                item_obj.insert("attributes".to_string(), attrs.clone());
+            }
+        }
+        products.push(item);
     }
 
     obj.insert("categories".to_string(), Value::Array(categories));
@@ -1781,7 +1814,7 @@ fn ensure_hero_copy(sections: &mut [Value], lang: &str, brand_name: Option<&str>
             continue;
         };
         let btype = obj.get("type").and_then(Value::as_str).unwrap_or("");
-        if btype != "hero_banner" && btype != "promo_split" {
+        if !matches!(btype, "hero_banner" | "hero_slider" | "video_hero" | "promo_split") {
             continue;
         }
         copy_alias_if_empty(obj, "title", &["heading", "headline"]);
@@ -2002,25 +2035,21 @@ fn strip_unsafe_markup(input: &str) -> String {
         }
     }
 
-    let blocked_tags = ["script", "iframe", "object", "embed", "style", "link", "meta"];
     loop {
-        let lower = s.to_ascii_lowercase();
-        let mut removed = false;
-        for tag in blocked_tags {
-            for prefix in [format!("<{tag}"), format!("</{tag}")] {
-                if let Some(start) = lower.find(&prefix) {
-                    if let Some(rel_end) = lower[start..].find('>') {
-                        s.replace_range(start..=start + rel_end, "");
-                        removed = true;
-                        break;
-                    }
-                }
-            }
-            if removed {
-                break;
-            }
-        }
-        if !removed {
+        let Some(start) = s.find('<') else {
+            break;
+        };
+        let Some(rel_end) = s[start..].find('>') else {
+            break;
+        };
+        let inner = &s[start + 1..start + rel_end];
+        if inner
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '/' || c == '!')
+        {
+            s.replace_range(start..=start + rel_end, "");
+        } else {
             break;
         }
     }

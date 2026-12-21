@@ -219,7 +219,7 @@ public sealed class SendAiMessageCommandHandler(
             var repairResult = await engineClient.RepairPlanAsync(repairRequest, cancellationToken);
             if (repairResult.IsFailure || string.IsNullOrWhiteSpace(repairResult.Value.ConfigJson))
             {
-                break;
+                continue;
             }
 
             var repair = repairResult.Value;
@@ -248,11 +248,10 @@ public sealed class SendAiMessageCommandHandler(
 
         if (!validation.IsValid)
         {
+            var failureText = FormatRepairFailureMessage(command.PreferredLocale);
             var failedValidationMessage = session.AddMessage(
                 AiMessageRole.Assistant,
-                string.IsNullOrWhiteSpace(assistantText)
-                    ? AiErrors.ValidationFailedAfterRepair.Description
-                    : assistantText,
+                failureText,
                 AiExecutionStatus.Failed,
                 validation.SerializedErrorsJson,
                 totalTokens,
@@ -313,8 +312,18 @@ public sealed class SendAiMessageCommandHandler(
                     applied.AppliedStoreSlug);
 
                 session.MarkApplied(applied.ConfigVersionId);
-                var suffix = $"\n\n✅ \"{plan.SuggestedStoreName.Trim()}\" yaradıldı və yayımlandı ({applied.CreatedCategoriesCount} kateqoriya, {applied.CreatedBrandsCount} brend, {applied.CreatedProductsCount} məhsul).";
+                var suffix = FormatAutoApplySuffix(
+                    command.PreferredLocale,
+                    plan.SuggestedStoreName.Trim(),
+                    applied.CreatedCategoriesCount,
+                    applied.CreatedBrandsCount,
+                    applied.CreatedProductsCount);
                 assistantText = string.IsNullOrWhiteSpace(assistantText) ? suffix.Trim() : assistantText + suffix;
+            }
+            else
+            {
+                var warnSuffix = FormatAutoApplyWarningSuffix(command.PreferredLocale);
+                assistantText = string.IsNullOrWhiteSpace(assistantText) ? warnSuffix.Trim() : assistantText + warnSuffix;
             }
         }
 
@@ -354,5 +363,58 @@ public sealed class SendAiMessageCommandHandler(
             session.LatestCatalogBlueprintJson,
             session.LatestDiffSummaryJson,
             autoApplied));
+    }
+
+    private static string FormatRepairFailureMessage(string? preferredLocale)
+    {
+        var locale = (preferredLocale ?? "en").Trim().ToLowerInvariant();
+        if (locale.StartsWith("az", StringComparison.Ordinal))
+        {
+            return "Mağaza planını avtomatik düzəlişlərdən sonra yoxlamadan keçirmək mümkün olmadı. İstəyinizi daha konkret yazıb yenidən cəhd edin.";
+        }
+
+        if (locale.StartsWith("ru", StringComparison.Ordinal))
+        {
+            return "Не удалось пройти проверку плана магазина после автоматических исправлений. Попробуйте уточнить запрос и повторить попытку.";
+        }
+
+        return AiErrors.ValidationFailedAfterRepair.Description;
+    }
+
+    private static string FormatAutoApplySuffix(
+        string? preferredLocale,
+        string storeName,
+        int categoriesCount,
+        int brandsCount,
+        int productsCount)
+    {
+        var locale = (preferredLocale ?? "en").Trim().ToLowerInvariant();
+        if (locale.StartsWith("az", StringComparison.Ordinal))
+        {
+            return $"\n\n✅ \"{storeName}\" yaradıldı və yayımlandı ({categoriesCount} kateqoriya, {brandsCount} brend, {productsCount} məhsul).";
+        }
+
+        if (locale.StartsWith("ru", StringComparison.Ordinal))
+        {
+            return $"\n\n✅ «{storeName}» создан и опубликован ({categoriesCount} кат., {brandsCount} брендов, {productsCount} товаров).";
+        }
+
+        return $"\n\n✅ \"{storeName}\" was created and published ({categoriesCount} categories, {brandsCount} brands, {productsCount} products).";
+    }
+
+    private static string FormatAutoApplyWarningSuffix(string? preferredLocale)
+    {
+        var locale = (preferredLocale ?? "en").Trim().ToLowerInvariant();
+        if (locale.StartsWith("az", StringComparison.Ordinal))
+        {
+            return "\n\nPlan hazırdır, lakin avtomatik yaratma zamanı xəta baş verdi. Zəhmət olmasa 'Yeni mağaza yarat və Yayımla' və ya 'Cari mağazaya tətbiq et' düyməsini sıxın.";
+        }
+
+        if (locale.StartsWith("ru", StringComparison.Ordinal))
+        {
+            return "\n\nПлан готов, но автоматическое создание не завершилось. Нажмите «Создать магазин и опубликовать» или «Применить к текущему».";
+        }
+
+        return "\n\nThe plan is ready, but automatic creation could not finish. Please click 'Create Store & Publish' or 'Apply to current store'.";
     }
 }

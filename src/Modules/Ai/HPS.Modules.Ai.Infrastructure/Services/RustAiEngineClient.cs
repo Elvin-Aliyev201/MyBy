@@ -79,7 +79,7 @@ internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
                 payload.Model,
                 (int)stopwatch.ElapsedMilliseconds));
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or JsonException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
             _logger.LogWarning(ex, "AI engine health check failed.");
             return Result.Failure<AiEngineHealthResponse>(AiErrors.EngineUnavailable);
@@ -98,9 +98,11 @@ internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
             using var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
+                var errorBody = await ReadTruncatedBodyAsync(response, cancellationToken);
                 _logger.LogWarning(
-                    "AI engine plan generation returned HTTP {StatusCode}.",
-                    (int)response.StatusCode);
+                    "AI engine plan generation returned HTTP {StatusCode}: {Body}",
+                    (int)response.StatusCode,
+                    errorBody);
                 return Result.Failure<AiEnginePlanResponse>(AiErrors.EngineUnavailable);
             }
 
@@ -141,9 +143,11 @@ internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
             using var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
+                var errorBody = await ReadTruncatedBodyAsync(response, cancellationToken);
                 _logger.LogWarning(
-                    "AI engine repair returned HTTP {StatusCode}.",
-                    (int)response.StatusCode);
+                    "AI engine repair returned HTTP {StatusCode}: {Body}",
+                    (int)response.StatusCode,
+                    errorBody);
                 return Result.Failure<AiEngineRepairResponse>(AiErrors.EngineUnavailable);
             }
 
@@ -190,6 +194,26 @@ internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
         request.Headers.TryAddWithoutValidation(CorrelationIdHeader, correlationId);
 
         return request;
+    }
+
+    private static async Task<string> ReadTruncatedBodyAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (string.IsNullOrEmpty(raw))
+            {
+                return string.Empty;
+            }
+
+            return raw.Length <= 400 ? raw : raw[..400];
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return string.Empty;
+        }
     }
 
     private sealed record HealthPayload(string? Status, string? Provider, string? Model);

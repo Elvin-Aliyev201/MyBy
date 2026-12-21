@@ -38,7 +38,7 @@ pub struct GeminiClient {
 impl GeminiClient {
     pub fn new(api_key: Option<String>, model: String) -> Self {
         let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(60))
+            .timeout(Duration::from_secs(35))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
 
@@ -87,19 +87,17 @@ impl GeminiClient {
         });
 
         let mut candidate_models = vec![self.model.clone()];
-        for fallback in ["gemini-2.5-flash-lite", "gemini-2.5-flash"] {
-            if !candidate_models.iter().any(|m| m == fallback) {
-                candidate_models.push(fallback.to_string());
-            }
+        if self.model != "gemini-3.5-flash-lite" {
+            candidate_models.push("gemini-3.5-flash-lite".to_string());
         }
 
         let mut last_err: Option<GeminiError> = None;
 
         for (idx, model_name) in candidate_models.iter().enumerate() {
-            let max_attempts: u32 = if idx == 0 { 2 } else { 1 };
+            let max_attempts: u32 = if idx == 0 { 3 } else { 1 };
             for attempt in 0..max_attempts {
                 if attempt > 0 {
-                    tokio::time::sleep(Duration::from_millis(600 * attempt as u64)).await;
+                    tokio::time::sleep(Duration::from_millis(450 * attempt as u64)).await;
                 }
 
                 match self.send_model_request(model_name, api_key, &body).await {

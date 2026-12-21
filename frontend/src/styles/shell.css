@@ -999,8 +999,8 @@
 .memar-drawer {
   pointer-events: auto;
   width: min(560px, calc(100vw - 24px));
-  height: min(740px, calc(100vh - 116px));
-  max-height: calc(100vh - 116px);
+  height: min(740px, calc(100dvh - 116px));
+  max-height: calc(100dvh - 116px);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -1015,9 +1015,9 @@
 .memar-drawer--expanded {
   position: fixed;
   inset: 24px;
-  width: min(1240px, calc(100vw - 48px));
-  height: min(860px, calc(100vh - 48px));
-  max-height: calc(100vh - 48px);
+  width: min(1280px, calc(100vw - 48px));
+  height: min(860px, calc(100dvh - 48px));
+  max-height: calc(100dvh - 48px);
   margin: auto;
   z-index: 61;
 }
@@ -1043,6 +1043,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--fs-15);
   font-weight: 700;
 }
@@ -1086,8 +1088,10 @@
 .memar-drawer__body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px;
   background: var(--canvas);
 }
 
@@ -1106,6 +1110,13 @@
   .memar-widget {
     right: 12px;
     bottom: 12px;
+  }
+
+  .memar-drawer--expanded {
+    inset: 8px;
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
   }
 
   .memar-launcher__orb {

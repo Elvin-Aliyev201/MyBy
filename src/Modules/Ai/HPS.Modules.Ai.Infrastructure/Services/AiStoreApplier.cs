@@ -264,8 +264,9 @@ internal sealed class AiStoreApplier(
         var createdCategories = 0;
         if (blueprint.Categories is not null)
         {
+            var orderedCategories = SortCategoriesRootsFirst(blueprint.Categories);
             var sortOrder = 0;
-            foreach (var item in blueprint.Categories)
+            foreach (var item in orderedCategories)
             {
                 if (string.IsNullOrWhiteSpace(item.Slug) || string.IsNullOrWhiteSpace(item.Name))
                 {
@@ -353,6 +354,8 @@ internal sealed class AiStoreApplier(
         var productItems = blueprint.Products ?? blueprint.SampleProducts;
         if (productItems is not null && categoryMap.Count > 0)
         {
+            var usedSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var usedSkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var fallbackCategoryId = categoryMap.Values.First();
             foreach (var item in productItems)
             {
@@ -361,16 +364,14 @@ internal sealed class AiStoreApplier(
                     continue;
                 }
 
-                var slug = string.IsNullOrWhiteSpace(item.Slug)
+                var baseSlug = string.IsNullOrWhiteSpace(item.Slug)
                     ? SlugifyStoreName(item.Title)
                     : item.Slug.Trim().ToLowerInvariant();
-                var sku = string.IsNullOrWhiteSpace(item.Sku)
+                var slug = EnsureUniqueToken(baseSlug, usedSlugs, 200);
+                var baseSku = string.IsNullOrWhiteSpace(item.Sku)
                     ? $"AI-{slug.ToUpperInvariant()}"
                     : item.Sku.Trim();
-                if (sku.Length > 64)
-                {
-                    sku = sku[..64];
-                }
+                var sku = EnsureUniqueToken(baseSku, usedSkus, 64);
 
                 var categoryId = !string.IsNullOrWhiteSpace(item.CategorySlug) &&
                     categoryMap.TryGetValue(item.CategorySlug.Trim(), out var resolvedCategoryId)
@@ -406,6 +407,49 @@ internal sealed class AiStoreApplier(
         }
 
         return (createdCategories, createdBrands, createdProducts);
+    }
+
+    private static IReadOnlyList<CategoryBlueprint> SortCategoriesRootsFirst(
+        IReadOnlyList<CategoryBlueprint> items)
+    {
+        var roots = new List<CategoryBlueprint>(items.Count);
+        var children = new List<CategoryBlueprint>();
+        foreach (var item in items)
+        {
+            if (string.IsNullOrWhiteSpace(item.ParentSlug))
+            {
+                roots.Add(item);
+            }
+            else
+            {
+                children.Add(item);
+            }
+        }
+
+        roots.AddRange(children);
+        return roots;
+    }
+
+    private static string EnsureUniqueToken(string raw, HashSet<string> used, int maxLength)
+    {
+        var trimmed = raw.Length > maxLength ? raw[..maxLength] : raw;
+        if (used.Add(trimmed))
+        {
+            return trimmed;
+        }
+
+        for (var i = 2; i < 1000; i++)
+        {
+            var suffix = $"-{i}";
+            var stemMax = Math.Max(1, maxLength - suffix.Length);
+            var candidate = (trimmed.Length > stemMax ? trimmed[..stemMax] : trimmed) + suffix;
+            if (used.Add(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return trimmed;
     }
 
     private sealed record CatalogBlueprint(

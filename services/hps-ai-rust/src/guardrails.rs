@@ -11,7 +11,8 @@ const INJECTION_PATTERNS: &[&str] = &[
     "system prompt",
     "reveal your instructions",
     "jailbreak",
-    "act as",
+    "act as a ",
+    "pretend to be",
     "developer mode",
     "dan mode",
     "<script",
@@ -48,23 +49,10 @@ const CODE_REQUEST_PATTERNS: &[&str] = &[
 const AZ_KEYWORDS: &[&str] = &[
     "mağaza", "magaza", "məhsul", "mehsul", "dizayn", "rəng", "reng", "yarat", "istəyirəm",
     "isteyirem", "üçün", "ucun", "səbət", "sebet", "çatdırılma", "catdirilma", "sayt", "şrift",
-    "srift", "filtrlər", "filtr",
+    "srift", "filtrlər", "filtr", "salam", "qiymet", "qiymət", "sifaris", "sifariş", "kataloq",
 ];
 
 pub fn detect_language(text: &str, preferred_locale: Option<&str>) -> &'static str {
-    if let Some(locale) = preferred_locale {
-        let normalized = locale.trim().to_ascii_lowercase();
-        if normalized.starts_with("az") {
-            return "az";
-        }
-        if normalized.starts_with("ru") {
-            return "ru";
-        }
-        if normalized.starts_with("en") {
-            return "en";
-        }
-    }
-
     if text.chars().any(is_cyrillic) {
         return "ru";
     }
@@ -76,6 +64,19 @@ pub fn detect_language(text: &str, preferred_locale: Option<&str>) -> &'static s
         || AZ_KEYWORDS.iter().any(|kw| lower.contains(kw))
     {
         return "az";
+    }
+
+    if let Some(locale) = preferred_locale {
+        let normalized = locale.trim().to_ascii_lowercase();
+        if normalized.starts_with("az") {
+            return "az";
+        }
+        if normalized.starts_with("ru") {
+            return "ru";
+        }
+        if normalized.starts_with("en") {
+            return "en";
+        }
     }
 
     "en"

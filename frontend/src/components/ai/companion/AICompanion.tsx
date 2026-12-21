@@ -27,6 +27,8 @@ export interface AICompanionProps {
   paused?: boolean;
   /** Accessible name of the widget. */
   label?: string;
+  /** Render as decorative canvas without button role when nested inside a button. */
+  decorative?: boolean;
   className?: string;
   style?: CSSProperties;
   onWake?: () => void;
@@ -57,6 +59,7 @@ export const AICompanion = forwardRef<AICompanionHandle, AICompanionProps>(funct
     respectReducedMotion = true,
     paused = false,
     label = 'AI assistant',
+    decorative = false,
     className,
     style,
     onWake,
@@ -175,13 +178,14 @@ export const AICompanion = forwardRef<AICompanionHandle, AICompanionProps>(funct
     <div
       ref={hostRef}
       className={className}
-      role="button"
-      tabIndex={0}
-      aria-label={label}
-      onPointerMove={onPointerMove}
-      onPointerDown={onPointerDown}
-      onPointerLeave={onPointerLeave}
-      onKeyDown={onKeyDown}
+      role={decorative ? undefined : 'button'}
+      tabIndex={decorative ? undefined : 0}
+      aria-label={decorative ? undefined : label}
+      aria-hidden={decorative ? true : undefined}
+      onPointerMove={decorative ? undefined : onPointerMove}
+      onPointerDown={decorative ? undefined : onPointerDown}
+      onPointerLeave={decorative ? undefined : onPointerLeave}
+      onKeyDown={decorative ? undefined : onKeyDown}
       style={{
         position: 'relative',
         width: dimension,

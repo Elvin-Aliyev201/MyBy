@@ -20,6 +20,7 @@ pub struct ConversationMessage {
 #[serde(rename_all = "camelCase")]
 pub struct PlanRequest {
     pub tenant_id: String,
+    #[allow(dead_code)]
     pub session_id: String,
     pub prompt: String,
     #[serde(default)]
@@ -49,6 +50,7 @@ pub struct PlanResponse {
 #[serde(rename_all = "camelCase")]
 pub struct RepairRequest {
     pub tenant_id: String,
+    #[allow(dead_code)]
     pub session_id: String,
     #[serde(default)]
     pub original_prompt: String,

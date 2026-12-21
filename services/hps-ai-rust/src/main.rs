@@ -60,6 +60,10 @@ async fn main() {
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty());
 
+    if internal_secret.is_none() {
+        tracing::warn!("AI_INTERNAL_SECRET is not set; internal auth middleware is bypassed.");
+    }
+
     let state = AppState {
         gemini: GeminiClient::new(api_key, model),
         internal_secret,
@@ -124,6 +128,8 @@ fn map_gemini_error(err: GeminiError) -> Response {
     tracing::error!("AI upstream error: {err}");
     let (status, code) = match err {
         GeminiError::MissingApiKey => (StatusCode::SERVICE_UNAVAILABLE, "gemini_not_configured"),
+        GeminiError::HttpError(429, _) => (StatusCode::TOO_MANY_REQUESTS, "llm_rate_limited"),
+        GeminiError::HttpError(503 | 504, _) => (StatusCode::SERVICE_UNAVAILABLE, "llm_overloaded"),
         GeminiError::InvalidJson(_) => (StatusCode::BAD_GATEWAY, "llm_invalid_json"),
         GeminiError::RequestFailed(_)
         | GeminiError::HttpError(_, _)
