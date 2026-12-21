@@ -14,6 +14,9 @@ import {
 import { toast } from 'sonner';
 import {
   aiApi,
+  formatAiSessionStatus,
+  isRefusedStatus,
+  isUserMessageRole,
   type AiApplyPlanResponse,
   type AiMessageResponse,
   type AiSendMessageResponse,
@@ -218,13 +221,13 @@ export function AiStoreArchitectSection({
       setSelectedSessionId(res.sessionId);
       void queryClient.invalidateQueries({ queryKey: ['ai', 'sessions', tenantId] });
       void queryClient.invalidateQueries({ queryKey: ['ai', 'session', tenantId, res.sessionId] });
-      if (res.status === 'refused') {
+      if (isRefusedStatus(res.status)) {
         toast.warning(
           tr(
             locale,
             'Sorğu mağaza qurucusu çərçivəsindən kənar olduğu üçün dayandırıldı.',
             'Request was refused by store architect scope guardrails.',
-            'Запрос отклонён правилами безопасности AI-архитектора.',
+            'Запрос отклонён правилами безопасности ассистента.',
           ),
         );
       }
@@ -330,14 +333,23 @@ export function AiStoreArchitectSection({
       blueprint?.starterProducts?.length ??
       0;
 
-    const runErrors = latestRun?.validationErrorsJson
+    const rawRunErrors = latestRun?.validationErrorsJson
       ? safeParseJson<string[]>(latestRun.validationErrorsJson, [])
       : [];
+    const runErrors = Array.isArray(rawRunErrors) ? rawRunErrors : [];
 
-    const validationErrors =
+    const lastMsgErrors = lastSendMeta?.assistantMessage?.validationErrorsJson
+      ? safeParseJson<string[]>(lastSendMeta.assistantMessage.validationErrorsJson, [])
+      : [];
+
+    const validationErrors: string[] =
       lastSendMeta && lastSendMeta.sessionId === selectedSessionId
-        ? lastSendMeta.validationErrors
-        : diff?.validationErrors && diff.validationErrors.length > 0
+        ? Array.isArray(lastSendMeta.validationErrors)
+          ? lastSendMeta.validationErrors
+          : Array.isArray(lastMsgErrors)
+            ? lastMsgErrors
+            : []
+        : Array.isArray(diff?.validationErrors) && diff.validationErrors.length > 0
           ? diff.validationErrors
           : runErrors;
 
@@ -379,6 +391,7 @@ export function AiStoreArchitectSection({
 
   const isHealthy =
     healthQuery.isSuccess &&
+    typeof healthQuery.data?.status === 'string' &&
     (healthQuery.data.status.toLowerCase() === 'ok' ||
       healthQuery.data.status.toLowerCase() === 'healthy');
 
@@ -508,7 +521,7 @@ export function AiStoreArchitectSection({
                             {session.title || tr(locale, 'Adsız sessiya', 'Untitled session', 'Без названия')}
                           </span>
                           <Badge tone={session.appliedConfigVersionId ? 'success' : 'neutral'}>
-                            {session.status}
+                            {formatAiSessionStatus(session.status, locale)}
                           </Badge>
                         </div>
                         <span className="text-[11px] font-mono" style={{ color: 'var(--text-2)' }}>
@@ -606,8 +619,8 @@ export function AiStoreArchitectSection({
                     </div>
                   ) : (
                     messages.map((msg) => {
-                      const isUser = msg.role.toLowerCase() === 'user';
-                      const isRefused = msg.status?.toLowerCase() === 'refused';
+                      const isUser = isUserMessageRole(msg.role);
+                      const isRefused = isRefusedStatus(msg.status);
                       return (
                         <div
                           key={msg.id}
@@ -654,7 +667,7 @@ export function AiStoreArchitectSection({
                                         'Scope Guardrail',
                                         'Ограничение области',
                                       )
-                                    : tr(locale, 'AI Memar', 'AI Architect', 'AI Архитектор')}
+                                    : tr(locale, 'Memar', 'Memar', 'Мемар')}
                               </span>
                             </div>
                             <p>{msg.content}</p>
@@ -673,9 +686,9 @@ export function AiStoreArchitectSection({
                       <span>
                         {tr(
                           locale,
-                          'AI Memar mağaza planını hazırlayır və yoxlayır...',
-                          'AI Architect is generating and validating your store plan...',
-                          'AI Архитектор формирует и проверяет план магазина...',
+                          'Memar mağaza planını hazırlayır və yoxlayır...',
+                          'Memar is generating and verifying your store plan...',
+                          'Мемар формирует и проверяет план магазина...',
                         )}
                       </span>
                     </div>

@@ -1,4 +1,8 @@
 import { apiClient } from '@/lib/api';
+import type { Locale } from '@/i18n/types';
+import { tr } from '@/i18n/useTranslation';
+
+export type AiEnumValue = number | string;
 
 export interface AiHealthResponse {
   status: string;
@@ -18,28 +22,41 @@ export interface AiSessionSummaryResponse {
   id: string;
   tenantId: string;
   title: string;
-  status: string;
+  status: AiEnumValue;
+  hasReadyPlan?: boolean;
   appliedConfigVersionId?: string | null;
+  messageCount?: number;
   createdAtUtc: string;
-  updatedAtUtc: string;
+  updatedAtUtc?: string | null;
 }
 
 export interface AiMessageResponse {
   id: string;
-  role: string;
+  sessionId?: string;
+  role: AiEnumValue;
   content: string;
-  status?: string | null;
+  status?: AiEnumValue | null;
   language?: string | null;
+  validationErrorsJson?: string | null;
+  tokensUsed?: number | null;
+  latencyMs?: number | null;
   createdAtUtc: string;
 }
 
 export interface AiRunResponse {
   id: string;
-  status: string;
+  sessionId?: string;
+  tenantId?: string;
+  mode?: AiEnumValue;
+  status: AiEnumValue;
   language?: string | null;
   repairAttempts: number;
-  tokensUsed: number;
-  latencyMs: number;
+  appliedConfigVersionId?: string | null;
+  createdCategoriesCount?: number;
+  createdBrandsCount?: number;
+  createdProductsCount?: number;
+  tokensUsed?: number | null;
+  latencyMs?: number | null;
   validationErrorsJson?: string | null;
   createdAtUtc: string;
 }
@@ -48,13 +65,13 @@ export interface AiSessionDetailResponse {
   id: string;
   tenantId: string;
   title: string;
-  status: string;
+  status: AiEnumValue;
   latestPlanJson?: string | null;
   latestCatalogBlueprintJson?: string | null;
   latestDiffSummaryJson?: string | null;
   appliedConfigVersionId?: string | null;
   createdAtUtc: string;
-  updatedAtUtc: string;
+  updatedAtUtc?: string | null;
   messages: AiMessageResponse[];
   runs: AiRunResponse[];
 }
@@ -66,17 +83,45 @@ export interface AiSendMessageRequest {
 
 export interface AiSendMessageResponse {
   sessionId: string;
-  messageId: string;
-  status: string;
-  language: string;
-  assistantReply: string;
+  mode?: AiEnumValue;
+  status: AiEnumValue;
+  repairAttempts: number;
+  userMessage?: AiMessageResponse;
+  assistantMessage?: AiMessageResponse;
   latestPlanJson?: string | null;
   latestCatalogBlueprintJson?: string | null;
   latestDiffSummaryJson?: string | null;
-  validationErrors: string[];
-  repairAttempts: number;
-  tokensUsed: number;
-  latencyMs: number;
+  validationErrors?: string[];
+  messageId?: string;
+  language?: string;
+  assistantReply?: string;
+  tokensUsed?: number;
+  latencyMs?: number;
+}
+
+export function isUserMessageRole(role: AiEnumValue | null | undefined): boolean {
+  if (role === 1) return true;
+  if (typeof role === 'string') return role.toLowerCase() === 'user' || role === '1';
+  return false;
+}
+
+export function isRefusedStatus(status: AiEnumValue | null | undefined): boolean {
+  if (status === 2) return true;
+  if (typeof status === 'string') return status.toLowerCase() === 'refused' || status === '2';
+  return false;
+}
+
+export function formatAiSessionStatus(
+  status: AiEnumValue | null | undefined,
+  locale: Locale,
+): string {
+  if (status === 2 || String(status).toLowerCase() === 'applied') {
+    return tr(locale, 'Tətbiq edilib', 'Applied', 'Применено');
+  }
+  if (status === 3 || String(status).toLowerCase() === 'archived') {
+    return tr(locale, 'Arxiv', 'Archived', 'Архив');
+  }
+  return tr(locale, 'Aktiv', 'Active', 'Активна');
 }
 
 export interface AiApplyPlanRequest {

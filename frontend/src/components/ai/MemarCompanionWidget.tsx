@@ -473,19 +473,32 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
               </div>
             </header>
             <div className="memar-drawer__body">
-              {activeTenantId ? (
-                <AiStoreArchitectSection
-                  tenantId={activeTenantId}
-                  locale={locale}
-                  compact={!expanded}
-                  onApplied={() => {
-                    botRef.current?.wake();
-                    void queryClient.invalidateQueries({ queryKey: ['config', activeTenantId] });
-                  }}
-                />
-              ) : (
-                <PlatformGuidePanel locale={locale} />
-              )}
+              <WebGlErrorBoundary
+                fallback={
+                  <div className="p-4 text-[13px]" style={{ color: 'var(--text-2)' }}>
+                    {tr(
+                      locale,
+                      'Söhbət pəncərəsini yükləmək mümkün olmadı. Səhifəni yeniləyib yenidən cəhd edin.',
+                      'Could not load the chat panel. Refresh and try again.',
+                      'Не удалось загрузить окно чата. Обновите страницу и повторите попытку.',
+                    )}
+                  </div>
+                }
+              >
+                {activeTenantId ? (
+                  <AiStoreArchitectSection
+                    tenantId={activeTenantId}
+                    locale={locale}
+                    compact={!expanded}
+                    onApplied={() => {
+                      botRef.current?.wake();
+                      void queryClient.invalidateQueries({ queryKey: ['config', activeTenantId] });
+                    }}
+                  />
+                ) : (
+                  <PlatformGuidePanel locale={locale} />
+                )}
+              </WebGlErrorBoundary>
             </div>
           </section>
         ) : null}
