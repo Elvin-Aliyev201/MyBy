@@ -41,6 +41,16 @@ export interface LottieCatalogItem {
   previewEmoji: string;
 }
 
+export interface StockVideoItem {
+  id: string;
+  videoUrl: string;
+  previewImageUrl: string;
+  title: string;
+  category: string;
+  durationSeconds: number;
+  source: string;
+}
+
 export const studioAssetsApi = {
   async getFontCatalog(params?: FontCatalogQuery): Promise<FontCatalogItem[]> {
     const { data } = await apiClient.get<FontCatalogItem[]>('/api/v1/studio/assets/fonts', {
@@ -79,6 +89,17 @@ export const studioAssetsApi = {
     const { data } = await apiClient.get<LottieCatalogItem[]>('/api/v1/studio/assets/lottie', {
       params,
     });
+    return data;
+  },
+
+  async searchStockVideos(params?: {
+    search?: string;
+    category?: string;
+  }): Promise<StockVideoItem[]> {
+    const { data } = await apiClient.get<StockVideoItem[]>(
+      '/api/v1/studio/assets/stock-videos',
+      { params },
+    );
     return data;
   },
 };

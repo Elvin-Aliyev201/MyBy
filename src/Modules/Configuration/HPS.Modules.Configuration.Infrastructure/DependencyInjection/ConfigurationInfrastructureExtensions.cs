@@ -58,6 +58,7 @@ public static class ConfigurationInfrastructureExtensions
         services.AddSingleton<IFontCatalogProvider, GoogleFontsCatalogProvider>();
         services.AddSingleton<IIconCatalogProvider, IconifyCatalogProvider>();
         services.AddSingleton<IStockPhotoProvider, StockPhotoCatalogProvider>();
+        services.AddSingleton<IStockVideoProvider, StockVideoCatalogProvider>();
         services.AddSingleton<ILottieCatalogProvider, LottieCatalogProvider>();
 
         return services;

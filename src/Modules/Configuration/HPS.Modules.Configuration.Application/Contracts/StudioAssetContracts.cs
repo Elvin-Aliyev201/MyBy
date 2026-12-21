@@ -51,3 +51,16 @@ public sealed record LottieCatalogItem(
 public sealed record SearchLottieAnimationsQuery(
     string? Search,
     string? Category) : IQuery<IReadOnlyList<LottieCatalogItem>>;
+
+public sealed record StockVideoItem(
+    string Id,
+    string VideoUrl,
+    string PreviewImageUrl,
+    string Title,
+    string Category,
+    int DurationSeconds,
+    string Source);
+
+public sealed record SearchStockVideosQuery(
+    string? Search,
+    string? Category) : IQuery<IReadOnlyList<StockVideoItem>>;

@@ -149,6 +149,31 @@ function normalizeOverlayOpacity(raw?: number | null): number {
   return raw > 1 ? Math.min(0.9, raw / 100) : Math.min(0.9, raw);
 }
 
+function SectionDividerSvg({
+  kind,
+  position,
+}: {
+  kind: 'wave' | 'slant' | 'curve';
+  position: 'top' | 'bottom';
+}) {
+  const path =
+    kind === 'wave'
+      ? 'M0,32 C240,72 480,0 720,32 C960,64 1200,4 1440,32 L1440,64 L0,64 Z'
+      : kind === 'slant'
+        ? 'M0,64 L1440,0 L1440,64 Z'
+        : 'M0,0 Q720,68 1440,0 L1440,64 L0,64 Z';
+  return (
+    <svg
+      className={cn('sf-divider', position === 'top' ? 'sf-divider--top' : 'sf-divider--bottom')}
+      viewBox="0 0 1440 64"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path d={path} fill="currentColor" />
+    </svg>
+  );
+}
+
 function wrapWithSectionStyle(
   node: React.ReactNode,
   block: SemanticBlockConfig,
@@ -160,6 +185,17 @@ function wrapWithSectionStyle(
 
   const widthClass = styleCfg.width ? `sf-section--${styleCfg.width}` : undefined;
   const padClass = styleCfg.paddingY ? `sf-section--pad-${styleCfg.paddingY}` : undefined;
+  const patternKind =
+    styleCfg.backgroundPattern && styleCfg.backgroundPattern !== 'none'
+      ? styleCfg.backgroundPattern
+      : undefined;
+  const patternClass = patternKind ? `sf-pattern--${patternKind}` : undefined;
+  const dividerTop =
+    styleCfg.dividerTop && styleCfg.dividerTop !== 'none' ? styleCfg.dividerTop : undefined;
+  const dividerBottom =
+    styleCfg.dividerBottom && styleCfg.dividerBottom !== 'none'
+      ? styleCfg.dividerBottom
+      : undefined;
   const scheme = styleCfg.colorSchemeId
     ? findColorScheme(theme, styleCfg.colorSchemeId)
     : undefined;
@@ -172,7 +208,7 @@ function wrapWithSectionStyle(
       ? normalizeOverlayOpacity(styleCfg.overlayOpacity)
       : 0;
 
-  if (!widthClass && !padClass && !scheme && overlayOpacity <= 0) {
+  if (!widthClass && !padClass && !scheme && !patternClass && !dividerTop && !dividerBottom && overlayOpacity <= 0) {
     return node;
   }
 
@@ -189,9 +225,10 @@ function wrapWithSectionStyle(
 
   return (
     <div
-      className={cn('sf-section-wrap', widthClass, padClass)}
+      className={cn('sf-section-wrap', widthClass, padClass, patternClass)}
       style={Object.keys(inlineStyle).length > 0 ? inlineStyle : undefined}
     >
+      {dividerTop ? <SectionDividerSvg kind={dividerTop} position="top" /> : null}
       {overlayOpacity > 0 ? (
         <div
           aria-hidden="true"
@@ -208,6 +245,7 @@ function wrapWithSectionStyle(
       <div style={overlayOpacity > 0 ? { position: 'relative', zIndex: 2 } : undefined}>
         {node}
       </div>
+      {dividerBottom ? <SectionDividerSvg kind={dividerBottom} position="bottom" /> : null}
     </div>
   );
 }

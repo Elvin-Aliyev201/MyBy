@@ -65,4 +65,16 @@ public sealed class StudioAssetsController(ISender sender) : ApiControllerBase(s
         var result = await Sender.SendAsync(query, cancellationToken);
         return ToActionResult(result, Ok);
     }
+
+    [HttpGet("stock-videos")]
+    [ProducesResponseType(typeof(IReadOnlyList<StockVideoItem>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SearchStockVideos(
+        [FromQuery] string? search,
+        [FromQuery] string? category,
+        CancellationToken cancellationToken)
+    {
+        var query = new SearchStockVideosQuery(search, category);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
 }

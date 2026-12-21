@@ -4,7 +4,7 @@ import { catalogApi } from '@/api/catalogApi';
 import { brandsApi } from '@/api/brandsApi';
 import { BuilderImageUploadField } from '@/components/studio/builder/BuilderImageUploadField';
 import { BuilderInlineWidgets } from '@/components/studio/builder/BuilderInlineWidgets';
-import { IconPickerField, LottiePickerField } from '@/components/studio/builder/StudioAssetPickers';
+import { IconPickerField, LottiePickerField, StockVideoPickerField } from '@/components/studio/builder/StudioAssetPickers';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import {
   DndContext,
@@ -328,10 +328,10 @@ const BLOCK_FIELD_VISIBILITY: Record<string, BlockFieldVisibility> = {
     subtitle: true,
     columns: true,
   }),
-  story_strip: fields({ title: true }),
-  flash_deal_carousel: fields({ title: true }),
-  horizontal_product_rail: fields({ title: true }),
-  promo_bento_grid: fields({ title: true, subtitle: true, slides: true }),
+  story_strip: fields({ title: true, lottieUrl: true }),
+  flash_deal_carousel: fields({ title: true, lottieUrl: true }),
+  horizontal_product_rail: fields({ title: true, lottieUrl: true }),
+  promo_bento_grid: fields({ title: true, subtitle: true, slides: true, lottieUrl: true }),
   recently_viewed: fields({ title: true }),
   testimonials_strip: fields({
     title: true,
@@ -3875,20 +3875,31 @@ export function SemanticBuilderSection({
                         ) : null}
 
                         {fieldVis.videoUrl ? (
-                          <Field label={tr(locale, 'Video URL (MP4 / WebM)', 'Video URL (MP4 / WebM)', 'URL видео (MP4 / WebM)')}>
-                            {(id) => (
-                              <TextInput
-                                id={id}
-                                type="url"
-                                placeholder="https://.../hero.mp4"
-                                value={selectedEntry.block.videoUrl ?? ''}
-                                onChange={(e) =>
-                                  handleUpdateSelectedBlock({ videoUrl: e.target.value || null })
-                                }
-                              />
-                            )}
-                          </Field>
+                          <StockVideoPickerField
+                            label={tr(locale, 'Video (Stock / MP4 URL)', 'Video (Stock / MP4 URL)', 'Видео (Stock / MP4 URL)')}
+                            value={selectedEntry.block.videoUrl}
+                            locale={locale}
+                            onChange={(nextUrl) =>
+                              handleUpdateSelectedBlock({ videoUrl: nextUrl })
+                            }
+                          />
                         ) : null}
+
+                        <div
+                          className="rounded-md px-2.5 py-1.5 text-[11px] font-medium"
+                          style={{
+                            border: '1px solid var(--border)',
+                            background: 'var(--surface-2, rgba(0,0,0,0.02))',
+                            color: 'var(--text-2)',
+                          }}
+                        >
+                          {tr(
+                            locale,
+                            'Xarici kitabxanalar aktivdir: Iconify · Stock Şəkil · Stock Video · Lottie',
+                            'External libraries active: Iconify · Stock Photos · Stock Videos · Lottie',
+                            'Внешние библиотеки: Iconify · Сток-фото · Сток-видео · Lottie',
+                          )}
+                        </div>
 
                         <IconPickerField
                           label={tr(locale, 'Xarici ikon (Iconify)', 'External icon (Iconify)', 'Внешняя иконка (Iconify)')}
@@ -4306,6 +4317,80 @@ export function SemanticBuilderSection({
                                 />
                               </div>
                             ) : null}
+
+                            <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+                              <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                                {tr(locale, 'Fon Pattern & SVG Keçidlər', 'Background Pattern & SVG Dividers', 'Фон и SVG-разделители')}
+                              </span>
+                              <Field label={tr(locale, 'Fon Pattern', 'Background pattern', 'Фоновый узор')}>
+                                {(id) => (
+                                  <select
+                                    id={id}
+                                    className="w-full h-9 px-2.5 rounded-md border text-[13px] bg-transparent"
+                                    value={selectedEntry.block.sectionStyle?.backgroundPattern ?? 'none'}
+                                    onChange={(e) =>
+                                      handleUpdateSelectedBlock({
+                                        sectionStyle: {
+                                          ...(selectedEntry.block.sectionStyle ?? {}),
+                                          backgroundPattern: e.target.value as 'none' | 'mesh_glow' | 'dots' | 'grid_subtle',
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <option value="none">{tr(locale, 'Yoxdur', 'None', 'Нет')}</option>
+                                    <option value="mesh_glow">{tr(locale, 'Mesh Glow (Gradient)', 'Mesh Glow', 'Свечение Mesh')}</option>
+                                    <option value="dots">{tr(locale, 'Nöqtəli (Dots)', 'Dots', 'Точки')}</option>
+                                    <option value="grid_subtle">{tr(locale, 'Zərif Tor (Grid)', 'Subtle Grid', 'Тонкая сетка')}</option>
+                                  </select>
+                                )}
+                              </Field>
+                              <div className="grid grid-cols-2 gap-2">
+                                <Field label={tr(locale, 'Üst keçid', 'Top divider', 'Верх')}>
+                                  {(id) => (
+                                    <select
+                                      id={id}
+                                      className="w-full h-9 px-2 rounded-md border text-[13px] bg-transparent"
+                                      value={selectedEntry.block.sectionStyle?.dividerTop ?? 'none'}
+                                      onChange={(e) =>
+                                        handleUpdateSelectedBlock({
+                                          sectionStyle: {
+                                            ...(selectedEntry.block.sectionStyle ?? {}),
+                                            dividerTop: e.target.value as 'none' | 'wave' | 'slant' | 'curve',
+                                          },
+                                        })
+                                      }
+                                    >
+                                      <option value="none">{tr(locale, 'Düz', 'None', 'Нет')}</option>
+                                      <option value="wave">{tr(locale, 'Dalğa', 'Wave', 'Волна')}</option>
+                                      <option value="slant">{tr(locale, 'Diaqonal', 'Slant', 'Наклон')}</option>
+                                      <option value="curve">{tr(locale, 'Qövs', 'Curve', 'Дуга')}</option>
+                                    </select>
+                                  )}
+                                </Field>
+                                <Field label={tr(locale, 'Alt keçid', 'Bottom divider', 'Низ')}>
+                                  {(id) => (
+                                    <select
+                                      id={id}
+                                      className="w-full h-9 px-2 rounded-md border text-[13px] bg-transparent"
+                                      value={selectedEntry.block.sectionStyle?.dividerBottom ?? 'none'}
+                                      onChange={(e) =>
+                                        handleUpdateSelectedBlock({
+                                          sectionStyle: {
+                                            ...(selectedEntry.block.sectionStyle ?? {}),
+                                            dividerBottom: e.target.value as 'none' | 'wave' | 'slant' | 'curve',
+                                          },
+                                        })
+                                      }
+                                    >
+                                      <option value="none">{tr(locale, 'Düz', 'None', 'Нет')}</option>
+                                      <option value="wave">{tr(locale, 'Dalğa', 'Wave', 'Волна')}</option>
+                                      <option value="slant">{tr(locale, 'Diaqonal', 'Slant', 'Наклон')}</option>
+                                      <option value="curve">{tr(locale, 'Qövs', 'Curve', 'Дуга')}</option>
+                                    </select>
+                                  )}
+                                </Field>
+                              </div>
+                            </div>
                           </div>
                         ) : null}
 

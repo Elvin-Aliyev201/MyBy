@@ -3924,3 +3924,39 @@
     min-height: 220px;
   }
 }
+
+.sf-pattern--mesh_glow {
+  background-image:
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--sf-primary) 16%, transparent) 0%, transparent 45%),
+    radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--sf-accent, var(--sf-primary)) 14%, transparent) 0%, transparent 48%);
+}
+
+.sf-pattern--dots {
+  background-image: radial-gradient(color-mix(in srgb, var(--sf-border) 85%, transparent) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+.sf-pattern--grid_subtle {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--sf-border) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--sf-border) 45%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.sf-divider {
+  display: block;
+  width: 100%;
+  height: 36px;
+  color: var(--sf-bg);
+  pointer-events: none;
+  line-height: 0;
+}
+
+.sf-divider--top {
+  margin-bottom: -1px;
+  transform: rotate(180deg);
+}
+
+.sf-divider--bottom {
+  margin-top: -1px;
+}

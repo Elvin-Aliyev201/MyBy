@@ -1,9 +1,10 @@
 import { useEffect, useState, type JSX } from 'react';
-import { Search, Sparkles, Shapes, X } from 'lucide-react';
+import { Play, Search, Sparkles, Shapes, Video, X } from 'lucide-react';
 import {
   studioAssetsApi,
   type IconCatalogItem,
   type LottieCatalogItem,
+  type StockVideoItem,
 } from '@/api/studioAssetsApi';
 import { Button } from '@/components/ui/Button';
 import { ExternalIcon } from '@/components/ui/ExternalIcon';
@@ -542,6 +543,228 @@ export function LottiePickerField({
                   </button>
                 );
               })}
+            </div>
+          )}
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+const VIDEO_CATEGORIES: Array<{ key: string; az: string; en: string; ru: string }> = [
+  { key: '', az: 'Hamısı', en: 'All', ru: 'Все' },
+  { key: 'commerce', az: 'Mağaza', en: 'Commerce', ru: 'Магазин' },
+  { key: 'tech', az: 'Texno', en: 'Tech', ru: 'Техно' },
+  { key: 'fashion', az: 'Moda', en: 'Fashion', ru: 'Мода' },
+  { key: 'lifestyle', az: 'Lifestyle', en: 'Lifestyle', ru: 'Lifestyle' },
+  { key: 'abstract', az: 'Abstrakt', en: 'Abstract', ru: 'Абстракция' },
+];
+
+export interface StockVideoPickerFieldProps {
+  label: string;
+  value?: string | null;
+  locale: Locale;
+  onChange: (nextUrl: string | null) => void;
+}
+
+export function StockVideoPickerField({
+  label,
+  value,
+  locale,
+  onChange,
+}: StockVideoPickerFieldProps): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [items, setItems] = useState<StockVideoItem[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      studioAssetsApi
+        .searchStockVideos({
+          search: search.trim() || undefined,
+          category: category || undefined,
+        })
+        .then((res) => {
+          if (active) setItems(res);
+        })
+        .catch(() => {
+          if (active) setItems([]);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 200);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, search, category]);
+
+  return (
+    <>
+      <Field label={label}>
+        {(id) => (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <TextInput
+              id={id}
+              type="url"
+              placeholder="https://.../hero.mp4"
+              value={value ?? ''}
+              onChange={(e) => onChange(e.target.value.trim() || null)}
+            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
+                <Video size={14} aria-hidden="true" />
+                <span>{tr(locale, 'Stock Video Seç', 'Browse Stock Videos', 'Выбрать сток-видео')}</span>
+              </Button>
+              {value ? (
+                <button
+                  type="button"
+                  onClick={() => onChange(null)}
+                  className="text-xs text-[var(--text-2)] hover:text-red-600 flex items-center gap-1"
+                >
+                  <X size={13} aria-hidden="true" />
+                  <span>{tr(locale, 'Təmizlə', 'Clear', 'Очистить')}</span>
+                </button>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </Field>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={tr(locale, 'Stock Video Kitabxanası', 'Stock Video Library', 'Библиотека сток-видео')}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ position: 'relative' }}>
+            <Search
+              size={14}
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 10,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-2)',
+              }}
+            />
+            <TextInput
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={tr(locale, 'Video axtar...', 'Search videos...', 'Поиск видео...')}
+              style={{ paddingLeft: 32 }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {VIDEO_CATEGORIES.map((cat) => {
+              const active = category === cat.key;
+              return (
+                <button
+                  key={cat.key || 'all'}
+                  type="button"
+                  onClick={() => setCategory(cat.key)}
+                  style={{
+                    padding: '5px 12px',
+                    borderRadius: 'var(--r-pill, 999px)',
+                    border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
+                    background: active ? 'var(--accent)' : 'var(--surface-2)',
+                    color: active ? 'var(--on-accent, var(--surface))' : 'var(--text-2)',
+                    fontSize: 'var(--fs-12)',
+                    fontWeight: active ? 600 : 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {tr(locale, cat.az, cat.en, cat.ru)}
+                </button>
+              );
+            })}
+          </div>
+
+          {loading ? (
+            <div style={{ padding: '28px 0', textAlign: 'center', color: 'var(--text-2)', fontSize: 'var(--fs-13)' }}>
+              {tr(locale, 'Yüklənir...', 'Loading...', 'Загрузка...')}
+            </div>
+          ) : items.length === 0 ? (
+            <div style={{ padding: '28px 0', textAlign: 'center', color: 'var(--text-2)', fontSize: 'var(--fs-13)' }}>
+              {tr(locale, 'Video tapılmadı.', 'No videos found.', 'Видео не найдены.')}
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: 10,
+                maxHeight: 420,
+                overflowY: 'auto',
+              }}
+            >
+              {items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onChange(item.videoUrl);
+                    setOpen(false);
+                  }}
+                  style={{
+                    border: value === item.videoUrl ? '2px solid var(--accent)' : '1px solid var(--border)',
+                    borderRadius: 'var(--r-control, 10px)',
+                    overflow: 'hidden',
+                    background: 'var(--surface)',
+                    padding: 0,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ position: 'relative', aspectRatio: '16 / 9', background: '#0f1115' }}>
+                    {item.previewImageUrl ? (
+                      <img
+                        src={item.previewImageUrl}
+                        alt={item.title}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    ) : null}
+                    <span
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'grid',
+                        placeItems: 'center',
+                        background: 'rgba(0,0,0,0.22)',
+                        color: '#fff',
+                      }}
+                    >
+                      <Play size={22} aria-hidden="true" />
+                    </span>
+                    <span
+                      style={{
+                        position: 'absolute',
+                        right: 6,
+                        bottom: 6,
+                        padding: '2px 6px',
+                        borderRadius: 4,
+                        background: 'rgba(0,0,0,0.7)',
+                        color: '#fff',
+                        fontSize: 10,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {item.durationSeconds}s
+                    </span>
+                  </div>
+                  <div style={{ padding: '8px 10px', fontSize: 'var(--fs-12)', fontWeight: 600, color: 'var(--text)' }}>
+                    {item.title}
+                  </div>
+                </button>
+              ))}
             </div>
           )}
         </div>

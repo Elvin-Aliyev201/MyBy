@@ -99,6 +99,9 @@ public sealed record SemanticBlockStyleConfig
     public string? Width { get; init; }
     public string? PaddingY { get; init; }
     public int? OverlayOpacity { get; init; }
+    public string? DividerTop { get; init; }
+    public string? DividerBottom { get; init; }
+    public string? BackgroundPattern { get; init; }
 }
 
 public sealed record SemanticBlockConfig

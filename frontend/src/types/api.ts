@@ -437,6 +437,9 @@ export interface SemanticBlockStyleConfig {
   width?: 'full' | 'boxed' | 'narrow' | null;
   paddingY?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | null;
   overlayOpacity?: number | null;
+  dividerTop?: 'none' | 'wave' | 'slant' | 'curve' | null;
+  dividerBottom?: 'none' | 'wave' | 'slant' | 'curve' | null;
+  backgroundPattern?: 'none' | 'mesh_glow' | 'dots' | 'grid_subtle' | null;
 }
 
 export interface SemanticBlockConfig {
