@@ -13,6 +13,7 @@ public sealed class UpdateCartItemCommandHandler(
     IStoreConfigReader storeConfigReader,
     ICatalogCheckoutService catalogCheckoutService,
     ICartRepository cartRepository,
+    ICartSessionLock cartSessionLock,
     IOrdersUnitOfWork ordersUnitOfWork,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<UpdateCartItemCommand, CartResponse>
@@ -34,10 +35,16 @@ public sealed class UpdateCartItemCommandHandler(
 
         var utcNow = dateTimeProvider.UtcNow;
         var tenantId = guardResult.Value;
+        var sessionToken = command.SessionToken.Trim();
         var normalizedVariantId = command.VariantId == Guid.Empty ? null : command.VariantId;
+        await using var sessionLease = await cartSessionLock.AcquireAsync(
+            tenantId,
+            sessionToken,
+            cancellationToken);
+
         var cart = await cartRepository.GetActiveBySessionAsync(
             tenantId,
-            command.SessionToken.Trim(),
+            sessionToken,
             utcNow,
             cancellationToken);
 

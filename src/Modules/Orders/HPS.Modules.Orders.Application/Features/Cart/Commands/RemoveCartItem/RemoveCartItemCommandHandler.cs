@@ -12,6 +12,7 @@ public sealed class RemoveCartItemCommandHandler(
     ITenantLookupService tenantLookupService,
     IStoreConfigReader storeConfigReader,
     ICartRepository cartRepository,
+    ICartSessionLock cartSessionLock,
     IOrdersUnitOfWork ordersUnitOfWork,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<RemoveCartItemCommand, CartResponse>
@@ -32,9 +33,15 @@ public sealed class RemoveCartItemCommandHandler(
         }
 
         var tenantId = guardResult.Value;
+        var sessionToken = command.SessionToken.Trim();
+        await using var sessionLease = await cartSessionLock.AcquireAsync(
+            tenantId,
+            sessionToken,
+            cancellationToken);
+
         var cart = await cartRepository.GetActiveBySessionAsync(
             tenantId,
-            command.SessionToken.Trim(),
+            sessionToken,
             dateTimeProvider.UtcNow,
             cancellationToken);
 
