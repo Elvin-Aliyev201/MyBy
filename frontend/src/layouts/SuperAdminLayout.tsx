@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
+  CreditCard,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -42,6 +43,12 @@ export function SuperAdminLayout() {
       end: false,
       icon: Users,
       label: tr(locale, 'İstifadəçilər', 'Users', 'Пользователи'),
+    },
+    {
+      to: '/superadmin/payments',
+      end: false,
+      icon: CreditCard,
+      label: tr(locale, 'Ödənişlər və Kartlar', 'Payments & Cards', 'Платежи и карты'),
     },
     {
       to: '/superadmin/ai',

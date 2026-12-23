@@ -51,6 +51,12 @@
     <Project Path="src/Modules/Orders/HPS.Modules.Orders.Infrastructure/HPS.Modules.Orders.Infrastructure.csproj" />
     <Project Path="src/Modules/Orders/HPS.Modules.Orders.Presentation/HPS.Modules.Orders.Presentation.csproj" />
   </Folder>
+  <Folder Name="/Modules/Payments/">
+    <Project Path="src/Modules/Payments/HPS.Modules.Payments.Application/HPS.Modules.Payments.Application.csproj" />
+    <Project Path="src/Modules/Payments/HPS.Modules.Payments.Domain/HPS.Modules.Payments.Domain.csproj" />
+    <Project Path="src/Modules/Payments/HPS.Modules.Payments.Infrastructure/HPS.Modules.Payments.Infrastructure.csproj" />
+    <Project Path="src/Modules/Payments/HPS.Modules.Payments.Presentation/HPS.Modules.Payments.Presentation.csproj" />
+  </Folder>
   <Folder Name="/Modules/PlatformAdmin/">
     <Project Path="src/Modules/PlatformAdmin/HPS.Modules.PlatformAdmin.Application/HPS.Modules.PlatformAdmin.Application.csproj" />
     <Project Path="src/Modules/PlatformAdmin/HPS.Modules.PlatformAdmin.Domain/HPS.Modules.PlatformAdmin.Domain.csproj" />

@@ -27,6 +27,9 @@ using HPS.Modules.Identity.Presentation.DependencyInjection;
 using HPS.Modules.Orders.Application.DependencyInjection;
 using HPS.Modules.Orders.Infrastructure.DependencyInjection;
 using HPS.Modules.Orders.Presentation.DependencyInjection;
+using HPS.Modules.Payments.Application.DependencyInjection;
+using HPS.Modules.Payments.Infrastructure.DependencyInjection;
+using HPS.Modules.Payments.Presentation.DependencyInjection;
 using HPS.Modules.PlatformAdmin.Application.DependencyInjection;
 using HPS.Modules.PlatformAdmin.Infrastructure.DependencyInjection;
 using HPS.Modules.PlatformAdmin.Presentation.DependencyInjection;
@@ -63,6 +66,8 @@ builder.Services.AddDiscoveryApplication();
 builder.Services.AddDiscoveryInfrastructure();
 builder.Services.AddOrdersApplication();
 builder.Services.AddOrdersInfrastructure(builder.Configuration);
+builder.Services.AddPaymentsApplication();
+builder.Services.AddPaymentsInfrastructure(builder.Configuration);
 builder.Services.AddAnalyticsApplication();
 builder.Services.AddAnalyticsInfrastructure();
 builder.Services.AddAiApplication();
@@ -148,6 +153,7 @@ builder.Services.AddControllers()
     .AddCatalogPresentation()
     .AddDiscoveryPresentation()
     .AddOrdersPresentation()
+    .AddPaymentsPresentation()
     .AddAnalyticsPresentation()
     .AddAiPresentation()
     .AddPlatformAdminPresentation();
