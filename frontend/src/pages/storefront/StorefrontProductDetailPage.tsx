@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Truck,
+  Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { storefrontApi } from '@/api/storefrontApi';
@@ -26,6 +27,8 @@ import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
 import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
+import { InstallmentCalculatorCard } from '@/components/storefront/InstallmentCalculatorCard';
+import { OneClickOrderModal } from '@/components/storefront/OneClickOrderModal';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
 import { StorefrontSemanticFooter } from '@/components/storefront/StorefrontSemanticFooter';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
@@ -112,6 +115,7 @@ export function StorefrontProductDetailPage() {
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [buyActionsInView, setBuyActionsInView] = useState(true);
+  const [oneClickOpen, setOneClickOpen] = useState(false);
   const buyActionsRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -582,6 +586,11 @@ export function StorefrontProductDetailPage() {
                 </>
               ) : null}
             </div>
+            <InstallmentCalculatorCard
+              price={displayPrice}
+              currency={product.currency}
+              defaultMonths={configQuery.data?.config.theme?.productCard?.installmentMonths ?? 12}
+            />
             {product.description ? (
               <p className="text-[14px] text-[var(--sf-text-muted)] leading-relaxed pt-1">
                 {trDyn(product.description)}
@@ -716,6 +725,21 @@ export function StorefrontProductDetailPage() {
                       : block.ctaLabel?.trim()
                         ? trDyn(block.ctaLabel)
                         : t.storefront.addToCart}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={
+                      displayStock <= 0 ||
+                      (variantsEnabled && variantsQuery.isLoading)
+                    }
+                    onClick={() => setOneClickOpen(true)}
+                    className="sf-btn sf-btn--outline sf-btn--lg"
+                  >
+                    <Zap className="w-4 h-4" aria-hidden />
+                    <span>
+                      {tr(locale, '1 kliklə sifariş', '1-Click Order', 'Заказ в 1 клик')}
+                    </span>
                   </button>
                 </>
               ) : null}
@@ -1221,6 +1245,21 @@ export function StorefrontProductDetailPage() {
       />
 
       {slug && cartEnabled ? <CartDrawer slug={slug} storeName={storeName} /> : null}
+      {slug && product && cartEnabled ? (
+        <OneClickOrderModal
+          open={oneClickOpen}
+          onClose={() => setOneClickOpen(false)}
+          slug={slug}
+          productId={product.id}
+          productTitle={trDyn(product.title)}
+          variantId={selectedVariant?.id ?? null}
+          variantName={selectedVariant ? trDyn(selectedVariant.name) : null}
+          quantity={quantity}
+          unitPrice={displayPrice}
+          currency={product.currency}
+          imageUrl={variantImageOverride ?? product.imageUrls[0] ?? null}
+        />
+      ) : null}
       {supportEnabled ? (
         <StorefrontSupportWidget support={configQuery.data?.config.support} />
       ) : null}

@@ -935,7 +935,7 @@ export function StorefrontDiscoveryPage() {
                   ? product.imageUrls[1]
                   : null;
               const productTitle = trDyn(product.title);
-              const highlights = product.attributes.slice(0, 2);
+              const highlights = product.attributes.slice(0, 3);
               const isWishlisted = wishlistItems.some((item) => item.id === product.id);
               const isCompared = compareItems.some((item) => item.id === product.id);
               const hasDiscount = Boolean(
@@ -1104,7 +1104,7 @@ export function StorefrontDiscoveryPage() {
                     >
                       <Link to={`/s/${slug}/p/${product.slug}`}>{productTitle}</Link>
                     </h3>
-                    {highlights.length > 0 ? (
+                    {productCardCfg?.showKeySpecs !== false && highlights.length > 0 ? (
                       <ul className="sf-chips" aria-label={t.storefront.specifications}>
                         {highlights.map((a) => (
                           <li key={a.attributeDefinitionId} className="sf-chip">
@@ -1124,29 +1124,43 @@ export function StorefrontDiscoveryPage() {
                           </s>
                         ) : null}
                       </p>
-                      {productCardCfg?.showInstallmentBadge &&
-                      (productCardCfg.installmentMonths ?? 12) >= 2 ? (
+                      {productCardCfg?.showInstallmentBadge !== false &&
+                      product.price > 0 &&
+                      (productCardCfg?.installmentMonths ?? 12) >= 2 ? (
                         <span className="sf-card__installment">
                           {(() => {
-                            const months = productCardCfg.installmentMonths ?? 12;
+                            const months = productCardCfg?.installmentMonths ?? 12;
                             const monthly = product.price / months;
                             return tr(
                               locale,
-                              `0% · ${months} ay · ${formatCurrency(monthly, product.currency)}/ay`,
-                              `0% · ${months} mo · ${formatCurrency(monthly, product.currency)}/mo`,
-                              `0% · ${months} мес · ${formatCurrency(monthly, product.currency)}/мес`,
+                              `${months} ay × ${formatCurrency(monthly, product.currency)}/ay`,
+                              `${months} mo × ${formatCurrency(monthly, product.currency)}/mo`,
+                              `${months} мес × ${formatCurrency(monthly, product.currency)}/мес`,
                             );
                           })()}
                         </span>
                       ) : null}
-                      {product.stockQuantity > 0 && product.stockQuantity <= 4 ? (
-                        <span className="sf-stock">
-                          {tr(
-                            locale,
-                            `Son ${product.stockQuantity} ədəd qalıb`,
-                            `Only ${product.stockQuantity} left`,
-                            `Осталось всего ${product.stockQuantity} шт.`,
-                          )}
+                      {productCardCfg?.showStockBadge !== false ? (
+                        <span
+                          className="sf-stock"
+                          style={
+                            product.stockQuantity <= 0
+                              ? { color: 'var(--danger, #dc2626)' }
+                              : product.stockQuantity > 4
+                                ? { color: 'var(--success, #16a34a)' }
+                                : undefined
+                          }
+                        >
+                          {product.stockQuantity <= 0
+                            ? tr(locale, 'Bitib', 'Out of stock', 'Нет в наличии')
+                            : product.stockQuantity <= 4
+                              ? tr(
+                                  locale,
+                                  `Son ${product.stockQuantity} ədəd qalıb`,
+                                  `Only ${product.stockQuantity} left`,
+                                  `Осталось всего ${product.stockQuantity} шт.`,
+                                )
+                              : tr(locale, 'Stokda var', 'In stock', 'В наличии')}
                         </span>
                       ) : null}
                     </div>

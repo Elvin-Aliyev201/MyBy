@@ -276,7 +276,13 @@ const STARTER_SHIPPING_METHODS: ShippingMethodConfig[] = [
   },
 ];
 
-export type VerticalPresetId = 'electronics' | 'fashion' | 'barber' | 'cosmetics' | 'furniture';
+export type VerticalPresetId =
+  | 'electronics'
+  | 'fashion'
+  | 'barber'
+  | 'cosmetics'
+  | 'furniture'
+  | 'flagship_pro_retail';
 
 export interface VerticalPresetLocaleMeta {
   name: string;
@@ -1637,5 +1643,380 @@ export const VERTICAL_PRESETS: VerticalPresetMeta[] = [
         includeFaq: true,
       }),
     }),
+  },
+  {
+    id: 'flagship_pro_retail',
+    placementBadge: 'left_sidebar + top_bar + mega_menu',
+    az: {
+      name: 'Flagship Pro Retail',
+      description:
+        'Bütün kateqoriyalar üçün yüksək kontrastlı, mega menyulu, endirim karuselli və hissə-hissə ödənişli universal vitrin.',
+      strategyLabel: 'Triad Hero + Sol Panel + Üst Zolaq',
+    },
+    en: {
+      name: 'Flagship Pro Retail',
+      description:
+        'High-contrast universal retail storefront with triad hero, flash deals, mega menu, installment badges, and key specs.',
+      strategyLabel: 'Triad Hero + Left Sidebar + Top Bar',
+    },
+    build: (storeId: string): StoreConfigDocument => {
+      const baseTheme = starterTheme('obsidian-glass');
+      const theme: ThemeConfig = {
+        ...baseTheme,
+        presetId: 'custom',
+        colors: {
+          ...baseTheme.colors,
+          background: '#F7F8FA',
+          surface: '#FFFFFF',
+          primary: '#0B0F19',
+          onPrimary: '#FFFFFF',
+          accent: '#E11D48',
+          textPrimary: '#0B0F19',
+          textSecondary: '#475569',
+          border: '#E2E8F0',
+        },
+        productCard: {
+          ...(baseTheme.productCard ?? {}),
+          imageFit: 'contain',
+          showInstallmentBadge: true,
+          installmentMonths: 12,
+          showKeySpecs: true,
+          showStockBadge: true,
+          showCompareAtPrice: true,
+          showDiscountBadge: true,
+          showNewBadge: true,
+          showQuickAdd: true,
+          showQuickView: true,
+          badgePosition: 'top_left',
+          desktopColumns: 4,
+          mobileColumns: 2,
+        },
+      };
+
+      const p = 'flagship';
+
+      return {
+        schemaVersion: '2.0',
+        storeId,
+        theme,
+        modules: {
+          products: true,
+          categories: true,
+          brands: true,
+          attributes: true,
+          filters: true,
+          search: true,
+          cart: true,
+          orders: true,
+          banners: true,
+          wishlist: true,
+          compare: true,
+          reviews: true,
+          coupons: true,
+          shipping: true,
+          variants: true,
+          customers: true,
+          support: true,
+        },
+        attributes: [
+          {
+            key: 'price_tier',
+            displayName: 'Price Tier',
+            dataType: 'select',
+            options: [
+              { value: 'value', label: 'Value' },
+              { value: 'standard', label: 'Standard' },
+              { value: 'premium', label: 'Premium' },
+            ],
+            required: false,
+            filterable: true,
+            searchable: false,
+          },
+          {
+            key: 'variant_color',
+            displayName: 'Color',
+            dataType: 'select',
+            options: [
+              { value: 'black', label: 'Black', meta: { hex: '#0B0F19' } },
+              { value: 'white', label: 'White', meta: { hex: '#FFFFFF' } },
+              { value: 'slate', label: 'Slate', meta: { hex: '#64748B' } },
+              { value: 'crimson', label: 'Crimson', meta: { hex: '#E11D48' } },
+            ],
+            required: false,
+            filterable: true,
+            searchable: false,
+          },
+          {
+            key: 'in_stock_ready',
+            displayName: 'In Stock Today',
+            dataType: 'boolean',
+            required: false,
+            filterable: true,
+            searchable: false,
+          },
+        ],
+        filters: [
+          {
+            id: 'flagship-tier-top',
+            displayName: 'Price Tier',
+            targetAttributes: ['price_tier'],
+            filterType: 'pill_select',
+            placementSlot: 'top_bar',
+            sortOrder: 1,
+            collapsedByDefault: false,
+            enabled: true,
+          },
+          {
+            id: 'flagship-color-left',
+            displayName: 'Color',
+            targetAttributes: ['variant_color'],
+            filterType: 'color_swatch',
+            placementSlot: 'left_sidebar',
+            sortOrder: 1,
+            collapsedByDefault: false,
+            enabled: true,
+          },
+          {
+            id: 'flagship-stock-left',
+            displayName: 'In Stock Today',
+            targetAttributes: ['in_stock_ready'],
+            filterType: 'toggle',
+            placementSlot: 'left_sidebar',
+            sortOrder: 2,
+            collapsedByDefault: false,
+            enabled: true,
+          },
+        ],
+        search: [
+          {
+            id: 'header-flagship-search',
+            displayName: 'Catalog Search',
+            placeholder: 'Search products, brands, or SKU...',
+            builtInFields: ['title', 'sku', 'description'],
+            targetAttributes: ['price_tier', 'variant_color'],
+            placementSlot: 'header',
+            matchStrategy: 'contains',
+            minChars: 2,
+            sortOrder: 1,
+            enabled: true,
+          },
+        ],
+        navigation: [
+          {
+            id: 'nav-home',
+            label: 'Ana Səhifə',
+            targetType: 'home',
+            targetValue: '',
+            placementSlot: 'header',
+            sortOrder: 1,
+            enabled: true,
+          },
+          {
+            id: 'nav-about',
+            label: 'Haqqımızda',
+            targetType: 'page',
+            targetValue: 'haqqimizda',
+            pageTitle: 'Mağazamız Haqqında',
+            pageContent:
+              'Geniş məhsul çeşidi, şəffaf qiymətlər, hissə-hissə ödəniş və sürətli çatdırılma ilə xidmətinizdəyik.\n\nSifarişlərinizi onlayn izləyə bilərsiniz.',
+            placementSlot: 'header',
+            sortOrder: 2,
+            enabled: true,
+          },
+          {
+            id: 'nav-track',
+            label: 'Sifarişi İzlə',
+            targetType: 'track_order',
+            targetValue: '',
+            placementSlot: 'header',
+            sortOrder: 3,
+            enabled: true,
+          },
+        ],
+        banners: [
+          {
+            id: 'banner-flagship-promo',
+            title: 'Mövsümün Seçilmiş Təklifləri',
+            subtitle: '12 ayadək hissə-hissə ödəniş və sürətli çatdırılma imkanı.',
+            badgeText: 'FLAGSHIP',
+            imageUrl: null,
+            ctaLabel: null,
+            ctaUrl: null,
+            placementSlot: 'above_product_grid',
+            sortOrder: 1,
+            enabled: true,
+          },
+        ],
+        shippingMethods: STARTER_SHIPPING_METHODS.map((m) => ({ ...m })),
+        support: {
+          whatsAppPhone: '+994 55 892 32 81',
+          supportPhone: '+994 55 892 32 81',
+          workingHours: '09:00 – 21:00',
+          faqs: [
+            {
+              id: 'flagship-faq-1',
+              question: 'Hissə-hissə ödəniş necə işləyir?',
+              answer: 'Seçilmiş məhsullar üçün 12 ayadək rahat hissə-hissə ödəniş şərtləri mövcuddur.',
+            },
+            {
+              id: 'flagship-faq-2',
+              question: 'Çatdırılma müddəti nə qədərdir?',
+              answer: 'Standart kuryer 1–2 iş günü ərzində, ekspress xidmət isə 2 saat ərzində çatdırılır.',
+            },
+            {
+              id: 'flagship-faq-3',
+              question: 'Məhsulu qaytarmaq və ya dəyişmək mümkündürmü?',
+              answer: 'Bəli, istifadə olunmamış məhsulları 14 gün ərzində rahatlıqla qaytara və ya dəyişə bilərsiniz.',
+            },
+          ],
+        },
+        layout: {
+          activeSlots: [
+            'header',
+            'top_bar',
+            'left_sidebar',
+            'category_header',
+            'above_product_grid',
+          ],
+          slotTitles: {
+            top_bar: 'Quick Filters',
+            left_sidebar: 'Refine Results',
+          },
+        },
+        semanticLayout: {
+          header: {
+            announcementEnabled: true,
+            announcementText: '12 ayadək hissə-hissə ödəniş · 150 AZN-dən yuxarı pulsuz çatdırılma',
+            announcementCtaLabel: null,
+            announcementCtaUrl: null,
+            utilityBarEnabled: true,
+            utilityHours: '09:00 – 21:00',
+            enableMegaMenu: true,
+            height: 'standard',
+            sticky: true,
+            glass: true,
+            showCategoryRibbon: true,
+            leftBlocks: [
+              withBlockText('logo', `${p}-hdr-logo`, { title: 'Flagship Store' }),
+              withBlockText('catalog_button', `${p}-hdr-catalog`, {}),
+            ],
+            centerBlocks: [
+              withBlockText('search_bar', `${p}-hdr-search`, {}),
+              withBlockText('header_filters', `${p}-hdr-filters`, {}),
+              withBlockText('nav_links', `${p}-hdr-nav`, {}),
+            ],
+            rightBlocks: [
+              withBlockText('help_trigger', `${p}-hdr-help`, {}),
+              withBlockText('language_switcher', `${p}-hdr-lang`, {}),
+              withBlockText('account_trigger', `${p}-hdr-account`, {}),
+              withBlockText('wishlist_trigger', `${p}-hdr-wishlist`, {}),
+              withBlockText('cart_trigger', `${p}-hdr-cart`, {}),
+            ],
+          },
+          main: {
+            sections: [
+              withBlockText('hero_banner', `${p}-main-hero`, {
+                badgeText: 'FLAGSHIP COLLECTION',
+                title: 'Gündəlik və Premium Seçimlər Bir Arada',
+                subtitle: 'Yüksək keyfiyyət, şəffaf qiymətlər və sürətli çatdırılma ilə rahat alış-veriş.',
+                ctaLabel: 'Kataloqa Bax',
+                ctaUrl: null,
+                variantStyle: 'marketplace_triad',
+              }),
+              withBlockText('flash_deal_carousel', `${p}-main-flash`, {
+                badgeText: 'GÜNÜN TƏKLİFİ',
+                title: 'Məhdud Müddətli Endirimlər',
+                subtitle: 'Seçilmiş məhsullarda xüsusi kampaniya qiymətləri',
+                columnsDesktop: 4,
+                columnsTablet: 2,
+                columnsMobile: 2,
+              }),
+              withBlockText('category_bento', `${p}-main-categories`, {
+                title: 'Kateqoriyalar üzrə Seçim',
+                columnsDesktop: 4,
+                columnsTablet: 2,
+                columnsMobile: 2,
+              }),
+              withBlockText('horizontal_product_rail', `${p}-main-rail`, {
+                title: 'Ən Çox Satılanlar',
+                subtitle: 'Müştərilərin ən çox seçdiyi məhsullar',
+                columnsDesktop: 4,
+                columnsTablet: 2,
+                columnsMobile: 2,
+              }),
+              withBlockText('catalog_explorer', `${p}-main-catalog`, {
+                title: 'Tam Kataloq',
+                columnsDesktop: 4,
+                columnsTablet: 2,
+                columnsMobile: 2,
+              }),
+              withBlockText('brand_marquee', `${p}-main-brands`, {
+                title: 'Rəsmi Brendlər',
+              }),
+              withBlockText('trust_badges', `${p}-main-trust`, {
+                title: 'Niyə Biz?',
+                columnsDesktop: 4,
+                columnsTablet: 2,
+                columnsMobile: 1,
+              }),
+            ],
+          },
+          pdp: {
+            galleryLayout: 'thumbnails_left',
+            blocks: [
+              withBlockText('breadcrumb_trail', `${p}-pdp-breadcrumb`, {}),
+              withBlockText('product_summary', `${p}-pdp-summary`, {}),
+              withBlockText('variant_selector', `${p}-pdp-variants`, {}),
+              withBlockText('buy_actions', `${p}-pdp-buy`, {}),
+              withBlockText('trust_strip', `${p}-pdp-trust`, {}),
+              withBlockText('spec_table', `${p}-pdp-specs`, { title: 'Əsas Xüsusiyyətlər' }),
+              withBlockText('usage_guide', `${p}-pdp-usage`, {
+                title: 'Çatdırılma və Zəmanət',
+                bodyText: 'Bütün məhsullar rəsmi zəmanət və 14 günlük qaytarılma imkanı ilə təqdim olunur.',
+              }),
+              withBlockText('reviews_section', `${p}-pdp-reviews`, {}),
+              withBlockText('related_products', `${p}-pdp-related`, {}),
+            ],
+          },
+          aside: {
+            sidebarPosition: 'left',
+            sidebarBlocks: [
+              withBlockText('sidebar_search', `${p}-side-search`, {}),
+              withBlockText('filter_group', `${p}-side-filters`, {}),
+              withBlockText('sidebar_promo_card', `${p}-side-promo`, {
+                badgeText: 'KAMPANİYA',
+                title: '12 Ayadək Hissə-hissə',
+                subtitle: 'Seçilmiş məhsullarda əlavə komissiyasız ödəniş imkanı.',
+              }),
+            ],
+            cartDrawerBlocks: [
+              withBlockText('cart_free_shipping_bar', `${p}-drawer-shipping`, {
+                thresholdAmount: 150,
+                enabled: true,
+              }),
+              withBlockText('cart_items_list', `${p}-drawer-items`, {}),
+              withBlockText('cart_coupon_hint', `${p}-drawer-coupon`, { enabled: true }),
+              withBlockText('cart_upsell_strip', `${p}-drawer-upsell`, {}),
+              withBlockText('cart_summary_footer', `${p}-drawer-summary`, {}),
+            ],
+          },
+          footer: {
+            columnsDesktop: 4,
+            tone: 'dark',
+            copyrightText: null,
+            showPoweredBy: true,
+            blocks: [
+              withBlockText('brand_about_column', `${p}-ftr-brand`, {
+                title: 'Flagship Store',
+                bodyText: 'Geniş çeşidli, yüksək keyfiyyətli və sürətli çatdırılmalı müasir onlayn mağaza.',
+              }),
+              withBlockText('footer_nav_column', `${p}-ftr-nav`, {}),
+              withBlockText('contact_hours_column', `${p}-ftr-contact`, {}),
+              withBlockText('payment_badges_column', `${p}-ftr-payment`, {}),
+            ],
+          },
+        },
+      };
+    },
   },
 ];

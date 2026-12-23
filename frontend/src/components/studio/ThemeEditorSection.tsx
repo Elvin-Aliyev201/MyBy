@@ -388,6 +388,8 @@ export function ThemeEditorSection({
     showFreeShippingBadge: false,
     freeShippingThreshold: null as number | null,
     showQuickView: true,
+    showKeySpecs: false,
+    showStockBadge: false,
   };
 
   function updateProductCard(patch: Partial<NonNullable<ThemeConfig['productCard']>>) {
@@ -1809,6 +1811,26 @@ export function ThemeEditorSection({
                   checked={productCard.showFreeShippingBadge ?? false}
                   onChange={(checked) => updateProductCard({ showFreeShippingBadge: checked })}
                   label={tr(locale, 'Pulsuz çatdırılma nişanı', 'Free shipping badge', 'Бесплатная доставка')}
+                />
+                <Switch
+                  checked={productCard.showKeySpecs ?? false}
+                  onChange={(checked) => updateProductCard({ showKeySpecs: checked })}
+                  label={tr(
+                    locale,
+                    'Kartda əsas atributları göstər',
+                    'Show key specs on card',
+                    'Показывать характеристики на карточке',
+                  )}
+                />
+                <Switch
+                  checked={productCard.showStockBadge ?? false}
+                  onChange={(checked) => updateProductCard({ showStockBadge: checked })}
+                  label={tr(
+                    locale,
+                    'Stok nişanını göstər',
+                    'Show stock badge',
+                    'Показывать наличие',
+                  )}
                 />
               </div>
 
