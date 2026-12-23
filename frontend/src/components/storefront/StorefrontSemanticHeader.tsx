@@ -4,9 +4,12 @@ import {
   ArrowRight,
   BookOpen,
   ChevronDown,
+  ChevronRight,
+  Clock,
   Heart,
   LayoutList,
   MapPin,
+  PackageSearch,
   Phone,
   Search,
   ShoppingBag,
@@ -145,8 +148,19 @@ export function StorefrontSemanticHeader({
 
   const [isAtTop, setIsAtTop] = useState(true);
   const [megaOpen, setMegaOpen] = useState(false);
+  const [activeRootId, setActiveRootId] = useState<string | null>(null);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const [announcementIdx, setAnnouncementIdx] = useState(0);
   const megaRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 720px)');
+    const sync = () => setIsCompactViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
     if (!transparentOverlay) {
@@ -221,6 +235,52 @@ export function StorefrontSemanticHeader({
     return { roots, childrenByParent, hasChildren };
   }, [categories]);
 
+  useEffect(() => {
+    if (!megaOpen) return;
+    if (categoryTree.roots.length === 0) {
+      setActiveRootId(null);
+      return;
+    }
+    const selectedCategory = categorySlug
+      ? categories.find((c) => c.slug === categorySlug)
+      : undefined;
+    const preferredRootId = selectedCategory
+      ? (selectedCategory.parentId ?? selectedCategory.id)
+      : undefined;
+    if (preferredRootId && categoryTree.roots.some((r) => r.id === preferredRootId)) {
+      setActiveRootId(preferredRootId);
+      return;
+    }
+    setActiveRootId((prev) =>
+      prev && categoryTree.roots.some((r) => r.id === prev)
+        ? prev
+        : categoryTree.roots[0].id,
+    );
+  }, [megaOpen, categoryTree.roots, categories, categorySlug]);
+
+  const activeRoot = useMemo(
+    () =>
+      categoryTree.roots.find((r) => r.id === activeRootId) ??
+      categoryTree.roots[0] ??
+      null,
+    [categoryTree.roots, activeRootId],
+  );
+
+  const activeRootChildren = useMemo(
+    () => (activeRoot ? (categoryTree.childrenByParent.get(activeRoot.id) ?? []) : []),
+    [activeRoot, categoryTree.childrenByParent],
+  );
+
+  const trackOrderHref = `/s/${slug}/track`;
+  const hasUtilityTrackLink = useMemo(
+    () =>
+      (header.utilityLinks ?? []).some((item) => {
+        const url = item.url?.trim().toLowerCase() ?? '';
+        return url === trackOrderHref.toLowerCase() || url.endsWith('/track');
+      }),
+    [header.utilityLinks, trackOrderHref],
+  );
+
   const activeAnnouncement =
     announcementMessages[announcementIdx % Math.max(1, announcementMessages.length)] ?? '';
 
@@ -292,112 +352,328 @@ export function StorefrontSemanticHeader({
               <ChevronDown size={14} aria-hidden="true" />
             </button>
             {megaOpen ? (
-              <div className="sf-megamenu" role="menu">
-                <div className={header.megaMenuPromoTitle?.trim() ? 'sf-mega__layout' : undefined}>
-                  <div className="sf-megamenu__grid">
+              <div
+                className="sf-megamenu"
+                role="menu"
+                style={{
+                  minWidth: 0,
+                  width: isCompactViewport
+                    ? 'min(360px, calc(100vw - 24px))'
+                    : 'min(780px, calc(100vw - 32px))',
+                  maxWidth: 'calc(100vw - 24px)',
+                  maxHeight: 'min(74vh, 560px)',
+                  overflowY: 'auto',
+                  overscrollBehavior: 'contain',
+                  padding: isCompactViewport ? '14px' : '18px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: isCompactViewport
+                      ? 'minmax(0, 1fr)'
+                      : 'minmax(200px, 240px) minmax(0, 1fr)',
+                    gap: isCompactViewport ? '14px' : '20px',
+                    alignItems: 'start',
+                  }}
+                >
+                  <div
+                    role="tablist"
+                    aria-label={t.categories.title}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '2px',
+                      paddingRight: isCompactViewport ? 0 : '12px',
+                      borderRight: isCompactViewport ? 'none' : '1px solid var(--sf-border)',
+                      borderBottom: isCompactViewport ? '1px solid var(--sf-border)' : 'none',
+                      paddingBottom: isCompactViewport ? '12px' : 0,
+                      maxHeight: isCompactViewport ? '220px' : '380px',
+                      overflowY: 'auto',
+                    }}
+                  >
                     {categoryTree.roots.map((root) => {
                       const kids = categoryTree.childrenByParent.get(root.id) ?? [];
+                      const isFocused = activeRoot?.id === root.id;
+                      const isCurrent = categorySlug === root.slug;
                       return (
-                        <div key={root.id} className="sf-megamenu__col">
-                          <button
-                            type="button"
-                            className={cn(
-                              'sf-megamenu__heading',
-                              categorySlug === root.slug && 'is-active',
-                            )}
-                            onClick={() => {
-                              onSelectCategory(root.slug);
-                              setMegaOpen(false);
+                        <button
+                          key={root.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isFocused}
+                          className={cn(
+                            'sf-megamenu__heading',
+                            (isCurrent || isFocused) && 'is-active',
+                          )}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            width: '100%',
+                            textAlign: 'left',
+                            padding: '9px 10px',
+                            borderRadius: '10px',
+                            background: isFocused
+                              ? 'color-mix(in srgb, var(--sf-primary, #111827) 8%, transparent)'
+                              : 'transparent',
+                            margin: 0,
+                            fontSize: '13.5px',
+                            fontWeight: isFocused || isCurrent ? 600 : 500,
+                          }}
+                          onMouseEnter={() => {
+                            if (!isCompactViewport) setActiveRootId(root.id);
+                          }}
+                          onFocus={() => setActiveRootId(root.id)}
+                          onClick={() => {
+                            if (isCompactViewport && kids.length > 0 && !isFocused) {
+                              setActiveRootId(root.id);
+                              return;
+                            }
+                            onSelectCategory(root.slug);
+                            setMegaOpen(false);
+                          }}
+                        >
+                          <span
+                            style={{
+                              minWidth: 0,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
                             }}
                           >
                             {trDyn(root.displayName)}
-                          </button>
-                          {kids.length > 0 ? (
-                            <ul className="sf-megamenu__list">
-                              {kids.map((child) => (
-                                <li key={child.id}>
-                                  <button
-                                    type="button"
-                                    className={cn(
-                                      'sf-megamenu__link',
-                                      categorySlug === child.slug && 'is-active',
-                                    )}
-                                    onClick={() => {
-                                      onSelectCategory(child.slug);
-                                      setMegaOpen(false);
-                                    }}
-                                  >
-                                    {trDyn(child.displayName)}
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                        </div>
+                          </span>
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              flexShrink: 0,
+                              opacity: isFocused ? 0.9 : 0.45,
+                            }}
+                          >
+                            {kids.length > 0 ? (
+                              <span style={{ fontSize: '11px' }} className="tabular">
+                                {kids.length}
+                              </span>
+                            ) : null}
+                            <ChevronRight size={13} aria-hidden="true" />
+                          </span>
+                        </button>
                       );
                     })}
                   </div>
-                  {header.megaMenuPromoTitle?.trim() ? (
-                    <div className="sf-mega__promo">
-                      <span className="sf-mega__promo-title">
-                        {trDyn(header.megaMenuPromoTitle)}
-                      </span>
-                      {header.megaMenuPromoSubtitle?.trim() ? (
-                        <span className="sf-mega__promo-sub">
-                          {trDyn(header.megaMenuPromoSubtitle)}
+
+                  <div
+                    style={{
+                      minWidth: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '14px',
+                    }}
+                  >
+                    {activeRoot ? (
+                      <>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '12px',
+                            paddingBottom: '10px',
+                            borderBottom: '1px solid var(--sf-border)',
+                          }}
+                        >
+                          <button
+                            type="button"
+                            className="sf-megamenu__heading"
+                            style={{
+                              margin: 0,
+                              padding: 0,
+                              fontSize: '15px',
+                              fontWeight: 700,
+                              textAlign: 'left',
+                            }}
+                            onClick={() => {
+                              onSelectCategory(activeRoot.slug);
+                              setMegaOpen(false);
+                            }}
+                          >
+                            {trDyn(activeRoot.displayName)}
+                          </button>
+                          <button
+                            type="button"
+                            className="sf-megamenu__link"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              flexShrink: 0,
+                              padding: '4px 8px',
+                            }}
+                            onClick={() => {
+                              onSelectCategory(activeRoot.slug);
+                              setMegaOpen(false);
+                            }}
+                          >
+                            <span>{tr(locale, 'Hamısına bax', 'View all', 'Смотреть все')}</span>
+                            <ArrowRight size={12} aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {activeRootChildren.length > 0 ? (
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: isCompactViewport
+                                ? 'repeat(2, minmax(0, 1fr))'
+                                : 'repeat(auto-fill, minmax(150px, 1fr))',
+                              gap: '8px',
+                            }}
+                          >
+                            {activeRootChildren.map((child) => (
+                              <button
+                                key={child.id}
+                                type="button"
+                                className={cn(
+                                  'sf-megamenu__link',
+                                  categorySlug === child.slug && 'is-active',
+                                )}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: '6px',
+                                  width: '100%',
+                                  padding: '8px 10px',
+                                  borderRadius: '8px',
+                                  border: '1px solid var(--sf-border)',
+                                  textAlign: 'left',
+                                  fontSize: '13px',
+                                  minWidth: 0,
+                                }}
+                                onClick={() => {
+                                  onSelectCategory(child.slug);
+                                  setMegaOpen(false);
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    minWidth: 0,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {trDyn(child.displayName)}
+                                </span>
+                                <ChevronRight size={12} aria-hidden="true" style={{ flexShrink: 0, opacity: 0.4 }} />
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <div
+                            style={{
+                              padding: '14px',
+                              borderRadius: '10px',
+                              border: '1px dashed var(--sf-border)',
+                              fontSize: '13px',
+                              color: 'var(--sf-text-muted)',
+                            }}
+                          >
+                            {tr(
+                              locale,
+                              'Bu kateqoriyadakı bütün məhsullara baxmaq üçün klikləyin.',
+                              'Click to browse all items in this category.',
+                              'Нажмите, чтобы просмотреть все товары в этой категории.',
+                            )}
+                          </div>
+                        )}
+                      </>
+                    ) : null}
+
+                    {header.megaMenuPromoTitle?.trim() ? (
+                      <div className="sf-mega__promo" style={{ marginTop: '4px' }}>
+                        <span className="sf-mega__promo-title">
+                          {trDyn(header.megaMenuPromoTitle)}
                         </span>
-                      ) : null}
-                      {header.megaMenuPromoCtaLabel?.trim() ? (
-                        (() => {
-                          const promoLink = resolveSafeHeaderLink(
-                            header.megaMenuPromoCtaUrl || '#catalog',
-                          );
-                          if (!promoLink) return null;
-                          if (promoLink.kind === 'internal') {
+                        {header.megaMenuPromoSubtitle?.trim() ? (
+                          <span className="sf-mega__promo-sub">
+                            {trDyn(header.megaMenuPromoSubtitle)}
+                          </span>
+                        ) : null}
+                        {header.megaMenuPromoCtaLabel?.trim() ? (
+                          (() => {
+                            const promoLink = resolveSafeHeaderLink(
+                              header.megaMenuPromoCtaUrl || '#catalog',
+                            );
+                            if (!promoLink) return null;
+                            if (promoLink.kind === 'internal') {
+                              return (
+                                <Link
+                                  to={promoLink.href}
+                                  className="sf-btn sf-btn--primary"
+                                  onClick={() => setMegaOpen(false)}
+                                >
+                                  <span>{trDyn(header.megaMenuPromoCtaLabel)}</span>
+                                  <ArrowRight size={14} aria-hidden="true" />
+                                </Link>
+                              );
+                            }
                             return (
-                              <Link
-                                to={promoLink.href}
+                              <a
+                                href={promoLink.href}
                                 className="sf-btn sf-btn--primary"
-                                onClick={() => setMegaOpen(false)}
+                                onClick={(e) => {
+                                  if (promoLink.kind === 'hash') {
+                                    e.preventDefault();
+                                    scrollToHash(promoLink.href);
+                                  }
+                                  setMegaOpen(false);
+                                }}
                               >
                                 <span>{trDyn(header.megaMenuPromoCtaLabel)}</span>
                                 <ArrowRight size={14} aria-hidden="true" />
-                              </Link>
+                              </a>
                             );
-                          }
-                          return (
-                            <a
-                              href={promoLink.href}
-                              className="sf-btn sf-btn--primary"
-                              onClick={(e) => {
-                                if (promoLink.kind === 'hash') {
-                                  e.preventDefault();
-                                  scrollToHash(promoLink.href);
-                                }
-                                setMegaOpen(false);
-                              }}
-                            >
-                              <span>{trDyn(header.megaMenuPromoCtaLabel)}</span>
-                              <ArrowRight size={14} aria-hidden="true" />
-                            </a>
-                          );
-                        })()
-                      ) : null}
-                    </div>
-                  ) : null}
+                          })()
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="sf-megamenu__footer">
+                <div
+                  className="sf-megamenu__footer"
+                  style={{
+                    marginTop: '14px',
+                    paddingTop: '12px',
+                    borderTop: '1px solid var(--sf-border)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                  }}
+                >
                   <button
                     type="button"
-                    className="sf-megamenu__all"
+                    className="sf-btn sf-btn--primary"
                     onClick={() => {
                       onResetCatalog();
                       setMegaOpen(false);
                     }}
                   >
-                    <span>{t.storefront.allCategories}</span>
+                    <span>{tr(locale, 'Bütün məhsullar', 'All Products', 'Все товары')}</span>
                     <ArrowRight size={13} aria-hidden="true" />
                   </button>
+                  <span style={{ fontSize: '12px', color: 'var(--sf-text-muted)' }}>
+                    {categoryTree.roots.length}{' '}
+                    {tr(locale, 'kateqoriya', 'categories', 'категорий')}
+                  </span>
                 </div>
               </div>
             ) : null}
@@ -622,8 +898,20 @@ export function StorefrontSemanticHeader({
                   <span>{header.utilityPhone}</span>
                 </a>
               ) : null}
+              {header.utilityHours?.trim() ? (
+                <span className="sf-utility__item">
+                  <Clock size={12} aria-hidden="true" />
+                  <span>{trDyn(header.utilityHours)}</span>
+                </span>
+              ) : null}
             </div>
             <div className="sf-utility__group">
+              {slug && !hasUtilityTrackLink ? (
+                <Link to={trackOrderHref} className="sf-utility__item">
+                  <PackageSearch size={12} aria-hidden="true" />
+                  <span>{tr(locale, 'Sifariş izləmə', 'Track Order', 'Отследить заказ')}</span>
+                </Link>
+              ) : null}
               {(header.utilityLinks ?? []).slice(0, 5).map((item, idx) => {
                 const safe = resolveSafeHeaderLink(item.url);
                 if (!safe || !item.label?.trim()) return null;

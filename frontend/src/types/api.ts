@@ -337,6 +337,8 @@ export interface ThemeProductCardConfig {
   showFreeShippingBadge?: boolean | null;
   freeShippingThreshold?: number | null;
   showQuickView?: boolean | null;
+  showKeySpecs?: boolean | null;
+  showStockBadge?: boolean | null;
 }
 
 export type ThemeButtonVariant =
@@ -496,6 +498,7 @@ export interface HeaderZoneConfig {
   utilityBarEnabled?: boolean | null;
   utilityPhone?: string | null;
   utilityLocation?: string | null;
+  utilityHours?: string | null;
   utilityLinks?: HeaderUtilityLinkConfig[] | null;
   height: HeaderHeightOption;
   heightPx?: number | null;

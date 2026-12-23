@@ -67,6 +67,7 @@ const PRESET_ICONS: Record<TemplateSelection, typeof Cpu> = {
   barber: Scissors,
   cosmetics: Sparkles,
   furniture: Sofa,
+  flagship_pro_retail: Store,
   blank: Layers,
 };
 
@@ -100,6 +101,12 @@ const RU_PRESET_META: Record<VerticalPresetId, VerticalPresetLocaleMeta> = {
     description:
       'Каталог товаров для дома с шириной (см), выбором материала, палитрой цветов и опцией сборки.',
     strategyLabel: 'Правая панель + верхняя панель',
+  },
+  flagship_pro_retail: {
+    name: 'Флагманский ритейл PRO',
+    description:
+      'Флагманский шаблон витрины с мега-меню, бейджами скидок, калькулятором рассрочки и заказом в 1 клик.',
+    strategyLabel: 'Мега-меню + левая панель + быстрый заказ',
   },
 };
 
