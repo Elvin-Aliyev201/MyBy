@@ -33,6 +33,7 @@ export type ProductStatusValue = (typeof ProductStatus)[keyof typeof ProductStat
 export const PaymentMethod = {
   CashOnDelivery: 1,
   ManualTransfer: 2,
+  OnlineCard: 3,
 } as const;
 export type PaymentMethodValue = (typeof PaymentMethod)[keyof typeof PaymentMethod];
 

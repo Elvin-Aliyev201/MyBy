@@ -6,6 +6,7 @@ import {
   Box,
   CheckCircle2,
   Code2,
+  CreditCard,
   Flame,
   FolderTree,
   LayoutGrid,
@@ -270,6 +271,16 @@ export function buildStoreAdminSidebarNav(
             to: `${base}/customers`,
             label: tr(locale, 'Müştərilər', 'Customers', 'Клиенты'),
             icon: Users,
+          },
+        ]
+      : []),
+    ...(can(TENANT_PERMISSIONS.PaymentsManage)
+      ? [
+          {
+            id: 'payments',
+            to: `${base}/payments`,
+            label: tr(locale, 'Ödənişlər və kartlar', 'Payments & Cards', 'Платежи и карты'),
+            icon: CreditCard,
           },
         ]
       : []),

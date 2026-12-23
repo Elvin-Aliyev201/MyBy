@@ -115,6 +115,12 @@ const SuperAdminSystemPage = lazy(() =>
 const SuperAdminAuditLogsPage = lazy(() =>
   import('@/pages/superadmin/SuperAdminAuditLogsPage').then((m) => ({ default: m.SuperAdminAuditLogsPage })),
 );
+const SuperAdminPaymentsPage = lazy(() =>
+  import('@/pages/superadmin/SuperAdminPaymentsPage').then((m) => ({ default: m.SuperAdminPaymentsPage })),
+);
+const StorePaymentsPage = lazy(() =>
+  import('@/pages/admin/StorePaymentsPage').then((m) => ({ default: m.StorePaymentsPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -259,6 +265,7 @@ export function App() {
               <Route path="stores/:tenantId/campaigns" element={<CampaignsManagerPage />} />
               <Route path="stores/:tenantId/abandoned-carts" element={<AbandonedCartsRedirect />} />
               <Route path="stores/:tenantId/reviews" element={<ReviewsManagementPage />} />
+              <Route path="stores/:tenantId/payments" element={<StorePaymentsPage />} />
               <Route path="stores/:tenantId/shipping-support" element={<StoreOperationsPage />} />
               <Route path="stores/:tenantId/team" element={<StoreTeamPage />} />
               <Route path="stores/:tenantId/settings" element={<StoreSettingsPage />} />
@@ -275,6 +282,7 @@ export function App() {
               <Route index element={<SuperAdminOverviewPage />} />
               <Route path="tenants" element={<SuperAdminTenantsPage />} />
               <Route path="users" element={<SuperAdminUsersPage />} />
+              <Route path="payments" element={<SuperAdminPaymentsPage />} />
               <Route path="ai" element={<SuperAdminAiPage />} />
               <Route path="system" element={<SuperAdminSystemPage />} />
               <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />
