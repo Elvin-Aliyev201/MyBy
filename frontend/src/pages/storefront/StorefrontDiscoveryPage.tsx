@@ -301,6 +301,17 @@ export function StorefrontDiscoveryPage() {
 
   const themeTokens = themeConfigToTokens(configQuery.data?.config.theme);
   const productCardCfg = configQuery.data?.config.theme?.productCard ?? null;
+  const cardArch = productCardCfg?.architecture ?? 'tech_spec_card';
+  const showCardSpecs =
+    cardArch !== 'editorial_poster' &&
+    cardArch !== 'minimal_gallery' &&
+    productCardCfg?.showKeySpecs !== false;
+  const showCardInstallment =
+    cardArch !== 'editorial_poster' &&
+    cardArch !== 'minimal_gallery' &&
+    productCardCfg?.showInstallmentBadge !== false;
+  const showCardStock =
+    cardArch !== 'editorial_poster' && productCardCfg?.showStockBadge !== false;
   const sfStyle = themeToCssVars(themeTokens, configQuery.data?.config.theme);
   const sfAttrs = themeDataAttributes(themeTokens, configQuery.data?.config.theme);
 
@@ -1104,7 +1115,7 @@ export function StorefrontDiscoveryPage() {
                     >
                       <Link to={`/s/${slug}/p/${product.slug}`}>{productTitle}</Link>
                     </h3>
-                    {productCardCfg?.showKeySpecs !== false && highlights.length > 0 ? (
+                    {showCardSpecs && highlights.length > 0 ? (
                       <ul className="sf-chips" aria-label={t.storefront.specifications}>
                         {highlights.map((a) => (
                           <li key={a.attributeDefinitionId} className="sf-chip">
@@ -1124,47 +1135,49 @@ export function StorefrontDiscoveryPage() {
                           </s>
                         ) : null}
                       </p>
-                      <div className="flex flex-wrap items-center gap-1.5 w-full">
-                        {productCardCfg?.showInstallmentBadge !== false &&
-                        product.price > 0 &&
-                        (productCardCfg?.installmentMonths ?? 12) >= 2 ? (
-                          <span className="sf-card__installment whitespace-nowrap">
-                            {(() => {
-                              const months = productCardCfg?.installmentMonths ?? 12;
-                              const monthly = product.price / months;
-                              return tr(
-                                locale,
-                                `${months} ay × ${formatCurrency(monthly, product.currency)}/ay`,
-                                `${months} mo × ${formatCurrency(monthly, product.currency)}/mo`,
-                                `${months} мес × ${formatCurrency(monthly, product.currency)}/мес`,
-                              );
-                            })()}
-                          </span>
-                        ) : null}
-                        {productCardCfg?.showStockBadge !== false ? (
-                          <span
-                            className="sf-stock whitespace-nowrap shrink-0"
-                            style={
-                              product.stockQuantity <= 0
-                                ? { color: 'var(--danger, #dc2626)' }
-                                : product.stockQuantity > 4
-                                  ? { color: 'var(--success, #16a34a)' }
-                                  : undefined
-                            }
-                          >
-                            {product.stockQuantity <= 0
-                              ? tr(locale, 'Bitib', 'Out of stock', 'Нет в наличии')
-                              : product.stockQuantity <= 4
-                                ? tr(
-                                    locale,
-                                    `Son ${product.stockQuantity} ədəd qalıb`,
-                                    `Only ${product.stockQuantity} left`,
-                                    `Осталось всего ${product.stockQuantity} шт.`,
-                                  )
-                                : tr(locale, 'Stokda var', 'In stock', 'В наличии')}
-                          </span>
-                        ) : null}
-                      </div>
+                      {showCardInstallment || showCardStock ? (
+                        <div className="flex flex-wrap items-center gap-1.5 w-full">
+                          {showCardInstallment &&
+                          product.price > 0 &&
+                          (productCardCfg?.installmentMonths ?? 12) >= 2 ? (
+                            <span className="sf-card__installment whitespace-nowrap">
+                              {(() => {
+                                const months = productCardCfg?.installmentMonths ?? 12;
+                                const monthly = product.price / months;
+                                return tr(
+                                  locale,
+                                  `${months} ay × ${formatCurrency(monthly, product.currency)}/ay`,
+                                  `${months} mo × ${formatCurrency(monthly, product.currency)}/mo`,
+                                  `${months} мес × ${formatCurrency(monthly, product.currency)}/мес`,
+                                );
+                              })()}
+                            </span>
+                          ) : null}
+                          {showCardStock ? (
+                            <span
+                              className="sf-stock whitespace-nowrap shrink-0"
+                              style={
+                                product.stockQuantity <= 0
+                                  ? { color: 'var(--danger, #dc2626)' }
+                                  : product.stockQuantity > 4
+                                    ? { color: 'var(--success, #16a34a)' }
+                                    : undefined
+                              }
+                            >
+                              {product.stockQuantity <= 0
+                                ? tr(locale, 'Bitib', 'Out of stock', 'Нет в наличии')
+                                : product.stockQuantity <= 4
+                                  ? tr(
+                                      locale,
+                                      `Son ${product.stockQuantity} ədəd qalıb`,
+                                      `Only ${product.stockQuantity} left`,
+                                      `Осталось всего ${product.stockQuantity} шт.`,
+                                    )
+                                  : tr(locale, 'Stokda var', 'In stock', 'В наличии')}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
                     {cartEnabled && cardShowQuickAdd ? (
                       <button

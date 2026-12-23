@@ -261,6 +261,7 @@ export function themeDataAttributes(
     'data-button-variant': theme.components.buttonVariant,
     'data-hover': atoms?.buttonHoverEffect ?? theme.components.buttonHoverEffect,
   };
+  attrs['data-sf-card-arch'] = rawTheme?.productCard?.architecture ?? 'tech_spec_card';
   if (rawTheme?.shape?.shadowPreset) {
     attrs['data-shadow'] = rawTheme.shape.shadowPreset;
   }
