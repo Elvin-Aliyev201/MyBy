@@ -186,6 +186,30 @@ internal static partial class StoreConfigValidationRules
         "glass"
     };
 
+    public static readonly IReadOnlySet<string> AllowedFooterLayoutVariants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "multi_column_retail",
+        "minimal_editorial",
+        "newsletter_split"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedHeroVariantStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "marketplace_triad",
+        "editorial_fullbleed",
+        "promo_mosaic",
+        "split_classic",
+        "split_magazine",
+        "bento_showcase"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedCategoryVariantStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "bento_mosaic",
+        "circle_strip",
+        "editorial_cards"
+    };
+
     public static readonly IReadOnlySet<string> AllowedHeaderBlockTypes = new HashSet<string>(StringComparer.Ordinal)
     {
         "logo",
@@ -468,4 +492,13 @@ internal static partial class StoreConfigValidationRules
     public static bool IsBuiltInTarget(string? target) =>
         string.Equals(target, BuiltInPriceTarget, StringComparison.Ordinal) ||
         string.Equals(target, BuiltInCategoryTarget, StringComparison.Ordinal);
+
+    public static bool IsAllowedHeroVariantStyle(string? variantStyle) =>
+        string.IsNullOrWhiteSpace(variantStyle) || AllowedHeroVariantStyles.Contains(variantStyle);
+
+    public static bool IsAllowedCategoryVariantStyle(string? variantStyle) =>
+        string.IsNullOrWhiteSpace(variantStyle) || AllowedCategoryVariantStyles.Contains(variantStyle);
+
+    public static bool IsAllowedFooterLayoutVariant(string? layoutVariant) =>
+        string.IsNullOrWhiteSpace(layoutVariant) || AllowedFooterLayoutVariants.Contains(layoutVariant);
 }

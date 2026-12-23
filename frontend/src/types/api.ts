@@ -488,6 +488,7 @@ export type HeaderHeightOption = 'compact' | 'standard' | 'tall';
 export type PdpGalleryLayout = 'thumbnails_bottom' | 'thumbnails_left' | 'stack';
 export type SidebarPositionOption = 'left' | 'right' | 'both' | 'none';
 export type FooterToneOption = 'surface' | 'dark' | 'glass';
+export type FooterLayoutArchetype = 'multi_column_retail' | 'minimal_editorial' | 'newsletter_split';
 
 export interface SemanticSlideConfig {
   id: string;
@@ -601,6 +602,7 @@ export interface AsideZoneConfig {
 export interface FooterZoneConfig {
   columnsDesktop: number;
   tone: FooterToneOption;
+  layoutVariant?: FooterLayoutArchetype | null;
   maxWidthPx?: number | null;
   paddingY?: number | null;
   copyrightText?: string | null;
