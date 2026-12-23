@@ -105,11 +105,22 @@ export type ConfigMatchStrategy = 'contains' | 'prefix';
 
 export type NavigationTargetType = 'home' | 'track_order' | 'page' | 'category' | 'url';
 
+export const PlatformRole = {
+  User: 1,
+  SuperAdmin: 2,
+} as const;
+export type PlatformRoleValue = (typeof PlatformRole)[keyof typeof PlatformRole];
+
+export function isSuperAdminRole(role?: number | string | null): boolean {
+  return role === 2 || String(role ?? '').toLowerCase() === 'superadmin';
+}
+
 export interface AuthResponse {
   userId: string;
   email: string;
   fullName: string;
   avatarUrl?: string | null;
+  platformRole?: number | string | null;
   accessToken: string;
   accessTokenExpiresAtUtc: string;
   refreshToken: string;
@@ -121,6 +132,7 @@ export interface UserProfileResponse {
   email: string;
   fullName: string;
   avatarUrl?: string | null;
+  platformRole?: number | string | null;
   status: number;
   primaryProvider: number;
   defaultTenantId: string | null;

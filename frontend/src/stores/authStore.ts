@@ -6,6 +6,7 @@ export interface AuthUser {
   email: string;
   fullName: string;
   avatarUrl?: string | null;
+  platformRole?: number | string | null;
 }
 
 interface AuthState {

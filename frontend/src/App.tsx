@@ -1,7 +1,8 @@
-import { Suspense, lazy } from 'react';
+import { useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+import { authApi } from '@/api/authApi';
 import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
 import { useTenantAccess } from '@/hooks/useTenantAccess';
@@ -11,12 +12,14 @@ import { safeParseJson } from '@/lib/format';
 import {
   ConfigVersionStatus,
   TENANT_PERMISSIONS,
+  isSuperAdminRole,
   type StoreConfigDocument,
 } from '@/types/api';
 import { HelpOverlay } from '@/components/help/HelpOverlay';
 import { LiveSiteTourOverlay } from '@/components/guide/LiveSiteTourOverlay';
 import { HpsBrandLoader } from '@/components/brand/HpsLogo';
 import { AdminLayout } from '@/layouts/AdminLayout';
+import { SuperAdminLayout } from '@/layouts/SuperAdminLayout';
 import { useGlassPointer } from '@/lib/useGlassPointer';
 import { AppErrorBoundary } from '@/components/ui/AppErrorBoundary';
 
@@ -94,6 +97,24 @@ const StorefrontCustomPage = lazy(() =>
 const AboutPlatformPage = lazy(() =>
   import('@/pages/AboutPlatformPage').then((m) => ({ default: m.AboutPlatformPage })),
 );
+const SuperAdminOverviewPage = lazy(() =>
+  import('@/pages/superadmin/SuperAdminOverviewPage').then((m) => ({ default: m.SuperAdminOverviewPage })),
+);
+const SuperAdminTenantsPage = lazy(() =>
+  import('@/pages/superadmin/SuperAdminTenantsPage').then((m) => ({ default: m.SuperAdminTenantsPage })),
+);
+const SuperAdminUsersPage = lazy(() =>
+  import('@/pages/superadmin/SuperAdminUsersPage').then((m) => ({ default: m.SuperAdminUsersPage })),
+);
+const SuperAdminAiPage = lazy(() =>
+  import('@/pages/superadmin/SuperAdminAiPage').then((m) => ({ default: m.SuperAdminAiPage })),
+);
+const SuperAdminSystemPage = lazy(() =>
+  import('@/pages/superadmin/SuperAdminSystemPage').then((m) => ({ default: m.SuperAdminSystemPage })),
+);
+const SuperAdminAuditLogsPage = lazy(() =>
+  import('@/pages/superadmin/SuperAdminAuditLogsPage').then((m) => ({ default: m.SuperAdminAuditLogsPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -109,6 +130,41 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (!accessToken) {
     return <Navigate to="/login" replace />;
   }
+  return <>{children}</>;
+}
+
+function SuperAdminRoute({ children }: { children: React.ReactNode }) {
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const user = useAuthStore((s) => s.user);
+  const updateUser = useAuthStore((s) => s.updateUser);
+
+  const needsProfile = Boolean(accessToken) && user?.platformRole == null;
+  const meQuery = useQuery({
+    queryKey: ['auth', 'me'],
+    queryFn: authApi.getMe,
+    enabled: needsProfile,
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (meQuery.data?.platformRole != null && user?.platformRole == null) {
+      updateUser({ platformRole: meQuery.data.platformRole });
+    }
+  }, [meQuery.data?.platformRole, user?.platformRole, updateUser]);
+
+  if (!accessToken) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (needsProfile && meQuery.isLoading) {
+    return <RouteFallback />;
+  }
+
+  const resolvedRole = meQuery.data?.platformRole ?? user?.platformRole;
+  if (!isSuperAdminRole(resolvedRole)) {
+    return <Navigate to="/admin/stores" replace />;
+  }
+
   return <>{children}</>;
 }
 
@@ -206,6 +262,22 @@ export function App() {
               <Route path="stores/:tenantId/shipping-support" element={<StoreOperationsPage />} />
               <Route path="stores/:tenantId/team" element={<StoreTeamPage />} />
               <Route path="stores/:tenantId/settings" element={<StoreSettingsPage />} />
+            </Route>
+
+            <Route
+              path="/superadmin"
+              element={
+                <SuperAdminRoute>
+                  <SuperAdminLayout />
+                </SuperAdminRoute>
+              }
+            >
+              <Route index element={<SuperAdminOverviewPage />} />
+              <Route path="tenants" element={<SuperAdminTenantsPage />} />
+              <Route path="users" element={<SuperAdminUsersPage />} />
+              <Route path="ai" element={<SuperAdminAiPage />} />
+              <Route path="system" element={<SuperAdminSystemPage />} />
+              <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />
             </Route>
 
             <Route path="/s/:slug" element={<StorefrontDiscoveryPage />} />

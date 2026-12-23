@@ -15,6 +15,8 @@
     <ProjectReference Include="..\..\Modules\Identity\HPS.Modules.Identity.Presentation\HPS.Modules.Identity.Presentation.csproj" />
     <ProjectReference Include="..\..\Modules\Orders\HPS.Modules.Orders.Infrastructure\HPS.Modules.Orders.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Orders\HPS.Modules.Orders.Presentation\HPS.Modules.Orders.Presentation.csproj" />
+    <ProjectReference Include="..\..\Modules\PlatformAdmin\HPS.Modules.PlatformAdmin.Infrastructure\HPS.Modules.PlatformAdmin.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\PlatformAdmin\HPS.Modules.PlatformAdmin.Presentation\HPS.Modules.PlatformAdmin.Presentation.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
