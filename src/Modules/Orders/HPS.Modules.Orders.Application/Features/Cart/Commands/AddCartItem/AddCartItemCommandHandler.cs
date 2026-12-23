@@ -14,6 +14,7 @@ public sealed class AddCartItemCommandHandler(
     IStoreConfigReader storeConfigReader,
     ICatalogCheckoutService catalogCheckoutService,
     ICartRepository cartRepository,
+    ICartSessionLock cartSessionLock,
     IOrdersUnitOfWork ordersUnitOfWork,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<AddCartItemCommand, CartResponse>
@@ -69,6 +70,11 @@ public sealed class AddCartItemCommandHandler(
 
         var utcNow = dateTimeProvider.UtcNow;
         var sessionToken = command.SessionToken.Trim();
+        await using var sessionLease = await cartSessionLock.AcquireAsync(
+            tenantId,
+            sessionToken,
+            cancellationToken);
+
         var cart = await cartRepository.GetActiveBySessionAsync(
             tenantId,
             sessionToken,

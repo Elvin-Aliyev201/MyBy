@@ -2,6 +2,7 @@ using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.Persistence;
 using HPS.Modules.Orders.Application.Abstractions;
+using HPS.Modules.Orders.Infrastructure.Concurrency;
 using HPS.Modules.Orders.Infrastructure.Constants;
 using HPS.Modules.Orders.Infrastructure.Persistence;
 using HPS.Modules.Orders.Infrastructure.Persistence.Repositories;
@@ -40,6 +41,7 @@ public static class OrdersInfrastructureExtensions
                 .AddInterceptors(auditableInterceptor);
         });
 
+        services.AddSingleton<ICartSessionLock, StripedCartSessionLock>();
         services.AddScoped<ICartRepository, CartRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IOrderReturnRepository, OrderReturnRepository>();
