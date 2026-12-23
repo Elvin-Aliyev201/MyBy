@@ -123,6 +123,10 @@ export function StorefrontProductDetailPage() {
   const buyActionsRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [productSlug]);
+
+  useEffect(() => {
     setSelectedImage(0);
     setVariantImageOverride(null);
     setQuantity(1);

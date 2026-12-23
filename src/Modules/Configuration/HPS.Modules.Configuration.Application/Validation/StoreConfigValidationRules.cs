@@ -97,6 +97,8 @@ internal static partial class StoreConfigValidationRules
     public const int ProductCardMaxGridGapPx = 48;
     public const int ProductCardMinInstallmentMonths = 2;
     public const int ProductCardMaxInstallmentMonths = 36;
+    public const int AtomsMinDividerThicknessPx = 1;
+    public const int AtomsMaxDividerThicknessPx = 8;
 
     public const string SemanticBlockLogo = "logo";
     public const string SemanticBlockCartTrigger = "cart_trigger";
@@ -146,6 +148,7 @@ internal static partial class StoreConfigValidationRules
         "none",
         "zoom",
         "swap_image",
+        "second_image",
         "lift"
     };
 
@@ -521,4 +524,7 @@ internal static partial class StoreConfigValidationRules
 
     public static bool IsAllowedPdpLayoutVariant(string? variant) =>
         string.IsNullOrWhiteSpace(variant) || AllowedPdpLayoutVariants.Contains(variant);
+
+    public static bool IsAllowedProductCardArchitecture(string? architecture) =>
+        string.IsNullOrWhiteSpace(architecture) || AllowedProductCardArchitectures.Contains(architecture);
 }

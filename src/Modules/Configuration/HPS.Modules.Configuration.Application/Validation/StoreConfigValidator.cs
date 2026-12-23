@@ -45,6 +45,7 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateThemeColorSchemes(theme.ColorSchemes, errors);
         ValidateThemeShape(theme.Shape, errors);
         ValidateThemeProductCard(theme.ProductCard, errors);
+        ValidateThemeAtoms(theme.Atoms, errors);
         ValidateOptionalThemeEnum("density", theme.Density, StoreConfigValidationRules.AllowedThemeDensities, errors);
         ValidateOptionalThemeEnum("motionPreset", theme.MotionPreset, StoreConfigValidationRules.AllowedMotionPresets, errors);
     }
@@ -123,6 +124,12 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             return;
         }
 
+        if (!string.IsNullOrWhiteSpace(productCard.Architecture) &&
+            !StoreConfigValidationRules.IsAllowedProductCardArchitecture(productCard.Architecture))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed("productCard.architecture", productCard.Architecture));
+        }
+
         ValidateOptionalThemeEnum("productCard.imageFit", productCard.ImageFit, StoreConfigValidationRules.AllowedProductCardImageFits, errors);
         ValidateOptionalThemeIntRange("productCard.imagePaddingPx", productCard.ImagePaddingPx, StoreConfigValidationRules.ProductCardMinImagePaddingPx, StoreConfigValidationRules.ProductCardMaxImagePaddingPx, errors);
         ValidateOptionalThemeEnum("productCard.hoverEffect", productCard.HoverEffect, StoreConfigValidationRules.AllowedProductCardHoverEffects, errors);
@@ -133,6 +140,16 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateOptionalThemeIntRange("productCard.mobileColumns", productCard.MobileColumns, StoreConfigValidationRules.ProductCardMinMobileColumns, StoreConfigValidationRules.ProductCardMaxMobileColumns, errors);
         ValidateOptionalThemeIntRange("productCard.gridGapPx", productCard.GridGapPx, StoreConfigValidationRules.ProductCardMinGridGapPx, StoreConfigValidationRules.ProductCardMaxGridGapPx, errors);
         ValidateOptionalThemeIntRange("productCard.installmentMonths", productCard.InstallmentMonths, StoreConfigValidationRules.ProductCardMinInstallmentMonths, StoreConfigValidationRules.ProductCardMaxInstallmentMonths, errors);
+    }
+
+    private static void ValidateThemeAtoms(ThemeAtomsConfig? atoms, List<Error> errors)
+    {
+        if (atoms is null)
+        {
+            return;
+        }
+
+        ValidateOptionalThemeIntRange("atoms.dividerThicknessPx", atoms.DividerThicknessPx, StoreConfigValidationRules.AtomsMinDividerThicknessPx, StoreConfigValidationRules.AtomsMaxDividerThicknessPx, errors);
     }
 
     private static void ValidateOptionalThemeEnum(

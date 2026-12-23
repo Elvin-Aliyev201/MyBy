@@ -303,7 +303,7 @@ export type ThemeImageRatio = '1:1' | '4:5' | '4:3' | '2:3';
 
 export type ProductCardImageFit = 'cover' | 'contain';
 
-export type ProductCardHoverEffect = 'none' | 'zoom' | 'second_image';
+export type ProductCardHoverEffect = 'none' | 'zoom' | 'second_image' | 'swap_image' | 'lift';
 
 export type ProductCardTextAlign = 'left' | 'center';
 
