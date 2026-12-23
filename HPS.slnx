@@ -9,6 +9,18 @@
     <Project Path="src/BuildingBlocks/HPS.BuildingBlocks.Presentation/HPS.BuildingBlocks.Presentation.csproj" />
   </Folder>
   <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Ai/">
+    <Project Path="src/Modules/Ai/HPS.Modules.Ai.Application/HPS.Modules.Ai.Application.csproj" />
+    <Project Path="src/Modules/Ai/HPS.Modules.Ai.Domain/HPS.Modules.Ai.Domain.csproj" />
+    <Project Path="src/Modules/Ai/HPS.Modules.Ai.Infrastructure/HPS.Modules.Ai.Infrastructure.csproj" />
+    <Project Path="src/Modules/Ai/HPS.Modules.Ai.Presentation/HPS.Modules.Ai.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Analytics/">
+    <Project Path="src/Modules/Analytics/HPS.Modules.Analytics.Application/HPS.Modules.Analytics.Application.csproj" />
+    <Project Path="src/Modules/Analytics/HPS.Modules.Analytics.Domain/HPS.Modules.Analytics.Domain.csproj" />
+    <Project Path="src/Modules/Analytics/HPS.Modules.Analytics.Infrastructure/HPS.Modules.Analytics.Infrastructure.csproj" />
+    <Project Path="src/Modules/Analytics/HPS.Modules.Analytics.Presentation/HPS.Modules.Analytics.Presentation.csproj" />
+  </Folder>
   <Folder Name="/Modules/Catalog/">
     <Project Path="src/Modules/Catalog/HPS.Modules.Catalog.Application/HPS.Modules.Catalog.Application.csproj" />
     <Project Path="src/Modules/Catalog/HPS.Modules.Catalog.Domain/HPS.Modules.Catalog.Domain.csproj" />

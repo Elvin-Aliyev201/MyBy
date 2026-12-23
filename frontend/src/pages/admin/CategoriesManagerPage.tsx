@@ -1,20 +1,30 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, FolderTree, Pencil, Plus } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
-import { useTranslation } from '@/i18n/useTranslation';
-import { EmptyState, Modal, StatusPill } from '@/components/ui/Primitives';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Switch } from '@/components/ui/Controls';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Field, Select, TextInput } from '@/components/ui/Field';
+import { FormSection } from '@/components/ui/FormSection';
+import { Modal } from '@/components/ui/Modal';
+import { Panel } from '@/components/ui/Panel';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Table, type TableColumn } from '@/components/ui/Table';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, slugify } from '@/lib/format';
 import type { CategoryResponse } from '@/types/api';
 
 export function CategoriesManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [deletingCategory, setDeletingCategory] = useState<CategoryResponse | null>(null);
   const [editing, setEditing] = useState<CategoryResponse | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [slug, setSlug] = useState('');
@@ -68,6 +78,16 @@ export function CategoriesManagerPage() {
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (categoryId: string) => catalogApi.deleteCategory(tenantId!, categoryId),
+    onSuccess: () => {
+      toast.success(tr(locale, 'Kateqoriya silindi', 'Category deleted', 'Категория удалена'));
+      setDeletingCategory(null);
+      queryClient.invalidateQueries({ queryKey: ['categories', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
   function openCreate() {
     setEditing(null);
     setDisplayName('');
@@ -95,231 +115,277 @@ export function CategoriesManagerPage() {
 
   const categories = categoriesQuery.data ?? [];
 
-  return (
-    <div className="p-6 max-w-5xl mx-auto flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-            {t.categories.title}
-          </h1>
-          <p className="font-body text-[14px] text-on-surface-variant">
-            {t.categories.subtitle}
-          </p>
-        </div>
-        <button
-          type="button"
-          data-help-key="newCategory"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+  const columns: TableColumn<CategoryResponse>[] = [
+    {
+      key: 'name',
+      header: t.categories.colNameHierarchy,
+      render: (cat) => {
+        const parent = categories.find((c) => c.id === cat.parentId);
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {parent ? (
+              <span
+                style={{
+                  color: 'var(--text-3)',
+                  fontSize: 'var(--fs-12)',
+                  fontFamily: 'monospace',
+                }}
+              >
+                {parent.displayName} →
+              </span>
+            ) : null}
+            <span style={{ fontWeight: 600, color: 'var(--text)' }}>{cat.displayName}</span>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'slug',
+      header: t.categories.colSlug,
+      render: (cat) => (
+        <span
+          style={{
+            color: 'var(--text-2)',
+            fontSize: 'var(--fs-13)',
+            fontFamily: 'monospace',
+          }}
         >
-          <Plus className="w-4 h-4" />
-          <span>{t.categories.newCategory}</span>
-        </button>
+          /{cat.slug}
+        </span>
+      ),
+    },
+    {
+      key: 'sortOrder',
+      header: t.categories.colSort,
+      render: (cat) => (
+        <span className="tabular" style={{ fontFamily: 'monospace', fontSize: 'var(--fs-13)' }}>
+          {cat.sortOrder}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: t.common.status,
+      render: (cat) => (
+        <StatusBadge
+          kind="boolean"
+          value={cat.isActive}
+          label={cat.isActive ? t.statuses.active : t.statuses.hidden}
+        />
+      ),
+    },
+    {
+      key: 'actions',
+      header: t.common.actions,
+      align: 'right',
+      render: (cat) => (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => openEdit(cat)}
+            aria-label={`${t.common.edit} ${cat.displayName}`}
+            title={t.common.edit}
+            leadingIcon={<Pencil size={16} />}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={toggleActiveMutation.isPending}
+            onClick={() => toggleActiveMutation.mutate(cat)}
+            aria-label={`${cat.displayName} status`}
+            leadingIcon={cat.isActive ? <EyeOff size={16} /> : <Eye size={16} />}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setDeletingCategory(cat)}
+            aria-label={`${tr(locale, 'Sil', 'Delete', 'Удалить')} ${cat.displayName}`}
+            title={tr(locale, 'Sil', 'Delete', 'Удалить')}
+            leadingIcon={<Trash2 size={16} />}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title">{t.categories.title}</h1>
+          <p className="page-head__desc">{t.categories.subtitle}</p>
+        </div>
+        <div className="page-head__actions">
+          <Button
+            variant="primary"
+            data-help-key="newCategory"
+            leadingIcon={<Plus size={18} />}
+            onClick={openCreate}
+          >
+            {t.categories.newCategory}
+          </Button>
+        </div>
       </div>
 
-      {categories.length === 0 ? (
-        <EmptyState
-          icon={<FolderTree className="w-5 h-5" />}
-          title={t.categories.emptyTitle}
-          description={t.categories.emptyDesc}
-          action={
-            <button
-              type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t.categories.createCategory}</span>
-            </button>
-          }
+      {categoriesQuery.isError ? (
+        <ErrorState
+          title={tr(
+            locale,
+            'Məlumatı yükləmək mümkün olmadı',
+            'Failed to load categories',
+            'Не удалось загрузить категории',
+          )}
+          description={tr(
+            locale,
+            'Serverlə əlaqə və ya sorğu zamanı xəta baş verdi. Zəhmət olmasa yenidən cəhd edin.',
+            'Could not fetch categories. Please try again.',
+            'Не удалось получить список категорий. Пожалуйста, попробуйте ещё раз.',
+          )}
+          retryLabel={tr(locale, 'Yenidən yoxla', 'Retry', 'Повторить')}
+          onRetry={() => void categoriesQuery.refetch()}
         />
       ) : (
-        <div className="glass-surface border border-outline rounded-xl overflow-hidden">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-surface-container-low border-b border-outline">
-              <tr>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {t.categories.colNameHierarchy}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {t.categories.colSlug}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {t.categories.colSort}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant">
-                  {t.common.status}
-                </th>
-                <th className="px-4 py-3 font-label text-[12px] font-medium text-on-surface-variant text-right">
-                  {t.common.actions}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline">
-              {categories.map((cat) => {
-                const parent = categories.find((c) => c.id === cat.parentId);
-                return (
-                  <tr
-                    key={cat.id}
-                    className="hover:bg-surface-container-low transition-colors"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        {parent ? (
-                          <span className="font-mono text-[11px] text-on-surface-variant">
-                            {parent.displayName} →
-                          </span>
-                        ) : null}
-                        <span className="font-label text-[13px] font-medium text-on-surface">
-                          {cat.displayName}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[12px] text-on-surface-variant">
-                      /{cat.slug}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[12px] text-on-surface tabular-nums">
-                      {cat.sortOrder}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusPill
-                        tone={cat.isActive ? 'active' : 'neutral'}
-                        label={cat.isActive ? t.statuses.active : t.statuses.hidden}
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(cat)}
-                          className="p-1.5 rounded border border-outline hover:bg-surface-container text-on-surface"
-                          aria-label={`${t.common.edit} ${cat.displayName}`}
-                          title={t.common.edit}
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={toggleActiveMutation.isPending}
-                          onClick={() => toggleActiveMutation.mutate(cat)}
-                          className="p-1.5 rounded border border-outline hover:bg-surface-container text-on-surface-variant hover:text-on-surface"
-                          aria-label={`${cat.displayName} status`}
-                        >
-                          {cat.isActive ? (
-                            <EyeOff className="w-3.5 h-3.5" />
-                          ) : (
-                            <Eye className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Panel flush>
+          <Table
+            columns={columns}
+            data={categories}
+            rowKey={(cat) => cat.id}
+            loading={categoriesQuery.isLoading}
+            emptyTitle={t.categories.emptyTitle}
+            emptyDescription={t.categories.emptyDesc}
+            emptyActions={
+              <Button
+                variant="primary"
+                leadingIcon={<Plus size={18} />}
+                onClick={openCreate}
+              >
+                {t.categories.createCategory}
+              </Button>
+            }
+          />
+        </Panel>
       )}
 
       <Modal
         open={modalOpen}
         onClose={closeModal}
         title={editing ? t.categories.editTitle : t.categories.createTitle}
+        footer={
+          <div style={{ marginLeft: 'auto', display: 'flex', gap: 10 }}>
+            <Button variant="secondary" onClick={closeModal}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={saveMutation.isPending}
+              onClick={() => saveMutation.mutate()}
+            >
+              {saveMutation.isPending ? t.common.saving : t.categories.saveCategory}
+            </Button>
+          </div>
+        }
       >
-        <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">
-              {t.categories.displayNameLabel}
-            </span>
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => {
-                setDisplayName(e.target.value);
-                if (!editing) setSlug(slugify(e.target.value));
-              }}
-              placeholder="Noutbuklar"
-              className="px-3 py-2 border border-outline rounded-sm font-body text-[14px] focus:border-primary focus:outline-none"
-            />
-          </label>
+        <FormSection
+          title={tr(
+            locale,
+            'Kateqoriya Məlumatları',
+            'Category Details',
+            'Данные категории',
+          )}
+          columns={2}
+        >
+          <div style={{ gridColumn: '1 / -1' }}>
+            <Field label={t.categories.displayNameLabel}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  data-autofocus
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => {
+                    setDisplayName(e.target.value);
+                    if (!editing) setSlug(slugify(e.target.value));
+                  }}
+                  placeholder={tr(locale, 'Noutbuklar', 'Laptops', 'Ноутбуки')}
+                />
+              )}
+            </Field>
+          </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.categories.slugLabel}
-              </span>
-              <input
+          <Field label={t.categories.slugLabel}>
+            {(id) => (
+              <TextInput
+                id={id}
                 type="text"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                placeholder="noutbuklar"
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px] focus:border-primary focus:outline-none"
+                placeholder={tr(locale, 'noutbuklar', 'laptops', 'laptops')}
               />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium">
-                {t.categories.sortOrderLabel}
-              </span>
-              <input
+            )}
+          </Field>
+
+          <Field label={t.categories.sortOrderLabel}>
+            {(id) => (
+              <TextInput
+                id={id}
                 type="number"
                 value={sortOrder}
                 onChange={(e) => setSortOrder(Number(e.target.value))}
-                className="px-3 py-2 border border-outline rounded-sm font-mono text-[13px]"
               />
-            </label>
+            )}
+          </Field>
+
+          <div style={{ gridColumn: '1 / -1' }}>
+            <Field label={t.categories.parentLabel}>
+              {(id) => (
+                <Select
+                  id={id}
+                  value={parentId}
+                  onChange={(e) => setParentId(e.target.value)}
+                  options={[
+                    { value: '', label: t.categories.topLevel },
+                    ...categories
+                      .filter((c) => c.id !== editing?.id)
+                      .map((c) => ({ value: c.id, label: c.displayName })),
+                  ]}
+                />
+              )}
+            </Field>
           </div>
 
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[12px] font-medium">
-              {t.categories.parentLabel}
-            </span>
-            <select
-              value={parentId}
-              onChange={(e) => setParentId(e.target.value)}
-              className="px-3 py-2 border border-outline rounded-sm font-body text-[13px] bg-surface"
-            >
-              <option value="">{t.categories.topLevel}</option>
-              {categories
-                .filter((c) => c.id !== editing?.id)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.displayName}
-                  </option>
-                ))}
-            </select>
-          </label>
-
-          <label className="inline-flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
+          <div style={{ gridColumn: '1 / -1' }}>
+            <Switch
               checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="w-4 h-4 rounded-sm border-outline-strong text-primary focus:ring-primary"
+              onChange={setIsActive}
+              label={t.categories.visibleOnStorefront}
             />
-            <span className="font-label text-[13px] text-on-surface">
-              {t.categories.visibleOnStorefront}
-            </span>
-          </label>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-outline">
-            <button
-              type="button"
-              onClick={closeModal}
-              className="px-4 py-2 border border-outline rounded font-label text-[13px]"
-            >
-              {t.common.cancel}
-            </button>
-            <button
-              type="button"
-              disabled={saveMutation.isPending}
-              onClick={() => saveMutation.mutate()}
-              className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium disabled:opacity-50"
-            >
-              {saveMutation.isPending ? t.common.saving : t.categories.saveCategory}
-            </button>
           </div>
-        </div>
+        </FormSection>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deletingCategory)}
+        onClose={() => setDeletingCategory(null)}
+        onConfirm={() => {
+          if (deletingCategory) deleteMutation.mutate(deletingCategory.id);
+        }}
+        tone="danger"
+        loading={deleteMutation.isPending}
+        title={tr(
+          locale,
+          `Kateqoriyanı sil: ${deletingCategory?.displayName ?? ''}`,
+          `Delete category: ${deletingCategory?.displayName ?? ''}`,
+          `Удалить категорию: ${deletingCategory?.displayName ?? ''}`,
+        )}
+        description={tr(
+          locale,
+          'İçində məhsul və ya alt-kateqoriya olmayan kateqoriya tamamilə silinəcək.',
+          'Only categories without products or subcategories can be deleted.',
+          'Можно удалить только категории без товаров и подкатегорий.',
+        )}
+        confirmLabel={tr(locale, 'Sil', 'Delete', 'Удалить')}
+      />
     </div>
   );
 }

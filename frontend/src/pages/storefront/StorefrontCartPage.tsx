@@ -3,161 +3,257 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
-import { useTranslation } from '@/i18n/useTranslation';
+import { storefrontApi } from '@/api/storefrontApi';
+import { tr, useTranslation } from '@/i18n/useTranslation';
+import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
+import { StorefrontBrandMark } from '@/components/storefront/StorefrontNavItems';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { EmptyState } from '@/components/ui/Primitives';
+import {
+  themeConfigToTokens,
+  themeDataAttributes,
+  themeToCssVars,
+} from '@/lib/themeVars';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
 
 export function StorefrontCartPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+
+  const configQuery = useQuery({
+    queryKey: ['storefront', 'config', slug],
+    queryFn: () => storefrontApi.getConfig(slug!),
+    enabled: Boolean(slug),
+    retry: false,
+  });
+  const cartEnabled = Boolean(configQuery.data?.config.modules?.cart);
 
   const cartQuery = useQuery({
     queryKey: ['cart', slug],
     queryFn: () => ordersApi.getCart(slug!),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug && cartEnabled),
+    retry: false,
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ productId, quantity }: { productId: string; quantity: number }) =>
-      ordersApi.updateCartItem(slug!, productId, quantity),
+    mutationFn: ({
+      productId,
+      quantity,
+      variantId,
+    }: {
+      productId: string;
+      quantity: number;
+      variantId?: string | null;
+    }) => ordersApi.updateCartItem(slug!, productId, quantity, variantId),
     onSuccess: (updated) => queryClient.setQueryData(['cart', slug], updated),
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
   const removeMutation = useMutation({
-    mutationFn: (productId: string) => ordersApi.removeCartItem(slug!, productId),
+    mutationFn: ({
+      productId,
+      variantId,
+    }: {
+      productId: string;
+      variantId?: string | null;
+    }) => ordersApi.removeCartItem(slug!, productId, variantId),
     onSuccess: (updated) => queryClient.setQueryData(['cart', slug], updated),
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
+  const isMutating = updateMutation.isPending || removeMutation.isPending;
+
   const cart = cartQuery.data;
   const items = cart?.items ?? [];
   const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
+  const sfTokens = themeConfigToTokens(configQuery.data?.config.theme);
+  const sfStyle = themeToCssVars(sfTokens);
+  const sfAttrs = themeDataAttributes(sfTokens);
+  const storeName = configQuery.data?.storeName ?? slug ?? '';
+
+  useStorefrontBranding(
+    configQuery.data?.storeName,
+    configQuery.data?.faviconUrl,
+    configQuery.data?.logoUrl,
+  );
 
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
-      <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-16 flex items-center justify-between">
-        <Link
-          to={`/s/${slug}`}
-          className="inline-flex items-center gap-1.5 font-label text-[13px] font-medium text-on-surface-variant hover:text-on-surface"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>{t.cart.continueShopping}</span>
-        </Link>
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-[12px] text-on-surface-variant uppercase hidden sm:inline">
-            {t.cart.sessionLabel}
-          </span>
-          <LanguageSwitcher />
+    <div
+      className="sf sf--live min-h-screen flex flex-col"
+      style={sfStyle}
+      {...sfAttrs}
+    >
+      <header className="sf-header">
+        <div className="sf-header__bar">
+          <Link to={`/s/${slug}`} className="sf-brand">
+            <StorefrontBrandMark name={storeName} logoUrl={configQuery.data?.logoUrl} />
+            <span className="sf-brand__name">{storeName}</span>
+          </Link>
+
+          <div className="sf-header__actions ml-auto">
+            <span className="hidden sm:inline text-[12px] uppercase tracking-wider text-[var(--sf-text-muted)] px-2">
+              {t.cart.sessionLabel}
+            </span>
+            <LanguageSwitcher />
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--outline">
+              <ArrowLeft aria-hidden />
+              <span>{t.cart.continueShopping}</span>
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
-        <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em]">
+      <main className="sf-page flex-1 w-full">
+        <h1 className="text-[28px] font-bold tracking-[-0.025em]">
           {t.cart.pageTitle}
         </h1>
 
-        {items.length === 0 ? (
-          <EmptyState
-            icon={<ShoppingBag className="w-5 h-5" />}
-            title={t.cart.emptyTitle}
-            description={t.cart.emptyPageDesc}
-            action={
-              <Link
-                to={`/s/${slug}`}
-                className="px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-              >
-                {t.cart.browseStorefront}
-              </Link>
-            }
-          />
+        {configQuery.isLoading || (cartEnabled && cartQuery.isLoading) ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-8 sf-card h-64 bg-[var(--sf-surface-muted)] animate-pulse" />
+            <div className="lg:col-span-4 sf-card h-52 bg-[var(--sf-surface-muted)] animate-pulse" />
+          </div>
+        ) : configQuery.data && !cartEnabled ? (
+          <div className="sf-empty">
+            <ShoppingBag aria-hidden />
+            <h3>{tr(locale, 'Səbət Modulu Söndürülüb', 'Cart Disabled', 'Корзина отключена')}</h3>
+            <p>
+              {tr(
+                locale,
+                'Bu mağaza hazırda səbət modulunu söndürüb.',
+                'This storefront currently has the shopping cart module turned off.',
+                'На этой витрине модуль корзины сейчас отключён.',
+              )}
+            </p>
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              {t.cart.browseStorefront}
+            </Link>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="sf-empty">
+            <ShoppingBag aria-hidden />
+            <h3>{t.cart.emptyTitle}</h3>
+            <p>{t.cart.emptyPageDesc}</p>
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              {t.cart.browseStorefront}
+            </Link>
+          </div>
         ) : (
-          <div className="glass-surface border border-outline rounded-xl p-6 flex flex-col gap-4">
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-outline last:border-b-0"
-              >
-                <div>
-                  <p className="font-label text-[14px] font-medium text-on-surface">
-                    {item.productTitleSnapshot}
-                  </p>
-                  <p className="font-mono text-[12px] text-on-surface-variant">
-                    {item.skuSnapshot} · {formatCurrency(item.unitPriceSnapshot, item.currency)}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-4">
-                  <div className="inline-flex items-center border border-outline rounded bg-surface">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        item.quantity <= 1
-                          ? removeMutation.mutate(item.productId)
-                          : updateMutation.mutate({
-                              productId: item.productId,
-                              quantity: item.quantity - 1,
-                            })
-                      }
-                      className="w-8 h-8 flex items-center justify-center hover:bg-surface-container"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="w-9 text-center font-mono text-[13px] tabular-nums">
-                      {item.quantity}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateMutation.mutate({
-                          productId: item.productId,
-                          quantity: item.quantity + 1,
-                        })
-                      }
-                      className="w-8 h-8 flex items-center justify-center hover:bg-surface-container"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-8 flex flex-col gap-3">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className="sf-card sf-card--row"
+                >
+                  <div className="min-w-0 flex-1 text-left">
+                    <p className="text-[15px] font-semibold text-[var(--sf-text)]">
+                      {item.productTitleSnapshot}
+                    </p>
+                    {item.variantNameSnapshot ? (
+                      <span className="sf-chip inline-block mt-1">
+                        {item.variantNameSnapshot}
+                      </span>
+                    ) : null}
+                    <p className="text-[13px] text-[var(--sf-text-muted)] mt-1 tabular-nums">
+                      {item.skuSnapshot} · {formatCurrency(item.unitPriceSnapshot, item.currency)}
+                    </p>
                   </div>
 
-                  <span className="font-mono text-[14px] font-medium tabular-nums min-w-24 text-right">
-                    {formatCurrency(item.lineTotal, item.currency)}
-                  </span>
+                  <div className="flex items-center gap-4 shrink-0">
+                    <div className="inline-flex items-center h-9 border border-[var(--sf-border)] rounded-[var(--sf-radius-control)] bg-[var(--sf-surface)]">
+                      <button
+                        type="button"
+                        disabled={isMutating}
+                        onClick={() =>
+                          item.quantity <= 1
+                            ? removeMutation.mutate({
+                                productId: item.productId,
+                                variantId: item.variantId,
+                              })
+                            : updateMutation.mutate({
+                                productId: item.productId,
+                                quantity: item.quantity - 1,
+                                variantId: item.variantId,
+                              })
+                        }
+                        className="w-8 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] disabled:opacity-40 transition-colors"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-9 text-center text-[13px] font-semibold tabular-nums text-[var(--sf-text)]">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isMutating}
+                        onClick={() =>
+                          updateMutation.mutate({
+                            productId: item.productId,
+                            quantity: item.quantity + 1,
+                            variantId: item.variantId,
+                          })
+                        }
+                        className="w-8 h-full flex items-center justify-center text-[var(--sf-text)] hover:bg-[var(--sf-surface-muted)] disabled:opacity-40 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={() => removeMutation.mutate(item.productId)}
-                    className="p-1.5 text-on-surface-variant hover:text-status-error"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <span className="text-[15px] font-bold tabular-nums text-[var(--sf-text)] min-w-24 text-right">
+                      {formatCurrency(item.lineTotal, item.currency)}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={isMutating}
+                      onClick={() =>
+                        removeMutation.mutate({
+                          productId: item.productId,
+                          variantId: item.variantId,
+                        })
+                      }
+                      className="p-2 rounded-[var(--sf-radius-control)] text-[var(--sf-text-muted)] hover:text-rose-600 hover:bg-[var(--sf-surface-muted)] disabled:opacity-40 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-outline">
-              <div>
-                <span className="font-body text-[13px] text-on-surface-variant block">
+            <aside className="lg:col-span-4 sf-card p-6 gap-4 lg:sticky lg:top-24">
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--sf-border)]">
+                <span className="text-[14px] text-[var(--sf-text-muted)]">
                   {t.cart.totalAmount}
                 </span>
-                <span className="font-mono text-[20px] font-semibold tabular-nums">
+                <span className="text-[22px] font-bold tabular-nums text-[var(--sf-text)]">
                   {formatCurrency(cart?.totalAmount ?? 0, currency)}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => navigate(`/s/${slug}/checkout`)}
-                className="px-6 py-3 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90"
+                className="sf-btn sf-btn--primary sf-btn--block sf-btn--lg"
               >
                 {t.cart.proceedToCheckout}
               </button>
-            </div>
+              <Link
+                to={`/s/${slug}`}
+                className="sf-btn sf-btn--outline sf-btn--block"
+              >
+                {t.cart.continueShopping}
+              </Link>
+            </aside>
           </div>
         )}
       </main>
+
+      <footer className="sf-footer w-full">
+        <span>{storeName}</span>
+        <span>{tr(locale, 'HPS Ticarət Platforması', 'Powered by HPS', 'На платформе HPS')}</span>
+      </footer>
     </div>
   );
 }

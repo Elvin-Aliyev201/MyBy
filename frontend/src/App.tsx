@@ -1,10 +1,24 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
+import { useTranslation } from '@/i18n/useTranslation';
+import { getDefaultStoreAdminRoute } from '@/components/shell/nav';
+import { safeParseJson } from '@/lib/format';
+import {
+  ConfigVersionStatus,
+  TENANT_PERMISSIONS,
+  type StoreConfigDocument,
+} from '@/types/api';
 import { HelpOverlay } from '@/components/help/HelpOverlay';
+import { LiveSiteTourOverlay } from '@/components/guide/LiveSiteTourOverlay';
+import { HpsBrandLoader } from '@/components/brand/HpsLogo';
 import { AdminLayout } from '@/layouts/AdminLayout';
+import { useGlassPointer } from '@/lib/useGlassPointer';
+import { AppErrorBoundary } from '@/components/ui/AppErrorBoundary';
 
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
@@ -20,6 +34,12 @@ const PilotMetricsPage = lazy(() =>
 const StoreSettingsPage = lazy(() =>
   import('@/pages/admin/StoreSettingsPage').then((m) => ({ default: m.StoreSettingsPage })),
 );
+const StoreTeamPage = lazy(() =>
+  import('@/pages/admin/StoreTeamPage').then((m) => ({ default: m.StoreTeamPage })),
+);
+const StoreOperationsPage = lazy(() =>
+  import('@/pages/admin/StoreOperationsPage').then((m) => ({ default: m.StoreOperationsPage })),
+);
 const VisualConfigurationStudioPage = lazy(() =>
   import('@/pages/admin/VisualConfigurationStudioPage').then((m) => ({ default: m.VisualConfigurationStudioPage })),
 );
@@ -32,11 +52,32 @@ const ProductsAttributesManagerPage = lazy(() =>
 const OrdersManagementPage = lazy(() =>
   import('@/pages/admin/OrdersManagementPage').then((m) => ({ default: m.OrdersManagementPage })),
 );
+const BrandsManagerPage = lazy(() =>
+  import('@/pages/admin/BrandsManagerPage').then((m) => ({ default: m.BrandsManagerPage })),
+);
+const CouponsManagerPage = lazy(() =>
+  import('@/pages/admin/CouponsManagerPage').then((m) => ({ default: m.CouponsManagerPage })),
+);
+const CampaignsManagerPage = lazy(() =>
+  import('@/pages/admin/CampaignsManagerPage').then((m) => ({ default: m.CampaignsManagerPage })),
+);
+const ReviewsManagementPage = lazy(() =>
+  import('@/pages/admin/ReviewsManagementPage').then((m) => ({ default: m.ReviewsManagementPage })),
+);
+const CustomersManagerPage = lazy(() =>
+  import('@/pages/admin/CustomersManagerPage').then((m) => ({ default: m.CustomersManagerPage })),
+);
+const StoreAnalyticsPage = lazy(() =>
+  import('@/pages/admin/StoreAnalyticsPage').then((m) => ({ default: m.StoreAnalyticsPage })),
+);
 const StorefrontDiscoveryPage = lazy(() =>
   import('@/pages/storefront/StorefrontDiscoveryPage').then((m) => ({ default: m.StorefrontDiscoveryPage })),
 );
 const StorefrontProductDetailPage = lazy(() =>
   import('@/pages/storefront/StorefrontProductDetailPage').then((m) => ({ default: m.StorefrontProductDetailPage })),
+);
+const StorefrontAccountPage = lazy(() =>
+  import('@/pages/storefront/StorefrontAccountPage').then((m) => ({ default: m.StorefrontAccountPage })),
 );
 const StorefrontCartPage = lazy(() =>
   import('@/pages/storefront/StorefrontCartPage').then((m) => ({ default: m.StorefrontCartPage })),
@@ -76,28 +117,63 @@ function RootRedirect() {
   return <Navigate to={accessToken ? '/admin/stores' : '/login'} replace />;
 }
 
-function RouteFallback() {
-  return (
-    <div className="min-h-screen flex items-center justify-center px-6">
-      <div
-        role="status"
-        aria-live="polite"
-        className="glass-surface inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-medium tracking-wide text-on-surface"
-      >
-        <span className="h-2 w-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
-        <span>Loading view...</span>
-      </div>
-    </div>
+function AbandonedCartsRedirect() {
+  const { tenantId } = useParams<{ tenantId: string }>();
+  return <Navigate to={`/admin/stores/${tenantId}/analytics?tab=abandoned-carts`} replace />;
+}
+
+function StoreAdminIndexRedirect() {
+  const { tenantId } = useParams<{ tenantId: string }>();
+  const { locale } = useTranslation();
+  const { isOwner, can, isLoading: accessLoading } = useTenantAccess(tenantId);
+
+  const canReadStudio = !accessLoading && can(TENANT_PERMISSIONS.StudioRead);
+  const versionsQuery = useQuery({
+    queryKey: ['configs', tenantId],
+    queryFn: () => configApi.getVersions(tenantId!),
+    enabled: Boolean(tenantId) && canReadStudio,
+    retry: false,
+  });
+
+  if (!tenantId) {
+    return <Navigate to="/admin/stores" replace />;
+  }
+
+  if (accessLoading || (canReadStudio && versionsQuery.isLoading)) {
+    return <RouteFallback />;
+  }
+
+  const published = (versionsQuery.data ?? []).find(
+    (v) => v.status === ConfigVersionStatus.Published,
   );
+  const parsed = published?.configJson
+    ? safeParseJson<StoreConfigDocument | null>(published.configJson, null)
+    : null;
+  const target = getDefaultStoreAdminRoute(tenantId, parsed?.modules ?? null, locale, {
+    isOwner,
+    can,
+  });
+  return <Navigate to={target} replace />;
+}
+
+function RouteFallback() {
+  const { locale } = useTranslation();
+  const label =
+    locale === 'en' ? 'Loading...' : locale === 'ru' ? 'Загрузка...' : 'Yüklənir...';
+  return <HpsBrandLoader fullScreen size={58} label={label} />;
 }
 
 export function App() {
+  useGlassPointer();
+
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <HelpOverlay />
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
+        <LiveSiteTourOverlay />
+        <AppErrorBoundary>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
             <Route path="/" element={<RootRedirect />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -115,14 +191,25 @@ export function App() {
               <Route path="stores" element={<StoresDashboardPage />} />
               <Route path="metrics" element={<PilotMetricsPage />} />
               <Route path="security" element={<AccountSecurityPage />} />
+              <Route path="stores/:tenantId" element={<StoreAdminIndexRedirect />} />
               <Route path="stores/:tenantId/studio" element={<VisualConfigurationStudioPage />} />
+              <Route path="stores/:tenantId/analytics" element={<StoreAnalyticsPage />} />
               <Route path="stores/:tenantId/categories" element={<CategoriesManagerPage />} />
+              <Route path="stores/:tenantId/brands" element={<BrandsManagerPage />} />
               <Route path="stores/:tenantId/products" element={<ProductsAttributesManagerPage />} />
               <Route path="stores/:tenantId/orders" element={<OrdersManagementPage />} />
+              <Route path="stores/:tenantId/customers" element={<CustomersManagerPage />} />
+              <Route path="stores/:tenantId/coupons" element={<CouponsManagerPage />} />
+              <Route path="stores/:tenantId/campaigns" element={<CampaignsManagerPage />} />
+              <Route path="stores/:tenantId/abandoned-carts" element={<AbandonedCartsRedirect />} />
+              <Route path="stores/:tenantId/reviews" element={<ReviewsManagementPage />} />
+              <Route path="stores/:tenantId/shipping-support" element={<StoreOperationsPage />} />
+              <Route path="stores/:tenantId/team" element={<StoreTeamPage />} />
               <Route path="stores/:tenantId/settings" element={<StoreSettingsPage />} />
             </Route>
 
             <Route path="/s/:slug" element={<StorefrontDiscoveryPage />} />
+            <Route path="/s/:slug/account" element={<StorefrontAccountPage />} />
             <Route path="/s/:slug/p/:productSlug" element={<StorefrontProductDetailPage />} />
             <Route path="/s/:slug/page/:pageSlug" element={<StorefrontCustomPage />} />
             <Route path="/s/:slug/cart" element={<StorefrontCartPage />} />
@@ -132,10 +219,11 @@ export function App() {
 
             <Route path="*" element={<RootRedirect />} />
           </Routes>
-        </Suspense>
+          </Suspense>
+        </AppErrorBoundary>
       </BrowserRouter>
       <Toaster
-        position="bottom-right"
+        position="bottom-left"
         richColors
         closeButton
         duration={6500}

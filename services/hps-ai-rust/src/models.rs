@@ -1,0 +1,74 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HealthResponse {
+    pub status: String,
+    pub provider: String,
+    pub model: Option<String>,
+    pub gemini_configured: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConversationMessage {
+    pub role: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanRequest {
+    pub tenant_id: String,
+    #[allow(dead_code)]
+    pub session_id: String,
+    pub prompt: String,
+    #[serde(default)]
+    pub mode: String,
+    pub current_config_json: Option<String>,
+    pub preferred_locale: Option<String>,
+    #[serde(default)]
+    pub history: Vec<ConversationMessage>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanResponse {
+    pub status: String,
+    pub assistant_message: String,
+    pub config_json: Option<String>,
+    pub catalog_blueprint_json: Option<String>,
+    pub diff_summary_json: Option<String>,
+    pub refusal_reason: Option<String>,
+    pub tokens_used: Option<i32>,
+    pub latency_ms: Option<i32>,
+    pub suggested_store_name: Option<String>,
+    pub intent: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepairRequest {
+    pub tenant_id: String,
+    #[allow(dead_code)]
+    pub session_id: String,
+    #[serde(default)]
+    pub original_prompt: String,
+    pub invalid_config_json: String,
+    #[serde(default)]
+    pub validation_errors: Vec<String>,
+    #[serde(default)]
+    pub attempt_number: i32,
+    pub preferred_locale: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepairResponse {
+    pub status: String,
+    pub assistant_message: String,
+    pub config_json: Option<String>,
+    pub diff_summary_json: Option<String>,
+    pub tokens_used: Option<i32>,
+    pub latency_ms: Option<i32>,
+}

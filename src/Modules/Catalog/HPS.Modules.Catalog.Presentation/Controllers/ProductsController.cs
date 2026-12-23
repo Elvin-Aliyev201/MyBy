@@ -17,6 +17,10 @@ public sealed class ProductsController(ISender sender) : ApiControllerBase(sende
     private const string BaseRoute = "api/v1/tenants/{tenantId:guid}/products";
     private const string ProductByIdRoute = "{productId:guid}";
     private const string ProductStatusRoute = "{productId:guid}/status";
+    private const string BulkActionRoute = "bulk-action";
+    private const string ExportCsvRoute = "export-csv";
+    private const string ImportCsvRoute = "import-csv";
+    private const string CsvContentType = "text/csv; charset=utf-8";
 
     [HttpPost]
     [ProducesResponseType(typeof(ProductResponse), StatusCodes.Status201Created)]
@@ -42,7 +46,8 @@ public sealed class ProductsController(ISender sender) : ApiControllerBase(sende
             request.StockQuantity,
             request.ImageUrls,
             request.Attributes ?? [],
-            request.Status);
+            request.Status,
+            request.CompareAtPrice);
 
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(
@@ -75,7 +80,8 @@ public sealed class ProductsController(ISender sender) : ApiControllerBase(sende
             request.Currency,
             request.StockQuantity,
             request.ImageUrls,
-            request.Attributes ?? []);
+            request.Attributes ?? [],
+            request.CompareAtPrice);
 
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
@@ -96,6 +102,21 @@ public sealed class ProductsController(ISender sender) : ApiControllerBase(sende
         var command = new ChangeProductStatusCommand(tenantId, productId, request.Status);
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
+    }
+
+    [HttpDelete(ProductByIdRoute)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteProduct(
+        [FromRoute] Guid tenantId,
+        [FromRoute] Guid productId,
+        CancellationToken cancellationToken)
+    {
+        var command = new DeleteProductCommand(tenantId, productId);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, NoContent);
     }
 
     [HttpGet]
@@ -130,6 +151,67 @@ public sealed class ProductsController(ISender sender) : ApiControllerBase(sende
     {
         var query = new GetProductByIdQuery(tenantId, productId);
         var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost(BulkActionRoute)]
+    [ProducesResponseType(typeof(BulkProductActionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> BulkProductAction(
+        [FromRoute] Guid tenantId,
+        [FromBody] BulkProductActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new BulkProductActionCommand(
+            tenantId,
+            request.ProductIds,
+            request.Action,
+            request.Status,
+            request.Percent,
+            request.CategoryId,
+            request.StockQuantity,
+            request.StockDelta);
+
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet(ExportCsvRoute)]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ExportProductsCsv(
+        [FromRoute] Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        var query = new ExportProductsCsvQuery(tenantId);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(
+            result,
+            bytes => File(bytes, CsvContentType, $"products-{DateTime.UtcNow:yyyyMMdd}.csv"));
+    }
+
+    [HttpPost(ImportCsvRoute)]
+    [ProducesResponseType(typeof(ProductCsvImportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ImportProductsCsv(
+        [FromRoute] Guid tenantId,
+        [FromBody] ImportProductsCsvRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new ImportProductsCsvCommand(
+            tenantId,
+            request.CsvContent,
+            request.UpdateExistingBySku);
+
+        var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
     }
 }

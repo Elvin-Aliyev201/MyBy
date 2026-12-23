@@ -30,6 +30,7 @@ public sealed class StoreConfigVersion : AggregateRoot, IAuditableEntity
     public string ConfigJson { get; private set; } = string.Empty;
     public string? ValidationErrorsJson { get; private set; }
     public DateTime? PublishedAtUtc { get; private set; }
+    public byte[] RowVersion { get; private set; } = [];
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
 

@@ -20,8 +20,11 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
     private const string ItemByProductIdRoute = "items/{productId:guid}";
     private const string CheckoutRoute = "checkout";
     private const string CartSessionHeader = "X-Cart-Session";
+    private const string CustomerSessionHeader = "X-Customer-Session";
     private const string MissingCartSessionErrorCode = "Orders.MissingCartSession";
-    private const string MissingCartSessionMessage = "The 'X-Cart-Session' header is required.";
+    private const string MissingCartSessionMessage = "The 'X-Cart-Session' header is required and must be between 16 and 128 characters.";
+    private const int MinSessionTokenLength = 16;
+    private const int MaxSessionTokenLength = 128;
 
     [HttpGet]
     [ProducesResponseType(typeof(CartResponse), StatusCodes.Status200OK)]
@@ -55,7 +58,12 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
             return MissingSessionProblem();
         }
 
-        var command = new AddCartItemCommand(slug, sessionToken, request.ProductId, request.Quantity);
+        var command = new AddCartItemCommand(
+            slug,
+            sessionToken,
+            request.ProductId,
+            request.Quantity,
+            request.VariantId);
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
     }
@@ -75,7 +83,12 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
             return MissingSessionProblem();
         }
 
-        var command = new UpdateCartItemCommand(slug, sessionToken, productId, request.Quantity);
+        var command = new UpdateCartItemCommand(
+            slug,
+            sessionToken,
+            productId,
+            request.Quantity,
+            request.VariantId);
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
     }
@@ -87,14 +100,15 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
     public async Task<IActionResult> RemoveItem(
         [FromRoute] string slug,
         [FromRoute] Guid productId,
-        CancellationToken cancellationToken)
+        [FromQuery] Guid? variantId = null,
+        CancellationToken cancellationToken = default)
     {
         if (!TryGetSessionToken(out var sessionToken))
         {
             return MissingSessionProblem();
         }
 
-        var command = new RemoveCartItemCommand(slug, sessionToken, productId);
+        var command = new RemoveCartItemCommand(slug, sessionToken, productId, variantId);
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
     }
@@ -114,6 +128,8 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
             return MissingSessionProblem();
         }
 
+        var customerSessionToken = TryGetOptionalHeader(CustomerSessionHeader);
+
         var command = new CheckoutCartCommand(
             slug,
             sessionToken,
@@ -122,7 +138,10 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
             request.CustomerEmail,
             request.ShippingAddress,
             request.Notes,
-            request.PaymentMethod);
+            request.PaymentMethod,
+            request.CouponCode,
+            request.ShippingMethodId,
+            customerSessionToken);
 
         var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(
@@ -141,13 +160,31 @@ public sealed class StorefrontCartController(ISender sender) : ApiControllerBase
             var raw = values.FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(raw))
             {
-                sessionToken = raw.Trim();
-                return true;
+                var trimmed = raw.Trim();
+                if (trimmed.Length is >= MinSessionTokenLength and <= MaxSessionTokenLength)
+                {
+                    sessionToken = trimmed;
+                    return true;
+                }
             }
         }
 
         sessionToken = string.Empty;
         return false;
+    }
+
+    private string? TryGetOptionalHeader(string headerName)
+    {
+        if (Request.Headers.TryGetValue(headerName, out var values))
+        {
+            var raw = values.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                return raw.Trim();
+            }
+        }
+
+        return null;
     }
 
     private IActionResult MissingSessionProblem() =>

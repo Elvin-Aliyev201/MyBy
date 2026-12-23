@@ -43,4 +43,11 @@ public sealed class TenantLookupService(ConfigurationDbContext dbContext) : ITen
                 t.Status == TenantStatus.Active))
             .FirstOrDefaultAsync(cancellationToken);
     }
+
+    public Task<TenantAccessDecision> CheckAccessAsync(
+        Guid tenantId,
+        Guid userId,
+        string? requiredPermission = null,
+        CancellationToken cancellationToken = default) =>
+        TenantAccessEvaluator.CheckAccessAsync(dbContext, tenantId, userId, requiredPermission, cancellationToken);
 }

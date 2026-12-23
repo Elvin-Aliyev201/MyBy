@@ -54,7 +54,8 @@ public sealed record DiscoveryProductSnapshot(
     int StockQuantity,
     IReadOnlyList<string> ImageUrls,
     IReadOnlyList<DiscoveryProductAttributeSnapshot> Attributes,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    decimal? CompareAtPrice = null);
 
 public sealed record DiscoveryFacetOptionSnapshot(string Value, int Count);
 
@@ -70,9 +71,43 @@ public sealed record DiscoveryCatalogResult(
     int TotalCount,
     IReadOnlyList<DiscoveryFacetSnapshot> Facets);
 
+public sealed record DiscoverySuggestProductSnapshot(
+    Guid Id,
+    string Title,
+    string Slug,
+    string Sku,
+    decimal Price,
+    decimal? CompareAtPrice,
+    string Currency,
+    string? ThumbnailUrl,
+    string CategorySlug,
+    int StockQuantity);
+
+public sealed record DiscoverySuggestCategorySnapshot(
+    Guid Id,
+    string Name,
+    string Slug);
+
+public sealed record DiscoverySuggestBrandSnapshot(
+    Guid Id,
+    string Name,
+    string Slug,
+    string? LogoUrl);
+
+public sealed record DiscoverySuggestResult(
+    IReadOnlyList<DiscoverySuggestProductSnapshot> Products,
+    IReadOnlyList<DiscoverySuggestCategorySnapshot> Categories,
+    IReadOnlyList<DiscoverySuggestBrandSnapshot> Brands);
+
 public interface IDiscoveryCatalogReader
 {
     Task<DiscoveryCatalogResult> SearchAsync(
         DiscoveryCatalogQuery query,
+        CancellationToken cancellationToken = default);
+
+    Task<DiscoverySuggestResult> SuggestAsync(
+        Guid tenantId,
+        string term,
+        int limit,
         CancellationToken cancellationToken = default);
 }

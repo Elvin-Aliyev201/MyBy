@@ -38,16 +38,32 @@ internal sealed class ProductRepository(CatalogDbContext dbContext)
                 cancellationToken);
     }
 
+    public async Task<Product?> GetBySlugAsync(
+        Guid tenantId,
+        string slug,
+        bool activeOnly = false,
+        CancellationToken cancellationToken = default)
+    {
+        return await BuildSlugQuery(tenantId, slug, activeOnly)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<Product?> GetBySlugWithAttributesAsync(
         Guid tenantId,
         string slug,
         bool activeOnly = false,
         CancellationToken cancellationToken = default)
     {
+        return await BuildSlugQuery(tenantId, slug, activeOnly)
+            .Include(p => p.AttributeValues)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private IQueryable<Product> BuildSlugQuery(Guid tenantId, string slug, bool activeOnly)
+    {
         var normalizedSlug = NormalizeValue(slug);
         var query = DbSet
             .AsNoTracking()
-            .Include(p => p.AttributeValues)
             .Where(p => p.TenantId == tenantId && p.NormalizedSlug == normalizedSlug);
 
         if (activeOnly)
@@ -55,7 +71,7 @@ internal sealed class ProductRepository(CatalogDbContext dbContext)
             query = query.Where(p => p.Status == ProductStatus.Active);
         }
 
-        return await query.FirstOrDefaultAsync(cancellationToken);
+        return query;
     }
 
     public async Task<bool> ExistsBySkuAsync(
@@ -141,6 +157,54 @@ internal sealed class ProductRepository(CatalogDbContext dbContext)
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<Product>> GetByIdsForTenantAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (productIds.Count == 0)
+        {
+            return Array.Empty<Product>();
+        }
+
+        return await DbSet
+            .Where(p => p.TenantId == tenantId && productIds.Contains(p.Id))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Product>> GetAllByTenantAsNoTrackingAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        return await DbSet
+            .AsNoTracking()
+            .Where(p => p.TenantId == tenantId)
+            .OrderBy(p => p.Sku)
+            .ThenBy(p => p.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<string, Product>> GetByTenantSkusAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string> normalizedSkus,
+        CancellationToken cancellationToken = default)
+    {
+        var skuSet = normalizedSkus
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(NormalizeValue)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (skuSet.Length == 0)
+        {
+            return new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        return await DbSet
+            .Where(p => p.TenantId == tenantId && skuSet.Contains(p.NormalizedSku))
+            .ToDictionaryAsync(p => p.NormalizedSku, StringComparer.OrdinalIgnoreCase, cancellationToken);
     }
 
     private static string NormalizeValue(string value) => value.Trim().ToUpperInvariant();

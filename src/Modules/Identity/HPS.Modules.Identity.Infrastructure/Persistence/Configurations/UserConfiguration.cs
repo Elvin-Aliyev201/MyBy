@@ -33,6 +33,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired()
             .HasMaxLength(150);
 
+        builder.Property(u => u.AvatarUrl)
+            .HasMaxLength(512);
+
         builder.Property(u => u.Status)
             .HasConversion<string>()
             .HasMaxLength(32)

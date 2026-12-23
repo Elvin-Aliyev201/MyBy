@@ -42,6 +42,9 @@ internal sealed class StoreConfigVersionConfiguration : IEntityTypeConfiguration
 
         builder.Property(v => v.PublishedAtUtc);
 
+        builder.Property(v => v.RowVersion)
+            .IsRowVersion();
+
         builder.Property(v => v.CreatedAtUtc)
             .IsRequired();
 

@@ -14,7 +14,8 @@ public sealed record CreateProductRequest(
     int StockQuantity,
     IReadOnlyList<string>? ImageUrls,
     IReadOnlyList<ProductAttributeInput>? Attributes,
-    ProductStatus Status = ProductStatus.Draft);
+    ProductStatus Status = ProductStatus.Draft,
+    decimal? CompareAtPrice = null);
 
 public sealed record UpdateProductRequest(
     Guid CategoryId,
@@ -26,6 +27,7 @@ public sealed record UpdateProductRequest(
     string Currency,
     int StockQuantity,
     IReadOnlyList<string>? ImageUrls,
-    IReadOnlyList<ProductAttributeInput>? Attributes);
+    IReadOnlyList<ProductAttributeInput>? Attributes,
+    decimal? CompareAtPrice = null);
 
 public sealed record ChangeProductStatusRequest(ProductStatus Status);

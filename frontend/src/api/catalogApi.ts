@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api';
+import { mediaApi } from '@/api/mediaApi';
 import type {
   AttributeDefinitionResponse,
   AttributeOptionDto,
@@ -55,6 +56,10 @@ export const catalogApi = {
     return data;
   },
 
+  async deleteCategory(tenantId: string, categoryId: string): Promise<void> {
+    await apiClient.delete(`/api/v1/tenants/${tenantId}/categories/${categoryId}`);
+  },
+
   async getAttributes(tenantId: string): Promise<AttributeDefinitionResponse[]> {
     const { data } = await apiClient.get<AttributeDefinitionResponse[]>(
       `/api/v1/tenants/${tenantId}/attributes`,
@@ -84,13 +89,41 @@ export const catalogApi = {
     return data;
   },
 
+  async updateAttribute(
+    tenantId: string,
+    attributeId: string,
+    payload: {
+      displayName: string;
+      dataType: CatalogAttributeDataTypeValue;
+      unit: string | null;
+      options: AttributeOptionDto[] | null;
+      rangeBounds: RangeBoundsDto | null;
+      categoryScope: string[] | null;
+      isFilterable: boolean;
+      isSearchable: boolean;
+      isRequired: boolean;
+    },
+  ): Promise<AttributeDefinitionResponse> {
+    const { data } = await apiClient.put<AttributeDefinitionResponse>(
+      `/api/v1/tenants/${tenantId}/attributes/${attributeId}`,
+      payload,
+    );
+    return data;
+  },
+
   async deleteAttribute(tenantId: string, attributeId: string): Promise<void> {
     await apiClient.delete(`/api/v1/tenants/${tenantId}/attributes/${attributeId}`);
   },
 
   async getProducts(
     tenantId: string,
-    params?: { page?: number; pageSize?: number; categoryId?: string; status?: ProductStatusValue },
+    params?: {
+      page?: number;
+      pageSize?: number;
+      categoryId?: string;
+      status?: ProductStatusValue;
+      search?: string;
+    },
   ): Promise<CatalogPagedResponse<ProductResponse>> {
     const { data } = await apiClient.get<CatalogPagedResponse<ProductResponse>>(
       `/api/v1/tenants/${tenantId}/products`,
@@ -108,6 +141,7 @@ export const catalogApi = {
       slug: string;
       description: string | null;
       price: number;
+      compareAtPrice?: number | null;
       currency: string;
       stockQuantity: number;
       imageUrls: string[];
@@ -132,6 +166,7 @@ export const catalogApi = {
       slug: string;
       description: string | null;
       price: number;
+      compareAtPrice?: number | null;
       currency: string;
       stockQuantity: number;
       imageUrls: string[];
@@ -143,6 +178,10 @@ export const catalogApi = {
       payload,
     );
     return data;
+  },
+
+  async deleteProduct(tenantId: string, productId: string): Promise<void> {
+    await apiClient.delete(`/api/v1/tenants/${tenantId}/products/${productId}`);
   },
 
   async changeProductStatus(
@@ -158,15 +197,6 @@ export const catalogApi = {
   },
 
   async uploadMedia(tenantId: string, file: File): Promise<UploadedMediaResponse> {
-    const formData = new FormData();
-    formData.append('file', file);
-    const { data } = await apiClient.post<UploadedMediaResponse>(
-      `/api/v1/tenants/${tenantId}/media`,
-      formData,
-      {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      },
-    );
-    return data;
+    return mediaApi.uploadTenantMedia(tenantId, file);
   },
 };

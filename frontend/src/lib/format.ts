@@ -1,7 +1,8 @@
-import { AxiosError } from 'axios';
-import { getDictionary } from '@/i18n/useTranslation';
+import axios, { AxiosError } from 'axios';
+import { getDictionary, tr } from '@/i18n/useTranslation';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
 import { useLocaleStore } from '@/i18n/localeStore';
+import { sanitizeMediaUrl } from '@/lib/safeUrl';
 import {
   CatalogAttributeDataType,
   ConfigVersionStatus,
@@ -25,12 +26,63 @@ export function formatCurrency(amount: number, currency = 'AZN'): string {
   return `${formatted} ${currency}`;
 }
 
+const AZ_MONTHS = [
+  'Yan',
+  'Fev',
+  'Mar',
+  'Apr',
+  'May',
+  'İyn',
+  'İyl',
+  'Avq',
+  'Sen',
+  'Okt',
+  'Noy',
+  'Dek',
+] as const;
+
+const RU_MONTHS = [
+  'Янв',
+  'Фев',
+  'Мар',
+  'Апр',
+  'Май',
+  'Июн',
+  'Июл',
+  'Авг',
+  'Сен',
+  'Окт',
+  'Ноя',
+  'Дек',
+] as const;
+
+export function parseUtcDate(iso: string | Date): Date {
+  if (iso instanceof Date) return iso;
+  const trimmed = iso.trim();
+  if (!trimmed) return new Date(Number.NaN);
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+    return new Date(trimmed);
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T00:00:00Z`);
+  }
+  return new Date(`${trimmed}Z`);
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
-  const date = new Date(iso);
+  const date = parseUtcDate(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const locale = useLocaleStore.getState().locale;
-  return new Intl.DateTimeFormat(locale === 'az' ? 'az-Latn-AZ' : 'en-GB', {
+  if (locale === 'az' || locale === 'ru') {
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = locale === 'ru' ? RU_MONTHS[date.getMonth()] : AZ_MONTHS[date.getMonth()];
+    const year = date.getFullYear();
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    return `${day} ${month} ${year}, ${hh}:${mm}`;
+  }
+  return new Intl.DateTimeFormat('en-GB', {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
@@ -40,13 +92,14 @@ export function formatDateTime(iso: string | null | undefined): string {
 }
 
 export function resolveMediaUrl(url: string | null | undefined): string {
-  if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
-    return url;
+  const sanitized = sanitizeMediaUrl(url);
+  if (!sanitized) return '';
+  const lower = sanitized.toLowerCase();
+  if (lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('data:')) {
+    return sanitized;
   }
   const base = import.meta.env.VITE_API_BASE_URL ?? '';
-  const normalized = url.startsWith('/') ? url : `/${url}`;
-  return `${base}${normalized}`;
+  return `${base}${sanitized}`;
 }
 
 export function slugify(value: string): string {
@@ -83,12 +136,87 @@ export function extractProblemValidationErrors(error: unknown): ProblemValidatio
   if (!data || typeof data !== 'object' || !Array.isArray(data.errors)) {
     return [];
   }
+  const locale = useLocaleStore.getState().locale;
+  const fallbackDesc = tr(
+    locale,
+    'Yoxlama qaydası uğursuz oldu',
+    'Validation rule failed',
+    'Правило проверки не выполнено',
+  );
   return data.errors
     .map((item) => ({
       code: item.code ?? item.Code ?? 'VAL-ERR',
-      description: item.description ?? item.Description ?? 'Validation rule failed',
+      description: item.description ?? item.Description ?? fallbackDesc,
     }))
     .filter((item) => item.description.length > 0);
+}
+
+function resolveAxiosProblemDetails(
+  error: AxiosError,
+  data: ProblemDetailsPayload | string | undefined,
+  locale: ReturnType<typeof useLocaleStore.getState>['locale'],
+  defaultFallback: string,
+): ResolvedProblemDetails {
+  const httpStatus = error.response?.status;
+
+  let code: string | undefined;
+  let rawDetail: string | undefined;
+
+  if (typeof data === 'string' && data.trim().length > 0) {
+    rawDetail = data.trim();
+  } else if (data && typeof data === 'object') {
+    if (Array.isArray(data.errors) && data.errors.length > 0) {
+      const first = data.errors[0];
+      code = first.code ?? first.Code ?? data.errorCode;
+      rawDetail = first.description ?? first.Description ?? data.detail ?? data.title;
+    } else if (data.errors && !Array.isArray(data.errors)) {
+      code = data.errorCode;
+      const firstKey = Object.keys(data.errors)[0];
+      if (firstKey && data.errors[firstKey]?.length) {
+        rawDetail = data.errors[firstKey][0];
+      } else {
+        rawDetail = data.detail ?? data.title;
+      }
+    } else {
+      code = data.errorCode;
+      rawDetail = data.detail ?? data.title;
+    }
+  }
+
+  const guidance = getErrorGuidance(code, locale, httpStatus);
+  if (guidance) {
+    return {
+      code,
+      title: guidance.title,
+      summary: guidance.summary,
+      fix: guidance.fix,
+      rawDetail,
+    };
+  }
+
+  return {
+    code,
+    title: rawDetail || error.message || defaultFallback,
+    summary: rawDetail && rawDetail !== error.message ? rawDetail : defaultFallback,
+    rawDetail: rawDetail || error.message,
+  };
+}
+
+function formatProblemDetailsMessage(details: ResolvedProblemDetails): string {
+  const { fixLabel } = getErrorHelpLabels();
+  const headline = details.title;
+  if (details.fix) {
+    const body = details.summary && details.summary !== details.title ? `\n${details.summary}` : '';
+    const detailLine =
+      !details.code &&
+      details.rawDetail &&
+      details.rawDetail !== details.summary &&
+      details.rawDetail !== details.title
+        ? `\n${details.rawDetail}`
+        : '';
+    return `${headline}${body}${detailLine}\n${fixLabel}: ${details.fix}`;
+  }
+  return details.rawDetail ?? details.summary;
 }
 
 export function extractProblemDetails(
@@ -97,7 +225,8 @@ export function extractProblemDetails(
 ): ResolvedProblemDetails {
   const locale = useLocaleStore.getState().locale;
   const defaultFallback =
-    fallback ?? (locale === 'en' ? 'Operation failed' : 'Əməliyyat uğursuz oldu');
+    fallback ??
+    tr(locale, 'Əməliyyat uğursuz oldu', 'Operation failed', 'Операция не выполнена');
 
   if (error instanceof AxiosError) {
     if (!error.response) {
@@ -113,50 +242,8 @@ export function extractProblemDetails(
       }
     }
 
-    const httpStatus = error.response?.status;
     const data = error.response?.data as ProblemDetailsPayload | string | undefined;
-
-    let code: string | undefined;
-    let rawDetail: string | undefined;
-
-    if (typeof data === 'string' && data.trim().length > 0) {
-      rawDetail = data.trim();
-    } else if (data && typeof data === 'object') {
-      if (Array.isArray(data.errors) && data.errors.length > 0) {
-        const first = data.errors[0];
-        code = first.code ?? first.Code ?? data.errorCode;
-        rawDetail = first.description ?? first.Description ?? data.detail ?? data.title;
-      } else if (data.errors && !Array.isArray(data.errors)) {
-        code = data.errorCode;
-        const firstKey = Object.keys(data.errors)[0];
-        if (firstKey && data.errors[firstKey]?.length) {
-          rawDetail = data.errors[firstKey][0];
-        } else {
-          rawDetail = data.detail ?? data.title;
-        }
-      } else {
-        code = data.errorCode;
-        rawDetail = data.detail ?? data.title;
-      }
-    }
-
-    const guidance = getErrorGuidance(code, locale, httpStatus);
-    if (guidance) {
-      return {
-        code,
-        title: guidance.title,
-        summary: guidance.summary,
-        fix: guidance.fix,
-        rawDetail,
-      };
-    }
-
-    return {
-      code,
-      title: rawDetail || error.message || defaultFallback,
-      summary: rawDetail && rawDetail !== error.message ? rawDetail : defaultFallback,
-      rawDetail: rawDetail || error.message,
-    };
+    return resolveAxiosProblemDetails(error, data, locale, defaultFallback);
   }
 
   if (error instanceof Error) {
@@ -174,14 +261,61 @@ export function extractProblemDetails(
 }
 
 export function extractProblemMessage(error: unknown, fallback?: string): string {
-  const details = extractProblemDetails(error, fallback);
-  const { fixLabel } = getErrorHelpLabels();
-  const headline = details.code ? `[${details.code}] ${details.title}` : details.title;
-  if (details.fix) {
-    const body = details.summary && details.summary !== details.title ? `\n${details.summary}` : '';
-    return `${headline}${body}\n${fixLabel}: ${details.fix}`;
+  return formatProblemDetailsMessage(extractProblemDetails(error, fallback));
+}
+
+export async function extractProblemMessageAsync(
+  error: unknown,
+  fallback?: string,
+): Promise<string> {
+  if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+    try {
+      const text = await error.response.data.text();
+      let parsed: ProblemDetailsPayload | string | undefined;
+      if (text.trim().length > 0) {
+        try {
+          parsed = JSON.parse(text) as ProblemDetailsPayload;
+        } catch {
+          parsed = text;
+        }
+      }
+      const locale = useLocaleStore.getState().locale;
+      const defaultFallback =
+        fallback ??
+        tr(locale, 'Əməliyyat uğursuz oldu', 'Operation failed', 'Операция не выполнена');
+      return formatProblemDetailsMessage(
+        resolveAxiosProblemDetails(error, parsed, locale, defaultFallback),
+      );
+    } catch {
+      return extractProblemMessage(error, fallback);
+    }
   }
-  return details.rawDetail ?? details.summary;
+  return extractProblemMessage(error, fallback);
+}
+
+function formatRawOptionLabel(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return raw;
+  if (trimmed.includes('://') || trimmed.includes('@')) return raw;
+  if (/\s/.test(trimmed) || /\p{Lu}/u.test(trimmed)) return raw;
+
+  const storageUnitMatch = trimmed.match(/^(\d+(?:[.,]\d+)?)(kb|mb|gb|tb)$/);
+  if (storageUnitMatch) {
+    return `${storageUnitMatch[1]} ${storageUnitMatch[2]!.toUpperCase()}`;
+  }
+
+  const parts = trimmed.split(/[_-]+/).filter(Boolean);
+  if (parts.length === 0) return raw;
+
+  return parts
+    .map((part) => {
+      const partStorage = part.match(/^(\d+(?:[.,]\d+)?)(kb|mb|gb|tb)$/);
+      if (partStorage) {
+        return `${partStorage[1]} ${partStorage[2]!.toUpperCase()}`;
+      }
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    })
+    .join(' ');
 }
 
 export function formatAttributeValue(attr: {
@@ -193,7 +327,7 @@ export function formatAttributeValue(attr: {
 }): string {
   const unitSuffix = attr.unit ? ` ${attr.unit}` : '';
   if (attr.valueArray && attr.valueArray.length > 0) {
-    return `${attr.valueArray.join(', ')}${unitSuffix}`;
+    return `${attr.valueArray.map(formatRawOptionLabel).join(', ')}${unitSuffix}`;
   }
   if (attr.valueNumber !== null && attr.valueNumber !== undefined) {
     return `${attr.valueNumber}${unitSuffix}`;
@@ -203,7 +337,7 @@ export function formatAttributeValue(attr: {
     return attr.valueBoolean ? dict.common.yes : dict.common.no;
   }
   if (attr.valueText !== null && attr.valueText !== undefined && attr.valueText !== '') {
-    return `${attr.valueText}${unitSuffix}`;
+    return `${formatRawOptionLabel(attr.valueText)}${unitSuffix}`;
   }
   return '—';
 }
@@ -305,4 +439,15 @@ export function safeParseJson<T>(raw: string | null | undefined, fallback: T): T
   } catch {
     return fallback;
   }
+}
+
+export function formatPrice(value: number, currency = 'AZN'): string {
+  const hasFraction = Math.round(value * 100) % 100 !== 0;
+  const [whole = '0', fraction] = value.toFixed(hasFraction ? 2 : 0).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${grouped}${fraction ? `,${fraction}` : ''} ${currency}`;
+}
+
+export function formatNumber(value: number): string {
+  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }

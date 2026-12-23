@@ -1,6 +1,6 @@
 import type { ConfigPlacementSlot } from '@/types/api';
 
-export type Locale = 'az' | 'en';
+export type Locale = 'az' | 'en' | 'ru';
 
 export interface Dictionary {
   common: {
@@ -184,6 +184,15 @@ export interface Dictionary {
       cart: string;
       orders: string;
       brands: string;
+      banners: string;
+      wishlist: string;
+      compare: string;
+      reviews: string;
+      coupons: string;
+      shipping: string;
+      variants: string;
+      customers: string;
+      support: string;
     };
     customAttributes: string;
     noAttributesHint: string;

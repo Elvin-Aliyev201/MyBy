@@ -1,9 +1,17 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using HPS.Api.Extensions;
 using HPS.Api.Middlewares;
 using HPS.Api.Services;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Application.DependencyInjection;
 using HPS.BuildingBlocks.Infrastructure.DependencyInjection;
+using HPS.Modules.Ai.Application.DependencyInjection;
+using HPS.Modules.Ai.Infrastructure.DependencyInjection;
+using HPS.Modules.Ai.Presentation.DependencyInjection;
+using HPS.Modules.Analytics.Application.DependencyInjection;
+using HPS.Modules.Analytics.Infrastructure.DependencyInjection;
+using HPS.Modules.Analytics.Presentation.DependencyInjection;
 using HPS.Modules.Catalog.Application.DependencyInjection;
 using HPS.Modules.Catalog.Infrastructure.DependencyInjection;
 using HPS.Modules.Catalog.Presentation.DependencyInjection;
@@ -19,6 +27,8 @@ using HPS.Modules.Identity.Presentation.DependencyInjection;
 using HPS.Modules.Orders.Application.DependencyInjection;
 using HPS.Modules.Orders.Infrastructure.DependencyInjection;
 using HPS.Modules.Orders.Presentation.DependencyInjection;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
 using Scalar.AspNetCore;
@@ -27,16 +37,19 @@ const string DefaultCorsPolicy = "DefaultCors";
 const string ApiRateLimitPolicy = "api";
 const string SensitiveRateLimitPolicy = "sensitive";
 const string HealthEndpointPath = "/health";
+const string HealthLiveEndpointPath = "/health/live";
+const string HealthReadyEndpointPath = "/health/ready";
+const string HealthCacheEndpointPath = "/health/cache";
 const string UploadsRequestPath = "/uploads";
-const string WebRootFolderName = "wwwroot";
-const string UploadsFolderName = "uploads";
+const string NoSniffHeaderName = "X-Content-Type-Options";
+const string NoSniffHeaderValue = "nosniff";
 
 DotEnvLoader.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddBuildingBlocksApplication();
-builder.Services.AddBuildingBlocksInfrastructure();
+builder.Services.AddBuildingBlocksInfrastructure(builder.Configuration);
 builder.Services.AddIdentityApplication();
 builder.Services.AddIdentityInfrastructure(builder.Configuration);
 builder.Services.AddConfigurationApplication();
@@ -47,6 +60,10 @@ builder.Services.AddDiscoveryApplication();
 builder.Services.AddDiscoveryInfrastructure();
 builder.Services.AddOrdersApplication();
 builder.Services.AddOrdersInfrastructure(builder.Configuration);
+builder.Services.AddAnalyticsApplication();
+builder.Services.AddAnalyticsInfrastructure();
+builder.Services.AddAiApplication();
+builder.Services.AddAiInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
@@ -125,20 +142,42 @@ builder.Services.AddControllers()
     .AddConfigurationPresentation()
     .AddCatalogPresentation()
     .AddDiscoveryPresentation()
-    .AddOrdersPresentation();
+    .AddOrdersPresentation()
+    .AddAnalyticsPresentation()
+    .AddAiPresentation();
 
 var app = builder.Build();
 
-var uploadsRoot = Path.Combine(app.Environment.ContentRootPath, WebRootFolderName, UploadsFolderName);
+var uploadsRoot = LocalMediaStorageService.ResolveUploadsRoot(app.Environment);
 Directory.CreateDirectory(uploadsRoot);
 
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+    ForwardLimit = 1
+};
+var configuredProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>();
+if (configuredProxies is not null)
+{
+    foreach (var proxyIp in configuredProxies)
+    {
+        if (IPAddress.TryParse(proxyIp, out var ipAddress))
+        {
+            forwardedHeadersOptions.KnownProxies.Add(ipAddress);
+        }
+    }
+}
+
 app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseForwardedHeaders(forwardedHeadersOptions);
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(uploadsRoot),
-    RequestPath = UploadsRequestPath
+    RequestPath = UploadsRequestPath,
+    OnPrepareResponse = ctx =>
+        ctx.Context.Response.Headers.Append(NoSniffHeaderName, NoSniffHeaderValue)
 });
 
 app.UseCors(DefaultCorsPolicy);
@@ -158,6 +197,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
-app.MapHealthChecks(HealthEndpointPath);
+app.MapHealthChecks(HealthEndpointPath).AllowAnonymous();
+app.MapHealthChecks(HealthLiveEndpointPath, new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks(HealthReadyEndpointPath).AllowAnonymous();
+app.MapGet(HealthCacheEndpointPath, (ICacheService cache) => Results.Ok(new { provider = cache.ProviderName })).AllowAnonymous();
 
 app.Run();

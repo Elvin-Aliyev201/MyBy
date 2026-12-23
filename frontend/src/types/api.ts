@@ -44,6 +44,39 @@ export const OrderStatus = {
 } as const;
 export type OrderStatusValue = (typeof OrderStatus)[keyof typeof OrderStatus];
 
+export const TenantMemberRole = {
+  Manager: 1,
+  Editor: 2,
+  OrderOperator: 3,
+  Analyst: 4,
+  Custom: 5,
+} as const;
+export type TenantMemberRoleValue =
+  (typeof TenantMemberRole)[keyof typeof TenantMemberRole];
+
+export const TenantMemberStatus = {
+  Active: 1,
+  Suspended: 2,
+} as const;
+export type TenantMemberStatusValue =
+  (typeof TenantMemberStatus)[keyof typeof TenantMemberStatus];
+
+export const TENANT_PERMISSIONS = {
+  CatalogRead: 'catalog.read',
+  CatalogManage: 'catalog.manage',
+  OrdersRead: 'orders.read',
+  OrdersManage: 'orders.manage',
+  StudioRead: 'studio.read',
+  StudioManage: 'studio.manage',
+  SettingsManage: 'settings.manage',
+  TeamManage: 'team.manage',
+  AnalyticsView: 'analytics.view',
+  PaymentsManage: 'payments.manage',
+} as const;
+
+export type TenantPermissionKey =
+  (typeof TENANT_PERMISSIONS)[keyof typeof TENANT_PERMISSIONS];
+
 export type ConfigAttributeDataType =
   | 'select'
   | 'multi-select'
@@ -76,6 +109,7 @@ export interface AuthResponse {
   userId: string;
   email: string;
   fullName: string;
+  avatarUrl?: string | null;
   accessToken: string;
   accessTokenExpiresAtUtc: string;
   refreshToken: string;
@@ -86,6 +120,7 @@ export interface UserProfileResponse {
   userId: string;
   email: string;
   fullName: string;
+  avatarUrl?: string | null;
   status: number;
   primaryProvider: number;
   defaultTenantId: string | null;
@@ -99,6 +134,8 @@ export interface TenantResponse {
   name: string;
   status: TenantStatusValue;
   activeConfigVersionId: string | null;
+  logoUrl?: string | null;
+  faviconUrl?: string | null;
   createdAtUtc: string;
   updatedAtUtc: string | null;
 }
@@ -121,6 +158,15 @@ export interface ModulesConfig {
   search: boolean;
   cart: boolean;
   orders: boolean;
+  banners?: boolean;
+  wishlist?: boolean;
+  compare?: boolean;
+  reviews?: boolean;
+  coupons?: boolean;
+  shipping?: boolean;
+  variants?: boolean;
+  customers?: boolean;
+  support?: boolean;
 }
 
 export interface AttributeOptionConfig {
@@ -190,6 +236,321 @@ export interface LayoutConfig {
   slotTitles?: Record<string, string> | null;
 }
 
+export interface BannerWidgetConfig {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  badgeText?: string | null;
+  imageUrl?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  placementSlot: ConfigPlacementSlot;
+  sortOrder: number;
+  enabled: boolean;
+}
+
+export interface ShippingMethodConfig {
+  id: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  freeOverAmount?: number | null;
+  estimatedDays?: string | null;
+  zone?: string | null;
+  cutOffHour?: number | null;
+  sameDayEligible?: boolean;
+  isPickup?: boolean;
+  pickupAddress?: string | null;
+  enabled: boolean;
+}
+
+export interface SupportFaqItemConfig {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+export interface SupportConfig {
+  whatsAppPhone?: string | null;
+  supportPhone?: string | null;
+  supportEmail?: string | null;
+  workingHours?: string | null;
+  faqs?: SupportFaqItemConfig[] | null;
+}
+
+export type ThemeCardStyle =
+  | 'flat_minimal'
+  | 'clean_bordered'
+  | 'soft_shadow'
+  | 'frosted_glass';
+
+export type ThemeCardRadius = 'sharp' | 'soft' | 'rounded' | 'pill';
+
+export type ThemeImageRatio = '1:1' | '4:5' | '4:3' | '2:3';
+
+export type ProductCardImageFit = 'cover' | 'contain';
+
+export type ProductCardHoverEffect = 'none' | 'zoom' | 'second_image';
+
+export type ProductCardTextAlign = 'left' | 'center';
+
+export type ProductCardBadgePosition = 'top_left' | 'top_right' | 'bottom_left' | 'inline';
+
+export type HeaderLayoutVariant =
+  | 'classic'
+  | 'centered_logo'
+  | 'retail_two_row'
+  | 'minimal';
+
+export interface ThemeProductCardConfig {
+  imageFit?: ProductCardImageFit | null;
+  imagePaddingPx?: number | null;
+  hoverEffect?: ProductCardHoverEffect | null;
+  textAlign?: ProductCardTextAlign | null;
+  titleMaxLines?: number | null;
+  showSwatches?: boolean | null;
+  showQuickAdd?: boolean | null;
+  showRating?: boolean | null;
+  showCompareAtPrice?: boolean | null;
+  showDiscountBadge?: boolean | null;
+  showNewBadge?: boolean | null;
+  showLowStockBadge?: boolean | null;
+  badgePosition?: ProductCardBadgePosition | null;
+  desktopColumns?: number | null;
+  mobileColumns?: number | null;
+  gridGapPx?: number | null;
+  showInstallmentBadge?: boolean | null;
+  installmentMonths?: number | null;
+  showFreeShippingBadge?: boolean | null;
+  freeShippingThreshold?: number | null;
+  showQuickView?: boolean | null;
+}
+
+export type ThemeButtonVariant =
+  | 'solid_sharp'
+  | 'solid_rounded'
+  | 'pill_filled'
+  | 'outline_minimal';
+
+export type ThemeBadgeStyle = 'soft_pill' | 'solid_tag' | 'outline_mono';
+
+export type ThemeShadowPreset = 'none' | 'soft' | 'medium' | 'hard';
+
+export type ThemeDensity = 'compact' | 'default' | 'airy' | 'editorial';
+
+export type ThemeMotionPreset = 'none' | 'subtle' | 'smooth' | 'energetic';
+
+export type ThemeTextTransform = 'none' | 'uppercase' | 'capitalize';
+
+export interface ThemeColorsConfig {
+  background: string;
+  surface: string;
+  primary: string;
+  onPrimary: string;
+  accent: string;
+  textPrimary: string;
+  textSecondary: string;
+  border: string;
+}
+
+export interface ThemeColorSchemeConfig {
+  id: string;
+  name: string;
+  background: string;
+  surface: string;
+  textPrimary: string;
+  textSecondary: string;
+  primary: string;
+  onPrimary: string;
+  border: string;
+  backgroundGradient?: string | null;
+}
+
+export interface ThemeShapeConfig {
+  buttonRadiusPx?: number | null;
+  cardRadiusPx?: number | null;
+  inputRadiusPx?: number | null;
+  badgeRadiusPx?: number | null;
+  borderWidthPx?: number | null;
+  shadowPreset?: ThemeShadowPreset | null;
+}
+
+export interface ThemeTypographyConfig {
+  headingFont: string;
+  bodyFont: string;
+  monoFont: string;
+  labelFont?: string | null;
+  baseSizePx?: number | null;
+  scaleRatio?: number | null;
+  headingWeight?: number | null;
+  bodyWeight?: number | null;
+  labelWeight?: number | null;
+  headingLetterSpacingEm?: number | null;
+  labelLetterSpacingEm?: number | null;
+  headingTextTransform?: ThemeTextTransform | null;
+  labelTextTransform?: ThemeTextTransform | null;
+}
+
+export interface ThemeComponentsConfig {
+  cardStyle: ThemeCardStyle;
+  cardRadius: ThemeCardRadius;
+  cardImageRatio: ThemeImageRatio;
+  buttonVariant: ThemeButtonVariant;
+  badgeStyle: ThemeBadgeStyle;
+}
+
+export interface ThemeEffectsConfig {
+  enableGlassmorphism: boolean;
+}
+
+export interface ThemeConfig {
+  presetId?: string | null;
+  colors: ThemeColorsConfig;
+  typography: ThemeTypographyConfig;
+  components: ThemeComponentsConfig;
+  effects?: ThemeEffectsConfig | null;
+  colorSchemes?: ThemeColorSchemeConfig[] | null;
+  shape?: ThemeShapeConfig | null;
+  density?: ThemeDensity | null;
+  motionPreset?: ThemeMotionPreset | null;
+  productCard?: ThemeProductCardConfig | null;
+}
+
+export type SemanticZoneKey = 'header' | 'main' | 'pdp' | 'sidebar' | 'cart_drawer' | 'footer';
+export type HeaderHeightOption = 'compact' | 'standard' | 'tall';
+export type PdpGalleryLayout = 'thumbnails_bottom' | 'thumbnails_left' | 'stack';
+export type SidebarPositionOption = 'left' | 'right' | 'both' | 'none';
+export type FooterToneOption = 'surface' | 'dark' | 'glass';
+
+export interface SemanticSlideConfig {
+  id: string;
+  badgeText?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+  imageUrl?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+}
+
+export interface SemanticBlockStyleConfig {
+  colorSchemeId?: string | null;
+  width?: 'full' | 'boxed' | 'narrow' | null;
+  paddingY?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | null;
+  overlayOpacity?: number | null;
+  dividerTop?: 'none' | 'wave' | 'slant' | 'curve' | null;
+  dividerBottom?: 'none' | 'wave' | 'slant' | 'curve' | null;
+  backgroundPattern?: 'none' | 'mesh_glow' | 'dots' | 'grid_subtle' | null;
+  backgroundImageUrl?: string | null;
+  backgroundVideoUrl?: string | null;
+}
+
+export interface SemanticBlockConfig {
+  id: string;
+  type: string;
+  title?: string | null;
+  subtitle?: string | null;
+  badgeText?: string | null;
+  bodyText?: string | null;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
+  iconId?: string | null;
+  lottieUrl?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  columnsDesktop: number;
+  columnsTablet: number;
+  columnsMobile: number;
+  thresholdAmount?: number | null;
+  variantStyle?: string | null;
+  slides?: SemanticSlideConfig[] | null;
+  autoplayIntervalMs?: number | null;
+  sectionStyle?: SemanticBlockStyleConfig | null;
+  visibleDesktop: boolean;
+  visibleMobile: boolean;
+  enabled: boolean;
+}
+
+export interface HeaderUtilityLinkConfig {
+  label: string;
+  url: string;
+}
+
+export interface HeaderZoneConfig {
+  announcementEnabled: boolean;
+  announcementText?: string | null;
+  announcementCtaLabel?: string | null;
+  announcementCtaUrl?: string | null;
+  utilityBarEnabled?: boolean | null;
+  utilityPhone?: string | null;
+  utilityLocation?: string | null;
+  utilityLinks?: HeaderUtilityLinkConfig[] | null;
+  height: HeaderHeightOption;
+  heightPx?: number | null;
+  maxWidthPx?: number | null;
+  paddingX?: number | null;
+  sticky: boolean;
+  glass: boolean;
+  showCategoryRibbon: boolean;
+  layoutVariant?: HeaderLayoutVariant | null;
+  transparentOverlay?: boolean | null;
+  announcementMessages?: string[] | null;
+  announcementIntervalSec?: number | null;
+  enableMegaMenu?: boolean | null;
+  megaMenuPromoTitle?: string | null;
+  megaMenuPromoSubtitle?: string | null;
+  megaMenuPromoCtaLabel?: string | null;
+  megaMenuPromoCtaUrl?: string | null;
+  backgroundImageUrl?: string | null;
+  backgroundVideoUrl?: string | null;
+  backgroundOverlayOpacity?: number | null;
+  leftBlocks: SemanticBlockConfig[];
+  centerBlocks: SemanticBlockConfig[];
+  rightBlocks: SemanticBlockConfig[];
+}
+
+export interface MainZoneConfig {
+  maxWidthPx?: number | null;
+  sectionGapPx?: number | null;
+  paddingY?: number | null;
+  sections: SemanticBlockConfig[];
+}
+
+export interface PdpZoneConfig {
+  galleryLayout: PdpGalleryLayout;
+  maxWidthPx?: number | null;
+  galleryWidthPercent?: number | null;
+  blocks: SemanticBlockConfig[];
+}
+
+export interface AsideZoneConfig {
+  sidebarPosition: SidebarPositionOption;
+  sidebarWidthPx?: number | null;
+  cartDrawerWidthPx?: number | null;
+  sidebarBlocks: SemanticBlockConfig[];
+  cartDrawerBlocks: SemanticBlockConfig[];
+}
+
+export interface FooterZoneConfig {
+  columnsDesktop: number;
+  tone: FooterToneOption;
+  maxWidthPx?: number | null;
+  paddingY?: number | null;
+  copyrightText?: string | null;
+  showPoweredBy: boolean;
+  backgroundImageUrl?: string | null;
+  backgroundVideoUrl?: string | null;
+  backgroundOverlayOpacity?: number | null;
+  blocks: SemanticBlockConfig[];
+}
+
+export interface SemanticLayoutConfig {
+  header: HeaderZoneConfig;
+  main: MainZoneConfig;
+  pdp: PdpZoneConfig;
+  aside: AsideZoneConfig;
+  footer: FooterZoneConfig;
+}
+
 export interface StoreConfigDocument {
   schemaVersion: string;
   storeId: string;
@@ -198,7 +559,12 @@ export interface StoreConfigDocument {
   filters: FilterWidgetConfig[];
   search: SearchWidgetConfig[];
   navigation?: NavigationItemConfig[] | null;
+  banners?: BannerWidgetConfig[] | null;
+  shippingMethods?: ShippingMethodConfig[] | null;
+  support?: SupportConfig | null;
+  theme?: ThemeConfig | null;
   layout: LayoutConfig;
+  semanticLayout?: SemanticLayoutConfig | null;
 }
 
 export interface ConfigValidationErrorItem {
@@ -231,6 +597,8 @@ export interface StorefrontConfigResponse {
   versionNumber: number;
   publishedAtUtc: string | null;
   config: StoreConfigDocument;
+  logoUrl?: string | null;
+  faviconUrl?: string | null;
 }
 
 export interface CategoryResponse {
@@ -300,6 +668,7 @@ export interface ProductResponse {
   slug: string;
   description: string | null;
   price: number;
+  compareAtPrice?: number | null;
   currency: string;
   stockQuantity: number;
   status: ProductStatusValue;
@@ -423,6 +792,7 @@ export interface DiscoveryProductResponse {
   slug: string;
   description: string | null;
   price: number;
+  compareAtPrice?: number | null;
   currency: string;
   stockQuantity: number;
   imageUrls: string[];
@@ -445,9 +815,43 @@ export interface DiscoverySearchResponse {
   products: DiscoveryProductResponse[];
 }
 
+export interface DiscoverySuggestProductResponse {
+  id: string;
+  title: string;
+  slug: string;
+  sku: string;
+  price: number;
+  compareAtPrice?: number | null;
+  currency: string;
+  thumbnailUrl?: string | null;
+  categorySlug: string;
+  stockQuantity: number;
+}
+
+export interface DiscoverySuggestCategoryResponse {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface DiscoverySuggestBrandResponse {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl?: string | null;
+}
+
+export interface DiscoverySuggestResponse {
+  products: DiscoverySuggestProductResponse[];
+  categories: DiscoverySuggestCategoryResponse[];
+  brands: DiscoverySuggestBrandResponse[];
+}
+
 export interface CartItemResponse {
   id: string;
   productId: string;
+  variantId?: string | null;
+  variantNameSnapshot?: string | null;
   productTitleSnapshot: string;
   skuSnapshot: string;
   quantity: number;
@@ -470,6 +874,8 @@ export interface CartResponse {
 export interface OrderItemResponse {
   id: string;
   productId: string;
+  variantId?: string | null;
+  variantNameSnapshot?: string | null;
   productTitleSnapshot: string;
   skuSnapshot: string;
   attributesSnapshotJson: string;
@@ -490,10 +896,58 @@ export interface OrderResponse {
   status: OrderStatusValue;
   paymentMethod: PaymentMethodValue;
   currency: string;
+  subtotalAmount?: number;
+  discountAmount?: number;
+  couponCode?: string | null;
+  shippingMethodName?: string | null;
+  shippingFee?: number;
   totalAmount: number;
   createdAtUtc: string;
   updatedAtUtc: string | null;
   items: OrderItemResponse[];
+}
+
+export interface BrandResponse {
+  id: string;
+  tenantId: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export const CouponDiscountType = {
+  Percentage: 1,
+  FixedAmount: 2,
+} as const;
+
+export type CouponDiscountTypeValue =
+  (typeof CouponDiscountType)[keyof typeof CouponDiscountType];
+
+export interface CouponResponse {
+  id: string;
+  tenantId: string;
+  code: string;
+  discountType: CouponDiscountTypeValue;
+  discountValue: number;
+  minOrderAmount: number | null;
+  maxUsageCount: number | null;
+  currentUsageCount: number;
+  expiresAtUtc: string | null;
+  isActive: boolean;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface CouponValidationResponse {
+  code: string;
+  discountType: CouponDiscountTypeValue;
+  discountValue: number;
+  discountAmount: number;
+  finalSubtotal: number;
 }
 
 export interface OrdersPagedResponse<T> {
@@ -502,4 +956,196 @@ export interface OrdersPagedResponse<T> {
   pageSize: number;
   totalCount: number;
   totalPages: number;
+}
+
+export interface ProductReviewResponse {
+  id: string;
+  productId: string;
+  productTitle: string;
+  authorName: string;
+  rating: number;
+  title: string;
+  comment: string;
+  isApproved: boolean;
+  createdAtUtc: string;
+}
+
+export interface ProductReviewsSummaryResponse {
+  averageRating: number;
+  totalCount: number;
+  reviews: ProductReviewResponse[];
+}
+
+export interface ProductVariantResponse {
+  id: string;
+  tenantId: string;
+  productId: string;
+  sku: string;
+  name: string;
+  options: Record<string, string>;
+  price: number;
+  compareAtPrice: number | null;
+  costPrice?: number | null;
+  swatchHex?: string | null;
+  imageUrl?: string | null;
+  stockQuantity: number;
+  isActive: boolean;
+  sortOrder: number;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface StoreCustomerAuthResponse {
+  customerId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  defaultAddress: string | null;
+  sessionToken: string;
+}
+
+export interface StoreCustomerMeResponse {
+  customerId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  defaultAddress: string | null;
+  createdAtUtc: string;
+  orders: OrderResponse[];
+}
+
+export interface AdminCustomerSummaryResponse {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  defaultAddress: string | null;
+  ordersCount: number;
+  totalSpent: number;
+  tags: string[];
+  lastOrderAtUtc: string | null;
+  createdAtUtc: string;
+}
+
+export interface TenantAccessResponse {
+  tenantId: string;
+  isOwner: boolean;
+  role: string;
+  permissions: string[];
+}
+
+export interface TenantMemberResponse {
+  id: string;
+  tenantId: string;
+  userId: string;
+  email: string;
+  fullName: string;
+  avatarUrl: string | null;
+  role: string;
+  status: string;
+  isOwner: boolean;
+  permissions: string[];
+  createdAtUtc: string;
+}
+
+export interface AddTenantMemberRequest {
+  email: string;
+  role: TenantMemberRoleValue;
+  permissions?: string[] | null;
+}
+
+export interface UpdateTenantMemberRequest {
+  role: TenantMemberRoleValue;
+  permissions: string[];
+  status: TenantMemberStatusValue;
+}
+
+export interface TenantAuditLogResponse {
+  id: string;
+  tenantId: string;
+  actorUserId: string;
+  actorEmail: string;
+  actorFullName: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string | null;
+  createdAtUtc: string;
+}
+
+export interface PagedAuditLogsResponse {
+  items: TenantAuditLogResponse[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export const OrderReturnStatus = {
+  Requested: 1,
+  Approved: 2,
+  Rejected: 3,
+  Refunded: 4,
+} as const;
+export type OrderReturnStatusValue =
+  (typeof OrderReturnStatus)[keyof typeof OrderReturnStatus];
+
+export interface BulkUpdateOrderStatusRequest {
+  orderIds: string[];
+  status: OrderStatusValue;
+}
+
+export interface BulkUpdateOrderStatusResponse {
+  updatedCount: number;
+  skippedCount: number;
+  updatedIds: string[];
+  errors: string[];
+}
+
+export interface OrderReturnItemResponse {
+  id: string;
+  orderItemId: string;
+  productId: string;
+  variantId?: string | null;
+  productTitleSnapshot: string;
+  skuSnapshot: string;
+  variantNameSnapshot?: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineRefundAmount: number;
+}
+
+export interface OrderReturnResponse {
+  id: string;
+  tenantId: string;
+  orderId: string;
+  orderNumber: string;
+  returnNumber: string;
+  status: OrderReturnStatusValue;
+  reason: string;
+  adminNotes?: string | null;
+  refundAmount: number;
+  currency: string;
+  restockItems: boolean;
+  stockRestored: boolean;
+  createdAtUtc: string;
+  updatedAtUtc?: string | null;
+  processedAtUtc?: string | null;
+  items: OrderReturnItemResponse[];
+}
+
+export interface CreateOrderReturnItemInput {
+  orderItemId: string;
+  quantity: number;
+}
+
+export interface CreateOrderReturnRequest {
+  reason: string;
+  restockItems: boolean;
+  items: CreateOrderReturnItemInput[];
+}
+
+export interface UpdateOrderReturnStatusRequest {
+  status: OrderReturnStatusValue;
+  adminNotes?: string | null;
 }

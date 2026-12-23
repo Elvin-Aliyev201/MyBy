@@ -1,5 +1,6 @@
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Configuration.Application.Abstractions;
 using HPS.Modules.Configuration.Application.Contracts;
@@ -10,6 +11,7 @@ namespace HPS.Modules.Configuration.Application.Features.Configs.Queries.GetActi
 
 public sealed class GetActiveTenantConfigQueryHandler(
     ITenantRepository tenantRepository,
+    ITenantAccessService tenantAccessService,
     IStoreConfigVersionRepository storeConfigVersionRepository,
     ICurrentUserContext currentUserContext)
     : IQueryHandler<GetActiveTenantConfigQuery, StoreConfigVersionResponse>
@@ -20,8 +22,10 @@ public sealed class GetActiveTenantConfigQueryHandler(
     {
         var tenantResult = await TenantAuthorizationHelper.GetAuthorizedTenantAsync(
             tenantRepository,
+            tenantAccessService,
             currentUserContext,
             query.TenantId,
+            TenantPermissions.StudioRead,
             trackChanges: false,
             cancellationToken);
         if (tenantResult.IsFailure)

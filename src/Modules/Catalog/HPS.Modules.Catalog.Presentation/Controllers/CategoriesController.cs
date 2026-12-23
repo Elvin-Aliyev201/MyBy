@@ -66,6 +66,22 @@ public sealed class CategoriesController(ISender sender) : ApiControllerBase(sen
         return ToActionResult(result, Ok);
     }
 
+    [HttpDelete(CategoryByIdRoute)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteCategory(
+        [FromRoute] Guid tenantId,
+        [FromRoute] Guid categoryId,
+        CancellationToken cancellationToken)
+    {
+        var command = new DeleteCategoryCommand(tenantId, categoryId);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, NoContent);
+    }
+
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<CategoryResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]

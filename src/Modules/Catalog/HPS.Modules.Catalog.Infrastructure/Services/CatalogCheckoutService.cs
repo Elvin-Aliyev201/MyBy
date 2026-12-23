@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Catalog.Domain.Entities;
 using HPS.Modules.Catalog.Domain.Enums;
@@ -11,9 +12,11 @@ namespace HPS.Modules.Catalog.Infrastructure.Services;
 
 public sealed class CatalogCheckoutService(
     CatalogDbContext dbContext,
-    IDateTimeProvider dateTimeProvider) : ICatalogCheckoutService
+    IDateTimeProvider dateTimeProvider,
+    ICacheService cacheService) : ICatalogCheckoutService
 {
     private const string ProductNotFoundOrInactiveCode = "Orders.ProductNotFoundOrInactive";
+    private const string VariantNotFoundOrInactiveCode = "Orders.VariantNotFoundOrInactive";
     private const string InsufficientStockCode = "Orders.InsufficientStock";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -83,6 +86,36 @@ public sealed class CatalogCheckoutService(
             p => MapSnapshot(p, definitionsById));
     }
 
+    public async Task<IReadOnlyDictionary<Guid, CheckoutVariantSnapshot>> GetVariantsForCheckoutAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> variantIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(variantIds);
+
+        if (variantIds.Count == 0)
+        {
+            return new Dictionary<Guid, CheckoutVariantSnapshot>();
+        }
+
+        var distinctIds = variantIds.Distinct().ToArray();
+
+        var variants = await dbContext.ProductVariants
+            .AsNoTracking()
+            .Where(v => v.TenantId == tenantId && distinctIds.Contains(v.Id))
+            .Select(v => new CheckoutVariantSnapshot(
+                v.Id,
+                v.ProductId,
+                v.Name,
+                v.Sku,
+                v.Price,
+                v.StockQuantity,
+                v.IsActive))
+            .ToListAsync(cancellationToken);
+
+        return variants.ToDictionary(v => v.VariantId);
+    }
+
     public async Task<Result> ReserveStockAsync(
         Guid tenantId,
         IReadOnlyDictionary<Guid, int> productQuantities,
@@ -105,7 +138,9 @@ public sealed class CatalogCheckoutService(
             }
         }
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var localTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var utcNow = dateTimeProvider.UtcNow;
 
         foreach (var (productId, quantity) in productQuantities.OrderBy(kvp => kvp.Key))
@@ -120,7 +155,10 @@ public sealed class CatalogCheckoutService(
 
             if (affected == 0)
             {
-                await transaction.RollbackAsync(cancellationToken);
+                if (localTransaction is not null)
+                {
+                    await localTransaction.RollbackAsync(cancellationToken);
+                }
 
                 var product = await dbContext.Products
                     .AsNoTracking()
@@ -141,7 +179,12 @@ public sealed class CatalogCheckoutService(
             }
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        if (localTransaction is not null)
+        {
+            await localTransaction.CommitAsync(cancellationToken);
+        }
+
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(tenantId), cancellationToken);
         return Result.Success();
     }
 
@@ -162,7 +205,9 @@ public sealed class CatalogCheckoutService(
             return;
         }
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var localTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var utcNow = dateTimeProvider.UtcNow;
 
         foreach (var (productId, quantity) in entriesToRelease)
@@ -176,7 +221,134 @@ public sealed class CatalogCheckoutService(
                 cancellationToken);
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        if (localTransaction is not null)
+        {
+            await localTransaction.CommitAsync(cancellationToken);
+        }
+
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(tenantId), cancellationToken);
+    }
+
+    public async Task<Result> ReserveVariantStockAsync(
+        Guid tenantId,
+        IReadOnlyDictionary<Guid, int> variantQuantities,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(variantQuantities);
+
+        if (variantQuantities.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        foreach (var (variantId, quantity) in variantQuantities)
+        {
+            if (quantity <= 0)
+            {
+                return Result.Failure(Error.Validation(
+                    InsufficientStockCode,
+                    $"Requested quantity for variant '{variantId}' must be greater than zero."));
+            }
+        }
+
+        await using var localTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        var utcNow = dateTimeProvider.UtcNow;
+
+        foreach (var (variantId, quantity) in variantQuantities.OrderBy(kvp => kvp.Key))
+        {
+            var affected = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                UPDATE [catalog].[ProductVariants]
+                SET [StockQuantity] = [StockQuantity] - {quantity}, [UpdatedAtUtc] = {utcNow}
+                WHERE [TenantId] = {tenantId}
+                    AND [Id] = {variantId}
+                    AND [IsActive] = 1
+                    AND [StockQuantity] >= {quantity}
+                    AND EXISTS (
+                        SELECT 1
+                        FROM [catalog].[Products] p
+                        WHERE p.[TenantId] = {tenantId}
+                            AND p.[Id] = [ProductVariants].[ProductId]
+                            AND p.[Status] = 'Active')
+                """,
+                cancellationToken);
+
+            if (affected == 0)
+            {
+                if (localTransaction is not null)
+                {
+                    await localTransaction.RollbackAsync(cancellationToken);
+                }
+
+                var variant = await dbContext.ProductVariants
+                    .AsNoTracking()
+                    .Where(v => v.TenantId == tenantId && v.Id == variantId)
+                    .Select(v => new { v.IsActive, v.Sku, v.StockQuantity })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (variant is null || !variant.IsActive)
+                {
+                    return Result.Failure(Error.NotFound(
+                        VariantNotFoundOrInactiveCode,
+                        $"Product variant '{variantId}' was not found or is no longer active."));
+                }
+
+                return Result.Failure(Error.Validation(
+                    InsufficientStockCode,
+                    $"Insufficient stock for variant '{variant.Sku}'. Requested: {quantity}, Available: {variant.StockQuantity}."));
+            }
+        }
+
+        if (localTransaction is not null)
+        {
+            await localTransaction.CommitAsync(cancellationToken);
+        }
+
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(tenantId), cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task ReleaseVariantStockAsync(
+        Guid tenantId,
+        IReadOnlyDictionary<Guid, int> variantQuantities,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(variantQuantities);
+
+        var entriesToRelease = variantQuantities
+            .Where(kvp => kvp.Value > 0)
+            .OrderBy(kvp => kvp.Key)
+            .ToList();
+
+        if (entriesToRelease.Count == 0)
+        {
+            return;
+        }
+
+        await using var localTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        var utcNow = dateTimeProvider.UtcNow;
+
+        foreach (var (variantId, quantity) in entriesToRelease)
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                UPDATE [catalog].[ProductVariants]
+                SET [StockQuantity] = [StockQuantity] + {quantity}, [UpdatedAtUtc] = {utcNow}
+                WHERE [TenantId] = {tenantId} AND [Id] = {variantId}
+                """,
+                cancellationToken);
+        }
+
+        if (localTransaction is not null)
+        {
+            await localTransaction.CommitAsync(cancellationToken);
+        }
+
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(tenantId), cancellationToken);
     }
 
     private async Task<IReadOnlyDictionary<Guid, AttributeDefinitionSnapshot>> LoadAttributeDefinitionsAsync(

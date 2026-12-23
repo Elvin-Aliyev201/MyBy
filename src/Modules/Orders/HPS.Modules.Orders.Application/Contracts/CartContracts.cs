@@ -6,6 +6,8 @@ namespace HPS.Modules.Orders.Application.Contracts;
 public sealed record CartItemResponse(
     Guid Id,
     Guid ProductId,
+    Guid? VariantId,
+    string? VariantNameSnapshot,
     string ProductTitleSnapshot,
     string SkuSnapshot,
     int Quantity,
@@ -31,15 +33,18 @@ public sealed record AddCartItemCommand(
     string StoreSlug,
     string SessionToken,
     Guid ProductId,
-    int Quantity) : ICommand<CartResponse>;
+    int Quantity,
+    Guid? VariantId = null) : ICommand<CartResponse>;
 
 public sealed record UpdateCartItemCommand(
     string StoreSlug,
     string SessionToken,
     Guid ProductId,
-    int Quantity) : ICommand<CartResponse>;
+    int Quantity,
+    Guid? VariantId = null) : ICommand<CartResponse>;
 
 public sealed record RemoveCartItemCommand(
     string StoreSlug,
     string SessionToken,
-    Guid ProductId) : ICommand<CartResponse>;
+    Guid ProductId,
+    Guid? VariantId = null) : ICommand<CartResponse>;

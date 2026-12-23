@@ -1,5 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/stores/authStore';
+import { generateUuid, safeGetItem, safeSetItem } from '@/lib/safeStorage';
 import type { AuthResponse } from '@/types/api';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -46,9 +47,12 @@ async function performTokenRefresh(): Promise<string | null> {
 }
 
 apiClient.interceptors.request.use((config) => {
-  const token = useAuthStore.getState().accessToken;
-  if (token && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const isStorefrontRequest = (config.url ?? '').includes('/api/v1/storefront/');
+  if (!isStorefrontRequest) {
+    const token = useAuthStore.getState().accessToken;
+    if (token && !config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });
@@ -63,9 +67,16 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as RetryableRequestConfig | undefined;
     const status = error.response?.status;
     const url = originalRequest?.url ?? '';
+    const isStorefrontRequest = url.includes('/api/v1/storefront/');
 
     const isPublicAuth = PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
-    if (status === 401 && originalRequest && !originalRequest._retry && !isPublicAuth) {
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isPublicAuth &&
+      !isStorefrontRequest
+    ) {
       originalRequest._retry = true;
       if (!refreshPromise) {
         refreshPromise = performTokenRefresh().finally(() => {
@@ -88,11 +99,11 @@ apiClient.interceptors.response.use(
 
 export function getCartSessionToken(storeSlug: string): string {
   const key = `hps_cart_session_${storeSlug}`;
-  const existing = localStorage.getItem(key);
+  const existing = safeGetItem(key);
   if (existing && existing.trim().length > 0) {
     return existing;
   }
-  const generated = crypto.randomUUID();
-  localStorage.setItem(key, generated);
+  const generated = generateUuid();
+  safeSetItem(key, generated);
   return generated;
 }

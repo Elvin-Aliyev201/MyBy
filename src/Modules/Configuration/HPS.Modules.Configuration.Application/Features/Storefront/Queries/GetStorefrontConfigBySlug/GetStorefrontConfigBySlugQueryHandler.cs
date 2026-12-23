@@ -43,6 +43,8 @@ public sealed class GetStorefrontConfigBySlugQueryHandler(
             tenant.Name,
             published.VersionNumber,
             published.PublishedAtUtc,
-            deserializeResult.Value);
+            deserializeResult.Value,
+            tenant.LogoUrl,
+            tenant.FaviconUrl);
     }
 }

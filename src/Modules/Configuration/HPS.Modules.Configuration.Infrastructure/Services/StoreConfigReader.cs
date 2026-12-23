@@ -1,12 +1,17 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
 using HPS.Modules.Configuration.Domain.Enums;
 using HPS.Modules.Configuration.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace HPS.Modules.Configuration.Infrastructure.Services;
 
-public sealed class StoreConfigReader(ConfigurationDbContext dbContext) : IStoreConfigReader
+public sealed class StoreConfigReader(
+    ConfigurationDbContext dbContext,
+    ICacheService cacheService) : IStoreConfigReader
 {
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
+
     public async Task<PublishedStoreConfigSnapshot?> GetPublishedBySlugAsync(
         string slug,
         CancellationToken cancellationToken = default)
@@ -17,6 +22,13 @@ public sealed class StoreConfigReader(ConfigurationDbContext dbContext) : IStore
         }
 
         var normalizedSlug = slug.Trim().ToUpperInvariant();
+        var cacheKey = CacheKeys.StoreConfigBySlug(normalizedSlug);
+
+        var cached = await cacheService.GetAsync<PublishedStoreConfigSnapshot>(cacheKey, cancellationToken);
+        if (cached is not null)
+        {
+            return cached;
+        }
 
         var tenant = await dbContext.Tenants
             .AsNoTracking()
@@ -63,7 +75,7 @@ public sealed class StoreConfigReader(ConfigurationDbContext dbContext) : IStore
                 s.ResponsiveBehavior))
             .ToListAsync(cancellationToken);
 
-        return new PublishedStoreConfigSnapshot(
+        var snapshot = new PublishedStoreConfigSnapshot(
             tenant.Id,
             tenant.Slug,
             tenant.Name,
@@ -71,5 +83,9 @@ public sealed class StoreConfigReader(ConfigurationDbContext dbContext) : IStore
             publishedVersion.PublishedAtUtc,
             publishedVersion.ConfigJson,
             layoutSlots);
+
+        await cacheService.SetAsync(cacheKey, snapshot, CacheDuration, cancellationToken);
+
+        return snapshot;
     }
 }

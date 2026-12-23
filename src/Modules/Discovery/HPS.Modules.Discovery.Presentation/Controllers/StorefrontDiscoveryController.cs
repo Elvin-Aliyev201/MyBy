@@ -20,9 +20,13 @@ public sealed class StorefrontDiscoveryController(ISender sender) : ApiControlle
     private const string BaseRoute = "api/v1/storefront/{slug}/discovery";
     private const string LayoutRoute = "layout";
     private const string SearchRoute = "search";
+    private const string SuggestRoute = "suggest";
     private const string ProductsRoute = "products";
     private const string FilterQueryPrefix = "flt_";
     private const string RangeSeparator = "..";
+    private const int MaxFilterCount = 25;
+    private const int MaxFilterValuesCount = 50;
+    private const int MaxFilterValueLength = 200;
 
     [HttpGet(LayoutRoute)]
     [ProducesResponseType(typeof(DiscoveryLayoutResponse), StatusCodes.Status200OK)]
@@ -57,6 +61,21 @@ public sealed class StorefrontDiscoveryController(ISender sender) : ApiControlle
             request.Page,
             request.PageSize);
 
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet(SuggestRoute)]
+    [ProducesResponseType(typeof(DiscoverySuggestResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Suggest(
+        [FromRoute] string slug,
+        [FromQuery] string? q,
+        [FromQuery] int limit = 6,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new ExecuteDiscoverySuggestQuery(slug, q ?? string.Empty, limit);
         var result = await Sender.SendAsync(query, cancellationToken);
         return ToActionResult(result, Ok);
     }
@@ -120,6 +139,11 @@ public sealed class StorefrontDiscoveryController(ISender sender) : ApiControlle
 
             if (parsed.Value is not null)
             {
+                if (filters.Count >= MaxFilterCount)
+                {
+                    return DiscoveryErrors.InvalidFilterValue(filterId, $"At most {MaxFilterCount} filters are allowed per request.");
+                }
+
                 filters.Add(parsed.Value);
             }
         }
@@ -182,6 +206,16 @@ public sealed class StorefrontDiscoveryController(ISender sender) : ApiControlle
         if (splitValues.Count == 0)
         {
             return (DiscoveryFilterInput?)null;
+        }
+
+        if (splitValues.Count > MaxFilterValuesCount)
+        {
+            return DiscoveryErrors.InvalidFilterValue(filterId, $"At most {MaxFilterValuesCount} filter values are allowed per filter.");
+        }
+
+        if (splitValues.Any(v => v.Length > MaxFilterValueLength))
+        {
+            return DiscoveryErrors.InvalidFilterValue(filterId, $"Filter value length must not exceed {MaxFilterValueLength} characters.");
         }
 
         if (splitValues.Count == 1 && bool.TryParse(splitValues[0], out var boolValue))

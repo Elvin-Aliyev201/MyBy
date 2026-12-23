@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HPS.Api.Services;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.Modules.Catalog.Domain.Enums;
 using HPS.Modules.Catalog.Infrastructure.Persistence;
 using HPS.Modules.Configuration.Domain.Entities;
@@ -22,6 +23,7 @@ namespace HPS.Api.Controllers;
 [Route(BaseRoute)]
 public sealed class PilotMetricsController(
     ICurrentUserContext currentUser,
+    ITenantAccessService tenantAccessService,
     ConfigurationDbContext configurationDbContext,
     CatalogDbContext catalogDbContext,
     OrdersDbContext ordersDbContext,
@@ -49,11 +51,32 @@ public sealed class PilotMetricsController(
             return Unauthorized();
         }
 
-        var tenants = await configurationDbContext.Tenants
-            .AsNoTracking()
-            .Where(t => t.OwnerUserId == userId.Value)
-            .OrderBy(t => t.CreatedAtUtc)
-            .ToListAsync(cancellationToken);
+        var rawAccessibleTenantIds = await tenantAccessService.GetAccessibleTenantIdsAsync(
+            userId.Value,
+            cancellationToken);
+
+        var accessibleTenantIds = new List<Guid>(rawAccessibleTenantIds.Count);
+        foreach (var tenantId in rawAccessibleTenantIds)
+        {
+            var accessDecision = await tenantAccessService.CheckAccessAsync(
+                tenantId,
+                userId.Value,
+                TenantPermissions.AnalyticsView,
+                cancellationToken);
+
+            if (accessDecision.HasAccess)
+            {
+                accessibleTenantIds.Add(tenantId);
+            }
+        }
+
+        var tenants = accessibleTenantIds.Count == 0
+            ? []
+            : await configurationDbContext.Tenants
+                .AsNoTracking()
+                .Where(t => accessibleTenantIds.Contains(t.Id))
+                .OrderBy(t => t.CreatedAtUtc)
+                .ToListAsync(cancellationToken);
 
         var tenantIds = tenants.Select(t => t.Id).ToList();
 
@@ -179,7 +202,12 @@ public sealed class PilotMetricsController(
                 storeRevenue));
         }
 
-        var snapshot = telemetry.GetSnapshot();
+        var tenantSlugs = tenants
+            .Select(t => t.Slug)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .ToList();
+
+        var snapshot = telemetry.GetSnapshot(tenantIds, tenantSlugs);
 
         var funnel = new PilotFunnelMetrics(
             tenants.Count,

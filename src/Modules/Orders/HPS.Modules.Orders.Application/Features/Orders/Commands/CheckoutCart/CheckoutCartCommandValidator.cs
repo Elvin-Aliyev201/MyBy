@@ -39,5 +39,17 @@ public sealed class CheckoutCartCommandValidator : AbstractValidator<CheckoutCar
 
         RuleFor(x => x.PaymentMethod)
             .IsInEnum();
+
+        RuleFor(x => x.CouponCode)
+            .MaximumLength(OrdersApplicationConstants.CouponCodeMaxLength)
+            .When(x => !string.IsNullOrWhiteSpace(x.CouponCode));
+
+        RuleFor(x => x.ShippingMethodId)
+            .MaximumLength(OrdersApplicationConstants.ShippingMethodIdMaxLength)
+            .When(x => !string.IsNullOrWhiteSpace(x.ShippingMethodId));
+
+        RuleFor(x => x.CustomerSessionToken)
+            .MaximumLength(OrdersApplicationConstants.SessionTokenMaxLength)
+            .When(x => !string.IsNullOrWhiteSpace(x.CustomerSessionToken));
     }
 }

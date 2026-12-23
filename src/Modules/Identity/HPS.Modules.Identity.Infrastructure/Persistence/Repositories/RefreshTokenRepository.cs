@@ -36,4 +36,23 @@ internal sealed class RefreshTokenRepository(IdentityDbContext dbContext)
             token.Revoke(revokedAtUtc, revokedByIp);
         }
     }
+
+    public async Task<bool> TryMarkRevokedAsync(
+        Guid tokenId,
+        DateTime revokedAtUtc,
+        string replacedByTokenHash,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(replacedByTokenHash);
+
+        var affected = await DbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+             UPDATE [identity].[RefreshTokens]
+             SET [RevokedAtUtc] = {revokedAtUtc}, [ReplacedByTokenHash] = {replacedByTokenHash}
+             WHERE [Id] = {tokenId} AND [RevokedAtUtc] IS NULL
+             """,
+            cancellationToken);
+
+        return affected > 0;
+    }
 }

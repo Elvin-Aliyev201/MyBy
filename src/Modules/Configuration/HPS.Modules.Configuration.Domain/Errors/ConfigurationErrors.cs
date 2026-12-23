@@ -17,6 +17,32 @@ public static class ConfigurationErrors
     public const string ValLay001Code = "VAL-LAY-001";
     public const string ValLay002Code = "VAL-LAY-002";
     public const string ValLay003Code = "VAL-LAY-003";
+    public const string ValLay004Code = "VAL-LAY-004";
+    public const string ValSafe001Code = "VAL-SAFE-001";
+    public const string ValThm001Code = "VAL-THM-001";
+    public const string ValThm002Code = "VAL-THM-002";
+    public const string ValThm003Code = "VAL-THM-003";
+    public const string ValThm004Code = "VAL-THM-004";
+
+    public static Error ThemeContrastInsufficient(string foregroundToken, string backgroundToken, double ratio) =>
+        Error.Validation(
+            ValThm001Code,
+            $"Theme colors '{foregroundToken}' and '{backgroundToken}' have WCAG contrast ratio {ratio:0.00}, which is below the required 4.5.");
+
+    public static Error ThemeColorInvalid(string token) =>
+        Error.Validation(
+            ValThm002Code,
+            $"Theme color token '{token}' is missing or is not a valid #RRGGBB hex color.");
+
+    public static Error ThemeFontNotAllowed(string token, string value) =>
+        Error.Validation(
+            ValThm003Code,
+            $"Theme font '{token}' value '{value}' is not in the allowed font whitelist.");
+
+    public static Error ThemeComponentStyleNotAllowed(string token, string value) =>
+        Error.Validation(
+            ValThm004Code,
+            $"Theme component '{token}' value '{value}' is not an allowed option.");
 
     public static readonly Error TenantSlugAlreadyExists = Error.Conflict(
         "Configuration.TenantSlugAlreadyExists",
@@ -30,6 +56,30 @@ public static class ConfigurationErrors
         "Configuration.TenantAccessDenied",
         "You do not have permission to manage this tenant.");
 
+    public static readonly Error TenantMemberNotFound = Error.NotFound(
+        "Configuration.TenantMemberNotFound",
+        "The requested team member was not found.");
+
+    public static readonly Error TenantMemberAlreadyExists = Error.Conflict(
+        "Configuration.TenantMemberAlreadyExists",
+        "This user is already a member of this store.");
+
+    public static readonly Error TenantMemberTargetUserNotFound = Error.NotFound(
+        "Configuration.TenantMemberTargetUserNotFound",
+        "No platform user exists with the provided email address.");
+
+    public static readonly Error TenantMemberTargetUserInactive = Error.Conflict(
+        "Configuration.TenantMemberTargetUserInactive",
+        "The target user account is inactive and cannot be added to a store team.");
+
+    public static readonly Error TenantMemberCannotModifyOwner = Error.Validation(
+        "Configuration.TenantMemberCannotModifyOwner",
+        "The store owner already holds full access and cannot be modified as a staff member.");
+
+    public static Error InvalidPermissionKey(string permission) => Error.Validation(
+        "Configuration.InvalidPermissionKey",
+        $"Permission key '{permission}' is not supported.");
+
     public static readonly Error ConfigVersionNotFound = Error.NotFound(
         "Configuration.ConfigVersionNotFound",
         "The requested configuration version was not found.");
@@ -38,9 +88,17 @@ public static class ConfigurationErrors
         "Configuration.ConfigVersionNotEditable",
         "Only draft or validated configuration versions can be edited.");
 
+    public static readonly Error ConfigVersionNotDeletable = Error.Conflict(
+        "Configuration.ConfigVersionNotDeletable",
+        "Only inactive draft configuration versions can be deleted.");
+
     public static readonly Error ConfigVersionNotValidated = Error.Validation(
         "Configuration.ConfigVersionNotValidated",
         "Configuration version must pass validation before it can be published.");
+
+    public static readonly Error ConfigPublishConflict = Error.Conflict(
+        "Configuration.PublishConflict",
+        "Another publish operation is already in progress or this version was modified concurrently.");
 
     public static readonly Error NoActiveConfigPublished = Error.NotFound(
         "Configuration.NoActiveConfigPublished",
@@ -57,6 +115,16 @@ public static class ConfigurationErrors
         Error.Validation(
             ValMod001Code,
             "Orders module cannot be enabled unless Cart and Products modules are enabled.");
+
+    public static Error ModuleDependencyCommerceFeaturesRequireProducts() =>
+        Error.Validation(
+            ValMod001Code,
+            "Wishlist, Compare, Reviews, and Variants modules cannot be enabled unless Products module is enabled.");
+
+    public static Error ModuleDependencyCheckoutFeaturesRequireCartAndOrders() =>
+        Error.Validation(
+            ValMod001Code,
+            "Coupons and Shipping modules cannot be enabled unless Cart and Orders modules are enabled.");
 
     public static Error ModuleDependencyAttributesRequired() =>
         Error.Validation(
@@ -117,4 +185,14 @@ public static class ConfigurationErrors
         Error.Validation(
             ValLay003Code,
             $"Slot '{slotKey}' has conflicting widget definitions: {detail}");
+
+    public static Error SemanticLayoutInvalid(string zone, string detail) =>
+        Error.Validation(
+            ValLay004Code,
+            $"Semantic layout zone '{zone}' is invalid: {detail}");
+
+    public static Error UnsafeConfigurationValue(string detail) =>
+        Error.Validation(
+            ValSafe001Code,
+            detail);
 }

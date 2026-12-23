@@ -1,0 +1,16 @@
+namespace HPS.Modules.Ai.Presentation.Requests;
+
+public sealed record CreateAiSessionRequest(string? Title);
+
+public sealed record SendAiMessageRequest(
+    string Prompt,
+    string? PreferredLocale = null);
+
+public sealed record ApplyAiPlanRequest(
+    bool Publish = true,
+    bool SeedDemoCatalog = false,
+    string? NewStoreName = null);
+
+public sealed record AskPlatformRequest(
+    string Prompt,
+    string? PreferredLocale = null);

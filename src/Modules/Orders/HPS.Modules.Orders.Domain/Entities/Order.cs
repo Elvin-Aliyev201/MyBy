@@ -11,7 +11,9 @@ public sealed record OrderItemInput(
     string SkuSnapshot,
     string AttributesSnapshotJson,
     int Quantity,
-    decimal UnitPrice);
+    decimal UnitPrice,
+    Guid? VariantId = null,
+    string? VariantNameSnapshot = null);
 
 public sealed class Order : AggregateRoot, IAuditableEntity
 {
@@ -24,6 +26,9 @@ public sealed class Order : AggregateRoot, IAuditableEntity
     private Order(
         Guid id,
         Guid tenantId,
+        Guid? storeCustomerId,
+        Guid? cartId,
+        Guid? campaignId,
         string orderNumber,
         string customerName,
         string customerPhone,
@@ -35,6 +40,9 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         : base(id)
     {
         TenantId = tenantId;
+        StoreCustomerId = storeCustomerId;
+        CartId = cartId;
+        CampaignId = campaignId;
         OrderNumber = orderNumber;
         CustomerName = customerName;
         CustomerPhone = customerPhone;
@@ -47,6 +55,9 @@ public sealed class Order : AggregateRoot, IAuditableEntity
     }
 
     public Guid TenantId { get; private set; }
+    public Guid? StoreCustomerId { get; private set; }
+    public Guid? CartId { get; private set; }
+    public Guid? CampaignId { get; private set; }
     public string OrderNumber { get; private set; } = string.Empty;
     public string CustomerName { get; private set; } = string.Empty;
     public string CustomerPhone { get; private set; } = string.Empty;
@@ -56,7 +67,13 @@ public sealed class Order : AggregateRoot, IAuditableEntity
     public OrderStatus Status { get; private set; }
     public PaymentMethod PaymentMethod { get; private set; }
     public string Currency { get; private set; } = string.Empty;
+    public decimal SubtotalAmount { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public string? CouponCode { get; private set; }
+    public string? ShippingMethodName { get; private set; }
+    public decimal ShippingFee { get; private set; }
     public decimal TotalAmount { get; private set; }
+    public byte[] RowVersion { get; private set; } = [];
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
 
@@ -72,7 +89,14 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         string? notes,
         PaymentMethod paymentMethod,
         string currency,
-        IEnumerable<OrderItemInput> items)
+        IEnumerable<OrderItemInput> items,
+        decimal discountAmount = 0m,
+        string? couponCode = null,
+        string? shippingMethodName = null,
+        decimal shippingFee = 0m,
+        Guid? storeCustomerId = null,
+        Guid? cartId = null,
+        Guid? campaignId = null)
     {
         if (tenantId == Guid.Empty)
         {
@@ -85,10 +109,19 @@ public sealed class Order : AggregateRoot, IAuditableEntity
         ArgumentException.ThrowIfNullOrWhiteSpace(shippingAddress);
         ArgumentException.ThrowIfNullOrWhiteSpace(currency);
         ArgumentNullException.ThrowIfNull(items);
+        ArgumentOutOfRangeException.ThrowIfNegative(discountAmount);
+        ArgumentOutOfRangeException.ThrowIfNegative(shippingFee);
+
+        var normalizedCustomerId = storeCustomerId == Guid.Empty ? null : storeCustomerId;
+        var normalizedCartId = cartId == Guid.Empty ? null : cartId;
+        var normalizedCampaignId = campaignId == Guid.Empty ? null : campaignId;
 
         var order = new Order(
             Guid.NewGuid(),
             tenantId,
+            normalizedCustomerId,
+            normalizedCartId,
+            normalizedCampaignId,
             orderNumber.Trim(),
             customerName.Trim(),
             customerPhone.Trim(),
@@ -107,7 +140,9 @@ public sealed class Order : AggregateRoot, IAuditableEntity
                 item.SkuSnapshot,
                 item.AttributesSnapshotJson,
                 item.Quantity,
-                item.UnitPrice));
+                item.UnitPrice,
+                item.VariantId,
+                item.VariantNameSnapshot));
         }
 
         if (order._items.Count == 0)
@@ -115,7 +150,15 @@ public sealed class Order : AggregateRoot, IAuditableEntity
             throw new InvalidOperationException("Order must contain at least one item.");
         }
 
-        order.TotalAmount = order._items.Sum(i => i.LineTotal);
+        order.SubtotalAmount = Math.Round(order._items.Sum(i => i.LineTotal), 2, MidpointRounding.AwayFromZero);
+        order.DiscountAmount = Math.Round(discountAmount, 2, MidpointRounding.AwayFromZero);
+        order.CouponCode = string.IsNullOrWhiteSpace(couponCode) ? null : couponCode.Trim();
+        order.ShippingMethodName = string.IsNullOrWhiteSpace(shippingMethodName) ? null : shippingMethodName.Trim();
+        order.ShippingFee = Math.Round(shippingFee, 2, MidpointRounding.AwayFromZero);
+        order.TotalAmount = Math.Round(
+            Math.Max(0m, order.SubtotalAmount - order.DiscountAmount + order.ShippingFee),
+            2,
+            MidpointRounding.AwayFromZero);
         return order;
     }
 

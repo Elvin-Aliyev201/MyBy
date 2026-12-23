@@ -12,6 +12,8 @@ public sealed class OrderItem : Entity
         Guid id,
         Guid orderId,
         Guid productId,
+        Guid? variantId,
+        string? variantNameSnapshot,
         string productTitleSnapshot,
         string skuSnapshot,
         string attributesSnapshotJson,
@@ -21,16 +23,20 @@ public sealed class OrderItem : Entity
     {
         OrderId = orderId;
         ProductId = productId;
+        VariantId = variantId;
+        VariantNameSnapshot = variantNameSnapshot;
         ProductTitleSnapshot = productTitleSnapshot;
         SkuSnapshot = skuSnapshot;
         AttributesSnapshotJson = attributesSnapshotJson;
         Quantity = quantity;
-        UnitPrice = unitPrice;
-        LineTotal = unitPrice * quantity;
+        UnitPrice = Math.Round(unitPrice, 2, MidpointRounding.AwayFromZero);
+        LineTotal = Math.Round(UnitPrice * quantity, 2, MidpointRounding.AwayFromZero);
     }
 
     public Guid OrderId { get; private set; }
     public Guid ProductId { get; private set; }
+    public Guid? VariantId { get; private set; }
+    public string? VariantNameSnapshot { get; private set; }
     public string ProductTitleSnapshot { get; private set; } = string.Empty;
     public string SkuSnapshot { get; private set; } = string.Empty;
     public string AttributesSnapshotJson { get; private set; } = string.Empty;
@@ -45,7 +51,9 @@ public sealed class OrderItem : Entity
         string skuSnapshot,
         string attributesSnapshotJson,
         int quantity,
-        decimal unitPrice)
+        decimal unitPrice,
+        Guid? variantId = null,
+        string? variantNameSnapshot = null)
     {
         if (orderId == Guid.Empty)
         {
@@ -70,10 +78,17 @@ public sealed class OrderItem : Entity
             throw new ArgumentOutOfRangeException(nameof(unitPrice));
         }
 
+        var normalizedVariantId = variantId == Guid.Empty ? null : variantId;
+        var normalizedVariantName = string.IsNullOrWhiteSpace(variantNameSnapshot)
+            ? null
+            : variantNameSnapshot.Trim();
+
         return new OrderItem(
             Guid.NewGuid(),
             orderId,
             productId,
+            normalizedVariantId,
+            normalizedVariantName,
             productTitleSnapshot.Trim(),
             skuSnapshot.Trim(),
             string.IsNullOrWhiteSpace(attributesSnapshotJson) ? "[]" : attributesSnapshotJson,

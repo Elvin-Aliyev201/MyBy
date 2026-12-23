@@ -17,12 +17,25 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.TenantId)
             .IsRequired();
 
+        builder.Property(o => o.StoreCustomerId);
+
+        builder.Property(o => o.CartId);
+
+        builder.Property(o => o.CampaignId);
+
+        builder.HasIndex(o => o.CartId)
+            .IsUnique()
+            .HasFilter("[CartId] IS NOT NULL")
+            .HasDatabaseName("IX_Orders_CartId");
+
         builder.Property(o => o.OrderNumber)
             .IsRequired()
             .HasMaxLength(32);
 
         builder.HasIndex(o => new { o.TenantId, o.OrderNumber })
             .IsUnique();
+
+        builder.HasIndex(o => new { o.TenantId, o.StoreCustomerId });
 
         builder.HasIndex(o => new { o.TenantId, o.Status, o.CreatedAtUtc });
 
@@ -58,9 +71,30 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .IsRequired()
             .HasMaxLength(8);
 
+        builder.Property(o => o.SubtotalAmount)
+            .HasColumnType("decimal(18,2)")
+            .IsRequired();
+
+        builder.Property(o => o.DiscountAmount)
+            .HasColumnType("decimal(18,2)")
+            .IsRequired();
+
+        builder.Property(o => o.CouponCode)
+            .HasMaxLength(64);
+
+        builder.Property(o => o.ShippingMethodName)
+            .HasMaxLength(120);
+
+        builder.Property(o => o.ShippingFee)
+            .HasColumnType("decimal(18,2)")
+            .IsRequired();
+
         builder.Property(o => o.TotalAmount)
             .HasColumnType("decimal(18,2)")
             .IsRequired();
+
+        builder.Property(o => o.RowVersion)
+            .IsRowVersion();
 
         builder.Property(o => o.CreatedAtUtc)
             .IsRequired();

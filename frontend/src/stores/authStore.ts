@@ -5,6 +5,7 @@ export interface AuthUser {
   userId: string;
   email: string;
   fullName: string;
+  avatarUrl?: string | null;
 }
 
 interface AuthState {
@@ -17,6 +18,7 @@ interface AuthState {
     accessToken: string;
     refreshToken: string;
   }) => void;
+  updateUser: (patch: Partial<AuthUser>) => void;
   setActiveTenantId: (tenantId: string | null) => void;
   clearSession: () => void;
 }
@@ -30,6 +32,10 @@ export const useAuthStore = create<AuthState>()(
       activeTenantId: null,
       setSession: ({ user, accessToken, refreshToken }) =>
         set({ user, accessToken, refreshToken }),
+      updateUser: (patch) =>
+        set((state) => ({
+          user: state.user ? { ...state.user, ...patch } : null,
+        })),
       setActiveTenantId: (activeTenantId) => set({ activeTenantId }),
       clearSession: () =>
         set({

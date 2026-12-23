@@ -6,6 +6,8 @@ namespace HPS.Modules.Orders.Application.Contracts;
 public sealed record OrderItemResponse(
     Guid Id,
     Guid ProductId,
+    Guid? VariantId,
+    string? VariantNameSnapshot,
     string ProductTitleSnapshot,
     string SkuSnapshot,
     string AttributesSnapshotJson,
@@ -25,6 +27,11 @@ public sealed record OrderResponse(
     OrderStatus Status,
     PaymentMethod PaymentMethod,
     string Currency,
+    decimal SubtotalAmount,
+    decimal DiscountAmount,
+    string? CouponCode,
+    string? ShippingMethodName,
+    decimal ShippingFee,
     decimal TotalAmount,
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc,
@@ -45,7 +52,10 @@ public sealed record CheckoutCartCommand(
     string? CustomerEmail,
     string ShippingAddress,
     string? Notes,
-    PaymentMethod PaymentMethod) : ICommand<OrderResponse>;
+    PaymentMethod PaymentMethod,
+    string? CouponCode = null,
+    string? ShippingMethodId = null,
+    string? CustomerSessionToken = null) : ICommand<OrderResponse>;
 
 public sealed record GetStorefrontOrderByNumberQuery(
     string StoreSlug,

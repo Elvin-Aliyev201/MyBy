@@ -1,7 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
+using HPS.BuildingBlocks.Application.Data;
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Configuration.Application.Abstractions;
 using HPS.Modules.Configuration.Application.Contracts;
@@ -16,16 +19,23 @@ namespace HPS.Modules.Configuration.Application.Features.Configs.Commands.Publis
 
 public sealed class PublishConfigVersionCommandHandler(
     ITenantRepository tenantRepository,
+    ITenantAccessService tenantAccessService,
     IStoreConfigVersionRepository storeConfigVersionRepository,
     ILayoutSlotRepository layoutSlotRepository,
     IStoreConfigSerializer storeConfigSerializer,
     IStoreConfigValidator storeConfigValidator,
     ICatalogAttributeSyncService catalogAttributeSyncService,
+    ITenantAuditLogger auditLogger,
     IConfigurationUnitOfWork unitOfWork,
+    ISharedTransactionCoordinator sharedTransactionCoordinator,
     ICurrentUserContext currentUserContext,
-    IDateTimeProvider dateTimeProvider)
+    IDateTimeProvider dateTimeProvider,
+    ICacheService cacheService)
     : ICommandHandler<PublishConfigVersionCommand, StoreConfigVersionResponse>
 {
+    private const string AuditActionPublished = "config.published";
+    private const string AuditEntityConfigVersion = "StoreConfigVersion";
+
     private static readonly JsonSerializerOptions SyncJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -39,8 +49,10 @@ public sealed class PublishConfigVersionCommandHandler(
     {
         var tenantResult = await TenantAuthorizationHelper.GetAuthorizedTenantAsync(
             tenantRepository,
+            tenantAccessService,
             currentUserContext,
             command.TenantId,
+            TenantPermissions.StudioManage,
             trackChanges: true,
             cancellationToken);
         if (tenantResult.IsFailure)
@@ -59,25 +71,23 @@ public sealed class PublishConfigVersionCommandHandler(
             return ConfigurationErrors.ConfigVersionNotFound;
         }
 
-        if (target.Status == ConfigVersionStatus.Draft)
-        {
-            var validationResult = await ConfigVersionValidationHelper.ValidateAndMarkAsync(
-                tenant.Id,
-                target,
-                storeConfigSerializer,
-                storeConfigValidator,
-                layoutSlotRepository,
-                unitOfWork,
-                saveOnSuccess: false,
-                cancellationToken);
-            if (validationResult.IsFailure)
-            {
-                return Result.Failure<StoreConfigVersionResponse>(validationResult.Errors);
-            }
-        }
-        else if (target.Status != ConfigVersionStatus.Validated)
+        if (!target.IsEditable)
         {
             return ConfigurationErrors.ConfigVersionNotValidated;
+        }
+
+        var validationResult = await ConfigVersionValidationHelper.ValidateAndMarkAsync(
+            tenant.Id,
+            target,
+            storeConfigSerializer,
+            storeConfigValidator,
+            layoutSlotRepository,
+            unitOfWork,
+            saveOnSuccess: false,
+            cancellationToken);
+        if (validationResult.IsFailure)
+        {
+            return Result.Failure<StoreConfigVersionResponse>(validationResult.Errors);
         }
 
         var deserializeResult = storeConfigSerializer.Deserialize(target.ConfigJson);
@@ -96,32 +106,64 @@ public sealed class PublishConfigVersionCommandHandler(
             return safeSyncResult.Error;
         }
 
+        await using var transaction = await sharedTransactionCoordinator.BeginTransactionAsync(cancellationToken);
+
         var currentPublished = await storeConfigVersionRepository.GetPublishedByTenantAsync(
             command.TenantId,
             cancellationToken);
         if (currentPublished is not null && currentPublished.Id != target.Id)
         {
             currentPublished.Archive();
+            var archiveSave = await unitOfWork.SaveChangesSafeAsync(cancellationToken);
+            if (!archiveSave.IsSucceeded)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                return ConfigurationErrors.ConfigPublishConflict;
+            }
         }
 
         var publishResult = target.Publish(dateTimeProvider.UtcNow);
         if (publishResult.IsFailure)
         {
+            await transaction.RollbackAsync(CancellationToken.None);
             return publishResult.Error;
         }
 
         tenant.ActivateConfigVersion(target.Id);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        var publishSave = await unitOfWork.SaveChangesSafeAsync(cancellationToken);
+        if (!publishSave.IsSucceeded)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            return ConfigurationErrors.ConfigPublishConflict;
+        }
 
         await catalogAttributeSyncService.SyncAttributesAsync(
             tenant.Id,
             syncItems,
             cancellationToken);
 
+        await transaction.CommitAsync(cancellationToken);
+
+        await cacheService.RemoveAsync(
+            CacheKeys.StoreConfigBySlug(tenant.NormalizedSlug),
+            cancellationToken);
+
+        if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)
+        {
+            await auditLogger.LogAsync(
+                tenant.Id,
+                actorUserId,
+                AuditActionPublished,
+                AuditEntityConfigVersion,
+                target.Id.ToString(),
+                $"v{target.VersionNumber}",
+                cancellationToken);
+        }
+
         return target.ToStoreConfigVersionResponse();
     }
 
-    private static IReadOnlyList<CatalogAttributeSyncItem> MapCatalogAttributes(
+    internal static IReadOnlyList<CatalogAttributeSyncItem> MapCatalogAttributes(
         IReadOnlyList<AttributeDefinitionConfig>? attributes)
     {
         if (attributes is null || attributes.Count == 0)

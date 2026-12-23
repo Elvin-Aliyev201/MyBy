@@ -1,4 +1,6 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Caching;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Catalog.Application.Abstractions;
@@ -15,7 +17,8 @@ public sealed class UpdateProductCommandHandler(
     IProductAttributeDefinitionRepository attributeDefinitionRepository,
     IProductRepository productRepository,
     IAttributeValueValidator attributeValueValidator,
-    ICatalogUnitOfWork unitOfWork)
+    ICatalogUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<UpdateProductCommand, ProductResponse>
 {
     public async Task<Result<ProductResponse>> HandleAsync(
@@ -26,7 +29,8 @@ public sealed class UpdateProductCommandHandler(
             tenantLookupService,
             currentUserContext,
             command.TenantId,
-            cancellationToken);
+            cancellationToken,
+            TenantPermissions.CatalogManage);
         if (tenantResult.IsFailure)
         {
             return tenantResult.Error;
@@ -96,10 +100,12 @@ public sealed class UpdateProductCommandHandler(
             command.Price,
             command.Currency,
             command.StockQuantity,
-            imageUrlsJson);
+            imageUrlsJson,
+            command.CompareAtPrice);
         product.SetAttributeValues(attributeResult.Value);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheKeys.CatalogNamespace(command.TenantId), cancellationToken);
 
         var definitionsById = definitions.ToDictionary(d => d.Id);
         return product.ToProductResponse(definitionsById);

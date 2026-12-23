@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BookOpen, HelpCircle, X } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { useHelpModeStore } from '@/stores/helpModeStore';
 import { useTranslation } from '@/i18n/useTranslation';
 import type { Dictionary } from '@/i18n/types';
@@ -141,39 +142,65 @@ export function HelpOverlay() {
 
   return (
     <>
-      {/* Top Status & Quick Controls Pill (Smoked Obsidian Glass) */}
-      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 glass-obsidian rounded-full px-4 py-2 flex flex-wrap items-center gap-3 max-w-[95vw]">
+      <div
+        className="glass glass--dark fixed top-3 left-1/2 -translate-x-1/2 z-[9100] px-4 py-2 flex flex-wrap items-center gap-3 max-w-[95vw]"
+        data-glass-pointer
+        style={{
+          background: 'color-mix(in srgb, var(--navy-900) 78%, transparent)',
+          color: 'var(--navy-text)',
+          borderRadius: 'var(--r-pill)',
+        }}
+      >
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-status-active dot-breathe shrink-0" />
-          <span className="font-mono text-[11px] font-medium text-white">
+          <span
+            className="w-2 h-2 rounded-full dot-breathe shrink-0"
+            style={{
+              background: 'var(--cyan-400)',
+              boxShadow: '0 0 0 3px var(--cyan-glow)',
+            }}
+          />
+          <span
+            className="font-mono font-semibold"
+            style={{ fontSize: 'var(--fs-11)', color: 'var(--surface)' }}
+          >
             {t.help.bannerActive}
           </span>
         </div>
 
-        <span className="hidden md:inline font-body text-[12px] text-white/70">
+        <span
+          className="hidden md:inline"
+          style={{ fontSize: 'var(--fs-12)', color: 'var(--navy-text)' }}
+        >
           {t.help.bannerHint}
         </span>
 
         <Link
           to="/about"
           onClick={() => setEnabled(false)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full glass-obsidian-subtle font-label text-[11px] font-medium text-white hover:bg-white/15 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1 font-semibold transition-opacity hover:opacity-90"
+          style={{
+            borderRadius: 'var(--r-pill)',
+            background: 'var(--navy-800)',
+            border: '1px solid var(--navy-line)',
+            color: 'var(--surface)',
+            fontSize: 'var(--fs-12)',
+          }}
         >
-          <BookOpen className="w-3 h-3" />
+          <BookOpen size={13} aria-hidden />
           <span>{t.help.fullGuideLink}</span>
         </Link>
 
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => setEnabled(false)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-primary font-mono text-[11px] font-medium hover:bg-white/90 transition-colors"
+          leadingIcon={<X size={13} />}
+          style={{ borderRadius: 'var(--r-pill)' }}
         >
-          <X className="w-3 h-3" />
-          <span>{t.help.closeEsc}</span>
-        </button>
+          {t.help.closeEsc}
+        </Button>
       </div>
 
-      {/* Numbered Badges & Subtle Rings */}
       {targets.map((item) => {
         const active = hoveredIndex === item.index;
         return (
@@ -184,19 +211,28 @@ export function HelpOverlay() {
               left: item.left,
               width: item.width,
               height: item.height,
+              borderRadius: 'var(--r-control)',
+              border: active
+                ? '2px solid var(--blue-600)'
+                : '1px solid color-mix(in srgb, var(--blue-600) 45%, transparent)',
+              background: active
+                ? 'color-mix(in srgb, var(--blue-600) 8%, transparent)'
+                : 'transparent',
+              boxShadow: active
+                ? '0 0 0 3px color-mix(in srgb, var(--cyan-400) 35%, transparent)'
+                : 'none',
             }}
-            className={`fixed z-40 pointer-events-none rounded transition-all ${
-              active
-                ? 'ring-2 ring-primary bg-primary/[0.04]'
-                : 'ring-1 ring-primary/35'
-            }`}
+            className="fixed z-[9000] pointer-events-none transition-all"
           >
             <span
-              className={`absolute -top-2 -right-2 w-5 h-5 rounded-full font-mono text-[10px] font-semibold flex items-center justify-center border shadow-xs ${
-                active
-                  ? 'bg-status-active text-on-primary border-surface scale-110'
-                  : 'bg-primary text-on-primary border-surface'
-              }`}
+              className="absolute -top-2 -right-2 w-5 h-5 rounded-full font-mono text-[10px] font-semibold flex items-center justify-center transition-transform"
+              style={{
+                background: active ? 'var(--cyan-400)' : 'var(--blue-600)',
+                color: active ? 'var(--navy-950)' : 'var(--surface)',
+                border: '1.5px solid var(--surface)',
+                boxShadow: 'var(--shadow-panel)',
+                transform: active ? 'scale(1.1)' : 'scale(1)',
+              }}
             >
               {item.index}
             </span>
@@ -204,7 +240,6 @@ export function HelpOverlay() {
         );
       })}
 
-      {/* Floating Tooltip for Hovered Control (Smoked Obsidian Glass) */}
       {hoveredTarget ? (
         <div
           style={{
@@ -219,81 +254,131 @@ export function HelpOverlay() {
               window.innerWidth - 300,
             ),
             transform: hoveredTarget.top > 130 ? 'translateY(-100%)' : 'none',
+            background: 'var(--navy-900)',
+            color: 'var(--surface)',
+            border: '1px solid var(--navy-line)',
+            borderRadius: 'var(--r-panel)',
+            boxShadow: 'var(--shadow-modal)',
           }}
-          className="fixed z-50 w-72 glass-obsidian rounded-xl p-3.5 pointer-events-none"
+          className="fixed z-[9100] w-72 p-3.5 pointer-events-none"
         >
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="w-4 h-4 rounded-full bg-white text-primary font-mono text-[10px] font-semibold flex items-center justify-center shrink-0">
+            <span
+              className="w-4 h-4 rounded-full font-mono text-[10px] font-semibold flex items-center justify-center shrink-0"
+              style={{
+                background: 'var(--cyan-400)',
+                color: 'var(--navy-950)',
+              }}
+            >
               {hoveredTarget.index}
             </span>
-            <span className="font-label text-[12px] font-semibold text-white truncate">
+            <span
+              className="font-semibold truncate"
+              style={{ fontSize: 'var(--fs-12)', color: 'var(--surface)' }}
+            >
               {hoveredTarget.label}
             </span>
           </div>
-          <p className="font-body text-[12px] leading-[17px] text-white/75">
+          <p
+            style={{
+              fontSize: 'var(--fs-12)',
+              lineHeight: '17px',
+              color: 'var(--navy-text)',
+            }}
+          >
             {hoveredTarget.text}
           </p>
         </div>
       ) : null}
 
-      {/* Legend Drawer (Bottom Left Smoked Obsidian Glass) */}
       {targets.length > 0 ? (
-        <aside className="fixed bottom-5 left-5 z-40 w-80 max-h-80 overflow-y-auto glass-obsidian rounded-2xl p-4 hidden sm:flex flex-col gap-2.5">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/15">
+        <aside
+          className="fixed bottom-5 left-5 z-[9100] w-80 max-h-80 overflow-y-auto p-4 hidden sm:flex flex-col gap-2.5"
+          style={{
+            background: 'var(--surface)',
+            color: 'var(--text)',
+            border: '1px solid var(--border)',
+            borderRadius: 'var(--r-panel)',
+            boxShadow: 'var(--shadow-modal)',
+          }}
+        >
+          <div
+            className="flex items-center justify-between gap-2 pb-2"
+            style={{ borderBottom: '1px solid var(--border)' }}
+          >
             <div className="flex items-center gap-1.5">
-              <HelpCircle className="w-3.5 h-3.5 text-white" />
-              <span className="font-headline text-[13px] font-semibold text-white">
+              <HelpCircle size={15} style={{ color: 'var(--blue-600)' }} aria-hidden />
+              <span
+                className="font-bold"
+                style={{ fontSize: 'var(--fs-13)', color: 'var(--text)' }}
+              >
                 {t.help.legendTitle}
               </span>
             </div>
-            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-white/15 text-white tabular-nums">
+            <span
+              className="font-mono font-semibold px-2 py-0.5 tabular-nums"
+              style={{
+                fontSize: 'var(--fs-11)',
+                borderRadius: 'var(--r-pill)',
+                background: 'var(--surface-2)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-2)',
+              }}
+            >
               {targets.length}
             </span>
           </div>
 
-          <p className="font-body text-[11px] text-white/65">
+          <p style={{ fontSize: 'var(--fs-11)', color: 'var(--text-2)' }}>
             {t.help.hoverPrompt}
           </p>
 
           <div className="flex flex-col gap-1.5">
-            {targets.map((item) => (
-              <div
-                key={item.index}
-                onMouseEnter={() => setHoveredIndex(item.index)}
-                onMouseLeave={() => setHoveredIndex(null)}
-                className={`p-2 rounded-lg transition-colors cursor-default flex items-start gap-2 ${
-                  hoveredIndex === item.index
-                    ? 'bg-white text-primary'
-                    : 'glass-obsidian-subtle text-white'
-                }`}
-              >
-                <span
-                  className={`w-4 h-4 rounded-full font-mono text-[10px] font-semibold flex items-center justify-center shrink-0 mt-0.5 ${
-                    hoveredIndex === item.index
-                      ? 'bg-primary text-white'
-                      : 'bg-white text-primary'
-                  }`}
+            {targets.map((item) => {
+              const isHovered = hoveredIndex === item.index;
+              return (
+                <div
+                  key={item.index}
+                  onMouseEnter={() => setHoveredIndex(item.index)}
+                  onMouseLeave={() => setHoveredIndex(null)}
+                  className="p-2 transition-colors cursor-default flex items-start gap-2"
+                  style={{
+                    borderRadius: 'var(--r-control)',
+                    background: isHovered ? 'var(--blue-50)' : 'var(--surface-2)',
+                    border: isHovered
+                      ? '1px solid var(--blue-600)'
+                      : '1px solid var(--border)',
+                  }}
                 >
-                  {item.index}
-                </span>
-                <div className="min-w-0">
-                  <p
-                    className={`font-label text-[11px] font-semibold truncate ${
-                      hoveredIndex === item.index ? 'text-primary' : 'text-white'
-                    }`}
+                  <span
+                    className="w-4 h-4 rounded-full font-mono text-[10px] font-semibold flex items-center justify-center shrink-0 mt-0.5"
+                    style={{
+                      background: isHovered ? 'var(--blue-600)' : 'var(--navy-900)',
+                      color: 'var(--surface)',
+                    }}
                   >
-                    {item.label}
-                  </p>
-                  <p
-                    className={`font-body text-[11px] leading-[15px] ${
-                      hoveredIndex === item.index ? 'text-on-surface-variant' : 'text-white/70'
-                    }`}
-                  >
-                    {item.text}
-                  </p>
+                    {item.index}
+                  </span>
+                  <div className="min-w-0">
+                    <p
+                      className="font-semibold truncate"
+                      style={{ fontSize: 'var(--fs-12)', color: 'var(--text)' }}
+                    >
+                      {item.label}
+                    </p>
+                    <p
+                      style={{
+                        fontSize: 'var(--fs-11)',
+                        lineHeight: '15px',
+                        color: 'var(--text-2)',
+                      }}
+                    >
+                      {item.text}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </aside>
       ) : null}

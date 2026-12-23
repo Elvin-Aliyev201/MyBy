@@ -13,14 +13,17 @@ import {
   Store,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { pilotApi } from '@/api/pilotApi';
+import { pilotApi, type PilotStoreMetricItem } from '@/api/pilotApi';
 import { storefrontApi } from '@/api/storefrontApi';
 import { useTranslation } from '@/i18n/useTranslation';
-import {
-  EmptyState,
-  LoadingCardSkeleton,
-  StatusPill,
-} from '@/components/ui/Primitives';
+import type { Locale } from '@/i18n/types';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Panel, PanelSection } from '@/components/ui/Panel';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Table, type TableColumn } from '@/components/ui/Table';
 import { extractProblemMessage, formatCurrency } from '@/lib/format';
 
 interface CopyStrings {
@@ -89,7 +92,7 @@ interface CopyStrings {
   awaitingTraffic: string;
 }
 
-const COPY: Record<'az' | 'en', CopyStrings> = {
+const COPY: Record<Locale, CopyStrings> = {
   az: {
     title: 'Pilot Metrikləri',
     subtitle:
@@ -238,6 +241,80 @@ const COPY: Record<'az' | 'en', CopyStrings> = {
     progressLabel: 'In Progress',
     awaitingTraffic: 'No samples yet',
   },
+  ru: {
+    title: 'Пилотные метрики',
+    subtitle:
+      'Внедрение по вертикалям, глубина настройки схем, объем продаж и телеметрия Discovery p95.',
+    refresh: 'Обновить',
+    benchmark: 'Тест скорости Discovery',
+    benchmarking: 'Тестирование...',
+    noPublishedStoresForBenchmark:
+      'Для запуска бенчмарка Discovery требуется хотя бы один опубликованный магазин.',
+    benchmarkComplete: (p95, calls) =>
+      `Бенчмарк завершен (${calls} запросов). Актуальный Discovery p95: ${p95.toFixed(1)} мс`,
+    loadError: 'Не удалось загрузить пилотные метрики.',
+    retry: 'Повторить',
+    kpiLiveStores: 'Активные магазины',
+    kpiLiveStoresSub: (configured, categories) =>
+      `${configured} настроено · ${categories} категорий`,
+    kpiActiveProducts: 'Активные товары',
+    kpiActiveProductsSub: (total, avg) =>
+      `${total} всего · в ср. ${avg} на магазин`,
+    kpiCustomWidgets: 'Польз. виджеты',
+    kpiCustomWidgetsSub: (attrs, filters, searches) =>
+      `${attrs} атриб. · ${filters} фильтр. · ${searches} поисков`,
+    kpiDiscoveryP95: 'Задержка Discovery p95',
+    kpiGatePassed: 'Цель достигнута (≤ 300 мс)',
+    kpiGateWarning: 'Превышает цель (> 300 мс)',
+    kpiGatePending: 'Ожидание телеметрии',
+    kpiP50Avg: (p50, avg) =>
+      `p50: ${p50.toFixed(1)} мс · ср.: ${avg.toFixed(1)} мс`,
+    gate1Title: 'Этап 1 — Воронка и внедрение',
+    gate1Badge: 'Adoption',
+    gate1PublishedStores: 'Опубликованные магазины',
+    gate1AvgProducts: 'Ср. активных товаров на магазин',
+    gate1Target: 'Цель ≥ 15',
+    gate2Title: 'Этап 2 — Кросс-вертикальная настройка',
+    gate2Badge: 'Configurability',
+    gate2Profiles: 'Уникальные профили размещения',
+    gate2Widgets: 'Польз. фильтры + поиски',
+    gate2Validation: 'Попытки / ошибки валидации',
+    gate2ActiveSlots: 'Активные слоты размещения',
+    gate2NoSlots: 'Активных слотов пока нет',
+    gate3Title: 'Этап 3 — Коммерция и телеметрия',
+    gate3Badge: 'Commerce & SLA',
+    gate3Orders: 'Всего заказов',
+    gate3ConfirmedSub: (count) => `${count} подтверждено / завершено`,
+    gate3Revenue: 'Общая выручка',
+    gate3DiscoveryCalls: 'Запросы Discovery',
+    gate3SearchSub: (count) => `${count} поисковых запросов`,
+    gate3LatencyTarget: 'Цель p95 (≤ 300 мс)',
+    tableTitle: 'Сводка по магазинам и вертикалям',
+    tableSubtitle:
+      'Слоты размещения, пользовательские атрибуты, фильтры, поиск, активные товары, заказы и выручка по магазинам.',
+    colStore: 'Магазин',
+    colStatus: 'Статус',
+    colSlots: 'Слоты размещения',
+    colConfig: 'Атр. / Фильтры / Поиск',
+    colProducts: 'Активные товары',
+    colCommerce: 'Заказы и выручка',
+    colActions: 'Ссылки',
+    statusPublished: (v) => (v !== null ? `Опубликовано v${v}` : 'Опубликовано'),
+    statusDraft: 'Черновик',
+    noSlots: 'Нет слотов',
+    attrsShort: 'атр',
+    filtersShort: 'флт',
+    searchesShort: 'пск',
+    ordersLabel: 'заказов',
+    studioLinkTitle: 'Открыть студию',
+    storefrontLinkTitle: 'Открыть витрину',
+    emptyStoresTitle: 'Магазины не найдены',
+    emptyStoresDesc:
+      'Создайте и опубликуйте магазины в панели управления, чтобы видеть телеметрию пилота.',
+    passLabel: 'Пройден',
+    progressLabel: 'В процессе',
+    awaitingTraffic: 'Нет замеров',
+  },
 };
 
 export function PilotMetricsPage() {
@@ -324,538 +401,737 @@ export function PilotMetricsPage() {
       metrics.commerceAndPerformance.totalOrders > 0,
   );
 
-  return (
-    <div className="p-6 max-w-6xl mx-auto flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-on-surface" />
-            <h1 className="font-headline text-[28px] font-bold tracking-[-0.025em] text-on-surface">
-              {copy.title}
-            </h1>
+  const storeColumns: TableColumn<PilotStoreMetricItem>[] = [
+    {
+      key: 'store',
+      header: copy.colStore,
+      render: (store) => (
+        <div className="flex flex-col">
+          <span style={{ fontSize: 'var(--fs-14)', fontWeight: 650, color: 'var(--text)' }}>
+            {store.name}
+          </span>
+          <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-3)' }}>
+            /s/{store.slug}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: copy.colStatus,
+      render: (store) => (
+        <StatusBadge
+          kind="config"
+          value={store.hasPublishedConfig ? 'Published' : 'Draft'}
+          label={
+            store.hasPublishedConfig
+              ? copy.statusPublished(store.publishedVersionNumber)
+              : copy.statusDraft
+          }
+        />
+      ),
+    },
+    {
+      key: 'slots',
+      header: copy.colSlots,
+      render: (store) =>
+        store.activeSlots.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {store.activeSlots.map((slot) => (
+              <Badge key={slot} tone="neutral">
+                {slot}
+              </Badge>
+            ))}
           </div>
-          <p className="font-body text-[14px] text-on-surface-variant max-w-2xl">
-            {copy.subtitle}
-          </p>
+        ) : (
+          <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-3)' }}>
+            {copy.noSlots}
+          </span>
+        ),
+    },
+    {
+      key: 'config',
+      header: copy.colConfig,
+      render: (store) => (
+        <div className="flex flex-wrap items-center gap-1.5 tabular">
+          <Badge tone="neutral">
+            {store.customAttributesCount} {copy.attrsShort}
+          </Badge>
+          <Badge tone="neutral">
+            {store.customFiltersCount} {copy.filtersShort}
+          </Badge>
+          <Badge tone="neutral">
+            {store.customSearchesCount} {copy.searchesShort}
+          </Badge>
+        </div>
+      ),
+    },
+    {
+      key: 'products',
+      header: copy.colProducts,
+      align: 'right',
+      render: (store) => (
+        <span className="tabular" style={{ fontWeight: 600, color: 'var(--text)' }}>
+          {store.activeProductsCount}
+        </span>
+      ),
+    },
+    {
+      key: 'commerce',
+      header: copy.colCommerce,
+      align: 'right',
+      render: (store) => (
+        <div className="flex flex-col items-end tabular">
+          <span style={{ fontWeight: 600, color: 'var(--text)' }}>
+            {formatCurrency(store.revenue)}
+          </span>
+          <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-3)' }}>
+            {store.ordersCount} {copy.ordersLabel}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: copy.colActions,
+      align: 'right',
+      render: (store) => (
+        <div className="inline-flex items-center justify-end gap-1.5">
+          <Link
+            to={`/admin/stores/${store.tenantId}/studio`}
+            title={copy.studioLinkTitle}
+            aria-label={copy.studioLinkTitle}
+            className="icon-btn icon-btn--light"
+          >
+            <SlidersHorizontal size={16} aria-hidden />
+          </Link>
+          <Link
+            to={`/s/${store.slug}`}
+            target="_blank"
+            title={copy.storefrontLinkTitle}
+            aria-label={copy.storefrontLinkTitle}
+            className="icon-btn icon-btn--light"
+          >
+            <ExternalLink size={16} aria-hidden />
+          </Link>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title inline-flex items-center gap-2.5">
+            <BarChart3 size={20} style={{ color: 'var(--blue-600)' }} aria-hidden />
+            <span>{copy.title}</span>
+          </h1>
+          <p className="page-head__desc">{copy.subtitle}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
+        <div className="page-head__actions">
+          <Button
             type="button"
+            variant="secondary"
             onClick={() => void metricsQuery.refetch()}
             disabled={metricsQuery.isFetching}
-            className="inline-flex items-center gap-2 px-3.5 py-2 bg-surface border border-outline rounded font-label text-[13px] font-medium text-on-surface hover:bg-surface-container disabled:opacity-50 transition-colors"
+            leadingIcon={
+              <RefreshCw
+                size={16}
+                className={metricsQuery.isFetching ? 'animate-spin' : undefined}
+              />
+            }
           >
-            <RefreshCw
-              className={`w-4 h-4 ${
-                metricsQuery.isFetching ? 'animate-spin' : ''
-              }`}
-            />
-            <span>{copy.refresh}</span>
-          </button>
+            {copy.refresh}
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="primary"
             onClick={() => void handleBenchmark()}
             disabled={isBenchmarking || metricsQuery.isLoading}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium hover:opacity-90 active:scale-[0.98] disabled:opacity-50 transition-all"
+            leadingIcon={
+              <Gauge
+                size={16}
+                className={isBenchmarking ? 'animate-pulse' : undefined}
+              />
+            }
           >
-            <Gauge
-              className={`w-4 h-4 ${isBenchmarking ? 'animate-pulse' : ''}`}
-            />
-            <span>
-              {isBenchmarking ? copy.benchmarking : copy.benchmark}
-            </span>
-          </button>
+            {isBenchmarking ? copy.benchmarking : copy.benchmark}
+          </Button>
         </div>
       </div>
 
       {metricsQuery.isLoading ? (
-        <LoadingCardSkeleton count={4} />
-      ) : metricsQuery.isError || !metrics ? (
-        <div className="glass-surface border border-outline rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
-          <p className="font-body text-[14px] text-on-surface">
-            {metricsQuery.error
-              ? extractProblemMessage(metricsQuery.error, copy.loadError)
-              : copy.loadError}
-          </p>
-          <button
-            type="button"
-            onClick={() => void metricsQuery.refetch()}
-            className="inline-flex items-center gap-2 px-3.5 py-2 bg-primary text-on-primary rounded font-label text-[13px] font-medium"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>{copy.retry}</span>
-          </button>
+        <div className="flex flex-col gap-6" aria-busy="true">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((item) => (
+              <Panel key={item}>
+                <PanelSection className="flex flex-col gap-3">
+                  <Skeleton width="55%" height={14} />
+                  <Skeleton width="45%" height={30} />
+                  <Skeleton width="75%" height={12} />
+                </PanelSection>
+              </Panel>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {[0, 1, 2].map((item) => (
+              <Panel key={item}>
+                <PanelSection className="flex flex-col gap-3">
+                  <Skeleton width="40%" height={14} />
+                  <Skeleton width="70%" height={20} />
+                  <Skeleton height={44} />
+                  <Skeleton height={44} />
+                </PanelSection>
+              </Panel>
+            ))}
+          </div>
+
+          <Panel>
+            <div className="skeleton-stack">
+              {[0, 1, 2, 3].map((item) => (
+                <Skeleton key={item} height={42} />
+              ))}
+            </div>
+          </Panel>
         </div>
+      ) : metricsQuery.isError || !metrics ? (
+        <ErrorState
+          title={copy.loadError}
+          description={
+            metricsQuery.error
+              ? extractProblemMessage(metricsQuery.error, copy.loadError)
+              : copy.loadError
+          }
+          onRetry={() => void metricsQuery.refetch()}
+          retryLabel={copy.retry}
+        />
       ) : (
         <>
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <article className="glass-surface border border-outline rounded-xl p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.kpiLiveStores}
-                </span>
-                <Store className="w-4 h-4 text-on-surface-variant" />
-              </div>
-              <div className="flex items-baseline gap-1.5 font-headline text-[28px] font-bold tracking-tight text-on-surface tabular-nums">
-                <span>{metrics.funnel.publishedStores}</span>
-                <span className="font-mono text-[14px] font-normal text-on-surface-variant">
-                  / {metrics.funnel.totalStores}
-                </span>
-              </div>
-              <p className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                {copy.kpiLiveStoresSub(
-                  metrics.funnel.configuredStores,
-                  metrics.funnel.totalCategories,
-                )}
-              </p>
-            </article>
+            <Panel as="section">
+              <PanelSection className="flex flex-col justify-between gap-3 h-full">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    style={{
+                      fontSize: 'var(--fs-12)',
+                      fontWeight: 600,
+                      color: 'var(--text-2)',
+                    }}
+                  >
+                    {copy.kpiLiveStores}
+                  </span>
+                  <Store size={18} style={{ color: 'var(--text-3)' }} aria-hidden />
+                </div>
+                <div className="flex items-baseline gap-1.5 tabular">
+                  <span
+                    style={{
+                      fontSize: 'var(--fs-30)',
+                      fontWeight: 800,
+                      letterSpacing: '-0.025em',
+                      color: 'var(--text)',
+                    }}
+                  >
+                    {metrics.funnel.publishedStores}
+                  </span>
+                  <span style={{ fontSize: 'var(--fs-14)', color: 'var(--text-3)' }}>
+                    / {metrics.funnel.totalStores}
+                  </span>
+                </div>
+                <p
+                  className="tabular"
+                  style={{ fontSize: 'var(--fs-12)', color: 'var(--text-3)' }}
+                >
+                  {copy.kpiLiveStoresSub(
+                    metrics.funnel.configuredStores,
+                    metrics.funnel.totalCategories,
+                  )}
+                </p>
+              </PanelSection>
+            </Panel>
 
-            <article className="glass-surface border border-outline rounded-xl p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.kpiActiveProducts}
-                </span>
-                <Package className="w-4 h-4 text-on-surface-variant" />
-              </div>
-              <div className="flex items-baseline gap-1.5 font-headline text-[28px] font-bold tracking-tight text-on-surface tabular-nums">
-                <span>{metrics.funnel.activeProducts}</span>
-                <span className="font-mono text-[14px] font-normal text-on-surface-variant">
-                  / {metrics.funnel.totalProducts}
-                </span>
-              </div>
-              <p className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                {copy.kpiActiveProductsSub(
-                  metrics.funnel.totalProducts,
-                  avgProductsPerStore.toFixed(1),
-                )}
-              </p>
-            </article>
+            <Panel as="section">
+              <PanelSection className="flex flex-col justify-between gap-3 h-full">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    style={{
+                      fontSize: 'var(--fs-12)',
+                      fontWeight: 600,
+                      color: 'var(--text-2)',
+                    }}
+                  >
+                    {copy.kpiActiveProducts}
+                  </span>
+                  <Package size={18} style={{ color: 'var(--text-3)' }} aria-hidden />
+                </div>
+                <div className="flex items-baseline gap-1.5 tabular">
+                  <span
+                    style={{
+                      fontSize: 'var(--fs-30)',
+                      fontWeight: 800,
+                      letterSpacing: '-0.025em',
+                      color: 'var(--text)',
+                    }}
+                  >
+                    {metrics.funnel.activeProducts}
+                  </span>
+                  <span style={{ fontSize: 'var(--fs-14)', color: 'var(--text-3)' }}>
+                    / {metrics.funnel.totalProducts}
+                  </span>
+                </div>
+                <p
+                  className="tabular"
+                  style={{ fontSize: 'var(--fs-12)', color: 'var(--text-3)' }}
+                >
+                  {copy.kpiActiveProductsSub(
+                    metrics.funnel.totalProducts,
+                    avgProductsPerStore.toFixed(1),
+                  )}
+                </p>
+              </PanelSection>
+            </Panel>
 
-            <article className="glass-surface border border-outline rounded-xl p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.kpiCustomWidgets}
-                </span>
-                <SlidersHorizontal className="w-4 h-4 text-on-surface-variant" />
-              </div>
-              <div className="font-headline text-[28px] font-bold tracking-tight text-on-surface tabular-nums">
-                {totalWidgets}
-              </div>
-              <p className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                {copy.kpiCustomWidgetsSub(
-                  metrics.configurability.totalCustomAttributes,
-                  metrics.configurability.totalCustomFilters,
-                  metrics.configurability.totalCustomSearches,
-                )}
-              </p>
-            </article>
+            <Panel as="section">
+              <PanelSection className="flex flex-col justify-between gap-3 h-full">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    style={{
+                      fontSize: 'var(--fs-12)',
+                      fontWeight: 600,
+                      color: 'var(--text-2)',
+                    }}
+                  >
+                    {copy.kpiCustomWidgets}
+                  </span>
+                  <SlidersHorizontal
+                    size={18}
+                    style={{ color: 'var(--text-3)' }}
+                    aria-hidden
+                  />
+                </div>
+                <div
+                  className="tabular"
+                  style={{
+                    fontSize: 'var(--fs-30)',
+                    fontWeight: 800,
+                    letterSpacing: '-0.025em',
+                    color: 'var(--text)',
+                  }}
+                >
+                  {totalWidgets}
+                </div>
+                <p
+                  className="tabular"
+                  style={{ fontSize: 'var(--fs-12)', color: 'var(--text-3)' }}
+                >
+                  {copy.kpiCustomWidgetsSub(
+                    metrics.configurability.totalCustomAttributes,
+                    metrics.configurability.totalCustomFilters,
+                    metrics.configurability.totalCustomSearches,
+                  )}
+                </p>
+              </PanelSection>
+            </Panel>
 
-            <article className="glass-surface border border-outline rounded-xl p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-label text-[12px] font-medium text-on-surface-variant">
-                  {copy.kpiDiscoveryP95}
-                </span>
-                <Activity className="w-4 h-4 text-on-surface-variant" />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-headline text-[28px] font-bold tracking-tight text-on-surface tabular-nums">
-                  {hasTelemetry
-                    ? `${metrics.commerceAndPerformance.discoveryP95Ms.toFixed(1)} ms`
-                    : '—'}
-                </span>
-                <StatusPill
-                  tone={
-                    !hasTelemetry
-                      ? 'neutral'
-                      : p95Passed
-                        ? 'active'
-                        : 'error'
-                  }
-                  label={
-                    !hasTelemetry
+            <Panel as="section">
+              <PanelSection className="flex flex-col justify-between gap-3 h-full">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    style={{
+                      fontSize: 'var(--fs-12)',
+                      fontWeight: 600,
+                      color: 'var(--text-2)',
+                    }}
+                  >
+                    {copy.kpiDiscoveryP95}
+                  </span>
+                  <Activity size={18} style={{ color: 'var(--text-3)' }} aria-hidden />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: 'var(--fs-30)',
+                      fontWeight: 800,
+                      letterSpacing: '-0.025em',
+                      color: 'var(--text)',
+                    }}
+                  >
+                    {hasTelemetry
+                      ? `${metrics.commerceAndPerformance.discoveryP95Ms.toFixed(1)} ms`
+                      : '—'}
+                  </span>
+                  <Badge
+                    tone={
+                      !hasTelemetry
+                        ? 'neutral'
+                        : p95Passed
+                          ? 'success'
+                          : 'danger'
+                    }
+                    dot={hasTelemetry}
+                  >
+                    {!hasTelemetry
                       ? copy.kpiGatePending
                       : p95Passed
                         ? copy.kpiGatePassed
-                        : copy.kpiGateWarning
-                  }
-                  breathe={p95Passed}
-                  mono
-                />
-              </div>
-              <p className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                {hasTelemetry
-                  ? copy.kpiP50Avg(
-                      metrics.commerceAndPerformance.discoveryP50Ms,
-                      metrics.commerceAndPerformance.discoveryAvgMs,
-                    )
-                  : copy.awaitingTraffic}
-              </p>
-            </article>
+                        : copy.kpiGateWarning}
+                  </Badge>
+                </div>
+                <p
+                  className="tabular"
+                  style={{ fontSize: 'var(--fs-12)', color: 'var(--text-3)' }}
+                >
+                  {hasTelemetry
+                    ? copy.kpiP50Avg(
+                        metrics.commerceAndPerformance.discoveryP50Ms,
+                        metrics.commerceAndPerformance.discoveryAvgMs,
+                      )
+                    : copy.awaitingTraffic}
+                </p>
+              </PanelSection>
+            </Panel>
           </section>
 
           <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <article className="glass-surface border border-outline rounded-xl p-5 flex flex-col justify-between gap-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                    {copy.gate1Badge}
-                  </span>
-                  <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-                    {copy.gate1Title}
-                  </h2>
-                </div>
-                <StatusPill
-                  tone={gate1Passed ? 'active' : 'draft'}
+            <Panel
+              as="section"
+              title={copy.gate1Title}
+              description={copy.gate1Badge}
+              actions={
+                <StatusBadge
+                  kind="boolean"
+                  value={gate1Passed}
                   label={gate1Passed ? copy.passLabel : copy.progressLabel}
-                  breathe={gate1Passed}
                 />
-              </div>
-
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between p-3 bg-surface-container-low border border-outline rounded-lg">
-                  <span className="font-label text-[12px] text-on-surface-variant">
+              }
+              flush
+            >
+              <PanelSection className="flex flex-col gap-3">
+                <div
+                  className="flex items-center justify-between gap-2"
+                  style={{
+                    padding: '12px 14px',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-card)',
+                  }}
+                >
+                  <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
                     {copy.gate1PublishedStores}
                   </span>
-                  <span className="font-mono text-[13px] font-medium text-on-surface tabular-nums">
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: 'var(--fs-13)',
+                      fontWeight: 650,
+                      color: 'var(--text)',
+                    }}
+                  >
                     {metrics.funnel.publishedStores} / {metrics.funnel.totalStores}
                   </span>
                 </div>
 
-                <div className="p-3 bg-surface-container-low border border-outline rounded-lg flex flex-col gap-2">
+                <div
+                  className="flex flex-col gap-2"
+                  style={{
+                    padding: '12px 14px',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-card)',
+                  }}
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-label text-[12px] text-on-surface-variant">
+                    <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
                       {copy.gate1AvgProducts}
                     </span>
-                    <span className="font-mono text-[12px] font-medium text-on-surface tabular-nums">
+                    <span
+                      className="tabular"
+                      style={{
+                        fontSize: 'var(--fs-12)',
+                        fontWeight: 650,
+                        color: 'var(--text)',
+                      }}
+                    >
                       {avgProductsPerStore.toFixed(1)} · {copy.gate1Target}
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-surface-container overflow-hidden border border-outline/60">
+                  <div
+                    className="h-2 w-full overflow-hidden"
+                    style={{
+                      borderRadius: 'var(--r-pill)',
+                      background: 'var(--surface-3)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
                     <div
-                      className={`h-full transition-all duration-300 ${
-                        avgProductsPerStore >= 15
-                          ? 'bg-status-active'
-                          : 'bg-primary'
-                      }`}
-                      style={{ width: `${avgProductsProgress}%` }}
+                      className="h-full transition-all duration-300"
+                      style={{
+                        width: `${avgProductsProgress}%`,
+                        background:
+                          avgProductsPerStore >= 15
+                            ? 'var(--green-600)'
+                            : 'var(--blue-600)',
+                      }}
                     />
                   </div>
                 </div>
-              </div>
-            </article>
+              </PanelSection>
+            </Panel>
 
-            <article className="glass-surface border border-outline rounded-xl p-5 flex flex-col justify-between gap-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                    {copy.gate2Badge}
-                  </span>
-                  <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-                    {copy.gate2Title}
-                  </h2>
-                </div>
-                <StatusPill
-                  tone={gate2Passed ? 'active' : 'draft'}
+            <Panel
+              as="section"
+              title={copy.gate2Title}
+              description={copy.gate2Badge}
+              actions={
+                <StatusBadge
+                  kind="boolean"
+                  value={gate2Passed}
                   label={gate2Passed ? copy.passLabel : copy.progressLabel}
-                  breathe={gate2Passed}
                 />
-              </div>
-
-              <div className="flex flex-col gap-2.5">
-                <div className="flex items-center justify-between p-2.5 bg-surface-container-low border border-outline rounded-lg">
-                  <span className="font-label text-[12px] text-on-surface-variant">
+              }
+              flush
+            >
+              <PanelSection className="flex flex-col gap-2.5">
+                <div
+                  className="flex items-center justify-between gap-2"
+                  style={{
+                    padding: '10px 14px',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-card)',
+                  }}
+                >
+                  <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
                     {copy.gate2Profiles}
                   </span>
-                  <span className="font-mono text-[12px] font-medium text-on-surface tabular-nums">
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: 'var(--fs-13)',
+                      fontWeight: 650,
+                      color: 'var(--text)',
+                    }}
+                  >
                     {metrics.configurability.distinctPlacementProfiles} / ≥ 2
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between p-2.5 bg-surface-container-low border border-outline rounded-lg">
-                  <span className="font-label text-[12px] text-on-surface-variant">
+                <div
+                  className="flex items-center justify-between gap-2"
+                  style={{
+                    padding: '10px 14px',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-card)',
+                  }}
+                >
+                  <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
                     {copy.gate2Widgets}
                   </span>
-                  <span className="font-mono text-[12px] font-medium text-on-surface tabular-nums">
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: 'var(--fs-13)',
+                      fontWeight: 650,
+                      color: 'var(--text)',
+                    }}
+                  >
                     {totalWidgets} / ≥ 12
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between p-2.5 bg-surface-container-low border border-outline rounded-lg">
-                  <span className="font-label text-[12px] text-on-surface-variant">
+                <div
+                  className="flex items-center justify-between gap-2"
+                  style={{
+                    padding: '10px 14px',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-card)',
+                  }}
+                >
+                  <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
                     {copy.gate2Validation}
                   </span>
-                  <span className="font-mono text-[12px] text-on-surface tabular-nums">
+                  <span
+                    className="tabular"
+                    style={{ fontSize: 'var(--fs-13)', color: 'var(--text)' }}
+                  >
                     {metrics.configurability.validationAttempts} /{' '}
                     {metrics.configurability.validationFailures}
                   </span>
                 </div>
 
                 <div className="flex flex-col gap-1.5 pt-1">
-                  <span className="font-mono text-[11px] text-on-surface-variant flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5" />
+                  <span
+                    className="flex items-center gap-1.5"
+                    style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}
+                  >
+                    <Layers size={16} aria-hidden />
                     <span>{copy.gate2ActiveSlots}</span>
                   </span>
                   {metrics.configurability.uniqueActiveSlots.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {metrics.configurability.uniqueActiveSlots.map((slot) => (
-                        <span
-                          key={slot}
-                          className="px-2 py-0.5 bg-surface border border-outline rounded font-mono text-[11px] text-on-surface"
-                        >
+                        <Badge key={slot} tone="neutral">
                           {slot}
-                        </span>
+                        </Badge>
                       ))}
                     </div>
                   ) : (
-                    <span className="font-mono text-[11px] text-on-surface-variant">
+                    <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-3)' }}>
                       {copy.gate2NoSlots}
                     </span>
                   )}
                 </div>
-              </div>
-            </article>
+              </PanelSection>
+            </Panel>
 
-            <article className="glass-surface border border-outline rounded-xl p-5 flex flex-col justify-between gap-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                    {copy.gate3Badge}
-                  </span>
-                  <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-                    {copy.gate3Title}
-                  </h2>
-                </div>
-                <StatusPill
-                  tone={
-                    !hasTelemetry
-                      ? 'neutral'
-                      : gate3Passed
-                        ? 'active'
-                        : 'draft'
-                  }
-                  label={
-                    !hasTelemetry
-                      ? copy.kpiGatePending
-                      : gate3Passed
-                        ? copy.passLabel
-                        : copy.progressLabel
-                  }
-                  breathe={gate3Passed}
-                />
-              </div>
-
-              <div className="flex flex-col gap-2.5">
-                <div className="flex items-center justify-between p-2.5 bg-surface-container-low border border-outline rounded-lg">
+            <Panel
+              as="section"
+              title={copy.gate3Title}
+              description={copy.gate3Badge}
+              actions={
+                hasTelemetry ? (
+                  <StatusBadge
+                    kind="boolean"
+                    value={gate3Passed}
+                    label={gate3Passed ? copy.passLabel : copy.progressLabel}
+                  />
+                ) : (
+                  <Badge tone="neutral">{copy.kpiGatePending}</Badge>
+                )
+              }
+              flush
+            >
+              <PanelSection className="flex flex-col gap-2.5">
+                <div
+                  className="flex items-center justify-between gap-2"
+                  style={{
+                    padding: '10px 14px',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-card)',
+                  }}
+                >
                   <div className="flex flex-col">
-                    <span className="font-label text-[12px] text-on-surface-variant">
+                    <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
                       {copy.gate3Orders}
                     </span>
-                    <span className="font-mono text-[10px] text-on-surface-variant">
+                    <span style={{ fontSize: 'var(--fs-11)', color: 'var(--text-3)' }}>
                       {copy.gate3ConfirmedSub(
                         metrics.commerceAndPerformance.completedOrConfirmedOrders,
                       )}
                     </span>
                   </div>
-                  <span className="font-mono text-[13px] font-medium text-on-surface tabular-nums">
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: 'var(--fs-13)',
+                      fontWeight: 650,
+                      color: 'var(--text)',
+                    }}
+                  >
                     {metrics.commerceAndPerformance.totalOrders}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between p-2.5 bg-surface-container-low border border-outline rounded-lg">
-                  <span className="font-label text-[12px] text-on-surface-variant">
+                <div
+                  className="flex items-center justify-between gap-2"
+                  style={{
+                    padding: '10px 14px',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-card)',
+                  }}
+                >
+                  <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
                     {copy.gate3Revenue}
                   </span>
-                  <span className="font-mono text-[13px] font-medium text-on-surface tabular-nums">
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: 'var(--fs-13)',
+                      fontWeight: 650,
+                      color: 'var(--text)',
+                    }}
+                  >
                     {formatCurrency(metrics.commerceAndPerformance.totalRevenue)}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between p-2.5 bg-surface-container-low border border-outline rounded-lg">
+                <div
+                  className="flex items-center justify-between gap-2"
+                  style={{
+                    padding: '10px 14px',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-card)',
+                  }}
+                >
                   <div className="flex flex-col">
-                    <span className="font-label text-[12px] text-on-surface-variant">
+                    <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
                       {copy.gate3DiscoveryCalls}
                     </span>
-                    <span className="font-mono text-[10px] text-on-surface-variant">
+                    <span style={{ fontSize: 'var(--fs-11)', color: 'var(--text-3)' }}>
                       {copy.gate3SearchSub(
                         metrics.commerceAndPerformance.discoverySearchCount,
                       )}
                     </span>
                   </div>
-                  <span className="font-mono text-[13px] font-medium text-on-surface tabular-nums">
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: 'var(--fs-13)',
+                      fontWeight: 650,
+                      color: 'var(--text)',
+                    }}
+                  >
                     {metrics.commerceAndPerformance.discoveryRequestCount}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between p-2.5 bg-surface-container-low border border-outline rounded-lg">
-                  <span className="font-label text-[12px] text-on-surface-variant">
+                <div
+                  className="flex items-center justify-between gap-2"
+                  style={{
+                    padding: '10px 14px',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r-card)',
+                  }}
+                >
+                  <span style={{ fontSize: 'var(--fs-12)', color: 'var(--text-2)' }}>
                     {copy.gate3LatencyTarget}
                   </span>
-                  <span className="font-mono text-[12px] font-medium text-on-surface tabular-nums">
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: 'var(--fs-12)',
+                      fontWeight: 650,
+                      color: 'var(--text)',
+                    }}
+                  >
                     {hasTelemetry
                       ? `${metrics.commerceAndPerformance.discoveryP95Ms.toFixed(1)} / ${p95TargetMs} ms`
                       : `— / ${p95TargetMs} ms`}
                   </span>
                 </div>
-              </div>
-            </article>
+              </PanelSection>
+            </Panel>
           </section>
 
-          <section className="flex flex-col gap-3">
-            <div className="flex flex-col gap-0.5">
-              <h2 className="font-headline text-[18px] font-semibold text-on-surface">
-                {copy.tableTitle}
-              </h2>
-              <p className="font-body text-[13px] text-on-surface-variant">
-                {copy.tableSubtitle}
-              </p>
-            </div>
-
-            {metrics.stores.length === 0 ? (
-              <EmptyState
-                icon={<Store className="w-5 h-5" />}
-                title={copy.emptyStoresTitle}
-                description={copy.emptyStoresDesc}
-              />
-            ) : (
-              <div className="glass-surface border border-outline rounded-xl overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-outline bg-surface-container-low/70">
-                        <th className="py-3 px-4 font-mono text-[11px] font-medium uppercase text-on-surface-variant">
-                          {copy.colStore}
-                        </th>
-                        <th className="py-3 px-4 font-mono text-[11px] font-medium uppercase text-on-surface-variant">
-                          {copy.colStatus}
-                        </th>
-                        <th className="py-3 px-4 font-mono text-[11px] font-medium uppercase text-on-surface-variant">
-                          {copy.colSlots}
-                        </th>
-                        <th className="py-3 px-4 font-mono text-[11px] font-medium uppercase text-on-surface-variant">
-                          {copy.colConfig}
-                        </th>
-                        <th className="py-3 px-4 font-mono text-[11px] font-medium uppercase text-on-surface-variant text-right">
-                          {copy.colProducts}
-                        </th>
-                        <th className="py-3 px-4 font-mono text-[11px] font-medium uppercase text-on-surface-variant text-right">
-                          {copy.colCommerce}
-                        </th>
-                        <th className="py-3 px-4 font-mono text-[11px] font-medium uppercase text-on-surface-variant text-right">
-                          {copy.colActions}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-outline/70">
-                      {metrics.stores.map((store) => (
-                        <tr
-                          key={store.tenantId}
-                          className="hover:bg-surface-container-low/50 transition-colors"
-                        >
-                          <td className="py-3.5 px-4 align-middle">
-                            <div className="flex flex-col">
-                              <span className="font-headline text-[14px] font-semibold text-on-surface">
-                                {store.name}
-                              </span>
-                              <span className="font-mono text-[11px] text-on-surface-variant">
-                                /s/{store.slug}
-                              </span>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4 align-middle">
-                            <StatusPill
-                              tone={store.hasPublishedConfig ? 'active' : 'draft'}
-                              label={
-                                store.hasPublishedConfig
-                                  ? copy.statusPublished(
-                                      store.publishedVersionNumber,
-                                    )
-                                  : copy.statusDraft
-                              }
-                              breathe={store.hasPublishedConfig}
-                              mono
-                            />
-                          </td>
-
-                          <td className="py-3.5 px-4 align-middle">
-                            {store.activeSlots.length > 0 ? (
-                              <div className="flex flex-wrap gap-1">
-                                {store.activeSlots.map((slot) => (
-                                  <span
-                                    key={slot}
-                                    className="px-2 py-0.5 bg-surface border border-outline rounded font-mono text-[11px] text-on-surface"
-                                  >
-                                    {slot}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="font-mono text-[11px] text-on-surface-variant">
-                                {copy.noSlots}
-                              </span>
-                            )}
-                          </td>
-
-                          <td className="py-3.5 px-4 align-middle">
-                            <div className="flex items-center gap-1.5 font-mono text-[11px] text-on-surface tabular-nums">
-                              <span className="px-2 py-0.5 bg-surface-container border border-outline rounded">
-                                {store.customAttributesCount} {copy.attrsShort}
-                              </span>
-                              <span className="px-2 py-0.5 bg-surface-container border border-outline rounded">
-                                {store.customFiltersCount} {copy.filtersShort}
-                              </span>
-                              <span className="px-2 py-0.5 bg-surface-container border border-outline rounded">
-                                {store.customSearchesCount} {copy.searchesShort}
-                              </span>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4 align-middle text-right font-mono text-[13px] font-medium text-on-surface tabular-nums">
-                            {store.activeProductsCount}
-                          </td>
-
-                          <td className="py-3.5 px-4 align-middle text-right">
-                            <div className="flex flex-col items-end font-mono tabular-nums">
-                              <span className="text-[13px] font-medium text-on-surface">
-                                {formatCurrency(store.revenue)}
-                              </span>
-                              <span className="text-[11px] text-on-surface-variant">
-                                {store.ordersCount} {copy.ordersLabel}
-                              </span>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4 align-middle text-right">
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <Link
-                                to={`/admin/stores/${store.tenantId}/studio`}
-                                title={copy.studioLinkTitle}
-                                aria-label={copy.studioLinkTitle}
-                                className="inline-flex items-center justify-center w-8 h-8 bg-surface border border-outline rounded text-on-surface hover:bg-surface-container transition-colors"
-                              >
-                                <SlidersHorizontal className="w-3.5 h-3.5" />
-                              </Link>
-                              <Link
-                                to={`/s/${store.slug}`}
-                                target="_blank"
-                                title={copy.storefrontLinkTitle}
-                                aria-label={copy.storefrontLinkTitle}
-                                className="inline-flex items-center justify-center w-8 h-8 bg-surface border border-outline rounded text-on-surface hover:bg-surface-container transition-colors"
-                              >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                              </Link>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </section>
+          <Panel title={copy.tableTitle} description={copy.tableSubtitle} flush>
+            <Table
+              columns={storeColumns}
+              data={metrics.stores}
+              rowKey={(store) => store.tenantId}
+              emptyTitle={copy.emptyStoresTitle}
+              emptyDescription={copy.emptyStoresDesc}
+            />
+          </Panel>
         </>
       )}
     </div>

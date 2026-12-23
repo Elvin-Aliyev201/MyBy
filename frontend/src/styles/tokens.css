@@ -1,0 +1,73 @@
+:root {
+  --navy-950: #071224;
+  --navy-900: #0b1a30;
+  --navy-850: #0f2140;
+  --navy-800: #142a4f;
+  --navy-700: #1d3763;
+  --navy-line: rgba(148, 178, 222, 0.14);
+  --navy-text: #c9d6ea;
+  --navy-text-dim: #8497b5;
+
+  --blue-700: #0849b8;
+  --blue-600: #0a5fe8;
+  --blue-500: #2e7bff;
+  --blue-200: #bfdbfe;
+  --blue-100: #dbe8ff;
+  --blue-50: #eef4ff;
+  --cyan-400: #38bdf8;
+  --cyan-glow: rgba(56, 189, 248, 0.38);
+
+  --canvas: #f2f5f9;
+  --surface: #ffffff;
+  --surface-2: #f7f9fc;
+  --surface-3: #eef2f7;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --text: #0e1a2b;
+  --text-2: #3f4a5a;
+  --text-3: #596577;
+
+  --green-700: #15703a;
+  --green-600: #16a34a;
+  --green-50: #ebf9f0;
+  --green-line: #bfe8cf;
+  --amber-700: #a15c07;
+  --amber-50: #fff7e6;
+  --amber-line: #f6dba5;
+  --red-700: #b42318;
+  --red-50: #fef1f0;
+  --red-line: #f7c8c3;
+
+  --font-ui: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --fs-11: 0.6875rem;
+  --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
+  --fs-14: 0.875rem;
+  --fs-15: 0.9375rem;
+  --fs-17: 1.0625rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-30: 1.875rem;
+  --fs-36: 2.25rem;
+
+  --r-panel: 18px;
+  --r-card: 14px;
+  --r-control: 10px;
+  --r-small: 8px;
+  --r-pill: 999px;
+
+  --shadow-panel: 0 1px 2px rgba(14, 26, 43, 0.04), 0 10px 30px -18px rgba(14, 26, 43, 0.18);
+  --shadow-raised: 0 2px 4px rgba(14, 26, 43, 0.05), 0 16px 40px -16px rgba(14, 26, 43, 0.22);
+  --shadow-modal: 0 24px 80px -20px rgba(7, 18, 36, 0.45);
+  --shadow-primary: 0 6px 18px -8px rgba(10, 95, 232, 0.65);
+
+  --focus-ring: 0 0 0 3px rgba(46, 123, 255, 0.35);
+
+  --topbar-h: 56px;
+  --sidebar-w: 264px;
+  --brand-w: var(--sidebar-w);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

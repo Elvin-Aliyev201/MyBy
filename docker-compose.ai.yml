@@ -1,0 +1,20 @@
+services:
+  hps-ai-rust:
+    build:
+      context: ./services/hps-ai-rust
+      dockerfile: Dockerfile
+    container_name: hps-ai-rust
+    ports:
+      - "127.0.0.1:4567:4567"
+    environment:
+      - PORT=4567
+      - GEMINI_API_KEY=${Translation__GeminiApiKey:-${GEMINI_API_KEY:-}}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      - AI_INTERNAL_SECRET=${AI_INTERNAL_SECRET:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4567/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

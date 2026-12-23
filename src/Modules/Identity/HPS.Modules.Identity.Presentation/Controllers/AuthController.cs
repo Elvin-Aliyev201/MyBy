@@ -40,7 +40,7 @@ public sealed class AuthController(
             request.Email,
             request.Password,
             request.FullName,
-            request.DefaultTenantId,
+            null,
             GetClientIpAddress());
 
         var result = await Sender.SendAsync(command, cancellationToken);
@@ -114,6 +114,26 @@ public sealed class AuthController(
         }
 
         var result = await Sender.SendAsync(new GetCurrentUserQuery(userId), cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [Authorize]
+    [HttpPut(MeRoute)]
+    [ProducesResponseType(typeof(UserProfileResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateMe(
+        [FromBody] UpdateProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (currentUserContext.UserId is not { } userId)
+        {
+            return HandleFailure(Result.Failure(IdentityErrors.InvalidCredentials));
+        }
+
+        var command = new UpdateProfileCommand(userId, request.FullName, request.AvatarUrl);
+        var result = await Sender.SendAsync(command, cancellationToken);
         return ToActionResult(result, Ok);
     }
 

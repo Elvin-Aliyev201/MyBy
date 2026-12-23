@@ -24,7 +24,8 @@ public sealed class Product : AggregateRoot, IAuditableEntity
         string currency,
         int stockQuantity,
         ProductStatus status,
-        string? imageUrlsJson)
+        string? imageUrlsJson,
+        decimal? compareAtPrice = null)
         : base(id)
     {
         TenantId = tenantId;
@@ -36,6 +37,7 @@ public sealed class Product : AggregateRoot, IAuditableEntity
         NormalizedSlug = slug.Trim().ToUpperInvariant();
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         Price = price;
+        CompareAtPrice = compareAtPrice;
         Currency = currency.Trim().ToUpperInvariant();
         StockQuantity = stockQuantity;
         Status = status;
@@ -51,6 +53,7 @@ public sealed class Product : AggregateRoot, IAuditableEntity
     public string NormalizedSlug { get; private set; } = string.Empty;
     public string? Description { get; private set; }
     public decimal Price { get; private set; }
+    public decimal? CompareAtPrice { get; private set; }
     public string Currency { get; private set; } = string.Empty;
     public int StockQuantity { get; private set; }
     public ProductStatus Status { get; private set; }
@@ -72,7 +75,8 @@ public sealed class Product : AggregateRoot, IAuditableEntity
         string currency,
         int stockQuantity,
         string? imageUrlsJson,
-        ProductStatus status = ProductStatus.Draft)
+        ProductStatus status = ProductStatus.Draft,
+        decimal? compareAtPrice = null)
     {
         if (tenantId == Guid.Empty)
         {
@@ -94,6 +98,11 @@ public sealed class Product : AggregateRoot, IAuditableEntity
             throw new ArgumentOutOfRangeException(nameof(price));
         }
 
+        if (compareAtPrice is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(compareAtPrice));
+        }
+
         if (stockQuantity < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(stockQuantity));
@@ -111,7 +120,8 @@ public sealed class Product : AggregateRoot, IAuditableEntity
             currency,
             stockQuantity,
             status,
-            imageUrlsJson);
+            imageUrlsJson,
+            compareAtPrice);
     }
 
     public void UpdateDetails(
@@ -123,7 +133,8 @@ public sealed class Product : AggregateRoot, IAuditableEntity
         decimal price,
         string currency,
         int stockQuantity,
-        string? imageUrlsJson)
+        string? imageUrlsJson,
+        decimal? compareAtPrice = null)
     {
         if (categoryId == Guid.Empty)
         {
@@ -140,6 +151,11 @@ public sealed class Product : AggregateRoot, IAuditableEntity
             throw new ArgumentOutOfRangeException(nameof(price));
         }
 
+        if (compareAtPrice is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(compareAtPrice));
+        }
+
         if (stockQuantity < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(stockQuantity));
@@ -153,6 +169,7 @@ public sealed class Product : AggregateRoot, IAuditableEntity
         NormalizedSlug = slug.Trim().ToUpperInvariant();
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         Price = price;
+        CompareAtPrice = compareAtPrice;
         Currency = currency.Trim().ToUpperInvariant();
         StockQuantity = stockQuantity;
         ImageUrlsJson = imageUrlsJson;
@@ -161,6 +178,36 @@ public sealed class Product : AggregateRoot, IAuditableEntity
     public void SetStatus(ProductStatus status)
     {
         Status = status;
+    }
+
+    public void SetCategory(Guid categoryId)
+    {
+        if (categoryId == Guid.Empty)
+        {
+            throw new ArgumentException("Category id cannot be empty.", nameof(categoryId));
+        }
+
+        CategoryId = categoryId;
+    }
+
+    public void SetPrice(decimal price)
+    {
+        if (price < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(price));
+        }
+
+        Price = price;
+    }
+
+    public void SetStockQuantity(int stockQuantity)
+    {
+        if (stockQuantity < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stockQuantity));
+        }
+
+        StockQuantity = stockQuantity;
     }
 
     public Result DeductStock(int quantity)

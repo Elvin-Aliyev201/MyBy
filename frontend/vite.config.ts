@@ -35,6 +35,9 @@ export default defineConfig({
           if (pkgName === 'react-hook-form' || pkgName === 'zod' || pkgName === '@hookform/resolvers') {
             return 'vendor-forms';
           }
+          if (pkgName === 'three') {
+            return 'vendor-three';
+          }
           return undefined;
         },
       },

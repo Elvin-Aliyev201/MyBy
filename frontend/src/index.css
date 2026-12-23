@@ -31,23 +31,6 @@
   --ease-state-change: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@layer base {
-  html,
-  body {
-    font-family: var(--font-body);
-    color: var(--color-on-surface);
-    background-color: #f2f3f6;
-    background-image:
-      radial-gradient(at 14% 12%, rgba(255, 255, 255, 0.95) 0px, transparent 48%),
-      radial-gradient(at 86% 18%, rgba(203, 213, 225, 0.42) 0px, transparent 46%),
-      radial-gradient(at 78% 82%, rgba(226, 232, 240, 0.55) 0px, transparent 52%),
-      radial-gradient(at 18% 84%, rgba(212, 212, 220, 0.38) 0px, transparent 48%),
-      radial-gradient(rgba(10, 10, 11, 0.085) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 24px 24px;
-    background-attachment: fixed;
-  }
-}
-
 .glass-bar {
   background: rgba(255, 255, 255, 0.56);
   backdrop-filter: blur(28px) saturate(200%);
@@ -205,4 +188,153 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+[data-storefront-theme="true"] {
+  background-color: var(--store-bg);
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
+}
+
+[data-storefront-theme="true"] input,
+[data-storefront-theme="true"] select,
+[data-storefront-theme="true"] textarea {
+  color: var(--color-on-surface);
+}
+
+[data-storefront-theme="true"] .glass-bar,
+[data-storefront-theme="true"] .glass-card,
+[data-storefront-theme="true"] .glass-surface,
+[data-storefront-theme="true"] .glass-sidebar,
+[data-storefront-theme="true"] .glass-drawer {
+  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  background-image: none;
+  border-color: var(--color-outline);
+  box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.22);
+}
+
+[data-storefront-theme="true"] .sf-card {
+  border-radius: var(--store-card-radius);
+  background-color: var(--color-surface);
+  background-image: none;
+  overflow: hidden;
+}
+
+[data-storefront-theme="true"][data-card-style="flat_minimal"] .sf-card {
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+[data-storefront-theme="true"][data-card-style="clean_bordered"] .sf-card {
+  border: 1px solid var(--color-outline);
+  box-shadow: none;
+}
+
+[data-storefront-theme="true"][data-card-style="soft_shadow"] .sf-card {
+  border: 1px solid transparent;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+[data-storefront-theme="true"][data-card-style="frosted_glass"] .sf-card {
+  border: 1px solid var(--color-outline);
+  background-color: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+[data-storefront-theme="true"] .product-card:hover {
+  border-color: var(--color-outline-strong);
+  box-shadow: 0 16px 32px -18px rgba(0, 0, 0, 0.28);
+}
+
+[data-storefront-theme="true"] .sf-card-image {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+[data-storefront-theme="true"][data-image-ratio="1:1"] .sf-card-image {
+  aspect-ratio: 1 / 1;
+}
+
+[data-storefront-theme="true"][data-image-ratio="4:5"] .sf-card-image {
+  aspect-ratio: 4 / 5;
+}
+
+[data-storefront-theme="true"][data-image-ratio="4:3"] .sf-card-image {
+  aspect-ratio: 4 / 3;
+}
+
+[data-storefront-theme="true"] .sf-btn-primary {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 1px solid var(--color-primary);
+  transition:
+    opacity 160ms var(--ease-state-change),
+    background-color 160ms var(--ease-state-change);
+}
+
+[data-storefront-theme="true"] .sf-btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+[data-storefront-theme="true"][data-button-variant="solid_sharp"] .sf-btn-primary {
+  border-radius: 2px;
+}
+
+[data-storefront-theme="true"][data-button-variant="solid_rounded"] .sf-btn-primary {
+  border-radius: 10px;
+}
+
+[data-storefront-theme="true"][data-button-variant="pill_filled"] .sf-btn-primary {
+  border-radius: 9999px;
+}
+
+[data-storefront-theme="true"][data-button-variant="outline_minimal"] .sf-btn-primary {
+  background-color: transparent;
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  border-radius: 6px;
+}
+
+[data-storefront-theme="true"][data-button-variant="outline_minimal"] .sf-btn-primary:hover:not(:disabled) {
+  opacity: 1;
+  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+[data-storefront-theme="true"] .sf-badge,
+[data-storefront-theme="true"][data-badge-style="soft_pill"] .sf-badge {
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--store-accent) 12%, transparent);
+  color: var(--store-accent);
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+}
+
+[data-storefront-theme="true"][data-badge-style="solid_tag"] .sf-badge {
+  border-radius: 4px;
+  background-color: var(--store-accent);
+  color: var(--store-on-accent);
+  border: 1px solid var(--store-accent);
+  font-family: var(--font-body);
+}
+
+[data-storefront-theme="true"][data-badge-style="outline_mono"] .sf-badge {
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--color-on-surface);
+  border: 1px solid var(--color-outline);
+  font-family: var(--font-mono);
+}
+
+[data-storefront-theme="true"][data-glass="off"] .glass-surface,
+[data-storefront-theme="true"][data-glass="off"] .glass-bar,
+[data-storefront-theme="true"][data-glass="off"] .glass-card,
+[data-storefront-theme="true"][data-glass="off"] .glass-sidebar,
+[data-storefront-theme="true"][data-glass="off"] .glass-drawer,
+[data-storefront-theme="true"][data-glass="off"] .sf-card {
+  background: var(--color-surface);
+  background-image: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }

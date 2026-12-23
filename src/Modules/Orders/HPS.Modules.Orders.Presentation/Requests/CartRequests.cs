@@ -4,10 +4,12 @@ namespace HPS.Modules.Orders.Presentation.Requests;
 
 public sealed record AddCartItemRequest(
     Guid ProductId,
-    int Quantity);
+    int Quantity,
+    Guid? VariantId = null);
 
 public sealed record UpdateCartItemRequest(
-    int Quantity);
+    int Quantity,
+    Guid? VariantId = null);
 
 public sealed record CheckoutCartRequest(
     string CustomerName,
@@ -15,4 +17,6 @@ public sealed record CheckoutCartRequest(
     string? CustomerEmail,
     string ShippingAddress,
     string? Notes,
-    PaymentMethod PaymentMethod);
+    PaymentMethod PaymentMethod,
+    string? CouponCode = null,
+    string? ShippingMethodId = null);

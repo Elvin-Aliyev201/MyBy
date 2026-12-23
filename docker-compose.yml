@@ -3,7 +3,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-HpsLocalDev!2026}"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD must be set}"
     ports:
       - "1433:1433"
     volumes:
@@ -15,7 +15,7 @@ services:
       dockerfile: Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
-      ConnectionStrings__DefaultConnection: "Server=mssql,1433;Database=HpsPlatformDb;User Id=sa;Password=${MSSQL_SA_PASSWORD:-HpsLocalDev!2026};TrustServerCertificate=True;MultipleActiveResultSets=True;"
+      ConnectionStrings__DefaultConnection: "Server=mssql,1433;Database=HpsPlatformDb;User Id=sa;Password=${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD must be set};TrustServerCertificate=True;MultipleActiveResultSets=True;"
       Jwt__Issuer: "${Jwt__Issuer:-HPS.Api}"
       Jwt__Audience: "${Jwt__Audience:-HPS.Clients}"
       Jwt__SigningKey: "${Jwt__SigningKey}"

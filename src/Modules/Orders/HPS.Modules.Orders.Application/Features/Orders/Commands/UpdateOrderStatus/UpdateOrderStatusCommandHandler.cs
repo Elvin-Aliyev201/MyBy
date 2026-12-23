@@ -1,5 +1,7 @@
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Data;
 using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.BuildingBlocks.Domain.Results;
 using HPS.Modules.Orders.Application.Abstractions;
 using HPS.Modules.Orders.Application.Contracts;
@@ -14,9 +16,16 @@ public sealed class UpdateOrderStatusCommandHandler(
     ICurrentUserContext currentUserContext,
     ICatalogCheckoutService catalogCheckoutService,
     IOrderRepository orderRepository,
-    IOrdersUnitOfWork ordersUnitOfWork)
+    ICampaignRepository campaignRepository,
+    IDateTimeProvider dateTimeProvider,
+    ITenantAuditLogger auditLogger,
+    IOrdersUnitOfWork ordersUnitOfWork,
+    ISharedTransactionCoordinator sharedTransactionCoordinator)
     : ICommandHandler<UpdateOrderStatusCommand, OrderResponse>
 {
+    private const string AuditActionOrderStatusChanged = "order.status_changed";
+    private const string AuditEntityOrder = "Order";
+
     public async Task<Result<OrderResponse>> HandleAsync(
         UpdateOrderStatusCommand command,
         CancellationToken cancellationToken)
@@ -25,12 +34,15 @@ public sealed class UpdateOrderStatusCommandHandler(
             tenantLookupService,
             currentUserContext,
             command.TenantId,
-            cancellationToken);
+            cancellationToken,
+            TenantPermissions.OrdersManage);
 
         if (authResult.IsFailure)
         {
             return authResult.Error;
         }
+
+        await using var transaction = await sharedTransactionCoordinator.BeginTransactionAsync(cancellationToken);
 
         var order = await orderRepository.GetByIdWithItemsAsync(
             command.TenantId,
@@ -48,11 +60,17 @@ public sealed class UpdateOrderStatusCommandHandler(
             return transitionResult.Error;
         }
 
-        await ordersUnitOfWork.SaveChangesAsync(cancellationToken);
+        var saveOutcome = await ordersUnitOfWork.SaveChangesSafeAsync(cancellationToken);
+        if (!saveOutcome.IsSucceeded)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            return OrdersErrors.OrderConcurrencyConflict;
+        }
 
         if (command.Status == OrderStatus.Cancelled)
         {
             var quantitiesByProductId = order.Items
+                .Where(i => !i.VariantId.HasValue)
                 .GroupBy(i => i.ProductId)
                 .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
 
@@ -63,6 +81,43 @@ public sealed class UpdateOrderStatusCommandHandler(
                     quantitiesByProductId,
                     cancellationToken);
             }
+
+            var quantitiesByVariantId = order.Items
+                .Where(i => i.VariantId.HasValue)
+                .GroupBy(i => i.VariantId!.Value)
+                .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+
+            if (quantitiesByVariantId.Count > 0)
+            {
+                await catalogCheckoutService.ReleaseVariantStockAsync(
+                    command.TenantId,
+                    quantitiesByVariantId,
+                    cancellationToken);
+            }
+
+            if (order.CampaignId.HasValue && order.DiscountAmount > 0m)
+            {
+                await campaignRepository.RevertUsageAtomicAsync(
+                    command.TenantId,
+                    order.CampaignId.Value,
+                    order.DiscountAmount,
+                    dateTimeProvider.UtcNow,
+                    cancellationToken);
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        if (currentUserContext.UserId is { } actorUserId && actorUserId != Guid.Empty)
+        {
+            await auditLogger.LogAsync(
+                command.TenantId,
+                actorUserId,
+                AuditActionOrderStatusChanged,
+                AuditEntityOrder,
+                order.Id.ToString(),
+                $"{order.OrderNumber} -> {command.Status}",
+                cancellationToken);
         }
 
         return order.ToOrderResponse();

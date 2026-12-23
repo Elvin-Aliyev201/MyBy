@@ -1,38 +1,90 @@
-import { useEffect } from 'react';
-import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
 import {
-  BarChart3,
-  BookOpen,
-  ChevronDown,
-  ExternalLink,
-  FolderTree,
-  LogOut,
-  Package,
-  ReceiptText,
-  Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  Store,
-} from 'lucide-react';
+  Link,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, BookOpen, ExternalLink, HelpCircle, PlayCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
 import { authApi } from '@/api/authApi';
 import { configApi } from '@/api/configApi';
 import { useAuthStore } from '@/stores/authStore';
-import { useTranslation } from '@/i18n/useTranslation';
-import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
-import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { StatusPill } from '@/components/ui/Primitives';
-import { configStatusLabel } from '@/lib/format';
-import { ConfigVersionStatus } from '@/types/api';
+import { useHelpModeStore } from '@/stores/helpModeStore';
+import { useLiveTourStore } from '@/stores/liveTourStore';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
+import { tr, useTranslation } from '@/i18n/useTranslation';
+import { AppShell } from '@/components/shell/AppShell';
+import {
+  buildPlatformSidebarNav,
+  buildPlatformTopNav,
+  buildStoreAdminSidebarNav,
+  buildStudioSidebarNav,
+  getDefaultStoreAdminRoute,
+} from '@/components/shell/nav';
+import type { ShellStoreSummary } from '@/components/shell/Sidebar';
+import type { MenuItem } from '@/components/ui/Menu';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { configStatusLabel, safeParseJson } from '@/lib/format';
+import {
+  ConfigVersionStatus,
+  TENANT_PERMISSIONS,
+  type ModulesConfig,
+  type StoreConfigDocument,
+} from '@/types/api';
+
+type WorkspaceMode = 'platform' | 'storeAdmin' | 'studio';
+
+function computeUserInitials(nameOrEmail: string): string {
+  const trimmed = nameOrEmail.trim();
+  const parts = trimmed.split(/[\s@._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]![0]}${parts[1]![0]}`.toUpperCase();
+  }
+  return (trimmed.slice(0, 2) || 'HP').toUpperCase();
+}
 
 export function AdminLayout() {
   const { tenantId: routeTenantId } = useParams<{ tenantId: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
-  const { t, locale } = useTranslation();
-  const { user, activeTenantId, refreshToken, setActiveTenantId, clearSession } =
-    useAuthStore();
+  const queryClient = useQueryClient();
+  const { t, locale, setLocale } = useTranslation();
+  const startTour = useLiveTourStore((s) => s.startTour);
+  const helpEnabled = useHelpModeStore((s) => s.enabled);
+  const toggleHelpMode = useHelpModeStore((s) => s.toggle);
+  const {
+    user,
+    activeTenantId,
+    refreshToken,
+    setActiveTenantId,
+    updateUser,
+    clearSession,
+  } = useAuthStore();
+
+  const meQuery = useQuery({
+    queryKey: ['auth', 'me'],
+    queryFn: authApi.getMe,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (!meQuery.data) return;
+    const nextAvatarUrl = meQuery.data.avatarUrl ?? null;
+    if (
+      user?.fullName !== meQuery.data.fullName ||
+      (user?.avatarUrl ?? null) !== nextAvatarUrl
+    ) {
+      updateUser({
+        fullName: meQuery.data.fullName,
+        avatarUrl: nextAvatarUrl,
+      });
+    }
+  }, [meQuery.data, user?.fullName, user?.avatarUrl, updateUser]);
 
   const tenantsQuery = useQuery({
     queryKey: ['tenants', 'mine'],
@@ -42,6 +94,12 @@ export function AdminLayout() {
   const tenants = tenantsQuery.data ?? [];
   const resolvedTenantId = routeTenantId ?? activeTenantId ?? tenants[0]?.id ?? null;
   const activeTenant = tenants.find((item) => item.id === resolvedTenantId) ?? null;
+  const {
+    isOwner,
+    can,
+    isLoading: accessLoading,
+    isError: accessError,
+  } = useTenantAccess(resolvedTenantId);
 
   useEffect(() => {
     if (routeTenantId && routeTenantId !== activeTenantId) {
@@ -51,12 +109,41 @@ export function AdminLayout() {
     }
   }, [routeTenantId, activeTenantId, tenants, setActiveTenantId]);
 
-  const activeConfigQuery = useQuery({
-    queryKey: ['config', 'active', activeTenant?.id],
-    queryFn: () => configApi.getActiveConfig(activeTenant!.id),
-    enabled: Boolean(activeTenant?.id),
+  const versionsQuery = useQuery({
+    queryKey: ['configs', activeTenant?.id],
+    queryFn: () => configApi.getVersions(activeTenant!.id),
+    enabled:
+      Boolean(activeTenant?.id) &&
+      !accessLoading &&
+      !accessError &&
+      can(TENANT_PERMISSIONS.StudioRead),
     retry: false,
   });
+
+  const publishedConfig = useMemo(
+    () =>
+      (versionsQuery.data ?? []).find(
+        (v) => v.status === ConfigVersionStatus.Published,
+      ) ?? null,
+    [versionsQuery.data],
+  );
+
+  const parsedConfig = useMemo(() => {
+    if (!publishedConfig?.configJson) return null;
+    return safeParseJson<StoreConfigDocument | null>(
+      publishedConfig.configJson,
+      null,
+    );
+  }, [publishedConfig?.configJson]);
+
+  const activeModules: ModulesConfig | null = parsedConfig?.modules ?? null;
+
+  const isStudio = location.pathname.includes('/studio');
+  const mode: WorkspaceMode = isStudio
+    ? 'studio'
+    : routeTenantId
+      ? 'storeAdmin'
+      : 'platform';
 
   async function handleLogout() {
     try {
@@ -66,6 +153,7 @@ export function AdminLayout() {
     } catch {
     } finally {
       clearSession();
+      queryClient.clear();
       toast.success(t.auth.signedOut);
       navigate('/login');
     }
@@ -73,210 +161,215 @@ export function AdminLayout() {
 
   function handleStoreSwitch(nextTenantId: string) {
     setActiveTenantId(nextTenantId);
-    const currentPath = window.location.pathname;
-    if (routeTenantId) {
-      navigate(currentPath.replace(routeTenantId, nextTenantId));
+    if (mode === 'studio') {
+      const suffix = location.search || '?section=builder';
+      navigate(`/admin/stores/${nextTenantId}/studio${suffix}`);
+    } else if (mode === 'storeAdmin' && routeTenantId) {
+      navigate(location.pathname.replace(routeTenantId, nextTenantId));
+    } else if (nextTenantId === resolvedTenantId && !accessLoading && !accessError) {
+      navigate(
+        getDefaultStoreAdminRoute(nextTenantId, activeModules, locale, {
+          isOwner,
+          can,
+        }),
+      );
     } else {
-      navigate(`/admin/stores/${nextTenantId}/studio`);
+      navigate(`/admin/stores/${nextTenantId}`);
     }
   }
 
-  const navItemClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-2.5 px-3 py-2 rounded font-label text-[13px] font-medium transition-colors ${
-      isActive
-        ? 'bg-surface-container text-on-surface'
-        : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
-    }`;
+  const hiddenModuleCount = useMemo(() => {
+    if (!activeModules) return 0;
+    const checks: boolean[] = [
+      activeModules.categories === false,
+      !activeModules.brands,
+      activeModules.orders === false,
+      !activeModules.customers,
+      !activeModules.coupons,
+      !activeModules.reviews,
+    ];
+    return checks.filter(Boolean).length;
+  }, [activeModules]);
+
+  const storeSummaries = useMemo<ShellStoreSummary[]>(
+    () =>
+      tenants.map((item) => ({
+        id: item.id,
+        name: item.name,
+        slug: item.slug,
+        logoUrl: item.logoUrl ?? null,
+      })),
+    [tenants],
+  );
+
+  const activeStoreSummary: ShellStoreSummary | null = activeTenant
+    ? {
+        id: activeTenant.id,
+        name: activeTenant.name,
+        slug: activeTenant.slug,
+        logoUrl: activeTenant.logoUrl ?? null,
+      }
+    : null;
+
+  const sidebarItems = useMemo(() => {
+    if (mode === 'studio' && resolvedTenantId) {
+      return buildStudioSidebarNav(resolvedTenantId, locale);
+    }
+    if (mode === 'storeAdmin' && resolvedTenantId) {
+      return buildStoreAdminSidebarNav(resolvedTenantId, activeModules, locale, {
+        isOwner,
+        can,
+      });
+    }
+    return buildPlatformSidebarNav(resolvedTenantId, locale, activeModules, {
+      isOwner,
+      can,
+    });
+  }, [mode, resolvedTenantId, activeModules, locale, isOwner, can]);
+
+  const displayFullName = meQuery.data?.fullName ?? user?.fullName;
+  const userName =
+    displayFullName ||
+    user?.email ||
+    tr(locale, 'HPS İstifadəçi', 'HPS User', 'Пользователь HPS');
+  const userEmail = meQuery.data?.email || user?.email || '';
+  const userAvatarUrl = meQuery.data?.avatarUrl ?? user?.avatarUrl ?? null;
+  const userInitials = useMemo(
+    () => computeUserInitials(displayFullName || userEmail || 'HPS'),
+    [displayFullName, userEmail],
+  );
+
+  const canReadStudio =
+    !accessLoading && !accessError && can(TENANT_PERMISSIONS.StudioRead);
+
+  const footerCard =
+    mode === 'platform' ? (
+      <div className="plan-card glass glass--dark" data-glass-pointer>
+        <div className="plan-card__label">{t.admin.engineLabel}</div>
+        <div className="plan-card__value tabular">
+          {tenants.length}{' '}
+          {tenants.length === 1 ? t.admin.storeSingular : t.admin.storePlural}
+        </div>
+        {activeTenant ? (
+          <div className="plan-card__plan">{activeTenant.name}</div>
+        ) : null}
+      </div>
+    ) : mode === 'storeAdmin' && activeTenant && canReadStudio && hiddenModuleCount > 0 ? (
+      <div className="plan-card glass glass--dark" data-glass-pointer>
+        <div className="plan-card__plan">
+          {tr(
+            locale,
+            `${hiddenModuleCount} modul Studio-da deaktivdir.`,
+            `${hiddenModuleCount} module${hiddenModuleCount > 1 ? 's' : ''} disabled in Studio.`,
+            `Отключено модулей в Studio: ${hiddenModuleCount}.`,
+          )}
+        </div>
+        <Link
+          to={`/admin/stores/${activeTenant.id}/studio?section=modules`}
+          className="sidebar__back"
+          style={{ marginTop: 8, marginLeft: 0 }}
+        >
+          <span>{tr(locale, 'Modulları aktiv et', 'Enable modules', 'Включить модули')}</span>
+          <ArrowRight size={15} aria-hidden />
+        </Link>
+      </div>
+    ) : undefined;
+
+  const helpItems = useMemo<MenuItem[]>(
+    () => [
+      {
+        id: 'live-tour',
+        label: tr(locale, 'Canlı Tur', 'Live Tour', 'Живой тур'),
+        icon: <PlayCircle />,
+        onSelect: () => startTour(resolvedTenantId),
+      },
+      {
+        id: 'help-guide',
+        label: helpEnabled
+          ? `${t.help.triggerLabel} (F1) · ${tr(locale, 'Açıq', 'On', 'Вкл')}`
+          : `${t.help.triggerLabel} (F1)`,
+        icon: <HelpCircle />,
+        selected: helpEnabled ? true : undefined,
+        onSelect: toggleHelpMode,
+      },
+      {
+        id: 'about',
+        label: tr(locale, 'Haqqımızda', 'About', 'О платформе'),
+        icon: <BookOpen />,
+        onSelect: () => navigate('/about'),
+      },
+    ],
+    [locale, startTour, resolvedTenantId, helpEnabled, t.help.triggerLabel, toggleHelpMode, navigate],
+  );
 
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
-      <header className="sticky top-0 z-20 glass-bar border-b border-outline px-6 h-14 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link to="/admin/stores" className="flex items-center gap-2 shrink-0">
-            <div className="w-7 h-7 rounded bg-primary text-on-primary flex items-center justify-center font-mono text-[11px] font-medium">
-              {t.common.brandShort}
-            </div>
-            <span className="font-headline text-[15px] font-semibold text-on-surface tracking-tight hidden sm:inline">
-              {t.admin.studioBrand}
-            </span>
-          </Link>
-
-          {tenants.length > 0 ? (
-            <div className="relative flex items-center">
-              <select
-                value={activeTenant?.id ?? ''}
-                onChange={(e) => handleStoreSwitch(e.target.value)}
-                aria-label={t.admin.storePrefix}
-                data-help-key="storeSwitcher"
-                className="appearance-none pl-3 pr-8 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface focus:border-primary focus:outline-none cursor-pointer"
-              >
-                {tenants.map((tenant) => (
-                  <option key={tenant.id} value={tenant.id}>
-                    {t.admin.storePrefix}: {tenant.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-on-surface-variant absolute right-2.5 pointer-events-none" />
-            </div>
-          ) : null}
-
-          <StatusPill
-            tone={activeTenant ? 'active' : 'neutral'}
-            label={activeTenant ? t.admin.production : t.admin.multiTenantControl}
-            breathe={Boolean(activeTenant)}
-            mono
-            className="hidden md:inline-flex"
-          />
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
-          {activeConfigQuery.data ? (
-            <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface border border-outline rounded font-mono text-[11px] text-on-surface tabular-nums">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  activeConfigQuery.data.status === ConfigVersionStatus.Published
-                    ? 'bg-status-active'
-                    : 'bg-status-draft'
-                }`}
-              />
-              v{activeConfigQuery.data.versionNumber}.0 ·{' '}
-              {configStatusLabel(activeConfigQuery.data.status)}
-            </span>
-          ) : null}
-
-          {activeTenant ? (
-            <Link
-              to={`/s/${activeTenant.slug}`}
-              target="_blank"
-              data-help-key="liveStorefront"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
-            >
-              <span className="hidden sm:inline">{t.admin.viewLiveStorefront}</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
-          ) : null}
-
-          <Link
-            to="/about"
-            data-help-key="aboutLink"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-on-surface-variant" />
-            <span className="hidden xl:inline">{t.help.aboutLinkLabel}</span>
-          </Link>
-
-          <HelpTriggerButton />
-          <div data-help-key="languageSwitcher" data-help-label="AZ / EN">
-            <LanguageSwitcher />
-          </div>
-
-          <Link
-            to="/admin/security"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline rounded font-label text-[12px] font-medium text-on-surface hover:bg-surface-container transition-colors"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-on-surface-variant" />
-            <span className="hidden md:inline">
-              {user?.fullName ?? t.admin.accountFallback}
-            </span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            title={t.admin.signOutTitle}
-            aria-label={t.admin.signOutTitle}
-            data-help-key="signOut"
-            className="inline-flex items-center justify-center w-8 h-8 bg-surface border border-outline rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </header>
-
-      <div className="flex-1 flex">
-        <aside className="w-56 shrink-0 glass-sidebar border-r border-outline/70 p-4 hidden md:flex flex-col justify-between">
-          <nav className="flex flex-col gap-1">
-            <span className="font-mono text-[11px] text-on-surface-variant uppercase px-2.5 mb-1.5">
-              {t.admin.workspaceGroup}
-            </span>
-            <NavLink to="/admin/stores" end className={navItemClass}>
-              <Store className="w-4 h-4" />
-              <span>{t.admin.navDashboard}</span>
-            </NavLink>
-
-            {activeTenant ? (
-              <>
-                <NavLink
-                  to={`/admin/stores/${activeTenant.id}/studio`}
-                  className={navItemClass}
+    <AppShell
+      topBar={{
+        navItems: buildPlatformTopNav(resolvedTenantId, locale, activeModules, {
+          isOwner,
+          can,
+        }),
+        locale,
+        onChangeLocale: setLocale,
+        userName,
+        userEmail,
+        userInitials,
+        userAvatarUrl,
+        onNavigateSecurity: () => navigate('/admin/security'),
+        onLogout: handleLogout,
+        helpItems,
+        rightExtras:
+          mode !== 'studio' ? (
+            <>
+              {publishedConfig ? (
+                <span className="topbar__status-badge">
+                  <StatusBadge
+                    kind="config"
+                    value={publishedConfig.status}
+                    label={`v${publishedConfig.versionNumber} · ${configStatusLabel(publishedConfig.status)}`}
+                  />
+                </span>
+              ) : null}
+              {activeTenant ? (
+                <a
+                  href={`/s/${activeTenant.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-help-key="liveStorefront"
+                  className="btn btn--secondary btn--sm"
                 >
-                  <SlidersHorizontal className="w-4 h-4" />
-                  <span>{t.admin.navStudio}</span>
-                </NavLink>
-                <NavLink
-                  to={`/admin/stores/${activeTenant.id}/categories`}
-                  className={navItemClass}
-                >
-                  <FolderTree className="w-4 h-4" />
-                  <span>{t.admin.navCategories}</span>
-                </NavLink>
-                <NavLink
-                  to={`/admin/stores/${activeTenant.id}/products`}
-                  className={navItemClass}
-                >
-                  <Package className="w-4 h-4" />
-                  <span>{t.admin.navProducts}</span>
-                </NavLink>
-                <NavLink
-                  to={`/admin/stores/${activeTenant.id}/orders`}
-                  className={navItemClass}
-                >
-                  <ReceiptText className="w-4 h-4" />
-                  <span>{t.admin.navOrders}</span>
-                </NavLink>
-                <NavLink
-                  to={`/admin/stores/${activeTenant.id}/settings`}
-                  className={navItemClass}
-                >
-                  <Settings className="w-4 h-4" />
-                  <span>{t.admin.navSettings}</span>
-                </NavLink>
-              </>
-            ) : null}
-
-            <NavLink to="/admin/metrics" className={navItemClass}>
-              <BarChart3 className="w-4 h-4" />
-              <span>{locale === 'en' ? 'Pilot Metrics' : 'Pilot Metrikləri'}</span>
-            </NavLink>
-
-            <span className="font-mono text-[11px] text-on-surface-variant uppercase px-2.5 mt-4 mb-1.5">
-              {t.admin.identityGroup}
-            </span>
-            <NavLink to="/admin/security" className={navItemClass}>
-              <ShieldCheck className="w-4 h-4" />
-              <span>{t.admin.navSecurity}</span>
-            </NavLink>
-            <NavLink to="/about" className={navItemClass}>
-              <BookOpen className="w-4 h-4" />
-              <span>{t.help.aboutLinkLabel}</span>
-            </NavLink>
-          </nav>
-
-          <div className="p-3 glass-surface border border-outline/60 rounded-lg flex flex-col gap-1">
-            <span className="font-mono text-[11px] text-on-surface-variant">
-              {t.admin.engineLabel}
-            </span>
-            <span className="font-mono text-[12px] text-on-surface tabular-nums">
-              {tenants.length}{' '}
-              {tenants.length === 1 ? t.admin.storeSingular : t.admin.storePlural}
-            </span>
-          </div>
-        </aside>
-
-        <main className="flex-1 min-w-0">
-          <Outlet />
-        </main>
-      </div>
-    </div>
+                  <span className="btn__label hidden lg:inline">
+                    {t.admin.viewLiveStorefront}
+                  </span>
+                  <span className="btn__icon" aria-hidden>
+                    <ExternalLink size={16} />
+                  </span>
+                </a>
+              ) : null}
+            </>
+          ) : null,
+      }}
+      sidebar={{
+        variant: mode,
+        items: sidebarItems,
+        stores: storeSummaries,
+        activeStore: activeStoreSummary,
+        onSelectStore: handleStoreSwitch,
+        backLabel: tr(locale, 'Bütün mağazalar', 'All Stores', 'Все магазины'),
+        footerCard,
+      }}
+      mobilePlatformNav={{
+        variant: 'platform',
+        items: buildPlatformSidebarNav(resolvedTenantId, locale, activeModules, {
+          isOwner,
+          can,
+        }),
+        stores: storeSummaries,
+        activeStore: activeStoreSummary,
+        onSelectStore: handleStoreSwitch,
+      }}
+    >
+      {(shellContext) => <Outlet context={shellContext} />}
+    </AppShell>
   );
 }

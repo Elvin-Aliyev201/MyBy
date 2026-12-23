@@ -26,6 +26,7 @@ public sealed record ProductResponse(
     string Slug,
     string? Description,
     decimal Price,
+    decimal? CompareAtPrice,
     string Currency,
     int StockQuantity,
     ProductStatus Status,
@@ -53,7 +54,8 @@ public sealed record CreateProductCommand(
     int StockQuantity,
     IReadOnlyList<string>? ImageUrls,
     IReadOnlyList<ProductAttributeInput> Attributes,
-    ProductStatus Status = ProductStatus.Draft) : ICommand<ProductResponse>;
+    ProductStatus Status = ProductStatus.Draft,
+    decimal? CompareAtPrice = null) : ICommand<ProductResponse>;
 
 public sealed record UpdateProductCommand(
     Guid TenantId,
@@ -67,12 +69,17 @@ public sealed record UpdateProductCommand(
     string Currency,
     int StockQuantity,
     IReadOnlyList<string>? ImageUrls,
-    IReadOnlyList<ProductAttributeInput> Attributes) : ICommand<ProductResponse>;
+    IReadOnlyList<ProductAttributeInput> Attributes,
+    decimal? CompareAtPrice = null) : ICommand<ProductResponse>;
 
 public sealed record ChangeProductStatusCommand(
     Guid TenantId,
     Guid ProductId,
     ProductStatus Status) : ICommand<ProductResponse>;
+
+public sealed record DeleteProductCommand(
+    Guid TenantId,
+    Guid ProductId) : ICommand;
 
 public sealed record GetProductsQuery(
     Guid TenantId,

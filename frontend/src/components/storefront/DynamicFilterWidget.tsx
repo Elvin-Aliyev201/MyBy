@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from '@/i18n/useTranslation';
 import type { DiscoveryFilterInput, DiscoveryFilterWidgetResponse } from '@/types/api';
 
@@ -47,7 +47,12 @@ export function DynamicFilterWidget({
         <select
           value={selectedValues[0] ?? ''}
           onChange={(e) => setSingleOption(e.target.value)}
-          className="px-3 py-1.5 rounded-full bg-surface border border-outline font-label text-[12px] text-on-surface focus:border-primary focus:outline-none"
+          className="h-[34px] px-3 rounded-full border text-[12px] font-medium"
+          style={{
+            background: 'var(--sf-surface, var(--surface))',
+            borderColor: 'var(--sf-border, var(--border))',
+            color: 'var(--sf-text, var(--text))',
+          }}
         >
           <option value="">{widget.displayName}</option>
           {widget.options.map((opt) => (
@@ -67,11 +72,7 @@ export function DynamicFilterWidget({
           onClick={() =>
             checked ? onChange(null) : onChange({ filterId: widget.id, boolValue: true })
           }
-          className={`px-3 py-1.5 rounded-full font-label text-[12px] border transition-colors ${
-            checked
-              ? 'bg-primary text-on-primary border-primary'
-              : 'bg-surface text-on-surface border-outline hover:border-primary'
-          }`}
+          className={`sf-pill ${checked ? 'is-active' : ''}`}
         >
           {widget.displayName}
         </button>
@@ -79,34 +80,47 @@ export function DynamicFilterWidget({
     }
 
     return (
-      <div className="inline-flex items-center gap-1.5">
-        <span className="font-label text-[11px] text-on-surface-variant">
+      <div className="inline-flex items-center gap-1.5 flex-wrap">
+        <span
+          className="text-[11px] font-medium"
+          style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+        >
           {widget.displayName}:
         </span>
         {widget.options.map((opt) => {
           const active = selectedValues.includes(opt.value);
-          const swatchHex =
-            opt.meta?.hex ?? (widget.filterType === 'color_swatch' ? '#0A0A0B' : undefined);
+          const swatchColor =
+            opt.meta?.hex ??
+            (widget.filterType === 'color_swatch'
+              ? 'var(--sf-text, var(--text))'
+              : undefined);
+          if (swatchColor) {
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => toggleOption(opt.value)}
+                className={`sf-swatch ${active ? 'is-active' : ''}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="sf-swatch__dot"
+                  style={{ backgroundColor: swatchColor }}
+                />
+                <span>{opt.label}</span>
+                <span className="sf-check__count tabular-nums">({opt.count})</span>
+              </button>
+            );
+          }
           return (
             <button
               key={opt.value}
               type="button"
               onClick={() => toggleOption(opt.value)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-label text-[12px] border transition-colors ${
-                active
-                  ? 'bg-primary text-on-primary border-primary'
-                  : 'bg-surface text-on-surface border-outline hover:border-primary'
-              }`}
+              className={`sf-pill ${active ? 'is-active' : ''}`}
             >
-              {swatchHex ? (
-                <span
-                  aria-hidden="true"
-                  className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                  style={{ backgroundColor: swatchHex }}
-                />
-              ) : null}
               <span>{opt.label}</span>
-              <span className="opacity-70 font-mono text-[10px]">({opt.count})</span>
+              <span className="opacity-70 font-mono text-[10px] ml-1">({opt.count})</span>
             </button>
           );
         })}
@@ -115,19 +129,24 @@ export function DynamicFilterWidget({
   }
 
   return (
-    <div className="flex flex-col gap-2.5 pt-3 border-t border-outline first:pt-0 first:border-t-0">
+    <div className="sf-filter first:pt-0 last:border-b-0">
       <button
         type="button"
         onClick={() => setCollapsed((prev) => !prev)}
-        className="flex items-center justify-between text-left"
+        className="w-full flex items-center justify-between text-left mb-2"
+        style={{ color: 'var(--sf-text, var(--text))' }}
       >
-        <span className="font-label text-[13px] font-medium text-on-surface">
-          {widget.displayName}
-        </span>
+        <span className="text-[14px] font-semibold">{widget.displayName}</span>
         {collapsed ? (
-          <ChevronDown className="w-4 h-4 text-on-surface-variant" />
+          <ChevronDown
+            className="w-4 h-4"
+            style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+          />
         ) : (
-          <ChevronUp className="w-4 h-4 text-on-surface-variant" />
+          <ChevronUp
+            className="w-4 h-4"
+            style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+          />
         )}
       </button>
 
@@ -135,7 +154,7 @@ export function DynamicFilterWidget({
         <div className="flex flex-col gap-2">
           {widget.filterType === 'range_slider' ? (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between font-mono text-[11px] text-on-surface-variant tabular-nums">
+              <div className="sf-range__values font-mono tabular-nums">
                 <span>
                   {value?.min ?? widget.rangeMin ?? 0}
                   {widget.unit ? ` ${widget.unit}` : ''}
@@ -159,7 +178,13 @@ export function DynamicFilterWidget({
                     if (nextMin === null && nextMax === null) onChange(null);
                     else onChange({ filterId: widget.id, min: nextMin, max: nextMax });
                   }}
-                  className="px-2 py-1 bg-surface border border-outline rounded-sm font-mono text-[12px]"
+                  className="w-full px-2.5 py-1.5 border font-mono text-[12px]"
+                  style={{
+                    background: 'var(--sf-surface, var(--surface))',
+                    borderColor: 'var(--sf-border, var(--border))',
+                    color: 'var(--sf-text, var(--text))',
+                    borderRadius: 'var(--sf-radius-control, var(--r-control))',
+                  }}
                 />
                 <input
                   type="number"
@@ -174,13 +199,22 @@ export function DynamicFilterWidget({
                     if (nextMin === null && nextMax === null) onChange(null);
                     else onChange({ filterId: widget.id, min: nextMin, max: nextMax });
                   }}
-                  className="px-2 py-1 bg-surface border border-outline rounded-sm font-mono text-[12px]"
+                  className="w-full px-2.5 py-1.5 border font-mono text-[12px]"
+                  style={{
+                    background: 'var(--sf-surface, var(--surface))',
+                    borderColor: 'var(--sf-border, var(--border))',
+                    color: 'var(--sf-text, var(--text))',
+                    borderRadius: 'var(--sf-radius-control, var(--r-control))',
+                  }}
                 />
               </div>
             </div>
           ) : widget.filterType === 'toggle' ? (
             <div className="flex items-center justify-between">
-              <span className="font-body text-[12px] text-on-surface-variant">
+              <span
+                className="text-[13px]"
+                style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+              >
                 {t.storefront.enableMatching}
               </span>
               <button
@@ -193,19 +227,35 @@ export function DynamicFilterWidget({
                     : onChange({ filterId: widget.id, boolValue: true })
                 }
                 className={`w-9 h-5 rounded-full p-0.5 flex items-center transition-colors ${
-                  value?.boolValue
-                    ? 'bg-primary justify-end'
-                    : 'bg-outline-strong justify-start'
+                  value?.boolValue ? 'justify-end' : 'justify-start'
                 }`}
+                style={{
+                  background: value?.boolValue
+                    ? 'var(--sf-primary, var(--blue-600))'
+                    : 'var(--sf-border, var(--border-strong))',
+                }}
               >
-                <span className="w-4 h-4 rounded-full bg-on-primary" />
+                <span
+                  className="w-4 h-4 rounded-full"
+                  style={{
+                    background: value?.boolValue
+                      ? 'var(--sf-on-primary, var(--color-on-primary))'
+                      : 'var(--sf-surface, var(--surface))',
+                  }}
+                />
               </button>
             </div>
           ) : widget.filterType === 'dropdown' ? (
             <select
               value={selectedValues[0] ?? ''}
               onChange={(e) => setSingleOption(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-surface border border-outline rounded-sm font-body text-[13px] focus:border-primary focus:outline-none"
+              className="w-full h-9 px-2.5 border text-[13px]"
+              style={{
+                background: 'var(--sf-surface, var(--surface))',
+                borderColor: 'var(--sf-border, var(--border))',
+                color: 'var(--sf-text, var(--text))',
+                borderRadius: 'var(--sf-radius-control, var(--r-control))',
+              }}
             >
               <option value="">{t.storefront.allOptions}</option>
               {widget.options.map((opt) => (
@@ -215,28 +265,30 @@ export function DynamicFilterWidget({
               ))}
             </select>
           ) : widget.filterType === 'color_swatch' ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="sf-filter__options sf-filter__options--color_swatch">
               {widget.options.map((opt) => {
                 const active = selectedValues.includes(opt.value);
-                const hex = opt.meta?.hex ?? '#0A0A0B';
+                const swatchColor = opt.meta?.hex ?? 'var(--sf-text, var(--text))';
                 return (
                   <button
                     key={opt.value}
                     type="button"
                     title={`${opt.label} (${opt.count})`}
                     onClick={() => toggleOption(opt.value)}
-                    className={`w-6 h-6 rounded-full border transition-all ${
-                      active
-                        ? 'ring-2 ring-primary ring-offset-2 border-primary'
-                        : 'border-outline-strong'
-                    }`}
-                    style={{ backgroundColor: hex }}
-                  />
+                    className={`sf-swatch ${active ? 'is-active' : ''}`}
+                  >
+                    <span
+                      className="sf-swatch__dot"
+                      style={{ backgroundColor: swatchColor }}
+                    />
+                    <span>{opt.label}</span>
+                    <span className="sf-check__count tabular-nums">{opt.count}</span>
+                  </button>
                 );
               })}
             </div>
           ) : widget.filterType === 'pill_select' ? (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="sf-filter__options sf-filter__options--pill_select">
               {widget.options.map((opt) => {
                 const active = selectedValues.includes(opt.value);
                 return (
@@ -244,11 +296,7 @@ export function DynamicFilterWidget({
                     key={opt.value}
                     type="button"
                     onClick={() => toggleOption(opt.value)}
-                    className={`px-2.5 py-1 rounded-full font-label text-[11px] border transition-colors ${
-                      active
-                        ? 'bg-primary text-on-primary border-primary'
-                        : 'bg-surface text-on-surface border-outline hover:border-primary'
-                    }`}
+                    className={`sf-pill ${active ? 'is-active' : ''}`}
                   >
                     {opt.label} ({opt.count})
                   </button>
@@ -256,56 +304,50 @@ export function DynamicFilterWidget({
               })}
             </div>
           ) : widget.filterType === 'radio' ? (
-            <div className="flex flex-col gap-1.5">
+            <div className="sf-filter__options sf-filter__options--checkbox">
               {widget.options.map((opt) => {
                 const active = selectedValues[0] === opt.value;
                 return (
                   <label
                     key={opt.value}
-                    className="inline-flex items-center justify-between gap-2 cursor-pointer"
+                    className="flex items-center justify-between gap-2 py-1 px-1.5 -mx-1.5 rounded cursor-pointer"
                   >
-                    <span className="inline-flex items-center gap-2">
+                    <span className="inline-flex items-center gap-2.5">
                       <input
                         type="radio"
                         name={`radio-${widget.id}`}
                         checked={active}
                         onChange={() => setSingleOption(opt.value)}
-                        className="text-primary focus:ring-primary"
+                        style={{ accentColor: 'var(--sf-primary, var(--blue-600))' }}
                       />
-                      <span className="font-body text-[13px] text-on-surface">
+                      <span
+                        className="text-[14px]"
+                        style={{ color: 'var(--sf-text, var(--text))' }}
+                      >
                         {opt.label}
                       </span>
                     </span>
-                    <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                      {opt.count}
-                    </span>
+                    <span className="sf-check__count tabular-nums">{opt.count}</span>
                   </label>
                 );
               })}
             </div>
           ) : (
-            <div className="flex flex-col gap-1.5">
+            <div className="sf-filter__options sf-filter__options--checkbox">
               {widget.options.map((opt) => {
                 const active = selectedValues.includes(opt.value);
                 return (
-                  <label
-                    key={opt.value}
-                    className="inline-flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={active}
-                        onChange={() => toggleOption(opt.value)}
-                        className="w-4 h-4 rounded-sm border-outline-strong text-primary focus:ring-primary"
-                      />
-                      <span className="font-body text-[13px] text-on-surface">
-                        {opt.label}
-                      </span>
+                  <label key={opt.value} className="sf-check">
+                    <input
+                      type="checkbox"
+                      checked={active}
+                      onChange={() => toggleOption(opt.value)}
+                    />
+                    <span className="sf-check__box" aria-hidden="true">
+                      <Check />
                     </span>
-                    <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                      {opt.count}
-                    </span>
+                    <span className="sf-check__label">{opt.label}</span>
+                    <span className="sf-check__count tabular-nums">{opt.count}</span>
                   </label>
                 );
               })}

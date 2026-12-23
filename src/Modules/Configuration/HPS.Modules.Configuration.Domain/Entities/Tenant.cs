@@ -27,6 +27,8 @@ public sealed class Tenant : AggregateRoot, IAuditableEntity
     public string Slug { get; private set; } = string.Empty;
     public string NormalizedSlug { get; private set; } = string.Empty;
     public string Name { get; private set; } = string.Empty;
+    public string? LogoUrl { get; private set; }
+    public string? FaviconUrl { get; private set; }
     public TenantStatus Status { get; private set; }
     public Guid? ActiveConfigVersionId { get; private set; }
     public DateTime CreatedAtUtc { get; set; }
@@ -71,5 +73,21 @@ public sealed class Tenant : AggregateRoot, IAuditableEntity
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         Name = name.Trim();
+    }
+
+    public void UpdateBranding(string? logoUrl, string? faviconUrl)
+    {
+        LogoUrl = NormalizeOptionalUrl(logoUrl);
+        FaviconUrl = NormalizeOptionalUrl(faviconUrl);
+    }
+
+    private static string? NormalizeOptionalUrl(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return value.Trim();
     }
 }

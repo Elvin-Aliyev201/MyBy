@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\HPS.BuildingBlocks.Infrastructure\HPS.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Ai\HPS.Modules.Ai.Infrastructure\HPS.Modules.Ai.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Ai\HPS.Modules.Ai.Presentation\HPS.Modules.Ai.Presentation.csproj" />
+    <ProjectReference Include="..\..\Modules\Analytics\HPS.Modules.Analytics.Infrastructure\HPS.Modules.Analytics.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Analytics\HPS.Modules.Analytics.Presentation\HPS.Modules.Analytics.Presentation.csproj" />
     <ProjectReference Include="..\..\Modules\Catalog\HPS.Modules.Catalog.Infrastructure\HPS.Modules.Catalog.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Catalog\HPS.Modules.Catalog.Presentation\HPS.Modules.Catalog.Presentation.csproj" />
     <ProjectReference Include="..\..\Modules\Configuration\HPS.Modules.Configuration.Infrastructure\HPS.Modules.Configuration.Infrastructure.csproj" />

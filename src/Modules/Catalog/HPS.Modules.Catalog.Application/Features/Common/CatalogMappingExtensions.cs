@@ -19,6 +19,20 @@ internal static class CatalogMappingExtensions
             category.UpdatedAtUtc);
     }
 
+    public static BrandResponse ToBrandResponse(this Brand brand)
+    {
+        return new BrandResponse(
+            brand.Id,
+            brand.TenantId,
+            brand.Name,
+            brand.Slug,
+            brand.LogoUrl,
+            brand.IsActive,
+            brand.SortOrder,
+            brand.CreatedAtUtc,
+            brand.UpdatedAtUtc);
+    }
+
     public static AttributeDefinitionResponse ToAttributeDefinitionResponse(this ProductAttributeDefinition definition)
     {
         var options = CatalogJsonHelper.Deserialize<IReadOnlyList<AttributeOptionDto>>(definition.OptionsJson);
@@ -81,6 +95,7 @@ internal static class CatalogMappingExtensions
             product.Slug,
             product.Description,
             product.Price,
+            product.CompareAtPrice,
             product.Currency,
             product.StockQuantity,
             product.Status,
@@ -107,5 +122,44 @@ internal static class CatalogMappingExtensions
             pageSize,
             totalCount,
             totalPages);
+    }
+
+    public static ProductReviewDto ToProductReviewDto(
+        this ProductReview review,
+        string productTitle)
+    {
+        return new ProductReviewDto(
+            review.Id,
+            review.ProductId,
+            productTitle,
+            review.AuthorName,
+            review.Rating,
+            review.Title,
+            review.Comment,
+            review.IsApproved,
+            review.CreatedAtUtc);
+    }
+
+    public static ProductVariantResponse ToProductVariantResponse(this ProductVariant variant)
+    {
+        var options = CatalogJsonHelper.DeserializeVariantOptions(variant.OptionsJson);
+
+        return new ProductVariantResponse(
+            variant.Id,
+            variant.TenantId,
+            variant.ProductId,
+            variant.Sku,
+            variant.Name,
+            options,
+            variant.Price,
+            variant.CompareAtPrice,
+            variant.StockQuantity,
+            variant.IsActive,
+            variant.SortOrder,
+            variant.CreatedAtUtc,
+            variant.UpdatedAtUtc,
+            variant.SwatchHex,
+            variant.ImageUrl,
+            variant.CostPrice);
     }
 }

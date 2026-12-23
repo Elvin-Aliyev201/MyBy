@@ -22,17 +22,299 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateFilters(document.Filters ?? [], attributesByKey, errors);
         ValidateSearchWidgets(document.Search ?? [], attributesByKey, errors);
         ValidateLayoutAndSlots(document, layoutSlots, errors);
+        ValidateBanners(document.Banners ?? [], errors);
+        ValidateNavigation(document.Navigation ?? [], errors);
+        ValidateShippingMethods(document.ShippingMethods ?? [], errors);
+        ValidateSupport(document.Support, errors);
+        ValidateTheme(document.Theme, errors);
+        ValidateSemanticLayout(document, errors);
 
         return errors;
     }
 
+    private static void ValidateTheme(ThemeConfig? theme, List<Error> errors)
+    {
+        if (theme is null)
+        {
+            return;
+        }
+
+        ValidateThemeColors(theme.Colors ?? new ThemeColorsConfig(), errors);
+        ValidateThemeTypography(theme.Typography, errors);
+        ValidateThemeComponents(theme.Components, errors);
+        ValidateThemeColorSchemes(theme.ColorSchemes, errors);
+        ValidateThemeShape(theme.Shape, errors);
+        ValidateThemeProductCard(theme.ProductCard, errors);
+        ValidateOptionalThemeEnum("density", theme.Density, StoreConfigValidationRules.AllowedThemeDensities, errors);
+        ValidateOptionalThemeEnum("motionPreset", theme.MotionPreset, StoreConfigValidationRules.AllowedMotionPresets, errors);
+    }
+
+    private static void ValidateThemeColorSchemes(
+        IReadOnlyList<ThemeColorSchemeConfig>? colorSchemes,
+        List<Error> errors)
+    {
+        if (colorSchemes is null)
+        {
+            return;
+        }
+
+        if (colorSchemes.Count > StoreConfigValidationRules.ThemeMaxColorSchemes)
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(
+                "colorSchemes",
+                $"Maximum {StoreConfigValidationRules.ThemeMaxColorSchemes} color schemes are allowed."));
+            return;
+        }
+
+        for (var i = 0; i < colorSchemes.Count; i++)
+        {
+            var scheme = colorSchemes[i];
+            var prefix = string.IsNullOrWhiteSpace(scheme.Id) ? $"colorSchemes[{i}]" : $"colorSchemes.{scheme.Id}";
+
+            var hexTokens = new (string Name, string Value)[]
+            {
+                ($"{prefix}.background", scheme.Background),
+                ($"{prefix}.surface", scheme.Surface),
+                ($"{prefix}.textPrimary", scheme.TextPrimary),
+                ($"{prefix}.textSecondary", scheme.TextSecondary),
+                ($"{prefix}.primary", scheme.Primary),
+                ($"{prefix}.onPrimary", scheme.OnPrimary),
+                ($"{prefix}.border", scheme.Border)
+            };
+
+            foreach (var (name, value) in hexTokens)
+            {
+                if (!IsValidThemeHex(value))
+                {
+                    errors.Add(ConfigurationErrors.ThemeColorInvalid(name));
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(scheme.BackgroundGradient) &&
+                (ContainsUnsafeHtml(scheme.BackgroundGradient) ||
+                 scheme.BackgroundGradient.Contains("url(", StringComparison.OrdinalIgnoreCase) ||
+                 scheme.BackgroundGradient.Contains(';', StringComparison.Ordinal)))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Theme color scheme '{prefix}' contains an unsafe backgroundGradient value."));
+            }
+        }
+    }
+
+    private static void ValidateThemeShape(ThemeShapeConfig? shape, List<Error> errors)
+    {
+        if (shape is null)
+        {
+            return;
+        }
+
+        ValidateOptionalThemeIntRange("shape.buttonRadiusPx", shape.ButtonRadiusPx, StoreConfigValidationRules.ThemeMinRadiusPx, StoreConfigValidationRules.ThemeMaxRadiusPx, errors);
+        ValidateOptionalThemeIntRange("shape.cardRadiusPx", shape.CardRadiusPx, StoreConfigValidationRules.ThemeMinRadiusPx, StoreConfigValidationRules.ThemeMaxRadiusPx, errors);
+        ValidateOptionalThemeIntRange("shape.inputRadiusPx", shape.InputRadiusPx, StoreConfigValidationRules.ThemeMinRadiusPx, StoreConfigValidationRules.ThemeMaxRadiusPx, errors);
+        ValidateOptionalThemeIntRange("shape.badgeRadiusPx", shape.BadgeRadiusPx, StoreConfigValidationRules.ThemeMinRadiusPx, StoreConfigValidationRules.ThemeMaxRadiusPx, errors);
+        ValidateOptionalThemeIntRange("shape.borderWidthPx", shape.BorderWidthPx, StoreConfigValidationRules.ThemeMinBorderWidthPx, StoreConfigValidationRules.ThemeMaxBorderWidthPx, errors);
+        ValidateOptionalThemeEnum("shape.shadowPreset", shape.ShadowPreset, StoreConfigValidationRules.AllowedShadowPresets, errors);
+    }
+
+    private static void ValidateThemeProductCard(ThemeProductCardConfig? productCard, List<Error> errors)
+    {
+        if (productCard is null)
+        {
+            return;
+        }
+
+        ValidateOptionalThemeEnum("productCard.imageFit", productCard.ImageFit, StoreConfigValidationRules.AllowedProductCardImageFits, errors);
+        ValidateOptionalThemeIntRange("productCard.imagePaddingPx", productCard.ImagePaddingPx, StoreConfigValidationRules.ProductCardMinImagePaddingPx, StoreConfigValidationRules.ProductCardMaxImagePaddingPx, errors);
+        ValidateOptionalThemeEnum("productCard.hoverEffect", productCard.HoverEffect, StoreConfigValidationRules.AllowedProductCardHoverEffects, errors);
+        ValidateOptionalThemeEnum("productCard.textAlign", productCard.TextAlign, StoreConfigValidationRules.AllowedProductCardTextAligns, errors);
+        ValidateOptionalThemeIntRange("productCard.titleMaxLines", productCard.TitleMaxLines, StoreConfigValidationRules.ProductCardMinTitleMaxLines, StoreConfigValidationRules.ProductCardMaxTitleMaxLines, errors);
+        ValidateOptionalThemeEnum("productCard.badgePosition", productCard.BadgePosition, StoreConfigValidationRules.AllowedProductCardBadgePositions, errors);
+        ValidateOptionalThemeIntRange("productCard.desktopColumns", productCard.DesktopColumns, StoreConfigValidationRules.ProductCardMinDesktopColumns, StoreConfigValidationRules.ProductCardMaxDesktopColumns, errors);
+        ValidateOptionalThemeIntRange("productCard.mobileColumns", productCard.MobileColumns, StoreConfigValidationRules.ProductCardMinMobileColumns, StoreConfigValidationRules.ProductCardMaxMobileColumns, errors);
+        ValidateOptionalThemeIntRange("productCard.gridGapPx", productCard.GridGapPx, StoreConfigValidationRules.ProductCardMinGridGapPx, StoreConfigValidationRules.ProductCardMaxGridGapPx, errors);
+        ValidateOptionalThemeIntRange("productCard.installmentMonths", productCard.InstallmentMonths, StoreConfigValidationRules.ProductCardMinInstallmentMonths, StoreConfigValidationRules.ProductCardMaxInstallmentMonths, errors);
+    }
+
+    private static void ValidateOptionalThemeEnum(
+        string token,
+        string? value,
+        IReadOnlySet<string> allowedValues,
+        List<Error> errors)
+    {
+        if (value is not null && !allowedValues.Contains(value))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, value));
+        }
+    }
+
+    private static void ValidateOptionalThemeIntRange(
+        string token,
+        int? value,
+        int min,
+        int max,
+        List<Error> errors)
+    {
+        if (value is { } numericValue && (numericValue < min || numericValue > max))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, numericValue.ToString()));
+        }
+    }
+
+    private static void ValidateOptionalThemeDecimalRange(
+        string token,
+        decimal? value,
+        decimal min,
+        decimal max,
+        List<Error> errors)
+    {
+        if (value is { } numericValue && (numericValue < min || numericValue > max))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, numericValue.ToString()));
+        }
+    }
+
+    private static void ValidateThemeColors(ThemeColorsConfig colors, List<Error> errors)
+    {
+        var tokens = new (string Name, string Value)[]
+        {
+            ("background", colors.Background),
+            ("surface", colors.Surface),
+            ("primary", colors.Primary),
+            ("onPrimary", colors.OnPrimary),
+            ("accent", colors.Accent),
+            ("textPrimary", colors.TextPrimary),
+            ("textSecondary", colors.TextSecondary),
+            ("border", colors.Border)
+        };
+
+        foreach (var (name, value) in tokens)
+        {
+            if (!IsValidThemeHex(value))
+            {
+                errors.Add(ConfigurationErrors.ThemeColorInvalid(name));
+            }
+        }
+
+        ValidateContrastPair("onPrimary", colors.OnPrimary, "primary", colors.Primary, errors);
+        ValidateContrastPair("textPrimary", colors.TextPrimary, "background", colors.Background, errors);
+        ValidateContrastPair("textPrimary", colors.TextPrimary, "surface", colors.Surface, errors);
+    }
+
+    private static bool IsValidThemeHex(string? value) =>
+        !string.IsNullOrEmpty(value) && StoreConfigValidationRules.ThemeHexColorRegex().IsMatch(value);
+
+    private static void ValidateContrastPair(
+        string foregroundName,
+        string foreground,
+        string backgroundName,
+        string background,
+        List<Error> errors)
+    {
+        if (!IsValidThemeHex(foreground) || !IsValidThemeHex(background))
+        {
+            return;
+        }
+
+        var ratio = ComputeContrastRatio(foreground, background);
+        if (ratio < StoreConfigValidationRules.MinimumThemeContrastRatio)
+        {
+            errors.Add(ConfigurationErrors.ThemeContrastInsufficient(foregroundName, backgroundName, ratio));
+        }
+    }
+
+    private static double ComputeContrastRatio(string firstHex, string secondHex)
+    {
+        var first = ComputeRelativeLuminance(firstHex);
+        var second = ComputeRelativeLuminance(secondHex);
+        var lighter = Math.Max(first, second);
+        var darker = Math.Min(first, second);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static double ComputeRelativeLuminance(string hex)
+    {
+        var red = LinearizeChannel(Convert.ToInt32(hex.Substring(1, 2), 16));
+        var green = LinearizeChannel(Convert.ToInt32(hex.Substring(3, 2), 16));
+        var blue = LinearizeChannel(Convert.ToInt32(hex.Substring(5, 2), 16));
+        return (0.2126 * red) + (0.7152 * green) + (0.0722 * blue);
+    }
+
+    private static double LinearizeChannel(int channel)
+    {
+        var normalized = channel / 255.0;
+        return normalized <= 0.03928
+            ? normalized / 12.92
+            : Math.Pow((normalized + 0.055) / 1.055, 2.4);
+    }
+
+    private static void ValidateThemeTypography(ThemeTypographyConfig? typography, List<Error> errors)
+    {
+        if (typography is null)
+        {
+            return;
+        }
+
+        ValidateThemeFont("headingFont", typography.HeadingFont, errors);
+        ValidateThemeFont("bodyFont", typography.BodyFont, errors);
+        ValidateThemeFont("monoFont", typography.MonoFont, errors);
+
+        if (typography.LabelFont is not null)
+        {
+            ValidateThemeFont("labelFont", typography.LabelFont, errors);
+        }
+
+        ValidateOptionalThemeIntRange("typography.baseSizePx", typography.BaseSizePx, StoreConfigValidationRules.ThemeMinBaseSizePx, StoreConfigValidationRules.ThemeMaxBaseSizePx, errors);
+        ValidateOptionalThemeDecimalRange("typography.scaleRatio", typography.ScaleRatio, StoreConfigValidationRules.ThemeMinScaleRatio, StoreConfigValidationRules.ThemeMaxScaleRatio, errors);
+        ValidateOptionalThemeIntRange("typography.headingWeight", typography.HeadingWeight, StoreConfigValidationRules.ThemeMinFontWeight, StoreConfigValidationRules.ThemeMaxFontWeight, errors);
+        ValidateOptionalThemeIntRange("typography.bodyWeight", typography.BodyWeight, StoreConfigValidationRules.ThemeMinFontWeight, StoreConfigValidationRules.ThemeMaxFontWeight, errors);
+        ValidateOptionalThemeIntRange("typography.labelWeight", typography.LabelWeight, StoreConfigValidationRules.ThemeMinFontWeight, StoreConfigValidationRules.ThemeMaxFontWeight, errors);
+        ValidateOptionalThemeDecimalRange("typography.headingLetterSpacingEm", typography.HeadingLetterSpacingEm, StoreConfigValidationRules.ThemeMinLetterSpacingEm, StoreConfigValidationRules.ThemeMaxLetterSpacingEm, errors);
+        ValidateOptionalThemeDecimalRange("typography.labelLetterSpacingEm", typography.LabelLetterSpacingEm, StoreConfigValidationRules.ThemeMinLetterSpacingEm, StoreConfigValidationRules.ThemeMaxLetterSpacingEm, errors);
+        ValidateOptionalThemeEnum("typography.headingTextTransform", typography.HeadingTextTransform, StoreConfigValidationRules.AllowedTextTransforms, errors);
+        ValidateOptionalThemeEnum("typography.labelTextTransform", typography.LabelTextTransform, StoreConfigValidationRules.AllowedTextTransforms, errors);
+    }
+
+    private static void ValidateThemeFont(string token, string value, List<Error> errors)
+    {
+        if (string.IsNullOrEmpty(value) || !StoreConfigValidationRules.SafeFontFamilyRegex().IsMatch(value))
+        {
+            errors.Add(ConfigurationErrors.ThemeFontNotAllowed(token, value ?? string.Empty));
+        }
+    }
+
+    private static void ValidateThemeComponents(ThemeComponentsConfig? components, List<Error> errors)
+    {
+        if (components is null)
+        {
+            return;
+        }
+
+        ValidateThemeComponent("cardStyle", components.CardStyle, StoreConfigValidationRules.AllowedCardStyles, errors);
+        ValidateThemeComponent("cardRadius", components.CardRadius, StoreConfigValidationRules.AllowedCardRadii, errors);
+        ValidateThemeComponent("cardImageRatio", components.CardImageRatio, StoreConfigValidationRules.AllowedCardImageRatios, errors);
+        ValidateThemeComponent("buttonVariant", components.ButtonVariant, StoreConfigValidationRules.AllowedButtonVariants, errors);
+        ValidateThemeComponent("badgeStyle", components.BadgeStyle, StoreConfigValidationRules.AllowedBadgeStyles, errors);
+    }
+
+    private static void ValidateThemeComponent(
+        string token,
+        string value,
+        IReadOnlySet<string> allowedValues,
+        List<Error> errors)
+    {
+        if (!allowedValues.Contains(value ?? string.Empty))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, value ?? string.Empty));
+        }
+    }
+
     private static void ValidateSchemaVersion(StoreConfigDocument document, List<Error> errors)
     {
-        if (!string.Equals(document.SchemaVersion, StoreConfigValidationRules.SupportedSchemaVersion, StringComparison.Ordinal))
+        if (!StoreConfigValidationRules.SupportedSchemaVersions.Contains(document.SchemaVersion ?? string.Empty))
         {
             errors.Add(ConfigurationErrors.ValidationRule(
                 StoreConfigValidationRules.ValSchema001Code,
-                $"Unsupported schemaVersion '{document.SchemaVersion}'. Expected '{StoreConfigValidationRules.SupportedSchemaVersion}'."));
+                $"Unsupported schemaVersion '{document.SchemaVersion}'. Supported versions: {string.Join(", ", StoreConfigValidationRules.SupportedSchemaVersions)}."));
         }
     }
 
@@ -52,6 +334,36 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         if (modules.Orders && (!modules.Cart || !modules.Products))
         {
             errors.Add(ConfigurationErrors.ModuleDependencyOrdersRequiresCartAndProducts());
+        }
+
+        if ((modules.Wishlist || modules.Compare || modules.Reviews || modules.Variants) && !modules.Products)
+        {
+            errors.Add(ConfigurationErrors.ModuleDependencyCommerceFeaturesRequireProducts());
+        }
+
+        if ((modules.Coupons || modules.Shipping) && (!modules.Cart || !modules.Orders))
+        {
+            errors.Add(ConfigurationErrors.ModuleDependencyCheckoutFeaturesRequireCartAndOrders());
+        }
+
+        if ((modules.Filters || modules.Search) && !modules.Products)
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                ConfigurationErrors.ValMod001Code,
+                "Filters and Search modules cannot be enabled unless Products module is enabled."));
+        }
+
+        var filtersTargetBuiltInCategory = !modules.Categories &&
+            (document.Filters ?? []).Any(f =>
+                f.Enabled &&
+                (f.TargetAttributes ?? []).Any(a =>
+                    string.Equals(a?.Trim(), StoreConfigValidationRules.BuiltInCategoryTarget, StringComparison.OrdinalIgnoreCase)));
+
+        if (filtersTargetBuiltInCategory)
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                ConfigurationErrors.ValMod001Code,
+                "Categories module must be enabled when an active filter targets 'built_in:category'."));
         }
 
         var filtersTargetCustomAttributes = modules.Filters &&
@@ -508,6 +820,784 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"Duplicate targetAttributes [{string.Join(", ", sortedTargets)}] in slot '{filter.PlacementSlot}'."));
             }
         }
+    }
+
+    private static void ValidateBanners(
+        IReadOnlyList<BannerWidgetConfig> banners,
+        List<Error> errors)
+    {
+        var seenBannerIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var banner in banners)
+        {
+            var bannerId = banner.Id?.Trim() ?? string.Empty;
+            var displayId = string.IsNullOrWhiteSpace(bannerId)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : bannerId;
+
+            if (!string.IsNullOrWhiteSpace(bannerId) && !seenBannerIds.Add(bannerId))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                    banner.PlacementSlot ?? string.Empty,
+                    $"Duplicate banner id '{bannerId}'."));
+            }
+
+            if (string.IsNullOrWhiteSpace(banner.Title))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Banner '{displayId}' must define a non-empty title."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(banner.CtaUrl) && !IsSafeUrl(banner.CtaUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Banner '{displayId}' has an unsafe ctaUrl '{banner.CtaUrl}'."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(banner.ImageUrl) && !IsSafeUrl(banner.ImageUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Banner '{displayId}' has an unsafe imageUrl '{banner.ImageUrl}'."));
+            }
+        }
+    }
+
+    private static void ValidateNavigation(
+        IReadOnlyList<NavigationItemConfig> navigationItems,
+        List<Error> errors)
+    {
+        foreach (var item in navigationItems)
+        {
+            var isUrlTarget = string.Equals(item.TargetType, StoreConfigValidationRules.NavigationTargetTypeUrl, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(item.TargetType, StoreConfigValidationRules.NavigationTargetTypeExternal, StringComparison.OrdinalIgnoreCase);
+
+            if (!isUrlTarget || string.IsNullOrWhiteSpace(item.TargetValue))
+            {
+                continue;
+            }
+
+            if (!IsSafeUrl(item.TargetValue))
+            {
+                var itemId = string.IsNullOrWhiteSpace(item.Id)
+                    ? StoreConfigValidationRules.UnknownWidgetId
+                    : item.Id.Trim();
+
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Navigation item '{itemId}' has an unsafe targetValue '{item.TargetValue}'."));
+            }
+        }
+    }
+
+    private static void ValidateShippingMethods(
+        IReadOnlyList<ShippingMethodConfig> shippingMethods,
+        List<Error> errors)
+    {
+        var seenMethodIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var method in shippingMethods)
+        {
+            var methodId = method.Id?.Trim() ?? string.Empty;
+            var displayId = string.IsNullOrWhiteSpace(methodId)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : methodId;
+
+            if (!string.IsNullOrWhiteSpace(methodId) && !seenMethodIds.Add(methodId))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                    StoreConfigValidationRules.ShippingMethodsSectionKey,
+                    $"Duplicate shipping method id '{methodId}'."));
+            }
+
+            if (string.IsNullOrWhiteSpace(method.Name))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' must define a non-empty name."));
+            }
+
+            if (method.Price < 0 || decimal.Round(method.Price, 2) != method.Price)
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' price must be non-negative with at most 2 decimal places."));
+            }
+
+            if (method.FreeOverAmount is < 0 ||
+                (method.FreeOverAmount.HasValue && decimal.Round(method.FreeOverAmount.Value, 2) != method.FreeOverAmount.Value))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' freeOverAmount must be non-negative with at most 2 decimal places."));
+            }
+
+            if (method.CutOffHour is < 0 or > 23)
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' cutOffHour must be between 0 and 23."));
+            }
+
+            if (ContainsUnsafeHtml(method.Zone))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' zone contains unsafe HTML or script content."));
+            }
+
+            if (ContainsUnsafeHtml(method.PickupAddress))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Shipping method '{displayId}' pickupAddress contains unsafe HTML or script content."));
+            }
+        }
+    }
+
+    private static void ValidateSupport(
+        SupportConfig? support,
+        List<Error> errors)
+    {
+        if (support is null)
+        {
+            return;
+        }
+
+        if (ContainsUnsafeHtml(support.WhatsAppPhone) ||
+            ContainsUnsafeHtml(support.SupportPhone) ||
+            ContainsUnsafeHtml(support.SupportEmail) ||
+            ContainsUnsafeHtml(support.WorkingHours))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                "Support configuration contains unsafe HTML or script content."));
+        }
+
+        foreach (var faq in support.Faqs ?? [])
+        {
+            var faqId = string.IsNullOrWhiteSpace(faq.Id)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : faq.Id.Trim();
+
+            if (string.IsNullOrWhiteSpace(faq.Question) || string.IsNullOrWhiteSpace(faq.Answer))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Support FAQ '{faqId}' must define non-empty question and answer."));
+            }
+
+            if (ContainsUnsafeHtml(faq.Question) || ContainsUnsafeHtml(faq.Answer))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Support FAQ '{faqId}' contains unsafe HTML or script content."));
+            }
+        }
+    }
+
+    private static void ValidateSemanticLayout(StoreConfigDocument document, List<Error> errors)
+    {
+        var semanticLayout = document.SemanticLayout;
+        if (semanticLayout is null)
+        {
+            return;
+        }
+
+        ValidateSemanticLayoutZones(semanticLayout, errors);
+
+        var seenBlockIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (semanticLayout.Header is not null)
+        {
+            ValidateSemanticBlockList(
+                "header.leftBlocks",
+                semanticLayout.Header.LeftBlocks,
+                StoreConfigValidationRules.AllowedHeaderBlockTypes,
+                StoreConfigValidationRules.HeaderSubZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+            ValidateSemanticBlockList(
+                "header.centerBlocks",
+                semanticLayout.Header.CenterBlocks,
+                StoreConfigValidationRules.AllowedHeaderBlockTypes,
+                StoreConfigValidationRules.HeaderSubZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+            ValidateSemanticBlockList(
+                "header.rightBlocks",
+                semanticLayout.Header.RightBlocks,
+                StoreConfigValidationRules.AllowedHeaderBlockTypes,
+                StoreConfigValidationRules.HeaderSubZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        if (semanticLayout.Main is not null)
+        {
+            ValidateSemanticBlockList(
+                "main.sections",
+                semanticLayout.Main.Sections,
+                StoreConfigValidationRules.AllowedMainBlockTypes,
+                StoreConfigValidationRules.MainZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        if (semanticLayout.Pdp is not null)
+        {
+            ValidateSemanticBlockList(
+                "pdp.blocks",
+                semanticLayout.Pdp.Blocks,
+                StoreConfigValidationRules.AllowedPdpBlockTypes,
+                StoreConfigValidationRules.PdpZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        if (semanticLayout.Aside is not null)
+        {
+            ValidateSemanticBlockList(
+                "aside.sidebarBlocks",
+                semanticLayout.Aside.SidebarBlocks,
+                StoreConfigValidationRules.AllowedSidebarBlockTypes,
+                StoreConfigValidationRules.SidebarZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+            ValidateSemanticBlockList(
+                "aside.cartDrawerBlocks",
+                semanticLayout.Aside.CartDrawerBlocks,
+                StoreConfigValidationRules.AllowedCartDrawerBlockTypes,
+                StoreConfigValidationRules.CartDrawerZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        if (semanticLayout.Footer is not null)
+        {
+            ValidateSemanticBlockList(
+                "footer.blocks",
+                semanticLayout.Footer.Blocks,
+                StoreConfigValidationRules.AllowedFooterBlockTypes,
+                StoreConfigValidationRules.FooterZoneMaxBlocks,
+                seenBlockIds,
+                errors);
+        }
+
+        ValidateSemanticRequiredCoreBlocks(document, semanticLayout, errors);
+    }
+
+    private static void ValidateSemanticLayoutZones(SemanticLayoutConfig semanticLayout, List<Error> errors)
+    {
+        if (semanticLayout.Header is { } header)
+        {
+            if (!StoreConfigValidationRules.AllowedHeaderHeights.Contains(header.Height ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "header",
+                    $"height '{header.Height}' is not an allowed option."));
+            }
+
+            ValidateOptionalDimensionRange(
+                "header",
+                "heightPx",
+                header.HeightPx,
+                StoreConfigValidationRules.HeaderMinHeightPx,
+                StoreConfigValidationRules.HeaderMaxHeightPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "header",
+                "maxWidthPx",
+                header.MaxWidthPx,
+                StoreConfigValidationRules.ZoneMinMaxWidthPx,
+                StoreConfigValidationRules.ZoneMaxMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "header",
+                "paddingX",
+                header.PaddingX,
+                StoreConfigValidationRules.HeaderMinPaddingX,
+                StoreConfigValidationRules.HeaderMaxPaddingX,
+                errors);
+
+            if (ContainsUnsafeHtml(header.AnnouncementText) || ContainsUnsafeHtml(header.AnnouncementCtaLabel))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    "Header announcement contains unsafe HTML or script content."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(header.AnnouncementCtaUrl) && !IsSafeUrl(header.AnnouncementCtaUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Header announcementCtaUrl '{header.AnnouncementCtaUrl}' is unsafe."));
+            }
+
+            if (header.LayoutVariant is not null && !StoreConfigValidationRules.AllowedHeaderLayoutVariants.Contains(header.LayoutVariant))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "header",
+                    $"layoutVariant '{header.LayoutVariant}' is not an allowed option."));
+            }
+
+            if (header.AnnouncementMessages is not null)
+            {
+                if (header.AnnouncementMessages.Count > StoreConfigValidationRules.HeaderMaxAnnouncementMessages)
+                {
+                    errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                        "header",
+                        $"announcementMessages allows at most {StoreConfigValidationRules.HeaderMaxAnnouncementMessages} entries."));
+                }
+
+                foreach (var message in header.AnnouncementMessages)
+                {
+                    if (ContainsUnsafeHtml(message))
+                    {
+                        errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                            "Header announcementMessages contains unsafe HTML or script content."));
+                        break;
+                    }
+                }
+            }
+
+            ValidateOptionalDimensionRange(
+                "header",
+                "announcementIntervalSec",
+                header.AnnouncementIntervalSec,
+                StoreConfigValidationRules.HeaderMinAnnouncementIntervalSec,
+                StoreConfigValidationRules.HeaderMaxAnnouncementIntervalSec,
+                errors);
+        }
+
+        if (semanticLayout.Main is { } main)
+        {
+            ValidateOptionalDimensionRange(
+                "main",
+                "maxWidthPx",
+                main.MaxWidthPx,
+                StoreConfigValidationRules.ZoneMinMaxWidthPx,
+                StoreConfigValidationRules.ZoneMaxMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "main",
+                "sectionGapPx",
+                main.SectionGapPx,
+                StoreConfigValidationRules.MainMinSectionGapPx,
+                StoreConfigValidationRules.MainMaxSectionGapPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "main",
+                "paddingY",
+                main.PaddingY,
+                StoreConfigValidationRules.MainMinPaddingY,
+                StoreConfigValidationRules.MainMaxPaddingY,
+                errors);
+        }
+
+        if (semanticLayout.Pdp is { } pdp)
+        {
+            if (!StoreConfigValidationRules.AllowedPdpGalleryLayouts.Contains(pdp.GalleryLayout ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "pdp",
+                    $"galleryLayout '{pdp.GalleryLayout}' is not an allowed option."));
+            }
+
+            ValidateOptionalDimensionRange(
+                "pdp",
+                "maxWidthPx",
+                pdp.MaxWidthPx,
+                StoreConfigValidationRules.ZoneMinMaxWidthPx,
+                StoreConfigValidationRules.ZoneMaxMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "pdp",
+                "galleryWidthPercent",
+                pdp.GalleryWidthPercent,
+                StoreConfigValidationRules.PdpMinGalleryWidthPercent,
+                StoreConfigValidationRules.PdpMaxGalleryWidthPercent,
+                errors);
+        }
+
+        if (semanticLayout.Aside is { } aside)
+        {
+            if (!StoreConfigValidationRules.AllowedSidebarPositions.Contains(aside.SidebarPosition ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "aside",
+                    $"sidebarPosition '{aside.SidebarPosition}' is not an allowed option."));
+            }
+
+            ValidateOptionalDimensionRange(
+                "aside",
+                "sidebarWidthPx",
+                aside.SidebarWidthPx,
+                StoreConfigValidationRules.SidebarMinWidthPx,
+                StoreConfigValidationRules.SidebarMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "aside",
+                "cartDrawerWidthPx",
+                aside.CartDrawerWidthPx,
+                StoreConfigValidationRules.CartDrawerMinWidthPx,
+                StoreConfigValidationRules.CartDrawerMaxWidthPx,
+                errors);
+        }
+
+        if (semanticLayout.Footer is { } footer)
+        {
+            if (!StoreConfigValidationRules.AllowedFooterTones.Contains(footer.Tone ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "footer",
+                    $"tone '{footer.Tone}' is not an allowed option."));
+            }
+
+            if (footer.ColumnsDesktop is < StoreConfigValidationRules.FooterMinColumnsDesktop or > StoreConfigValidationRules.FooterMaxColumnsDesktop)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "footer",
+                    $"columnsDesktop must be between {StoreConfigValidationRules.FooterMinColumnsDesktop} and {StoreConfigValidationRules.FooterMaxColumnsDesktop}."));
+            }
+
+            ValidateOptionalDimensionRange(
+                "footer",
+                "maxWidthPx",
+                footer.MaxWidthPx,
+                StoreConfigValidationRules.ZoneMinMaxWidthPx,
+                StoreConfigValidationRules.ZoneMaxMaxWidthPx,
+                errors);
+
+            ValidateOptionalDimensionRange(
+                "footer",
+                "paddingY",
+                footer.PaddingY,
+                StoreConfigValidationRules.FooterMinPaddingY,
+                StoreConfigValidationRules.FooterMaxPaddingY,
+                errors);
+
+            if (ContainsUnsafeHtml(footer.CopyrightText))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    "Footer copyrightText contains unsafe HTML or script content."));
+            }
+        }
+    }
+
+    private static void ValidateOptionalDimensionRange(
+        string zoneName,
+        string propertyName,
+        int? value,
+        int min,
+        int max,
+        List<Error> errors)
+    {
+        if (value is { } numericValue && (numericValue < min || numericValue > max))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"{propertyName} must be between {min} and {max}."));
+        }
+    }
+
+    private static void ValidateSemanticBlockList(
+        string zoneName,
+        IReadOnlyList<SemanticBlockConfig>? blocks,
+        IReadOnlySet<string> allowedBlockTypes,
+        int maxEnabledCapacity,
+        HashSet<string> seenBlockIds,
+        List<Error> errors)
+    {
+        if (blocks is null)
+        {
+            return;
+        }
+
+        var enabledCount = blocks.Count(b => b.Enabled);
+        if (enabledCount > maxEnabledCapacity)
+        {
+            errors.Add(ConfigurationErrors.LayoutSlotCapacityExceeded(
+                zoneName,
+                maxEnabledCapacity,
+                enabledCount));
+        }
+
+        foreach (var block in blocks)
+        {
+            var trimmedId = block.Id?.Trim() ?? string.Empty;
+            var blockId = string.IsNullOrWhiteSpace(trimmedId)
+                ? StoreConfigValidationRules.UnknownWidgetId
+                : trimmedId;
+
+            if (string.IsNullOrWhiteSpace(trimmedId))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    "Every semantic block must define a non-empty id."));
+            }
+            else if (!seenBlockIds.Add(trimmedId))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotWidgetConflict(
+                    zoneName,
+                    $"Duplicate semantic block id '{trimmedId}'."));
+            }
+
+            if (!allowedBlockTypes.Contains(block.Type ?? string.Empty))
+            {
+                errors.Add(ConfigurationErrors.LayoutSlotNotAllowed(
+                    blockId,
+                    zoneName,
+                    $"Block type '{block.Type}' is not allowed in '{zoneName}'."));
+            }
+
+            if (block.ColumnsDesktop is < StoreConfigValidationRules.SemanticBlockMinColumns or > StoreConfigValidationRules.SemanticBlockMaxColumnsDesktop)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' columnsDesktop must be between {StoreConfigValidationRules.SemanticBlockMinColumns} and {StoreConfigValidationRules.SemanticBlockMaxColumnsDesktop}."));
+            }
+
+            if (block.ColumnsTablet is < StoreConfigValidationRules.SemanticBlockMinColumns or > StoreConfigValidationRules.SemanticBlockMaxColumnsCompact)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' columnsTablet must be between {StoreConfigValidationRules.SemanticBlockMinColumns} and {StoreConfigValidationRules.SemanticBlockMaxColumnsCompact}."));
+            }
+
+            if (block.ColumnsMobile is < StoreConfigValidationRules.SemanticBlockMinColumns or > StoreConfigValidationRules.SemanticBlockMaxColumnsCompact)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' columnsMobile must be between {StoreConfigValidationRules.SemanticBlockMinColumns} and {StoreConfigValidationRules.SemanticBlockMaxColumnsCompact}."));
+            }
+
+            if (block.ThresholdAmount is < 0)
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' thresholdAmount cannot be negative."));
+            }
+
+            if (block.AutoplayIntervalMs is { } interval and not 0 &&
+                (interval < StoreConfigValidationRules.HeroSliderMinAutoplayMs ||
+                 interval > StoreConfigValidationRules.HeroSliderMaxAutoplayMs))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' autoplayIntervalMs must be 0 or between {StoreConfigValidationRules.HeroSliderMinAutoplayMs} and {StoreConfigValidationRules.HeroSliderMaxAutoplayMs}."));
+            }
+
+            if (block.Slides is { Count: > StoreConfigValidationRules.HeroSliderMaxSlides })
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' allows at most {StoreConfigValidationRules.HeroSliderMaxSlides} slides."));
+            }
+
+            ValidateSemanticBlockSecurity(zoneName, blockId, block, errors);
+            ValidateSemanticSectionStyle(zoneName, blockId, block.SectionStyle, errors);
+        }
+    }
+
+    private static void ValidateSemanticSectionStyle(
+        string zoneName,
+        string blockId,
+        SemanticBlockStyleConfig? sectionStyle,
+        List<Error> errors)
+    {
+        if (sectionStyle is null)
+        {
+            return;
+        }
+
+        if (sectionStyle.Width is not null && !StoreConfigValidationRules.AllowedSectionWidths.Contains(sectionStyle.Width))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.width '{sectionStyle.Width}' is not an allowed option."));
+        }
+
+        if (sectionStyle.PaddingY is not null && !StoreConfigValidationRules.AllowedSectionPaddingY.Contains(sectionStyle.PaddingY))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.paddingY '{sectionStyle.PaddingY}' is not an allowed option."));
+        }
+
+        if (sectionStyle.OverlayOpacity is { } opacity &&
+            (opacity < StoreConfigValidationRules.SectionOverlayMinOpacity ||
+             opacity > StoreConfigValidationRules.SectionOverlayMaxOpacity))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.overlayOpacity must be between {StoreConfigValidationRules.SectionOverlayMinOpacity} and {StoreConfigValidationRules.SectionOverlayMaxOpacity}."));
+        }
+
+        if (ContainsUnsafeHtml(sectionStyle.ColorSchemeId))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' contains unsafe sectionStyle.colorSchemeId."));
+        }
+    }
+
+    private static void ValidateSemanticBlockSecurity(
+        string zoneName,
+        string blockId,
+        SemanticBlockConfig block,
+        List<Error> errors)
+    {
+        if (ContainsUnsafeHtml(block.Title) ||
+            ContainsUnsafeHtml(block.Subtitle) ||
+            ContainsUnsafeHtml(block.BadgeText) ||
+            ContainsUnsafeHtml(block.BodyText) ||
+            ContainsUnsafeHtml(block.CtaLabel) ||
+            ContainsUnsafeHtml(block.VariantStyle))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' contains unsafe HTML or script content."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(block.ImageUrl) && !IsSafeUrl(block.ImageUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe imageUrl '{block.ImageUrl}'."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(block.VideoUrl) && !IsSafeUrl(block.VideoUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe videoUrl '{block.VideoUrl}'."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(block.IconId))
+        {
+            var trimmedIconId = block.IconId.Trim();
+            if (trimmedIconId.Length > StoreConfigValidationRules.MaxIconIdLength ||
+                !StoreConfigValidationRules.IconIdRegex().IsMatch(trimmedIconId))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Semantic block '{blockId}' in '{zoneName}' has an invalid iconId '{block.IconId}'."));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(block.LottieUrl) && !IsSafeUrl(block.LottieUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe lottieUrl '{block.LottieUrl}'."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(block.CtaUrl) && !IsSafeUrl(block.CtaUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe ctaUrl '{block.CtaUrl}'."));
+        }
+
+        if (block.Slides is not null)
+        {
+            foreach (var slide in block.Slides)
+            {
+                if (ContainsUnsafeHtml(slide.BadgeText) ||
+                    ContainsUnsafeHtml(slide.Title) ||
+                    ContainsUnsafeHtml(slide.Subtitle) ||
+                    ContainsUnsafeHtml(slide.CtaLabel))
+                {
+                    errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                        $"Slide '{slide.Id}' in semantic block '{blockId}' contains unsafe HTML or script content."));
+                }
+
+                if (!string.IsNullOrWhiteSpace(slide.ImageUrl) && !IsSafeUrl(slide.ImageUrl))
+                {
+                    errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                        $"Slide '{slide.Id}' in semantic block '{blockId}' has an unsafe imageUrl '{slide.ImageUrl}'."));
+                }
+
+                if (!string.IsNullOrWhiteSpace(slide.CtaUrl) && !IsSafeUrl(slide.CtaUrl))
+                {
+                    errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                        $"Slide '{slide.Id}' in semantic block '{blockId}' has an unsafe ctaUrl '{slide.CtaUrl}'."));
+                }
+            }
+        }
+    }
+
+    private static void ValidateSemanticRequiredCoreBlocks(
+        StoreConfigDocument document,
+        SemanticLayoutConfig semanticLayout,
+        List<Error> errors)
+    {
+        if (semanticLayout.Header is { } header)
+        {
+            var headerBlocks = (header.LeftBlocks ?? [])
+                .Concat(header.CenterBlocks ?? [])
+                .Concat(header.RightBlocks ?? [])
+                .ToList();
+
+            if (headerBlocks.Count > 0)
+            {
+                RequireEnabledBlockType(headerBlocks, "header", StoreConfigValidationRules.SemanticBlockLogo, errors);
+                RequireEnabledBlockType(headerBlocks, "header", StoreConfigValidationRules.SemanticBlockCartTrigger, errors);
+            }
+        }
+
+        if (document.Modules.Products && semanticLayout.Main?.Sections is { Count: > 0 } mainSections)
+        {
+            RequireEnabledBlockType(mainSections, "main.sections", StoreConfigValidationRules.SemanticBlockCatalogExplorer, errors);
+        }
+
+        if (semanticLayout.Pdp?.Blocks is { Count: > 0 } pdpBlocks)
+        {
+            RequireEnabledBlockType(pdpBlocks, "pdp.blocks", StoreConfigValidationRules.SemanticBlockProductSummary, errors);
+            RequireEnabledBlockType(pdpBlocks, "pdp.blocks", StoreConfigValidationRules.SemanticBlockBuyActions, errors);
+        }
+
+        if (semanticLayout.Aside?.CartDrawerBlocks is { Count: > 0 } cartDrawerBlocks)
+        {
+            RequireEnabledBlockType(cartDrawerBlocks, "aside.cartDrawerBlocks", StoreConfigValidationRules.SemanticBlockCartItemsList, errors);
+            RequireEnabledBlockType(cartDrawerBlocks, "aside.cartDrawerBlocks", StoreConfigValidationRules.SemanticBlockCartSummaryFooter, errors);
+        }
+    }
+
+    private static void RequireEnabledBlockType(
+        IReadOnlyList<SemanticBlockConfig> blocks,
+        string zoneName,
+        string requiredType,
+        List<Error> errors)
+    {
+        if (!blocks.Any(b => b.Enabled && string.Equals(b.Type, requiredType, StringComparison.Ordinal)))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"At least one enabled '{requiredType}' block is required."));
+        }
+    }
+
+    private static bool IsSafeUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        var trimmed = url.Trim();
+        if (StoreConfigValidationRules.SafeFragmentRegex().IsMatch(trimmed))
+        {
+            return true;
+        }
+
+        if (trimmed.StartsWith('/'))
+        {
+            return !trimmed.StartsWith("//", StringComparison.Ordinal) &&
+                   !trimmed.StartsWith("/\\", StringComparison.Ordinal);
+        }
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+               (uri.Scheme is "http" or "https");
+    }
+
+    private static bool ContainsUnsafeHtml(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return value.Contains(StoreConfigValidationRules.UnsafeScriptFragment, StringComparison.OrdinalIgnoreCase) ||
+               value.Contains(StoreConfigValidationRules.UnsafeJavascriptScheme, StringComparison.OrdinalIgnoreCase) ||
+               StoreConfigValidationRules.HtmlTagRegex().IsMatch(value);
     }
 
     private readonly record struct WidgetPlacement(
