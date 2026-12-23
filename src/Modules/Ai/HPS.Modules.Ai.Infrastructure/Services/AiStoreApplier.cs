@@ -350,6 +350,16 @@ internal sealed class AiStoreApplier(
             }
         }
 
+        var definitionsByKey = new Dictionary<string, AttributeDefinitionResponse>(StringComparer.OrdinalIgnoreCase);
+        var definitionsResult = await sender.SendAsync(new GetAttributeDefinitionsQuery(tenantId), cancellationToken);
+        if (definitionsResult.IsSuccess)
+        {
+            foreach (var def in definitionsResult.Value)
+            {
+                definitionsByKey[def.Key] = def;
+            }
+        }
+
         var createdProducts = 0;
         var productItems = blueprint.Products ?? blueprint.SampleProducts;
         if (productItems is not null && categoryMap.Count > 0)
@@ -378,6 +388,8 @@ internal sealed class AiStoreApplier(
                     ? resolvedCategoryId
                     : fallbackCategoryId;
 
+                var mappedAttributes = MapProductAttributes(item.Attributes, definitionsByKey);
+
                 var result = await sender.SendAsync(
                     new CreateProductCommand(
                         tenantId,
@@ -390,13 +402,20 @@ internal sealed class AiStoreApplier(
                         string.IsNullOrWhiteSpace(item.Currency) ? "AZN" : item.Currency.Trim().ToUpperInvariant(),
                         item.StockQuantity >= 0 ? item.StockQuantity : 10,
                         item.ImageUrls,
-                        [],
+                        mappedAttributes,
                         ProductStatus.Active,
                         item.CompareAtPrice),
                     cancellationToken);
 
                 if (result.IsSuccess)
                 {
+                    if (result.Value.Status != ProductStatus.Active)
+                    {
+                        await sender.SendAsync(
+                            new ChangeProductStatusCommand(tenantId, result.Value.Id, ProductStatus.Active),
+                            cancellationToken);
+                    }
+
                     createdProducts++;
                 }
                 else
@@ -470,6 +489,94 @@ internal sealed class AiStoreApplier(
         string? LogoUrl,
         int? SortOrder);
 
+    private static IReadOnlyList<ProductAttributeInput> MapProductAttributes(
+        IReadOnlyDictionary<string, JsonElement>? rawAttributes,
+        IReadOnlyDictionary<string, AttributeDefinitionResponse> definitionsByKey)
+    {
+        if (rawAttributes is null || rawAttributes.Count == 0 || definitionsByKey.Count == 0)
+        {
+            return [];
+        }
+
+        var result = new List<ProductAttributeInput>(rawAttributes.Count);
+        foreach (var (key, value) in rawAttributes)
+        {
+            if (string.IsNullOrWhiteSpace(key) || !definitionsByKey.TryGetValue(key.Trim(), out var def))
+            {
+                continue;
+            }
+
+            if (def.DataType == CatalogAttributeDataType.Select)
+            {
+                if (value.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+
+                var rawText = value.GetString()?.Trim();
+                var matched = def.Options?.FirstOrDefault(o =>
+                    string.Equals(o.Value, rawText, StringComparison.OrdinalIgnoreCase))?.Value;
+                if (matched is not null)
+                {
+                    result.Add(new ProductAttributeInput(def.Key, JsonSerializer.SerializeToElement(matched)));
+                }
+            }
+            else if (def.DataType == CatalogAttributeDataType.MultiSelect)
+            {
+                if (value.ValueKind != JsonValueKind.Array)
+                {
+                    continue;
+                }
+
+                var matchedValues = new List<string>();
+                foreach (var entry in value.EnumerateArray())
+                {
+                    if (entry.ValueKind != JsonValueKind.String)
+                    {
+                        continue;
+                    }
+
+                    var rawText = entry.GetString()?.Trim();
+                    var matched = def.Options?.FirstOrDefault(o =>
+                        string.Equals(o.Value, rawText, StringComparison.OrdinalIgnoreCase))?.Value;
+                    if (matched is not null && !matchedValues.Contains(matched, StringComparer.OrdinalIgnoreCase))
+                    {
+                        matchedValues.Add(matched);
+                    }
+                }
+
+                if (matchedValues.Count > 0)
+                {
+                    result.Add(new ProductAttributeInput(def.Key, JsonSerializer.SerializeToElement(matchedValues)));
+                }
+            }
+            else if (def.DataType == CatalogAttributeDataType.Range)
+            {
+                if (value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var numeric))
+                {
+                    result.Add(new ProductAttributeInput(def.Key, JsonSerializer.SerializeToElement(numeric)));
+                }
+            }
+            else if (def.DataType == CatalogAttributeDataType.Boolean)
+            {
+                if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    result.Add(new ProductAttributeInput(def.Key, JsonSerializer.SerializeToElement(value.GetBoolean())));
+                }
+            }
+            else if (def.DataType == CatalogAttributeDataType.Text && value.ValueKind == JsonValueKind.String)
+            {
+                var rawText = value.GetString()?.Trim();
+                if (!string.IsNullOrEmpty(rawText))
+                {
+                    result.Add(new ProductAttributeInput(def.Key, JsonSerializer.SerializeToElement(rawText)));
+                }
+            }
+        }
+
+        return result;
+    }
+
     private sealed record ProductBlueprint(
         string? Title,
         string? Slug,
@@ -480,5 +587,6 @@ internal sealed class AiStoreApplier(
         decimal? CompareAtPrice,
         string? Currency,
         int StockQuantity,
-        IReadOnlyList<string>? ImageUrls);
+        IReadOnlyList<string>? ImageUrls,
+        IReadOnlyDictionary<string, JsonElement>? Attributes);
 }

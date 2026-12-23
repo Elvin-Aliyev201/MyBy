@@ -941,6 +941,7 @@ fn normalize_semantic_layout(
         }));
     }
     ensure_hero_copy(&mut sections, lang, brand_name);
+    ensure_hero_variant_and_wave2(&mut sections, palette, lang);
     assign_fallback_media(&mut sections, palette);
     main.insert("sections".to_string(), Value::Array(sections));
     semantic.insert("main".to_string(), Value::Object(main));
@@ -1512,8 +1513,13 @@ fn normalize_filters(
     out
 }
 
-pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>) {
+pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>, config_doc: &Value) {
     let (_, palette) = resolve_mood(mood);
+    let attr_defs: Vec<&Value> = config_doc
+        .get("attributes")
+        .and_then(Value::as_array)
+        .map(|arr| arr.iter().collect())
+        .unwrap_or_default();
     let Some(obj) = blueprint.as_object_mut() else {
         *blueprint = json!({ "categories": [], "brands": [], "products": [] });
         return;
@@ -1627,9 +1633,103 @@ pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>) {
             "stockQuantity": p.get("stockQuantity").and_then(Value::as_i64).unwrap_or(10).max(0),
             "imageUrls": [img],
         });
-        if let Some(attrs) = p.get("attributes").filter(|v| v.is_object()) {
+        let mut attrs_out = Map::new();
+        let raw_attrs = p.get("attributes").and_then(Value::as_object);
+        for def in &attr_defs {
+            let Some(key) = def.get("key").and_then(Value::as_str).filter(|k| !k.is_empty()) else {
+                continue;
+            };
+            let dtype = def
+                .get("dataType")
+                .and_then(Value::as_str)
+                .unwrap_or("text")
+                .to_ascii_lowercase();
+            let raw_val = raw_attrs.and_then(|m| m.get(key));
+
+            match dtype.as_str() {
+                "select" => {
+                    let options: Vec<&str> = def
+                        .get("options")
+                        .and_then(Value::as_array)
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|o| o.get("value").and_then(Value::as_str))
+                                .filter(|v| !v.is_empty())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if options.is_empty() {
+                        continue;
+                    }
+                    let matched = raw_val
+                        .and_then(Value::as_str)
+                        .and_then(|rv| options.iter().copied().find(|o| o.eq_ignore_ascii_case(rv)));
+                    let chosen = matched.unwrap_or_else(|| options[idx % options.len()]);
+                    attrs_out.insert(key.to_string(), json!(chosen));
+                }
+                "multiselect" => {
+                    let options: Vec<&str> = def
+                        .get("options")
+                        .and_then(Value::as_array)
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|o| o.get("value").and_then(Value::as_str))
+                                .filter(|v| !v.is_empty())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if options.is_empty() {
+                        continue;
+                    }
+                    let mut picked: Vec<&str> = raw_val
+                        .and_then(Value::as_array)
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(Value::as_str)
+                                .filter_map(|rv| options.iter().copied().find(|o| o.eq_ignore_ascii_case(rv)))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if picked.is_empty() {
+                        picked.push(options[idx % options.len()]);
+                    }
+                    attrs_out.insert(key.to_string(), json!(picked));
+                }
+                "range" | "number" | "decimal" | "integer" => {
+                    let min = def
+                        .get("rangeBounds")
+                        .and_then(|r| r.get("min"))
+                        .and_then(Value::as_f64)
+                        .unwrap_or(1.0);
+                    let max = def
+                        .get("rangeBounds")
+                        .and_then(|r| r.get("max"))
+                        .and_then(Value::as_f64)
+                        .unwrap_or(100.0)
+                        .max(min);
+                    let chosen = raw_val
+                        .and_then(Value::as_f64)
+                        .filter(|v| *v >= min && *v <= max)
+                        .unwrap_or_else(|| {
+                            let step = (max - min) / 4.0;
+                            (min + step * ((idx % 4) as f64)).round()
+                        });
+                    attrs_out.insert(key.to_string(), json!(chosen));
+                }
+                "boolean" => {
+                    let chosen = raw_val.and_then(Value::as_bool).unwrap_or(idx % 2 == 0);
+                    attrs_out.insert(key.to_string(), json!(chosen));
+                }
+                _ => {
+                    if let Some(s) = raw_val.and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+                        attrs_out.insert(key.to_string(), json!(s));
+                    }
+                }
+            }
+        }
+        if !attrs_out.is_empty() {
             if let Some(item_obj) = item.as_object_mut() {
-                item_obj.insert("attributes".to_string(), attrs.clone());
+                item_obj.insert("attributes".to_string(), Value::Object(attrs_out));
             }
         }
         products.push(item);
@@ -1827,6 +1927,78 @@ fn ensure_hero_copy(sections: &mut [Value], lang: &str, brand_name: Option<&str>
         ensure_non_empty_string(obj, "subtitle", default_subtitle);
         ensure_non_empty_string(obj, "ctaLabel", default_cta);
         ensure_non_empty_string(obj, "ctaUrl", "#catalog");
+    }
+}
+
+fn ensure_hero_variant_and_wave2(sections: &mut Vec<Value>, palette: &MoodPalette, lang: &str) {
+    let default_variant = match palette.key {
+        "dark_luxury" => "editorial_fullbleed",
+        "modern_clean" | "urban_bold" => "marketplace_triad",
+        "editorial_warm" | "botanical_fresh" => "promo_mosaic",
+        _ => "split_classic",
+    };
+
+    for block in sections.iter_mut() {
+        let Some(obj) = block.as_object_mut() else {
+            continue;
+        };
+        if obj.get("type").and_then(Value::as_str) != Some("hero_banner") {
+            continue;
+        }
+        let valid = obj
+            .get("variantStyle")
+            .and_then(Value::as_str)
+            .is_some_and(|v| {
+                matches!(
+                    v,
+                    "editorial_fullbleed" | "marketplace_triad" | "promo_mosaic" | "split_classic"
+                )
+            });
+        if !valid {
+            obj.insert("variantStyle".to_string(), json!(default_variant));
+        }
+    }
+
+    let has_rail = sections.iter().any(|b| {
+        matches!(
+            b.get("type").and_then(Value::as_str),
+            Some("horizontal_product_rail" | "flash_deal_carousel")
+        )
+    });
+    if !has_rail {
+        let (rail_type, rail_title) = if matches!(palette.key, "modern_clean" | "urban_bold") {
+            let t = match lang {
+                "az" => "Günün Fürsətləri",
+                "ru" => "Предложения дня",
+                _ => "Deals of the Day",
+            };
+            ("flash_deal_carousel", t)
+        } else {
+            let t = match lang {
+                "az" => "Seçilmiş Məhsullar",
+                "ru" => "Избранные товары",
+                _ => "Featured Picks",
+            };
+            ("horizontal_product_rail", t)
+        };
+        let insert_idx = sections
+            .iter()
+            .position(|b| b.get("type").and_then(Value::as_str) == Some("catalog_explorer"))
+            .unwrap_or(sections.len());
+        sections.insert(
+            insert_idx,
+            json!({
+                "id": "main-showcase-rail",
+                "type": rail_type,
+                "title": rail_title,
+                "columnsDesktop": 4,
+                "columnsTablet": 2,
+                "columnsMobile": 1,
+                "enabled": true,
+                "visibleDesktop": true,
+                "visibleMobile": true
+            }),
+        );
     }
 }
 

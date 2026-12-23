@@ -21,6 +21,9 @@ public sealed class SendAiMessageCommandHandler(
 {
     private const string AnsweredStatus = "answered";
     private const string RefusedStatus = "refused";
+    private const string ActionStatus = "action";
+    private const string ApplyCurrentIntent = "apply_current";
+    private const string ApplyNewStoreIntent = "apply_new_store";
     private const string FullBuildMode = "full_build";
     private const string PatchRefineMode = "patch_refine";
     private const int MaxRepairAttempts = 2;
@@ -134,6 +137,130 @@ public sealed class SendAiMessageCommandHandler(
                 session.LatestPlanJson,
                 session.LatestCatalogBlueprintJson,
                 session.LatestDiffSummaryJson));
+        }
+
+        if (string.Equals(plan.Status, ActionStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(session.LatestPlanJson))
+            {
+                var missingPlanText = FormatMissingPlanMessage(command.PreferredLocale);
+                var missingMessage = session.AddMessage(
+                    AiMessageRole.Assistant,
+                    missingPlanText,
+                    AiExecutionStatus.Ready,
+                    tokensUsed: totalTokens,
+                    latencyMs: totalLatency,
+                    createdAtUtc: dateTimeProvider.UtcNow);
+                sessionRepository.AddMessage(missingMessage);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+
+                return Result.Success(new AiSendMessageResponse(
+                    session.Id,
+                    mode,
+                    AiExecutionStatus.Ready,
+                    0,
+                    userMessage.ToResponse(),
+                    missingMessage.ToResponse(),
+                    session.LatestPlanJson,
+                    session.LatestCatalogBlueprintJson,
+                    session.LatestDiffSummaryJson));
+            }
+
+            var isNewStore = string.Equals(plan.Intent, ApplyNewStoreIntent, StringComparison.OrdinalIgnoreCase);
+            var targetStoreName = isNewStore
+                ? (string.IsNullOrWhiteSpace(plan.SuggestedStoreName) ? "New Store" : plan.SuggestedStoreName.Trim())
+                : null;
+
+            var actionApplyResult = await storeApplier.ApplyAsync(
+                new AiApplyRequest(
+                    command.TenantId,
+                    session.LatestPlanJson,
+                    session.LatestCatalogBlueprintJson,
+                    Publish: true,
+                    SeedDemoCatalog: true,
+                    NewStoreName: targetStoreName),
+                cancellationToken);
+
+            if (actionApplyResult.IsFailure)
+            {
+                var failMsg = session.AddMessage(
+                    AiMessageRole.Assistant,
+                    FormatAutoApplyWarningSuffix(command.PreferredLocale).Trim(),
+                    AiExecutionStatus.Failed,
+                    tokensUsed: totalTokens,
+                    latencyMs: totalLatency,
+                    createdAtUtc: dateTimeProvider.UtcNow);
+                sessionRepository.AddMessage(failMsg);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+
+                return Result.Success(new AiSendMessageResponse(
+                    session.Id,
+                    mode,
+                    AiExecutionStatus.Failed,
+                    0,
+                    userMessage.ToResponse(),
+                    failMsg.ToResponse(),
+                    session.LatestPlanJson,
+                    session.LatestCatalogBlueprintJson,
+                    session.LatestDiffSummaryJson));
+            }
+
+            var actionApplied = actionApplyResult.Value;
+            var actionResponse = new AiApplyPlanResponse(
+                session.Id,
+                actionApplied.ConfigVersionId,
+                actionApplied.VersionNumber,
+                actionApplied.Published,
+                actionApplied.CreatedCategoriesCount,
+                actionApplied.CreatedBrandsCount,
+                actionApplied.CreatedProductsCount,
+                actionApplied.Warnings,
+                actionApplied.AppliedTenantId,
+                actionApplied.AppliedStoreSlug);
+
+            session.MarkApplied(actionApplied.ConfigVersionId);
+            var actionReplyText = FormatActionAppliedMessage(
+                command.PreferredLocale,
+                isNewStore,
+                targetStoreName,
+                actionApplied.VersionNumber,
+                actionApplied.CreatedCategoriesCount,
+                actionApplied.CreatedBrandsCount,
+                actionApplied.CreatedProductsCount);
+
+            var actionAssistantMessage = session.AddMessage(
+                AiMessageRole.Assistant,
+                actionReplyText,
+                AiExecutionStatus.Applied,
+                tokensUsed: totalTokens,
+                latencyMs: totalLatency,
+                createdAtUtc: dateTimeProvider.UtcNow);
+            sessionRepository.AddMessage(actionAssistantMessage);
+
+            var actionRun = session.AddRun(
+                mode,
+                AiExecutionStatus.Applied,
+                0,
+                actionApplied.ConfigVersionId,
+                actionApplied.CreatedCategoriesCount,
+                actionApplied.CreatedBrandsCount,
+                actionApplied.CreatedProductsCount,
+                createdAtUtc: dateTimeProvider.UtcNow);
+            sessionRepository.AddRun(actionRun);
+
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return Result.Success(new AiSendMessageResponse(
+                session.Id,
+                mode,
+                AiExecutionStatus.Applied,
+                0,
+                userMessage.ToResponse(),
+                actionAssistantMessage.ToResponse(),
+                session.LatestPlanJson,
+                session.LatestCatalogBlueprintJson,
+                session.LatestDiffSummaryJson,
+                actionResponse));
         }
 
         if (string.Equals(plan.Status, RefusedStatus, StringComparison.OrdinalIgnoreCase))
@@ -416,5 +543,50 @@ public sealed class SendAiMessageCommandHandler(
         }
 
         return "\n\nThe plan is ready, but automatic creation could not finish. Please click 'Create Store & Publish' or 'Apply to current store'.";
+    }
+
+    private static string FormatMissingPlanMessage(string? preferredLocale)
+    {
+        var locale = (preferredLocale ?? "en").Trim().ToLowerInvariant();
+        if (locale.StartsWith("az", StringComparison.Ordinal))
+        {
+            return "Hələ tətbiq ediləcək mağaza planı yoxdur. Əvvəlcə qurmaq istədiyiniz mağazanı təsvir edin.";
+        }
+
+        if (locale.StartsWith("ru", StringComparison.Ordinal))
+        {
+            return "Пока нет готового плана магазина для применения. Сначала опишите магазин, который хотите создать.";
+        }
+
+        return "There is no store plan ready to apply yet. Describe the store you would like to build first.";
+    }
+
+    private static string FormatActionAppliedMessage(
+        string? preferredLocale,
+        bool isNewStore,
+        string? storeName,
+        int versionNumber,
+        int categoriesCount,
+        int brandsCount,
+        int productsCount)
+    {
+        var locale = (preferredLocale ?? "en").Trim().ToLowerInvariant();
+        if (locale.StartsWith("az", StringComparison.Ordinal))
+        {
+            return isNewStore
+                ? $"✅ \"{storeName}\" yeni mağaza kimi yaradıldı və yayımlandı ({categoriesCount} kateqoriya, {brandsCount} brend, {productsCount} məhsul)."
+                : $"✅ Plan cari mağazaya tətbiq edildi və yayımlandı (v{versionNumber} · {categoriesCount} kateqoriya, {brandsCount} brend, {productsCount} məhsul).";
+        }
+
+        if (locale.StartsWith("ru", StringComparison.Ordinal))
+        {
+            return isNewStore
+                ? $"✅ «{storeName}» создан как новый магазин и опубликован ({categoriesCount} кат., {brandsCount} брендов, {productsCount} товаров)."
+                : $"✅ План применён и опубликован в текущем магазине (v{versionNumber} · {categoriesCount} кат., {brandsCount} брендов, {productsCount} товаров).";
+        }
+
+        return isNewStore
+            ? $"✅ \"{storeName}\" was created as a new store and published ({categoriesCount} categories, {brandsCount} brands, {productsCount} products)."
+            : $"✅ Plan applied and published to the current store (v{versionNumber} · {categoriesCount} categories, {brandsCount} brands, {productsCount} products).";
     }
 }
