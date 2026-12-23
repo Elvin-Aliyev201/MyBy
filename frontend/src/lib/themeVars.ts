@@ -295,5 +295,23 @@ export function themeDataAttributes(
   if (atoms?.inputStyle) {
     attrs['data-sf-input'] = atoms.inputStyle;
   }
+  if (atoms?.footerBorderStyle) {
+    attrs['data-sf-footer-border'] = atoms.footerBorderStyle;
+  }
+  if (atoms?.navLinkHoverStyle) {
+    attrs['data-sf-nav-hover'] = atoms.navLinkHoverStyle;
+  }
+  if (atoms?.sectionSurfaceStyle) {
+    attrs['data-sf-section-surface'] = atoms.sectionSurfaceStyle;
+  }
+  if (atoms?.badgeShape) {
+    attrs['data-sf-badge-shape'] = atoms.badgeShape;
+  }
+  if (atoms?.priceStyle) {
+    attrs['data-sf-price-style'] = atoms.priceStyle;
+  }
+  if (atoms?.overlayBackdropStyle) {
+    attrs['data-sf-overlay-style'] = atoms.overlayBackdropStyle;
+  }
   return attrs;
 }

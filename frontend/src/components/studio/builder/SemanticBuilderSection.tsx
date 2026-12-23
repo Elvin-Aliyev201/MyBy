@@ -105,9 +105,13 @@ import {
 import { tr } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import type {
+  FilterLayoutArchetype,
+  FooterLayoutArchetype,
   FooterToneOption,
   HeaderHeightOption,
+  HeaderLayoutVariant,
   PdpGalleryLayout,
+  PdpLayoutArchetype,
   SemanticBlockConfig,
   SemanticLayoutConfig,
   SemanticSlideConfig,
@@ -1295,36 +1299,154 @@ export function SemanticBuilderSection({
 
   const renderZoneSettingsContent = () => {
     if (activeZone === 'header') {
+      const headerArchetypes: Array<{
+        id: HeaderLayoutVariant;
+        label: string;
+        desc: string;
+        wire: ReactNode;
+      }> = [
+        {
+          id: 'retail_marketplace',
+          label: tr(locale, 'Retail Marketplace', 'Retail Marketplace', 'Retail Marketplace'),
+          desc: tr(
+            locale,
+            'Kataloq, axtarış və əsas ikonlar',
+            'Catalog trigger, search bar, and utility icons',
+            'Каталог, поиск и основные иконки',
+          ),
+          wire: (
+            <div className="h-8 rounded-sm border border-current/20 p-1 flex flex-col justify-center gap-0.5">
+              <div className="flex items-center gap-1">
+                <div className="h-2 w-4 rounded-sm bg-current opacity-50" />
+                <div className="h-2 w-3 rounded-sm bg-current opacity-30" />
+                <div className="h-2 flex-1 rounded-sm bg-current opacity-20" />
+                <div className="h-2 w-2 rounded-full bg-current opacity-35" />
+                <div className="h-2 w-2 rounded-full bg-current opacity-35" />
+              </div>
+              <div className="h-1 w-full rounded-full bg-current opacity-15" />
+            </div>
+          ),
+        },
+        {
+          id: 'luxury_editorial',
+          label: tr(locale, 'Lüks Editorial', 'Luxury Editorial', 'Люкс Эдиториал'),
+          desc: tr(
+            locale,
+            'Mərkəzdə loqo, yanlarda zərif menyu',
+            'Centered logo with balanced minimal links',
+            'Лого по центру и минималистичные ссылки',
+          ),
+          wire: (
+            <div className="h-8 rounded-sm border border-current/20 p-1 flex items-center justify-between gap-1">
+              <div className="flex gap-0.5">
+                <div className="h-1.5 w-3 rounded-full bg-current opacity-25" />
+                <div className="h-1.5 w-3 rounded-full bg-current opacity-25" />
+              </div>
+              <div className="h-2.5 w-6 rounded-sm bg-current opacity-50" />
+              <div className="flex gap-0.5">
+                <div className="h-2 w-2 rounded-full bg-current opacity-30" />
+                <div className="h-2 w-2 rounded-full bg-current opacity-30" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'floating_pill',
+          label: tr(locale, 'Üzən Kapsul', 'Floating Pill', 'Парящая капсула'),
+          desc: tr(
+            locale,
+            'Şəffaf fon üzərində yuvarlaq panel',
+            'Elevated rounded bar with soft inset spacing',
+            'Приподнятая скруглённая панель с отступами',
+          ),
+          wire: (
+            <div className="h-8 rounded-sm border border-dashed border-current/20 p-1 flex items-center justify-center">
+              <div className="h-5 w-[92%] rounded-full border border-current/30 bg-current/10 px-1.5 flex items-center justify-between gap-1">
+                <div className="h-1.5 w-4 rounded-full bg-current opacity-50" />
+                <div className="h-1.5 w-8 rounded-full bg-current opacity-25" />
+                <div className="h-1.5 w-3 rounded-full bg-current opacity-40" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'double_deck',
+          label: tr(locale, 'İki Mərtəbəli', 'Double Deck', 'Двухуровневая'),
+          desc: tr(
+            locale,
+            'Üst əsas zolaq + alt naviqasiya xətti',
+            'Top utility/search row with bottom nav strip',
+            'Верхняя строка поиска и нижняя навигация',
+          ),
+          wire: (
+            <div className="h-8 rounded-sm border border-current/20 p-1 flex flex-col justify-between gap-0.5">
+              <div className="flex items-center gap-1">
+                <div className="h-2 w-4 rounded-sm bg-current opacity-50" />
+                <div className="h-2 flex-1 rounded-sm bg-current opacity-20" />
+                <div className="h-2 w-3 rounded-sm bg-current opacity-35" />
+              </div>
+              <div className="flex items-center gap-1 pt-0.5 border-t border-current/15">
+                <div className="h-1 w-4 rounded-full bg-current opacity-30" />
+                <div className="h-1 w-4 rounded-full bg-current opacity-30" />
+                <div className="h-1 w-4 rounded-full bg-current opacity-30" />
+                <div className="h-1 w-4 rounded-full bg-current opacity-30" />
+              </div>
+            </div>
+          ),
+        },
+      ];
+      const currentHeaderVariant = semantic.header.layoutVariant ?? 'retail_marketplace';
+      const isLegacyHeaderVariant = !headerArchetypes.some((opt) => opt.id === currentHeaderVariant);
       return (
         <div className="builder-options-stack">
-          <Field label={tr(locale, 'Header düzülüşü', 'Header layout', 'Макет шапки')}>
-            {(id) => (
-              <Select
-                id={id}
-                value={semantic.header.layoutVariant ?? 'classic'}
-                options={[
-                  { value: 'classic', label: tr(locale, 'Klassik', 'Classic', 'Классический') },
-                  { value: 'centered_logo', label: tr(locale, 'Mərkəz loqo', 'Centered logo', 'Лого по центру') },
-                  { value: 'retail_two_row', label: tr(locale, 'İki sətirli (Retail)', 'Two-row retail', 'Двухстрочный (Retail)') },
-                  { value: 'minimal', label: tr(locale, 'Minimal', 'Minimal', 'Минимальный') },
-                ]}
-                onChange={(e) => {
-                  commitSemantic({
-                    ...semantic,
-                    header: {
-                      ...semantic.header,
-                      layoutVariant: e.target.value as
-                        | 'classic'
-                        | 'centered_logo'
-                        | 'retail_two_row'
-                        | 'minimal',
-                    },
-                  });
-                  scrollCanvasToTarget({ zone: 'header' });
-                }}
-              />
-            )}
-          </Field>
+          <div className="space-y-2">
+            <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+              {tr(locale, 'Header arxetipi', 'Header archetype', 'Архетип шапки')}
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {headerArchetypes.map((opt) => {
+                const active = currentHeaderVariant === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      commitSemantic({
+                        ...semantic,
+                        header: {
+                          ...semantic.header,
+                          layoutVariant: opt.id,
+                        },
+                      });
+                      scrollCanvasToTarget({ zone: 'header' });
+                    }}
+                    className={`rounded-lg border p-2 text-left transition-colors ${
+                      active
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                    }`}
+                  >
+                    {opt.wire}
+                    <div className="mt-1.5 text-[11px] font-semibold truncate">{opt.label}</div>
+                    <div className="mt-0.5 text-[10px] leading-tight opacity-75 line-clamp-2">
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {isLegacyHeaderVariant ? (
+              <div className="rounded-md border border-amber-300/70 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-800">
+                {tr(
+                  locale,
+                  `Köhnə düzülüş aktivdir (${currentHeaderVariant}). Yeniləmək üçün yuxarıdakı 4 arxetipdən birini seçin.`,
+                  `Legacy layout active (${currentHeaderVariant}). Pick one of the 4 archetypes above to upgrade.`,
+                  `Активен устаревший макет (${currentHeaderVariant}). Выберите один из 4 архетипов выше для обновления.`,
+                )}
+              </div>
+            ) : null}
+          </div>
 
           <Switch
             checked={Boolean(semantic.header.transparentOverlay)}
@@ -1896,8 +2018,114 @@ export function SemanticBuilderSection({
     }
 
     if (activeZone === 'pdp') {
+      const pdpArchetypes: Array<{
+        id: PdpLayoutArchetype;
+        label: string;
+        desc: string;
+        wire: ReactNode;
+      }> = [
+        {
+          id: 'retail_classic',
+          label: tr(locale, 'Retail Klassik', 'Retail Classic', 'Retail Классика'),
+          desc: tr(
+            locale,
+            'Sol qalereya, sağ məlumat paneli',
+            'Balanced gallery left with buy box right',
+            'Галерея слева и панель покупки справа',
+          ),
+          wire: (
+            <div className="grid grid-cols-[1.1fr_1fr] gap-1 h-7">
+              <div className="rounded-sm bg-current opacity-35" />
+              <div className="flex flex-col gap-0.5 justify-center">
+                <div className="h-1.5 w-full rounded-full bg-current opacity-40" />
+                <div className="h-1 w-3/4 rounded-full bg-current opacity-20" />
+                <div className="h-2 w-full rounded-sm bg-current opacity-35 mt-0.5" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'luxury_sticky_stack',
+          label: tr(locale, 'Yapışqan Stek', 'Sticky Stack', 'Липкий стек'),
+          desc: tr(
+            locale,
+            'Geniş şaquli qalereya + sabit məlumat',
+            'Tall stacked imagery with sticky details',
+            'Вертикальная галерея и липкая карточка',
+          ),
+          wire: (
+            <div className="grid grid-cols-[1.35fr_1fr] gap-1 h-7">
+              <div className="grid grid-rows-2 gap-0.5">
+                <div className="rounded-sm bg-current opacity-40" />
+                <div className="rounded-sm bg-current opacity-25" />
+              </div>
+              <div className="rounded-sm border border-current/25 bg-current/10 p-0.5 flex flex-col justify-center gap-0.5">
+                <div className="h-1 w-full rounded-full bg-current opacity-40" />
+                <div className="h-1.5 w-2/3 rounded-sm bg-current opacity-30" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'centered_showcase',
+          label: tr(locale, 'Mərkəzi Vitrin', 'Centered Showcase', 'Центральная витрина'),
+          desc: tr(
+            locale,
+            'Mərkəzləşdirilmiş böyük şəkil və alt blok',
+            'Full-focus centered media over specs',
+            'Крупный медиаблок по центру над описанием',
+          ),
+          wire: (
+            <div className="flex flex-col items-center justify-center gap-0.5 h-7">
+              <div className="h-4 w-3/4 rounded-sm bg-current opacity-40" />
+              <div className="h-1 w-1/2 rounded-full bg-current opacity-25" />
+              <div className="h-1 w-1/3 rounded-full bg-current opacity-35" />
+            </div>
+          ),
+        },
+      ];
+      const currentPdpVariant = semantic.pdp.layoutVariant ?? 'retail_classic';
       return (
         <div className="builder-options-stack">
+          <div className="space-y-2">
+            <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+              {tr(locale, 'PDP arxetipi', 'PDP archetype', 'Архетип карточки товара')}
+            </span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {pdpArchetypes.map((opt) => {
+                const active = currentPdpVariant === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      commitSemantic({
+                        ...semantic,
+                        pdp: {
+                          ...semantic.pdp,
+                          layoutVariant: opt.id,
+                        },
+                      });
+                    }}
+                    className={`rounded-lg border p-2 text-left transition-colors ${
+                      active
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                    }`}
+                  >
+                    {opt.wire}
+                    <div className="mt-1.5 text-[10px] font-semibold leading-tight">
+                      {opt.label}
+                    </div>
+                    <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <Field label={tr(locale, 'Qalereya düzülüşü', 'Gallery layout', 'Макет галереи')}>
             {(id) => (
               <Select
@@ -1962,8 +2190,120 @@ export function SemanticBuilderSection({
     }
 
     if (activeZone === 'sidebar') {
+      const filterArchetypes: Array<{
+        id: FilterLayoutArchetype;
+        label: string;
+        desc: string;
+        wire: ReactNode;
+      }> = [
+        {
+          id: 'left_sidebar',
+          label: tr(locale, 'Sol Panel', 'Left Sidebar', 'Боковая панель'),
+          desc: tr(
+            locale,
+            'Kataloqun solunda sabit filtr sütunu',
+            'Classic docked filter column beside grid',
+            'Фиксированная колонка фильтров слева',
+          ),
+          wire: (
+            <div className="grid grid-cols-[1fr_2fr] gap-1 h-7">
+              <div className="rounded-sm bg-current opacity-40" />
+              <div className="grid grid-cols-2 gap-0.5">
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'top_drawer',
+          label: tr(locale, 'Üst Çəkməcə', 'Top Drawer', 'Верхняя панель'),
+          desc: tr(
+            locale,
+            'Yuxarıdan açılan yığcam filtr çubuğu',
+            'Collapsible filter toolbar above products',
+            'Раскрывающаяся панель фильтров сверху',
+          ),
+          wire: (
+            <div className="flex flex-col gap-1 h-7">
+              <div className="h-2 w-full rounded-sm bg-current opacity-40" />
+              <div className="grid grid-cols-3 gap-0.5 flex-1">
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'inline_pills',
+          label: tr(locale, 'Sətir Pilləri', 'Inline Pills', 'Строчные пилюли'),
+          desc: tr(
+            locale,
+            'Məhsulların üstündə üfüqi filtr pilləri',
+            'Horizontal quick-filter chips above grid',
+            'Горизонтальные чипы фильтров над сеткой',
+          ),
+          wire: (
+            <div className="flex flex-col gap-1 h-7">
+              <div className="flex gap-0.5">
+                <div className="h-1.5 flex-1 rounded-full bg-current opacity-40" />
+                <div className="h-1.5 flex-1 rounded-full bg-current opacity-30" />
+                <div className="h-1.5 flex-1 rounded-full bg-current opacity-25" />
+              </div>
+              <div className="grid grid-cols-3 gap-0.5 flex-1">
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+              </div>
+            </div>
+          ),
+        },
+      ];
+      const currentFilterVariant = semantic.aside.filterLayoutVariant ?? 'left_sidebar';
       return (
         <div className="builder-options-stack">
+          <div className="space-y-2">
+            <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+              {tr(locale, 'Filtr düzülüşü', 'Filter layout', 'Макет фильтров')}
+            </span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {filterArchetypes.map((opt) => {
+                const active = currentFilterVariant === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      commitSemantic({
+                        ...semantic,
+                        aside: {
+                          ...semantic.aside,
+                          filterLayoutVariant: opt.id,
+                        },
+                      });
+                    }}
+                    className={`rounded-lg border p-2 text-left transition-colors ${
+                      active
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                    }`}
+                  >
+                    {opt.wire}
+                    <div className="mt-1.5 text-[10px] font-semibold leading-tight">
+                      {opt.label}
+                    </div>
+                    <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <Field
             label={tr(locale, 'Yan panel mövqeyi', 'Sidebar position', 'Положение боковой панели')}
           >
@@ -2038,8 +2378,119 @@ export function SemanticBuilderSection({
       );
     }
 
+    const footerArchetypes: Array<{
+      id: FooterLayoutArchetype;
+      label: string;
+      desc: string;
+      wire: ReactNode;
+    }> = [
+      {
+        id: 'multi_column_retail',
+        label: tr(locale, 'Çoxsütunlu', 'Multi-Column', 'Многоколоночный'),
+        desc: tr(
+          locale,
+          'Linklər və kontaktlar üçün klassik şəbəkə',
+          'Structured columns for links and info',
+          'Структурированные колонки ссылок и контактов',
+        ),
+        wire: (
+          <div className="flex flex-col gap-1 h-7 justify-center">
+            <div className="grid grid-cols-4 gap-0.5 h-3.5">
+              <div className="rounded-sm bg-current opacity-40" />
+              <div className="rounded-sm bg-current opacity-25" />
+              <div className="rounded-sm bg-current opacity-25" />
+              <div className="rounded-sm bg-current opacity-25" />
+            </div>
+            <div className="h-1 w-full rounded-full bg-current opacity-15" />
+          </div>
+        ),
+      },
+      {
+        id: 'minimal_editorial',
+        label: tr(locale, 'Minimal Editorial', 'Minimal Editorial', 'Минимал Эдиториал'),
+        desc: tr(
+          locale,
+          'Tək sətirli sadə loqo və linklər',
+          'Clean single-band brand mark and links',
+          'Лаконичная строка с лого и ссылками',
+        ),
+        wire: (
+          <div className="flex flex-col items-center justify-center gap-1 h-7">
+            <div className="h-1.5 w-8 rounded-full bg-current opacity-45" />
+            <div className="flex gap-1">
+              <div className="h-1 w-4 rounded-full bg-current opacity-25" />
+              <div className="h-1 w-4 rounded-full bg-current opacity-25" />
+              <div className="h-1 w-4 rounded-full bg-current opacity-25" />
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'newsletter_split',
+        label: tr(locale, 'Abunə Bölməli', 'Newsletter Split', 'С подпиской'),
+        desc: tr(
+          locale,
+          'Böyük abunə bloku + sağda link sütunları',
+          'Featured newsletter CTA beside link grid',
+          'Блок подписки слева и колонки ссылок справа',
+        ),
+        wire: (
+          <div className="grid grid-cols-[1.3fr_1fr] gap-1 h-7 items-center">
+            <div className="flex flex-col gap-0.5">
+              <div className="h-1.5 w-3/4 rounded-full bg-current opacity-40" />
+              <div className="h-2.5 w-full rounded-sm border border-current/25 bg-current/15" />
+            </div>
+            <div className="grid grid-cols-2 gap-0.5 h-5">
+              <div className="rounded-sm bg-current opacity-25" />
+              <div className="rounded-sm bg-current opacity-25" />
+            </div>
+          </div>
+        ),
+      },
+    ];
+    const currentFooterVariant = semantic.footer.layoutVariant ?? 'multi_column_retail';
+
     return (
       <div className="builder-options-stack">
+        <div className="space-y-2">
+          <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+            {tr(locale, 'Footer arxetipi', 'Footer archetype', 'Архетип подвала')}
+          </span>
+          <div className="grid grid-cols-3 gap-1.5">
+            {footerArchetypes.map((opt) => {
+              const active = currentFooterVariant === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    commitSemantic({
+                      ...semantic,
+                      footer: {
+                        ...semantic.footer,
+                        layoutVariant: opt.id,
+                      },
+                    });
+                  }}
+                  className={`rounded-lg border p-2 text-left transition-colors ${
+                    active
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                  }`}
+                >
+                  {opt.wire}
+                  <div className="mt-1.5 text-[10px] font-semibold leading-tight">
+                    {opt.label}
+                  </div>
+                  <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                    {opt.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <Field label={tr(locale, 'Sütun sayı', 'Columns', 'Колонки')}>
             {(id) => (
@@ -4348,12 +4799,43 @@ export function SemanticBuilderSection({
                                     {
                                       id: 'promo_mosaic',
                                       label: tr(locale, 'Promo Mozaika', 'Promo Mosaic', 'Промо мозаика'),
+                                      desc: tr(locale, 'Böyük slayd + 2 yan kart', 'Lead banner + 2 side cards', 'Главный баннер + 2 карточки'),
                                       wire: (
                                         <div className="grid grid-cols-[2fr_1fr] gap-1 h-7">
                                           <div className="rounded-sm bg-current opacity-45" />
                                           <div className="grid grid-rows-2 gap-0.5">
                                             <div className="rounded-sm bg-current opacity-25" />
                                             <div className="rounded-sm bg-current opacity-25" />
+                                          </div>
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'split_magazine',
+                                      label: tr(locale, 'Jurnal 45/55', 'Split Magazine', 'Журнал 45/55'),
+                                      desc: tr(locale, 'Geniş mətn + editorial foto', 'Bold headline + editorial frame', 'Заголовок + журнальное фото'),
+                                      wire: (
+                                        <div className="grid grid-cols-[1fr_1.25fr] gap-1 h-7">
+                                          <div className="flex flex-col justify-center gap-0.5 px-0.5">
+                                            <div className="h-1.5 w-full rounded-full bg-current opacity-45" />
+                                            <div className="h-1 w-3/4 rounded-full bg-current opacity-20" />
+                                            <div className="h-1.5 w-1/2 rounded-sm bg-current opacity-35 mt-0.5" />
+                                          </div>
+                                          <div className="rounded-sm bg-current opacity-40" />
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'bento_showcase',
+                                      label: tr(locale, 'Bento Vitrin', 'Bento Showcase', 'Бенто-витрина'),
+                                      desc: tr(locale, 'Asimmetrik bento kart qutuları', 'Asymmetric showcase tile grid', 'Асимметричная сетка бенто-плиток'),
+                                      wire: (
+                                        <div className="grid grid-cols-[1.6fr_1fr] gap-1 h-7">
+                                          <div className="rounded-sm bg-current opacity-45" />
+                                          <div className="grid grid-cols-2 grid-rows-2 gap-0.5">
+                                            <div className="rounded-sm bg-current opacity-30" />
+                                            <div className="rounded-sm bg-current opacity-20" />
+                                            <div className="col-span-2 rounded-sm bg-current opacity-30" />
                                           </div>
                                         </div>
                                       ),
@@ -4365,6 +4847,7 @@ export function SemanticBuilderSection({
                                       <button
                                         key={opt.id}
                                         type="button"
+                                        aria-pressed={active}
                                         onClick={() =>
                                           updateZoneBlocks(selectedEntry.zone, (blocks) =>
                                             blocks.map((b) =>
@@ -4383,6 +4866,99 @@ export function SemanticBuilderSection({
                                         {opt.wire}
                                         <div className="mt-1.5 text-[11px] font-semibold truncate">
                                           {opt.label}
+                                        </div>
+                                        {'desc' in opt && opt.desc ? (
+                                          <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                                            {opt.desc}
+                                          </div>
+                                        ) : null}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ) : null}
+
+                            {selectedEntry.block.type === 'category_bento' ? (
+                              <div className="space-y-2">
+                                <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+                                  {tr(locale, 'Kateqoriya görünüşü', 'Category style', 'Стиль категорий')}
+                                </span>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {[
+                                    {
+                                      id: 'bento_mosaic',
+                                      label: tr(locale, 'Bento Mozaika', 'Bento Mosaic', 'Бенто-мозаика'),
+                                      desc: tr(locale, 'Fərqli ölçülü kartlar', 'Varied feature tiles', 'Разновеликие плитки'),
+                                      wire: (
+                                        <div className="grid grid-cols-[1.4fr_1fr] gap-0.5 h-7">
+                                          <div className="rounded-sm bg-current opacity-40" />
+                                          <div className="grid grid-rows-2 gap-0.5">
+                                            <div className="rounded-sm bg-current opacity-25" />
+                                            <div className="rounded-sm bg-current opacity-30" />
+                                          </div>
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'circle_strip',
+                                      label: tr(locale, 'Dairəvi Zolaq', 'Circle Strip', 'Круглая лента'),
+                                      desc: tr(locale, 'Sətirdə yumru ikonlar', 'Clean circular row', 'Ряд круглых иконок'),
+                                      wire: (
+                                        <div className="flex items-center justify-around gap-0.5 h-7">
+                                          <div className="h-4 w-4 rounded-full bg-current opacity-35" />
+                                          <div className="h-4 w-4 rounded-full bg-current opacity-25" />
+                                          <div className="h-4 w-4 rounded-full bg-current opacity-35" />
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'editorial_cards',
+                                      label: tr(locale, 'Editorial Kart', 'Editorial Cards', 'Карточки'),
+                                      desc: tr(locale, 'Şaquli başlıqlı kartlar', 'Tall titled posters', 'Высокие карточки'),
+                                      wire: (
+                                        <div className="grid grid-cols-3 gap-0.5 h-7">
+                                          <div className="rounded-sm bg-current opacity-35 flex items-end p-0.5">
+                                            <div className="h-1 w-full rounded-full bg-white/75" />
+                                          </div>
+                                          <div className="rounded-sm bg-current opacity-25 flex items-end p-0.5">
+                                            <div className="h-1 w-full rounded-full bg-white/75" />
+                                          </div>
+                                          <div className="rounded-sm bg-current opacity-35 flex items-end p-0.5">
+                                            <div className="h-1 w-full rounded-full bg-white/75" />
+                                          </div>
+                                        </div>
+                                      ),
+                                    },
+                                  ].map((opt) => {
+                                    const active =
+                                      (selectedEntry.block.variantStyle ?? 'bento_mosaic') === opt.id;
+                                    return (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() =>
+                                          updateZoneBlocks(selectedEntry.zone, (blocks) =>
+                                            blocks.map((b) =>
+                                              b.id === selectedEntry.block.id
+                                                ? { ...b, variantStyle: opt.id }
+                                                : b,
+                                            ),
+                                          )
+                                        }
+                                        className={`rounded-lg border p-2 text-left transition-colors ${
+                                          active
+                                            ? 'border-blue-600 bg-blue-50 text-blue-700'
+                                            : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                                        }`}
+                                      >
+                                        {opt.wire}
+                                        <div className="mt-1.5 text-[10px] font-semibold leading-tight">
+                                          {opt.label}
+                                        </div>
+                                        <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                                          {opt.desc}
                                         </div>
                                       </button>
                                     );
