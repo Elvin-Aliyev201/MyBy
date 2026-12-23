@@ -161,7 +161,7 @@ Golden Schema Details (V1/V2/V3 features):
   "catalogBlueprint": {
     "categories": [{ "name": "...", "slug": "..." }],
     "brands": [{ "name": "...", "slug": "..." }],
-    "products": [{ "title": "...", "slug": "...", "sku": "SKU-001", "description": "...", "categorySlug": "...", "price": 100, "currency": "AZN", "stockQuantity": 10 }]
+    "products": [{ "title": "...", "slug": "...", "sku": "SKU-001", "description": "...", "categorySlug": "...", "price": 100, "currency": "AZN", "stockQuantity": 10, "attributes": { "<attr_key>": "<valid_option_or_number>" } }]
   }
 }"##;
 
@@ -237,6 +237,24 @@ pub async fn handle_plan(
 
     let has_current_config = current_config.is_some();
     let is_qa_mode = req.mode.eq_ignore_ascii_case("qa");
+
+    if !is_qa_mode {
+        if let Some((action_intent, extracted_name)) = detect_apply_action(&req.prompt) {
+            return Ok(PlanResponse {
+                status: "action".to_string(),
+                assistant_message: action_ack_message(action_intent, detected_lang, extracted_name.as_deref()),
+                config_json: None,
+                catalog_blueprint_json: None,
+                diff_summary_json: Some("[]".to_string()),
+                refusal_reason: None,
+                tokens_used: Some(0),
+                latency_ms: Some(started.elapsed().as_millis() as i32),
+                suggested_store_name: extracted_name,
+                intent: Some(action_intent.to_string()),
+            });
+        }
+    }
+
     let recent_history: Vec<&ConversationMessage> = req.history.iter().rev().take(4).rev().collect();
 
     let brief_payload = json!({
@@ -374,7 +392,7 @@ pub async fn handle_plan(
         .filter(|v| v.is_object())
         .cloned()
         .and_then(|mut bp| {
-            sanitize_catalog_blueprint(&mut bp, Some(&brief.palette_mood));
+            sanitize_catalog_blueprint(&mut bp, Some(&brief.palette_mood), &config_doc);
             serde_json::to_string(&bp).ok()
         });
 
@@ -390,6 +408,80 @@ pub async fn handle_plan(
         suggested_store_name,
         intent: Some(brief.intent),
     })
+}
+
+fn detect_apply_action(prompt: &str) -> Option<(&'static str, Option<String>)> {
+    let lower = prompt.trim().to_lowercase();
+    if lower.len() > 140 {
+        return None;
+    }
+
+    let new_store_triggers = [
+        "yeni mağaza yarat",
+        "yeni magaza yarat",
+        "yeni mağaza kimi",
+        "yeni magaza kimi",
+        "create new store",
+        "launch as new store",
+        "create store and publish",
+        "создать новый магазин",
+    ];
+    for trigger in new_store_triggers {
+        if let Some(pos) = lower.find(trigger) {
+            let after = prompt[pos + trigger.len()..]
+                .trim()
+                .trim_matches(|c: char| matches!(c, ':' | '-' | '"' | '\'' | '«' | '»' | '.' | '!'));
+            let name = if after.len() >= 2 && after.len() <= 64 {
+                Some(after.to_string())
+            } else {
+                None
+            };
+            return Some(("apply_new_store", name));
+        }
+    }
+
+    let apply_current_triggers = [
+        "cari mağazaya tətbiq",
+        "cari magazaya tetbiq",
+        "cari mağazanı yenilə",
+        "apply to current",
+        "apply and publish",
+        "применить к текущему",
+        "применить и опубликовать",
+    ];
+    if apply_current_triggers.iter().any(|t| lower.contains(t)) {
+        return Some(("apply_current", None));
+    }
+
+    let exact_short = matches!(
+        lower.trim_matches(|c: char| matches!(c, '.' | '!' | ' ')),
+        "tətbiq et" | "tetbiq et" | "yayımla" | "yayimla" | "publish" | "apply"
+    );
+    if exact_short {
+        return Some(("apply_current", None));
+    }
+
+    None
+}
+
+fn action_ack_message(intent: &str, lang: &str, store_name: Option<&str>) -> String {
+    match (intent, lang) {
+        ("apply_new_store", "az") => match store_name {
+            Some(n) => format!("\"{n}\" yeni mağaza kimi yaradılır və yayımlanır..."),
+            None => "Plan yeni mağaza kimi yaradılır və yayımlanır...".to_string(),
+        },
+        ("apply_new_store", "ru") => match store_name {
+            Some(n) => format!("Создаём и публикуем новый магазин «{n}»..."),
+            None => "Создаём и публикуем план как новый магазин...".to_string(),
+        },
+        ("apply_new_store", _) => match store_name {
+            Some(n) => format!("Creating and publishing \"{n}\" as a new store..."),
+            None => "Creating and publishing the plan as a new store...".to_string(),
+        },
+        (_, "az") => "Plan cari mağazaya tətbiq edilir və yayımlanır...".to_string(),
+        (_, "ru") => "Применяем и публикуем план в текущем магазине...".to_string(),
+        _ => "Applying and publishing the plan to the current store...".to_string(),
+    }
 }
 
 pub async fn handle_repair(
