@@ -1113,8 +1113,8 @@ export function StorefrontDiscoveryPage() {
                         ))}
                       </ul>
                     ) : null}
-                    <div className="sf-card__meta">
-                      <p className="sf-price tabular">
+                    <div className="sf-card__meta flex flex-col items-start gap-1.5">
+                      <p className="sf-price tabular whitespace-nowrap">
                         <span className="sf-price__now">
                           {formatCurrency(product.price, product.currency)}
                         </span>
@@ -1124,45 +1124,47 @@ export function StorefrontDiscoveryPage() {
                           </s>
                         ) : null}
                       </p>
-                      {productCardCfg?.showInstallmentBadge !== false &&
-                      product.price > 0 &&
-                      (productCardCfg?.installmentMonths ?? 12) >= 2 ? (
-                        <span className="sf-card__installment whitespace-nowrap">
-                          {(() => {
-                            const months = productCardCfg?.installmentMonths ?? 12;
-                            const monthly = product.price / months;
-                            return tr(
-                              locale,
-                              `${months} ay × ${formatCurrency(monthly, product.currency)}/ay`,
-                              `${months} mo × ${formatCurrency(monthly, product.currency)}/mo`,
-                              `${months} мес × ${formatCurrency(monthly, product.currency)}/мес`,
-                            );
-                          })()}
-                        </span>
-                      ) : null}
-                      {productCardCfg?.showStockBadge !== false ? (
-                        <span
-                          className="sf-stock whitespace-nowrap shrink-0"
-                          style={
-                            product.stockQuantity <= 0
-                              ? { color: 'var(--danger, #dc2626)' }
-                              : product.stockQuantity > 4
-                                ? { color: 'var(--success, #16a34a)' }
-                                : undefined
-                          }
-                        >
-                          {product.stockQuantity <= 0
-                            ? tr(locale, 'Bitib', 'Out of stock', 'Нет в наличии')
-                            : product.stockQuantity <= 4
-                              ? tr(
-                                  locale,
-                                  `Son ${product.stockQuantity} ədəd qalıb`,
-                                  `Only ${product.stockQuantity} left`,
-                                  `Осталось всего ${product.stockQuantity} шт.`,
-                                )
-                              : tr(locale, 'Stokda var', 'In stock', 'В наличии')}
-                        </span>
-                      ) : null}
+                      <div className="flex flex-wrap items-center gap-1.5 w-full">
+                        {productCardCfg?.showInstallmentBadge !== false &&
+                        product.price > 0 &&
+                        (productCardCfg?.installmentMonths ?? 12) >= 2 ? (
+                          <span className="sf-card__installment whitespace-nowrap">
+                            {(() => {
+                              const months = productCardCfg?.installmentMonths ?? 12;
+                              const monthly = product.price / months;
+                              return tr(
+                                locale,
+                                `${months} ay × ${formatCurrency(monthly, product.currency)}/ay`,
+                                `${months} mo × ${formatCurrency(monthly, product.currency)}/mo`,
+                                `${months} мес × ${formatCurrency(monthly, product.currency)}/мес`,
+                              );
+                            })()}
+                          </span>
+                        ) : null}
+                        {productCardCfg?.showStockBadge !== false ? (
+                          <span
+                            className="sf-stock whitespace-nowrap shrink-0"
+                            style={
+                              product.stockQuantity <= 0
+                                ? { color: 'var(--danger, #dc2626)' }
+                                : product.stockQuantity > 4
+                                  ? { color: 'var(--success, #16a34a)' }
+                                  : undefined
+                            }
+                          >
+                            {product.stockQuantity <= 0
+                              ? tr(locale, 'Bitib', 'Out of stock', 'Нет в наличии')
+                              : product.stockQuantity <= 4
+                                ? tr(
+                                    locale,
+                                    `Son ${product.stockQuantity} ədəd qalıb`,
+                                    `Only ${product.stockQuantity} left`,
+                                    `Осталось всего ${product.stockQuantity} шт.`,
+                                  )
+                                : tr(locale, 'Stokda var', 'In stock', 'В наличии')}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                     {cartEnabled && cardShowQuickAdd ? (
                       <button
@@ -1256,7 +1258,7 @@ export function StorefrontDiscoveryPage() {
       <section
         key={section.id}
         id="catalog"
-        className={cn('sf-catalog-section scroll-mt-36', vis, widthClass, padClass)}
+        className={cn('sf-catalog-section scroll-mt-44', vis, widthClass, padClass)}
         style={schemeVars}
       >
         {bannersEnabled ? (
