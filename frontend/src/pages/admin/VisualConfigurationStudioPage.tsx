@@ -27,9 +27,9 @@ import { tenantsApi } from '@/api/tenantsApi';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
-import { VERTICAL_PRESETS } from '@/data/verticalPresets';
 import { DEFAULT_THEME } from '@/lib/themeTokens';
 import { cn } from '@/lib/cn';
+import { AgencyTemplateGalleryModal } from '@/components/studio/AgencyTemplateGalleryModal';
 import { ThemeEditorSection } from '@/components/studio/ThemeEditorSection';
 import { SemanticBuilderSection } from '@/components/studio/builder/SemanticBuilderSection';
 import { Badge } from '@/components/ui/Badge';
@@ -217,42 +217,6 @@ const MODULE_GROUPS: {
     keys: ['shipping', 'customers', 'support'],
   },
 ];
-
-const VERTICAL_PRESET_RU: Record<
-  string,
-  { name: string; description: string; strategyLabel: string }
-> = {
-  electronics: {
-    name: 'Электроника и технологии',
-    description:
-      'Технический каталог со слайдером объёма RAM, фильтрами SSD, цветами корпуса и быстрой доставкой.',
-    strategyLabel: 'Левая панель + Верхняя полоса',
-  },
-  fashion: {
-    name: 'Одежда и мода',
-    description:
-      'Витрина одежды с фильтрами по размеру, палитре цветов, материалу, сезону и экспресс-доставке.',
-    strategyLabel: 'Верхняя полоса + Заголовок категории + Правая панель',
-  },
-  barber: {
-    name: 'Барбершоп и мужской уход',
-    description:
-      'Каталог мужского ухода с фильтрами по типу волос, фиксации, финишу, аромату и объёму.',
-    strategyLabel: 'Левая панель + Верхняя полоса',
-  },
-  cosmetics: {
-    name: 'Косметика и парфюмерия',
-    description:
-      'Бьюти-витрина с фильтрами по типу кожи, объёму (мл), уровню защиты SPF и органическому составу.',
-    strategyLabel: 'Верхняя полоса + Левая панель',
-  },
-  furniture: {
-    name: 'Мебель и интерьер',
-    description:
-      'Каталог мебели с диапазоном ширины (см), выбором материалов, цветовой палитрой и сборкой.',
-    strategyLabel: 'Правая панель + Верхняя полоса',
-  },
-};
 
 const DATA_TYPE_OPTIONS: { value: ConfigAttributeDataType; label: string }[] = [
   { value: 'select', label: 'select' },
@@ -1555,64 +1519,16 @@ export function VisualConfigurationStudioPage() {
         </div>
       </Modal>
 
-      <Modal
+      <AgencyTemplateGalleryModal
         open={presetModalOpen}
         onClose={() => setPresetModalOpen(false)}
-        title={t.studio.presetModalTitle}
-        description={t.studio.presetModalSubtitle}
-        size="lg"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {VERTICAL_PRESETS.map((preset) => {
-            const meta = tr(
-              locale,
-              preset.az,
-              preset.en,
-              VERTICAL_PRESET_RU[preset.id] ?? preset.en,
-            );
-            const previewDoc = preset.build(tenantId ?? '');
-            return (
-              <Panel
-                key={preset.id}
-                title={meta.name}
-                description={meta.strategyLabel}
-                actions={<Badge tone="info">{preset.placementBadge}</Badge>}
-              >
-                <PanelSection>
-                  <div className="flex flex-col gap-4">
-                    <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-2)' }}>
-                      {meta.description}
-                    </p>
-                    <div
-                      className="flex items-center justify-between font-mono text-[12px] tabular pt-3 border-t"
-                      style={{ borderColor: 'var(--border)' }}
-                    >
-                      <span>
-                        {previewDoc.attributes.length} {t.studio.presetAttributesCount}
-                      </span>
-                      <span>
-                        {previewDoc.filters.length} {t.studio.presetFiltersCount}
-                      </span>
-                    </div>
-                    <Button
-                      variant="primary"
-                      block
-                      leadingIcon={<Sparkles size={16} />}
-                      onClick={() => {
-                        syncDoc(preset.build(tenantId!));
-                        setPresetModalOpen(false);
-                        toast.info(`${meta.name} ${t.studio.presetAppliedToast}`);
-                      }}
-                    >
-                      {t.studio.presetApplyBtn}
-                    </Button>
-                  </div>
-                </PanelSection>
-              </Panel>
-            );
-          })}
-        </div>
-      </Modal>
+        currentDoc={doc}
+        onApply={(nextDoc, label) => {
+          syncDoc(nextDoc);
+          setPresetModalOpen(false);
+          toast.info(`${label} ${t.studio.presetAppliedToast}`);
+        }}
+      />
 
       <Modal
         open={attrModalOpen}
