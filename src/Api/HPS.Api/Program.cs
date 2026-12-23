@@ -27,6 +27,9 @@ using HPS.Modules.Identity.Presentation.DependencyInjection;
 using HPS.Modules.Orders.Application.DependencyInjection;
 using HPS.Modules.Orders.Infrastructure.DependencyInjection;
 using HPS.Modules.Orders.Presentation.DependencyInjection;
+using HPS.Modules.PlatformAdmin.Application.DependencyInjection;
+using HPS.Modules.PlatformAdmin.Infrastructure.DependencyInjection;
+using HPS.Modules.PlatformAdmin.Presentation.DependencyInjection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
@@ -64,6 +67,8 @@ builder.Services.AddAnalyticsApplication();
 builder.Services.AddAnalyticsInfrastructure();
 builder.Services.AddAiApplication();
 builder.Services.AddAiInfrastructure(builder.Configuration);
+builder.Services.AddPlatformAdminApplication();
+builder.Services.AddPlatformAdminInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
@@ -144,7 +149,8 @@ builder.Services.AddControllers()
     .AddDiscoveryPresentation()
     .AddOrdersPresentation()
     .AddAnalyticsPresentation()
-    .AddAiPresentation();
+    .AddAiPresentation()
+    .AddPlatformAdminPresentation();
 
 var app = builder.Build();
 

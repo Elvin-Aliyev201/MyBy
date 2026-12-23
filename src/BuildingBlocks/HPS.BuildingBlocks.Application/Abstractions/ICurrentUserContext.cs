@@ -6,4 +6,6 @@ public interface ICurrentUserContext
     Guid? UserId { get; }
     string? Email { get; }
     Guid? TenantId { get; }
+    string? PlatformRole { get; }
+    bool IsSuperAdmin { get; }
 }

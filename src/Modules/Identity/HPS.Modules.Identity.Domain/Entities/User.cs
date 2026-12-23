@@ -28,6 +28,7 @@ public sealed class User : AggregateRoot, IAuditableEntity
         PasswordHash = passwordHash;
         FullName = fullName.Trim();
         Status = UserStatus.Active;
+        PlatformRole = PlatformRole.User;
         PrimaryProvider = primaryProvider;
         DefaultTenantId = defaultTenantId;
     }
@@ -38,6 +39,7 @@ public sealed class User : AggregateRoot, IAuditableEntity
     public string FullName { get; private set; } = string.Empty;
     public string? AvatarUrl { get; private set; }
     public UserStatus Status { get; private set; }
+    public PlatformRole PlatformRole { get; private set; } = PlatformRole.User;
     public AuthProvider PrimaryProvider { get; private set; }
     public Guid? DefaultTenantId { get; private set; }
     public DateTime CreatedAtUtc { get; set; }
@@ -47,6 +49,7 @@ public sealed class User : AggregateRoot, IAuditableEntity
     public IReadOnlyCollection<RefreshToken> RefreshTokens => _refreshTokens.AsReadOnly();
 
     public bool IsActive => Status == UserStatus.Active;
+    public bool IsSuperAdmin => PlatformRole == PlatformRole.SuperAdmin;
 
     public static User CreateLocal(
         string email,
@@ -154,6 +157,11 @@ public sealed class User : AggregateRoot, IAuditableEntity
     public void Activate()
     {
         Status = UserStatus.Active;
+    }
+
+    public void ChangePlatformRole(PlatformRole role)
+    {
+        PlatformRole = role;
     }
 
     public void AssignDefaultTenant(Guid tenantId)

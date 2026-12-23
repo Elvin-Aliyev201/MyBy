@@ -51,4 +51,10 @@
     <Project Path="src/Modules/Orders/HPS.Modules.Orders.Infrastructure/HPS.Modules.Orders.Infrastructure.csproj" />
     <Project Path="src/Modules/Orders/HPS.Modules.Orders.Presentation/HPS.Modules.Orders.Presentation.csproj" />
   </Folder>
+  <Folder Name="/Modules/PlatformAdmin/">
+    <Project Path="src/Modules/PlatformAdmin/HPS.Modules.PlatformAdmin.Application/HPS.Modules.PlatformAdmin.Application.csproj" />
+    <Project Path="src/Modules/PlatformAdmin/HPS.Modules.PlatformAdmin.Domain/HPS.Modules.PlatformAdmin.Domain.csproj" />
+    <Project Path="src/Modules/PlatformAdmin/HPS.Modules.PlatformAdmin.Infrastructure/HPS.Modules.PlatformAdmin.Infrastructure.csproj" />
+    <Project Path="src/Modules/PlatformAdmin/HPS.Modules.PlatformAdmin.Presentation/HPS.Modules.PlatformAdmin.Presentation.csproj" />
+  </Folder>
 </Solution>

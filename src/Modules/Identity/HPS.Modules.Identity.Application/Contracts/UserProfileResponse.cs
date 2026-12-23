@@ -10,4 +10,5 @@ public sealed record UserProfileResponse(
     AuthProvider PrimaryProvider,
     Guid? DefaultTenantId,
     DateTime CreatedAtUtc,
-    string? AvatarUrl = null);
+    string? AvatarUrl = null,
+    PlatformRole PlatformRole = PlatformRole.User);
