@@ -118,6 +118,8 @@ export function SuperAdminPaymentsPage() {
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Merchant ID
             <input
+              name="hps-platform-merchant-id"
+              autoComplete="off"
               className="sa-input"
               value={merchantId}
               onChange={(e) => setMerchantId(e.target.value)}
@@ -132,7 +134,9 @@ export function SuperAdminPaymentsPage() {
               API Key {configQuery.data?.hasApiKey ? <span className="sa-pill sa-pill--green">saved</span> : null}
             </span>
             <input
+              name="hps-platform-api-key"
               type="password"
+              autoComplete="new-password"
               className="sa-input"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
@@ -144,7 +148,9 @@ export function SuperAdminPaymentsPage() {
               Secret Key {configQuery.data?.hasSecretKey ? <span className="sa-pill sa-pill--green">saved</span> : null}
             </span>
             <input
+              name="hps-platform-secret-key"
               type="password"
+              autoComplete="new-password"
               className="sa-input"
               value={secretKey}
               onChange={(e) => setSecretKey(e.target.value)}
@@ -156,7 +162,9 @@ export function SuperAdminPaymentsPage() {
               Webhook Secret {configQuery.data?.hasWebhookSecret ? <span className="sa-pill sa-pill--green">saved</span> : null}
             </span>
             <input
+              name="hps-platform-webhook-secret"
               type="password"
+              autoComplete="new-password"
               className="sa-input"
               value={webhookSecret}
               onChange={(e) => setWebhookSecret(e.target.value)}

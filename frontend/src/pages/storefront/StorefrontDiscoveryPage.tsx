@@ -1127,7 +1127,7 @@ export function StorefrontDiscoveryPage() {
                       {productCardCfg?.showInstallmentBadge !== false &&
                       product.price > 0 &&
                       (productCardCfg?.installmentMonths ?? 12) >= 2 ? (
-                        <span className="sf-card__installment">
+                        <span className="sf-card__installment whitespace-nowrap">
                           {(() => {
                             const months = productCardCfg?.installmentMonths ?? 12;
                             const monthly = product.price / months;
@@ -1142,7 +1142,7 @@ export function StorefrontDiscoveryPage() {
                       ) : null}
                       {productCardCfg?.showStockBadge !== false ? (
                         <span
-                          className="sf-stock"
+                          className="sf-stock whitespace-nowrap shrink-0"
                           style={
                             product.stockQuantity <= 0
                               ? { color: 'var(--danger, #dc2626)' }
@@ -1256,7 +1256,7 @@ export function StorefrontDiscoveryPage() {
       <section
         key={section.id}
         id="catalog"
-        className={cn('sf-catalog-section', vis, widthClass, padClass)}
+        className={cn('sf-catalog-section scroll-mt-36', vis, widthClass, padClass)}
         style={schemeVars}
       >
         {bannersEnabled ? (

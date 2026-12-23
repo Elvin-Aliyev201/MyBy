@@ -83,7 +83,7 @@ export function StorePaymentsPage() {
   const totalPages = txData ? Math.max(1, Math.ceil(txData.totalCount / txData.pageSize)) : 1;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '20px 24px 96px' }}>
       <div className="sa-header">
         <div>
           <h1>{tr(locale, 'Ödənişlər və Kartlar', 'Payments & Cards', 'Платежи и карты')}</h1>
@@ -171,6 +171,8 @@ export function StorePaymentsPage() {
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             {tr(locale, 'Öz Merchant ID (opsional)', 'Custom Merchant ID (optional)', 'Merchant ID (опционально)')}
             <input
+              name="hps-merchant-id"
+              autoComplete="off"
               className="sa-input"
               value={customMerchantId}
               onChange={(e) => setCustomMerchantId(e.target.value)}
@@ -183,7 +185,9 @@ export function StorePaymentsPage() {
               {configQuery.data?.hasCustomApiKey ? <span className="sa-pill sa-pill--green">saved</span> : null}
             </span>
             <input
+              name="hps-merchant-api-key"
               type="password"
+              autoComplete="new-password"
               className="sa-input"
               value={customApiKey}
               onChange={(e) => setCustomApiKey(e.target.value)}
@@ -260,10 +264,10 @@ export function StorePaymentsPage() {
                         <Button
                           variant="secondary"
                           size="sm"
+                          leadingIcon={<CheckCircle2 size={14} />}
                           disabled={markPaidMutation.isPending}
                           onClick={() => markPaidMutation.mutate(tx.id)}
                         >
-                          <CheckCircle2 size={14} />
                           {tr(locale, 'Ödənildi', 'Mark Paid', 'Оплачено')}
                         </Button>
                       ) : null}

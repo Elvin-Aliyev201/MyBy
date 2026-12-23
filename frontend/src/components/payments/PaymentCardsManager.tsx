@@ -115,8 +115,7 @@ export function PaymentCardsManager({
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>{title}</h2>
           <p style={{ fontSize: 13, margin: '2px 0 0' }}>{subtitle}</p>
         </div>
-        <Button variant="primary" size="sm" onClick={openCreate}>
-          <Plus size={15} />
+        <Button variant="primary" size="sm" leadingIcon={<Plus size={15} />} onClick={openCreate}>
           {tr(locale, 'Kart əlavə et', 'Add Card', 'Добавить карту')}
         </Button>
       </div>
@@ -184,18 +183,23 @@ export function PaymentCardsManager({
               </div>
 
               <div className="sa-actions" style={{ marginTop: 4 }}>
-                <Button variant="secondary" size="sm" onClick={() => openEdit(card)}>
-                  <Pencil size={13} />
-                </Button>
+                <Button variant="secondary" size="sm" leadingIcon={<Pencil size={13} />} onClick={() => openEdit(card)} />
                 {!card.isDefault ? (
-                  <Button variant="secondary" size="sm" onClick={() => void onSetDefault(card.id)}>
-                    <Star size={13} />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<Star size={13} />}
+                    onClick={() => void onSetDefault(card.id)}
+                  >
                     {tr(locale, 'Əsas et', 'Set Default', 'Основная')}
                   </Button>
                 ) : null}
-                <Button variant="secondary" size="sm" onClick={() => void onDelete(card.id)}>
-                  <Trash2 size={13} />
-                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon={<Trash2 size={13} />}
+                  onClick={() => void onDelete(card.id)}
+                />
               </div>
             </div>
           ))}
