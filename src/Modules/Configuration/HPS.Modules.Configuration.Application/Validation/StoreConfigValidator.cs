@@ -1195,6 +1195,13 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"galleryLayout '{pdp.GalleryLayout}' is not an allowed option."));
             }
 
+            if (!StoreConfigValidationRules.IsAllowedPdpLayoutVariant(pdp.LayoutVariant))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "pdp",
+                    $"layoutVariant '{pdp.LayoutVariant}' is not an allowed option."));
+            }
+
             ValidateOptionalDimensionRange(
                 "pdp",
                 "maxWidthPx",
@@ -1219,6 +1226,13 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
                     "aside",
                     $"sidebarPosition '{aside.SidebarPosition}' is not an allowed option."));
+            }
+
+            if (!StoreConfigValidationRules.IsAllowedFilterLayoutVariant(aside.FilterLayoutVariant))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "aside",
+                    $"filterLayoutVariant '{aside.FilterLayoutVariant}' is not an allowed option."));
             }
 
             ValidateOptionalDimensionRange(

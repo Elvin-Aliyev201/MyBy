@@ -489,6 +489,8 @@ export type PdpGalleryLayout = 'thumbnails_bottom' | 'thumbnails_left' | 'stack'
 export type SidebarPositionOption = 'left' | 'right' | 'both' | 'none';
 export type FooterToneOption = 'surface' | 'dark' | 'glass';
 export type FooterLayoutArchetype = 'multi_column_retail' | 'minimal_editorial' | 'newsletter_split';
+export type FilterLayoutArchetype = 'left_sidebar' | 'top_drawer' | 'inline_pills';
+export type PdpLayoutArchetype = 'retail_classic' | 'luxury_sticky_stack' | 'centered_showcase';
 
 export interface SemanticSlideConfig {
   id: string;
@@ -586,6 +588,7 @@ export interface MainZoneConfig {
 
 export interface PdpZoneConfig {
   galleryLayout: PdpGalleryLayout;
+  layoutVariant?: PdpLayoutArchetype | null;
   maxWidthPx?: number | null;
   galleryWidthPercent?: number | null;
   blocks: SemanticBlockConfig[];
@@ -593,6 +596,7 @@ export interface PdpZoneConfig {
 
 export interface AsideZoneConfig {
   sidebarPosition: SidebarPositionOption;
+  filterLayoutVariant?: FilterLayoutArchetype | null;
   sidebarWidthPx?: number | null;
   cartDrawerWidthPx?: number | null;
   sidebarBlocks: SemanticBlockConfig[];
