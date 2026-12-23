@@ -46,62 +46,61 @@ public sealed class GetDiscoveryLayoutQueryHandler(
             catalogVersion,
             normalizedCategorySlug);
 
-        var cached = await cacheService.GetAsync<DiscoveryLayoutResponse>(cacheKey, cancellationToken);
-        if (cached is not null)
-        {
-            return cached;
-        }
+        var response = await cacheService.GetOrCreateAsync(
+            cacheKey,
+            async ct =>
+            {
+                var attributesByKey = DiscoveryFacetBuilder.BuildAttributeLookup(config);
 
-        var attributesByKey = DiscoveryFacetBuilder.BuildAttributeLookup(config);
+                var enabledFilters = DiscoveryFacetBuilder.GetApplicableFilters(config, normalizedCategorySlug);
+                var enabledSearches = config.Modules.Search
+                    ? config.Search.Where(s => s.Enabled).OrderBy(s => s.SortOrder).ToList()
+                    : [];
 
-        var enabledFilters = DiscoveryFacetBuilder.GetApplicableFilters(config, normalizedCategorySlug);
-        var enabledSearches = config.Modules.Search
-            ? config.Search.Where(s => s.Enabled).OrderBy(s => s.SortOrder).ToList()
-            : [];
+                var facetRequests = DiscoveryFacetBuilder.BuildFacetRequests(enabledFilters, attributesByKey);
+                IReadOnlyDictionary<string, DiscoveryFacetSnapshot> facetsByFilterId =
+                    new Dictionary<string, DiscoveryFacetSnapshot>(StringComparer.OrdinalIgnoreCase);
 
-        var facetRequests = DiscoveryFacetBuilder.BuildFacetRequests(enabledFilters, attributesByKey);
-        IReadOnlyDictionary<string, DiscoveryFacetSnapshot> facetsByFilterId =
-            new Dictionary<string, DiscoveryFacetSnapshot>(StringComparer.OrdinalIgnoreCase);
+                if (facetRequests.Count > 0)
+                {
+                    var catalogResult = await discoveryCatalogReader.SearchAsync(
+                        new DiscoveryCatalogQuery(
+                            snapshot.TenantId,
+                            normalizedCategorySlug,
+                            null,
+                            [],
+                            facetRequests,
+                            DiscoverySortOptions.Newest,
+                            1,
+                            1),
+                        ct);
 
-        if (facetRequests.Count > 0)
-        {
-            var catalogResult = await discoveryCatalogReader.SearchAsync(
-                new DiscoveryCatalogQuery(
+                    facetsByFilterId = DiscoveryFacetBuilder.IndexFacetsByFilterId(catalogResult.Facets);
+                }
+
+                var activeSlotKeys = new HashSet<string>(config.Layout.ActiveSlots, StringComparer.OrdinalIgnoreCase);
+
+                var slots = snapshot.LayoutSlots
+                    .Where(slot => activeSlotKeys.Contains(slot.SlotKey))
+                    .Select(slot => BuildSlotResponse(
+                        slot,
+                        config.Layout.SlotTitles,
+                        enabledSearches,
+                        enabledFilters,
+                        attributesByKey,
+                        facetsByFilterId))
+                    .ToList();
+
+                return new DiscoveryLayoutResponse(
                     snapshot.TenantId,
+                    snapshot.Slug,
+                    snapshot.StoreName,
+                    snapshot.VersionNumber,
                     normalizedCategorySlug,
-                    null,
-                    [],
-                    facetRequests,
-                    DiscoverySortOptions.Newest,
-                    1,
-                    1),
-                cancellationToken);
-
-            facetsByFilterId = DiscoveryFacetBuilder.IndexFacetsByFilterId(catalogResult.Facets);
-        }
-
-        var activeSlotKeys = new HashSet<string>(config.Layout.ActiveSlots, StringComparer.OrdinalIgnoreCase);
-
-        var slots = snapshot.LayoutSlots
-            .Where(slot => activeSlotKeys.Contains(slot.SlotKey))
-            .Select(slot => BuildSlotResponse(
-                slot,
-                config.Layout.SlotTitles,
-                enabledSearches,
-                enabledFilters,
-                attributesByKey,
-                facetsByFilterId))
-            .ToList();
-
-        var response = new DiscoveryLayoutResponse(
-            snapshot.TenantId,
-            snapshot.Slug,
-            snapshot.StoreName,
-            snapshot.VersionNumber,
-            normalizedCategorySlug,
-            slots);
-
-        await cacheService.SetAsync(cacheKey, response, LayoutCacheDuration, cancellationToken);
+                    slots);
+            },
+            LayoutCacheDuration,
+            cancellationToken);
 
         return response;
     }

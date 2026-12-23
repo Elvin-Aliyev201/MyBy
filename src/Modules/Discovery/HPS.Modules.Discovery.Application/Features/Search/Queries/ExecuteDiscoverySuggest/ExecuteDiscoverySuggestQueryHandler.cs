@@ -62,43 +62,42 @@ public sealed class ExecuteDiscoverySuggestQueryHandler(
             normalizedTerm,
             clampedLimit);
 
-        var cached = await cacheService.GetAsync<DiscoverySuggestResponse>(cacheKey, cancellationToken);
-        if (cached is not null)
-        {
-            return cached;
-        }
+        var response = await cacheService.GetOrCreateAsync(
+            cacheKey,
+            async ct =>
+            {
+                var result = await discoveryCatalogReader.SuggestAsync(
+                    snapshot.TenantId,
+                    trimmedTerm,
+                    clampedLimit,
+                    ct);
 
-        var result = await discoveryCatalogReader.SuggestAsync(
-            snapshot.TenantId,
-            trimmedTerm,
-            clampedLimit,
+                var products = result.Products
+                    .Select(p => new DiscoverySuggestProductResponse(
+                        p.Id,
+                        p.Title,
+                        p.Slug,
+                        p.Sku,
+                        p.Price,
+                        p.CompareAtPrice,
+                        p.Currency,
+                        p.ThumbnailUrl,
+                        p.CategorySlug,
+                        p.StockQuantity))
+                    .ToList();
+
+                var categories = result.Categories
+                    .Select(c => new DiscoverySuggestCategoryResponse(c.Id, c.Name, c.Slug))
+                    .ToList();
+
+                var brands = result.Brands
+                    .Select(b => new DiscoverySuggestBrandResponse(b.Id, b.Name, b.Slug, b.LogoUrl))
+                    .ToList();
+
+                return new DiscoverySuggestResponse(products, categories, brands);
+            },
+            SuggestCacheDuration,
             cancellationToken);
-
-        var products = result.Products
-            .Select(p => new DiscoverySuggestProductResponse(
-                p.Id,
-                p.Title,
-                p.Slug,
-                p.Sku,
-                p.Price,
-                p.CompareAtPrice,
-                p.Currency,
-                p.ThumbnailUrl,
-                p.CategorySlug,
-                p.StockQuantity))
-            .ToList();
-
-        var categories = result.Categories
-            .Select(c => new DiscoverySuggestCategoryResponse(c.Id, c.Name, c.Slug))
-            .ToList();
-
-        var brands = result.Brands
-            .Select(b => new DiscoverySuggestBrandResponse(b.Id, b.Name, b.Slug, b.LogoUrl))
-            .ToList();
-
-        var response = new DiscoverySuggestResponse(products, categories, brands);
-
-        await cacheService.SetAsync(cacheKey, response, SuggestCacheDuration, cancellationToken);
 
         return response;
     }

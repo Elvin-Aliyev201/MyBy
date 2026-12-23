@@ -95,54 +95,53 @@ public sealed class ExecuteDiscoverySearchQueryHandler(
             catalogVersion,
             queryHash);
 
-        var cached = await cacheService.GetAsync<DiscoverySearchResponse>(cacheKey, cancellationToken);
-        if (cached is not null)
-        {
-            return cached;
-        }
+        var response = await cacheService.GetOrCreateAsync(
+            cacheKey,
+            async ct =>
+            {
+                var applicableFilters = DiscoveryFacetBuilder.GetApplicableFilters(config, normalizedCategorySlug);
+                var facetRequests = DiscoveryFacetBuilder.BuildFacetRequests(applicableFilters, attributesByKey);
 
-        var applicableFilters = DiscoveryFacetBuilder.GetApplicableFilters(config, normalizedCategorySlug);
-        var facetRequests = DiscoveryFacetBuilder.BuildFacetRequests(applicableFilters, attributesByKey);
+                var catalogResult = await discoveryCatalogReader.SearchAsync(
+                    new DiscoveryCatalogQuery(
+                        snapshot.TenantId,
+                        normalizedCategorySlug,
+                        searchCriterion,
+                        filterCriteria,
+                        facetRequests,
+                        sortBy,
+                        query.Page,
+                        query.PageSize),
+                    ct);
 
-        var catalogResult = await discoveryCatalogReader.SearchAsync(
-            new DiscoveryCatalogQuery(
-                snapshot.TenantId,
-                normalizedCategorySlug,
-                searchCriterion,
-                filterCriteria,
-                facetRequests,
-                sortBy,
-                query.Page,
-                query.PageSize),
+                var facetsByFilterId = DiscoveryFacetBuilder.IndexFacetsByFilterId(catalogResult.Facets);
+                var facets = DiscoveryFacetBuilder.BuildFilterWidgets(
+                    applicableFilters,
+                    attributesByKey,
+                    facetsByFilterId);
+
+                var products = catalogResult.Items
+                    .Select(DiscoveryFacetBuilder.ToProductResponse)
+                    .ToList();
+
+                var totalPages = (int)Math.Ceiling(catalogResult.TotalCount / (double)query.PageSize);
+
+                return new DiscoverySearchResponse(
+                    snapshot.TenantId,
+                    snapshot.Slug,
+                    normalizedCategorySlug,
+                    trimmedSearchTerm,
+                    sortBy,
+                    query.Page,
+                    query.PageSize,
+                    catalogResult.TotalCount,
+                    totalPages,
+                    appliedFilters,
+                    facets,
+                    products);
+            },
+            SearchCacheDuration,
             cancellationToken);
-
-        var facetsByFilterId = DiscoveryFacetBuilder.IndexFacetsByFilterId(catalogResult.Facets);
-        var facets = DiscoveryFacetBuilder.BuildFilterWidgets(
-            applicableFilters,
-            attributesByKey,
-            facetsByFilterId);
-
-        var products = catalogResult.Items
-            .Select(DiscoveryFacetBuilder.ToProductResponse)
-            .ToList();
-
-        var totalPages = (int)Math.Ceiling(catalogResult.TotalCount / (double)query.PageSize);
-
-        var response = new DiscoverySearchResponse(
-            snapshot.TenantId,
-            snapshot.Slug,
-            normalizedCategorySlug,
-            trimmedSearchTerm,
-            sortBy,
-            query.Page,
-            query.PageSize,
-            catalogResult.TotalCount,
-            totalPages,
-            appliedFilters,
-            facets,
-            products);
-
-        await cacheService.SetAsync(cacheKey, response, SearchCacheDuration, cancellationToken);
 
         return response;
     }
