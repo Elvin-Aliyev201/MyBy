@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   ArrowRight,
   Award,
   CheckCircle2,
@@ -10,6 +11,8 @@ import {
   Flame,
   Layers,
   Mail,
+  MoveLeft,
+  MoveRight,
   Package,
   Quote,
   RotateCcw,
@@ -451,12 +454,49 @@ function HorizontalRailSection({
   );
 }
 
+function SliderArrowIcon({
+  direction,
+  icon,
+}: {
+  direction: 'prev' | 'next';
+  icon?: 'chevron' | 'arrow' | 'thin_arrow' | 'caret' | null;
+}) {
+  if (icon === 'arrow') {
+    return direction === 'prev' ? (
+      <ArrowLeft size={17} aria-hidden="true" />
+    ) : (
+      <ArrowRight size={17} aria-hidden="true" />
+    );
+  }
+  if (icon === 'thin_arrow') {
+    return direction === 'prev' ? (
+      <MoveLeft size={18} strokeWidth={1.6} aria-hidden="true" />
+    ) : (
+      <MoveRight size={18} strokeWidth={1.6} aria-hidden="true" />
+    );
+  }
+  if (icon === 'caret') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+        {direction === 'prev' ? <path d="M9.5 2.5L4.5 7l5 4.5V2.5z" /> : <path d="M4.5 2.5L9.5 7l-5 4.5V2.5z" />}
+      </svg>
+    );
+  }
+  return direction === 'prev' ? (
+    <ChevronLeft size={18} aria-hidden="true" />
+  ) : (
+    <ChevronRight size={18} aria-hidden="true" />
+  );
+}
+
 function HeroSliderSection({
   block,
+  theme,
   vis,
   trDyn,
 }: {
   block: SemanticBlockConfig;
+  theme?: ThemeConfig | null;
   vis: string;
   trDyn: DynamicTranslateFn;
 }) {
@@ -599,7 +639,7 @@ function HeroSliderSection({
               onClick={goPrev}
               aria-label={tr(locale, 'Əvvəlki slayd', 'Previous slide', 'Предыдущий слайд')}
             >
-              <ChevronLeft size={18} aria-hidden="true" />
+              <SliderArrowIcon direction="prev" icon={theme?.atoms?.carouselArrowIcon} />
             </button>
             <button
               type="button"
@@ -607,7 +647,7 @@ function HeroSliderSection({
               onClick={goNext}
               aria-label={tr(locale, 'Növbəti slayd', 'Next slide', 'Следующий слайд')}
             >
-              <ChevronRight size={18} aria-hidden="true" />
+              <SliderArrowIcon direction="next" icon={theme?.atoms?.carouselArrowIcon} />
             </button>
           </div>
         </div>
@@ -985,7 +1025,7 @@ export function StorefrontMainSection({
     }
 
     case 'hero_slider':
-      return <HeroSliderSection block={block} vis={vis} trDyn={trDyn} />;
+      return <HeroSliderSection block={block} theme={theme} vis={vis} trDyn={trDyn} />;
 
     case 'story_strip': {
       if (!categoriesEnabled || categories.length === 0) return null;
@@ -1900,6 +1940,41 @@ export function StorefrontMainSection({
             ) : null}
           </form>
         </section>
+      );
+    }
+
+    case 'section_divider': {
+      const dividerStyle = block.variantStyle || theme?.atoms?.dividerStyle || 'hairline';
+      const label = block.badgeText?.trim() ? trDyn(block.badgeText) : null;
+      return (
+        <div
+          className={cn('sf-divider', vis)}
+          data-sf-divider-style={dividerStyle}
+          role="separator"
+          aria-hidden={!label}
+        >
+          <span className="sf-divider__line" />
+          {label ? <span className="sf-divider__label">{label}</span> : null}
+          {label ? <span className="sf-divider__line" /> : null}
+        </div>
+      );
+    }
+
+    case 'section_spacer': {
+      const size =
+        block.variantStyle === 'xs' ||
+        block.variantStyle === 'sm' ||
+        block.variantStyle === 'md' ||
+        block.variantStyle === 'lg' ||
+        block.variantStyle === 'xl'
+          ? block.variantStyle
+          : 'md';
+      return (
+        <div
+          className={cn('sf-spacer', vis)}
+          data-sf-spacer-size={size}
+          aria-hidden="true"
+        />
       );
     }
 

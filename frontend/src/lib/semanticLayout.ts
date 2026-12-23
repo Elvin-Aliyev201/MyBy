@@ -46,6 +46,8 @@ export const MAIN_BLOCK_TYPES = [
   'testimonials_strip',
   'faq_accordion',
   'newsletter_cta',
+  'section_divider',
+  'section_spacer',
 ] as const;
 
 export const PDP_BLOCK_TYPES = [
@@ -420,6 +422,24 @@ export const SEMANTIC_BLOCK_CATALOG: readonly SemanticBlockCatalogItem[] = [
     az: { title: 'Xəbər Bülleteni / Abunəlik', description: 'Yeni gələn məhsullar üçün əlaqə zolağı' },
     en: { title: 'Newsletter CTA', description: 'Email updates and drop notifications' },
     ru: { title: 'Подписка на новости', description: 'Полоса подписки на новинки и акции' },
+  },
+  {
+    type: 'section_divider',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Bölmə Ayırıcısı', description: 'Bölmələr arasına dekorativ xətt və ya başlıqlı ayırıcı əlavə edin' },
+    en: { title: 'Section Divider', description: 'Insert a decorative horizontal line or labeled divider between sections' },
+    ru: { title: 'Разделитель секций', description: 'Декоративная линия или разделитель с подписью между секциями' },
+  },
+  {
+    type: 'section_spacer',
+    zone: 'main',
+    required: false,
+    singleton: false,
+    az: { title: 'Boşluq (Spacer)', description: 'Bölmələr arasında responsiv şaquli nəfəs məsafəsi yaradın' },
+    en: { title: 'Section Spacer', description: 'Add responsive vertical breathing room between sections' },
+    ru: { title: 'Отступ (Spacer)', description: 'Адаптивный вертикальный отступ между секциями' },
   },
 
   {
@@ -895,6 +915,19 @@ export function createSemanticBlock(
           'Получайте мгновенные уведомления о промокодах и спецпредложениях.',
         ),
         ctaLabel: tr(locale, 'Abunə Ol', 'Subscribe', 'Подписаться'),
+      };
+    case 'section_divider':
+      return {
+        ...base,
+        title: null,
+        badgeText: null,
+        variantStyle: 'hairline',
+      };
+    case 'section_spacer':
+      return {
+        ...base,
+        title: null,
+        variantStyle: 'md',
       };
     case 'cta_button':
       return {

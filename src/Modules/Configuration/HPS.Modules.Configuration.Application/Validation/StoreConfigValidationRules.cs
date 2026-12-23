@@ -207,7 +207,9 @@ internal static partial class StoreConfigValidationRules
         "testimonials_strip",
         "catalog_explorer",
         "faq_accordion",
-        "newsletter_cta"
+        "newsletter_cta",
+        "section_divider",
+        "section_spacer"
     };
 
     public static readonly IReadOnlySet<string> AllowedPdpBlockTypes = new HashSet<string>(StringComparer.Ordinal)

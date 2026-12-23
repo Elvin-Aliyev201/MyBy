@@ -233,6 +233,17 @@ export function themeToCssVars(theme: ThemeTokens, rawTheme?: ThemeConfig | null
     '--sf-motion-ms': MOTION_DURATIONS_MS[motionPreset],
     '--sf-image-ratio': components.cardImageRatio.replace(':', ' / '),
   };
+  const atoms = rawTheme?.atoms;
+  if (atoms?.headerBorderStyle) {
+    vars['--sf-header-border-style'] = atoms.headerBorderStyle;
+  }
+  if (atoms?.dividerStyle) {
+    vars['--sf-divider-style'] = atoms.dividerStyle;
+  }
+  if (typeof atoms?.dividerThicknessPx === 'number' && Number.isFinite(atoms.dividerThicknessPx)) {
+    const clamped = Math.min(8, Math.max(1, Math.round(atoms.dividerThicknessPx)));
+    vars['--sf-divider-thickness'] = `${clamped}px`;
+  }
   return vars as CSSProperties;
 }
 
@@ -244,10 +255,11 @@ export function themeDataAttributes(
   theme: ThemeTokens,
   rawTheme?: ThemeConfig | null,
 ): Record<string, string> {
+  const atoms = rawTheme?.atoms;
   const attrs: Record<string, string> = {
     'data-card-style': theme.components.cardStyle,
     'data-button-variant': theme.components.buttonVariant,
-    'data-hover': theme.components.buttonHoverEffect,
+    'data-hover': atoms?.buttonHoverEffect ?? theme.components.buttonHoverEffect,
   };
   if (rawTheme?.shape?.shadowPreset) {
     attrs['data-shadow'] = rawTheme.shape.shadowPreset;
@@ -257,6 +269,30 @@ export function themeDataAttributes(
   }
   if (rawTheme?.motionPreset) {
     attrs['data-motion'] = rawTheme.motionPreset;
+  }
+  if (atoms?.headerBorderStyle) {
+    attrs['data-sf-header-border'] = atoms.headerBorderStyle;
+  }
+  if (atoms?.dividerStyle) {
+    attrs['data-sf-divider-style'] = atoms.dividerStyle;
+  }
+  if (atoms?.carouselArrowIcon) {
+    attrs['data-sf-arrow-icon'] = atoms.carouselArrowIcon;
+  }
+  if (atoms?.carouselArrowShape) {
+    attrs['data-sf-arrow-shape'] = atoms.carouselArrowShape;
+  }
+  if (atoms?.carouselPagination) {
+    attrs['data-sf-pagination'] = atoms.carouselPagination;
+  }
+  if (atoms?.buttonHoverEffect) {
+    attrs['data-sf-btn-hover'] = atoms.buttonHoverEffect;
+  }
+  if (atoms?.checkboxStyle) {
+    attrs['data-sf-checkbox'] = atoms.checkboxStyle;
+  }
+  if (atoms?.inputStyle) {
+    attrs['data-sf-input'] = atoms.inputStyle;
   }
   return attrs;
 }
