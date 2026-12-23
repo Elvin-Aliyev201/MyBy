@@ -24,6 +24,7 @@ public sealed record HeaderZoneConfig
     public bool? UtilityBarEnabled { get; init; }
     public string? UtilityPhone { get; init; }
     public string? UtilityLocation { get; init; }
+    public string? UtilityHours { get; init; }
     public IReadOnlyList<HeaderUtilityLinkConfig>? UtilityLinks { get; init; }
     public string Height { get; init; } = "standard";
     public int? HeightPx { get; init; }

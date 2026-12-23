@@ -10,6 +10,7 @@ public sealed record ThemeConfig
     public IReadOnlyList<ThemeColorSchemeConfig>? ColorSchemes { get; init; }
     public ThemeShapeConfig? Shape { get; init; }
     public ThemeProductCardConfig? ProductCard { get; init; }
+    public ThemeAtomsConfig? Atoms { get; init; }
     public string? Density { get; init; }
     public string? MotionPreset { get; init; }
 }
@@ -81,8 +82,28 @@ public sealed record ThemeEffectsConfig
     public bool EnableGlassmorphism { get; init; } = true;
 }
 
+public sealed record ThemeAtomsConfig
+{
+    public string? HeaderBorderStyle { get; init; }
+    public string? FooterBorderStyle { get; init; }
+    public string? SectionSurfaceStyle { get; init; }
+    public string? DividerStyle { get; init; }
+    public int? DividerThicknessPx { get; init; }
+    public string? NavLinkHoverStyle { get; init; }
+    public string? CarouselArrowIcon { get; init; }
+    public string? CarouselArrowShape { get; init; }
+    public string? CarouselPagination { get; init; }
+    public string? ButtonHoverEffect { get; init; }
+    public string? BadgeShape { get; init; }
+    public string? PriceStyle { get; init; }
+    public string? CheckboxStyle { get; init; }
+    public string? InputStyle { get; init; }
+    public string? OverlayBackdropStyle { get; init; }
+}
+
 public sealed record ThemeProductCardConfig
 {
+    public string? Architecture { get; init; }
     public string? ImageFit { get; init; }
     public int? ImagePaddingPx { get; init; }
     public string? HoverEffect { get; init; }
@@ -104,4 +125,6 @@ public sealed record ThemeProductCardConfig
     public bool? ShowFreeShippingBadge { get; init; }
     public decimal? FreeShippingThreshold { get; init; }
     public bool? ShowQuickView { get; init; }
+    public bool? ShowKeySpecs { get; init; }
+    public bool? ShowStockBadge { get; init; }
 }
