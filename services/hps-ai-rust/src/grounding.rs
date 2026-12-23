@@ -475,6 +475,7 @@ pub fn sanitize_and_ground(
 
     let mut semantic = normalize_semantic_layout(
         doc.remove("semanticLayout"),
+        mood_key,
         &palette,
         lang,
         clean_brand,
@@ -803,6 +804,7 @@ fn ensure_allowed_font(typo: &mut Map<String, Value>, key: &str, fallback: &str)
 
 fn normalize_semantic_layout(
     raw: Option<Value>,
+    mood_key: &str,
     palette: &MoodPalette,
     lang: &str,
     brand_name: Option<&str>,
@@ -941,7 +943,7 @@ fn normalize_semantic_layout(
         }));
     }
     ensure_hero_copy(&mut sections, lang, brand_name);
-    ensure_hero_variant_and_wave2(&mut sections, palette, lang);
+    ensure_hero_variant_and_wave2(&mut sections, mood_key, lang);
     assign_fallback_media(&mut sections, palette);
     main.insert("sections".to_string(), Value::Array(sections));
     semantic.insert("main".to_string(), Value::Object(main));
@@ -1930,8 +1932,8 @@ fn ensure_hero_copy(sections: &mut [Value], lang: &str, brand_name: Option<&str>
     }
 }
 
-fn ensure_hero_variant_and_wave2(sections: &mut Vec<Value>, palette: &MoodPalette, lang: &str) {
-    let default_variant = match palette.key {
+fn ensure_hero_variant_and_wave2(sections: &mut Vec<Value>, mood_key: &str, lang: &str) {
+    let default_variant = match mood_key {
         "dark_luxury" => "editorial_fullbleed",
         "modern_clean" | "urban_bold" => "marketplace_triad",
         "editorial_warm" | "botanical_fresh" => "promo_mosaic",
@@ -1966,7 +1968,7 @@ fn ensure_hero_variant_and_wave2(sections: &mut Vec<Value>, palette: &MoodPalett
         )
     });
     if !has_rail {
-        let (rail_type, rail_title) = if matches!(palette.key, "modern_clean" | "urban_bold") {
+        let (rail_type, rail_title) = if matches!(mood_key, "modern_clean" | "urban_bold") {
             let t = match lang {
                 "az" => "Günün Fürsətləri",
                 "ru" => "Предложения дня",

@@ -279,7 +279,7 @@ export function StoresDashboardPage() {
                     rel="noreferrer"
                     className="store-url__link"
                   >
-                    {storefrontPath}
+                    <span className="store-url__path">{storefrontPath}</span>
                     <ExternalLink size={14} aria-hidden />
                   </Link>
                   <button
@@ -358,9 +358,9 @@ export function StoresDashboardPage() {
               <span className="store-add__text">
                 {tr(
                   locale,
-                  'Öz kataloqu və Visual Studio-su olan yeni vitrin yaradın.',
-                  'Launch a new storefront with isolated catalog and Visual Studio.',
-                  'Создайте новую витрину с отдельным каталогом и Визуальной студией.',
+                  'Öz kataloqu və Səhifə Redaktoru olan yeni vitrin yaradın.',
+                  'Launch a new storefront with isolated catalog and Store Studio.',
+                  'Создайте новую витрину с отдельным каталогом и Редактором сайта.',
                 )}
               </span>
             </button>
