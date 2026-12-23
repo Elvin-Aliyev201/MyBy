@@ -467,6 +467,31 @@ export interface ThemeAtomsConfig {
     | 'minimal_dot'
     | null;
   inputStyle?: 'outlined' | 'filled_surface' | 'bottom_border_editorial' | 'glass' | null;
+  footerBorderStyle?:
+    | 'none'
+    | 'hairline'
+    | 'solid'
+    | 'dashed'
+    | 'double'
+    | 'gradient_glow'
+    | null;
+  navLinkHoverStyle?:
+    | 'color_shift'
+    | 'underline_slide'
+    | 'pill_bg'
+    | 'dot_indicator'
+    | 'overline'
+    | null;
+  sectionSurfaceStyle?:
+    | 'flat'
+    | 'elevated_card'
+    | 'bordered_frame'
+    | 'subtle_tint'
+    | 'glass_panel'
+    | null;
+  badgeShape?: 'pill' | 'rounded' | 'sharp' | 'outline_tag' | null;
+  priceStyle?: 'bold_clean' | 'accent_highlight' | 'editorial_serif' | 'mono_tabular' | null;
+  overlayBackdropStyle?: 'dim' | 'blur_light' | 'blur_dark' | 'vignette' | null;
 }
 
 export interface ThemeConfig {

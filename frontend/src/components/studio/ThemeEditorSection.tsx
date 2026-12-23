@@ -218,7 +218,7 @@ export function ThemeEditorSection({
   const [fontSearch, setFontSearch] = useState('');
   const [azOnly, setAzOnly] = useState(true);
   const [activeSchemeId, setActiveSchemeId] = useState<string>('light');
-  const [atomsOpen, setAtomsOpen] = useState(false);
+  const [atomsOpen, setAtomsOpen] = useState(true);
 
   const colorSchemes = useMemo(() => resolveThemeColorSchemes(resolved), [resolved]);
   const activeScheme = useMemo(
@@ -2231,9 +2231,9 @@ export function ThemeEditorSection({
           }
           description={tr(
             locale,
-            'Başlıq xətti, bölmə ayırıcıları, karusel oxları və düymə/xana reaksiyalarını vizual seçin.',
-            'Visually customize header borders, dividers, carousel arrows, and interactive controls.',
-            'Визуально настройте линии шапки, разделители, стрелки карусели и интерактивные элементы.',
+            'Başlıq (Header), naviqasiya, bölmələr, karusellər, düymələr, nişanlar, qiymətlər, formlar, overlay-lər və footer daxil olmaqla bütün səhifə elementlərini incəliklə fərdiləşdirin.',
+            'Fine-tune every page element including header, navigation, sections, carousels, buttons, badges, prices, forms, overlays, and footer.',
+            'Тонко настраивайте все элементы страницы, включая шапку, навигацию, секции, карусели, кнопки, бейджи, цены, формы, оверлеи и футер.',
           )}
           actions={
             <Badge tone="neutral">
@@ -2242,14 +2242,20 @@ export function ThemeEditorSection({
                 const count = a
                   ? [
                       a.headerBorderStyle,
+                      a.footerBorderStyle,
+                      a.sectionSurfaceStyle,
                       a.dividerStyle,
                       a.dividerThicknessPx,
+                      a.navLinkHoverStyle,
                       a.carouselArrowIcon,
                       a.carouselArrowShape,
                       a.carouselPagination,
                       a.buttonHoverEffect,
+                      a.badgeShape,
+                      a.priceStyle,
                       a.checkboxStyle,
                       a.inputStyle,
+                      a.overlayBackdropStyle,
                     ].filter((v) => v != null).length
                   : 0;
                 return count > 0
@@ -2264,9 +2270,9 @@ export function ThemeEditorSection({
               <PanelSection
                 title={tr(
                   locale,
-                  'Sərhəd və Ayırıcılar',
-                  'Borders & Dividers',
-                  'Границы и разделители',
+                  'Header, Footer & Bölmə Çərçivələri',
+                  'Header, Footer & Section Frames',
+                  'Рамки шапки, футера и секций',
                 )}
               >
                 <div className="flex flex-col gap-4">
@@ -2332,6 +2338,145 @@ export function ThemeEditorSection({
                               aria-hidden
                             >
                               <span className="w-full block" style={lineStyle} />
+                            </div>
+                            <span className="text-[11px] font-medium truncate">{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <span className="field__label">
+                      {tr(locale, 'Footer üst xətti', 'Footer top border', 'Верхняя линия футера')}
+                    </span>
+                    <div
+                      className="grid gap-2"
+                      style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))' }}
+                    >
+                      {(
+                        [
+                          { id: 'none', label: tr(locale, 'Yox', 'None', 'Нет') },
+                          { id: 'hairline', label: tr(locale, 'İncə xətt', 'Thin', 'Тонкая') },
+                          { id: 'solid', label: tr(locale, 'Bütöv', 'Solid', 'Сплошная') },
+                          { id: 'dashed', label: tr(locale, 'Qırıq-qırıq', 'Dashed', 'Пунктир') },
+                          { id: 'double', label: tr(locale, 'Cüt xətt', 'Double', 'Двойная') },
+                          { id: 'gradient_glow', label: tr(locale, 'İşıqlı keçid', 'Glow', 'Свечение') },
+                        ] as const
+                      ).map((opt) => {
+                        const active = (resolved.atoms?.footerBorderStyle ?? 'hairline') === opt.id;
+                        const topLineStyle: React.CSSProperties =
+                          opt.id === 'none'
+                            ? { borderTop: 'none' }
+                            : opt.id === 'hairline'
+                              ? { borderTop: `1px solid ${resolved.colors.border}` }
+                              : opt.id === 'solid'
+                                ? { borderTop: `2px solid ${resolved.colors.textPrimary}` }
+                                : opt.id === 'dashed'
+                                  ? { borderTop: `2px dashed ${resolved.colors.border}` }
+                                  : opt.id === 'double'
+                                    ? { borderTop: `4px double ${resolved.colors.border}` }
+                                    : {
+                                        height: '2px',
+                                        background: `linear-gradient(90deg, transparent, ${resolved.colors.primary}, ${resolved.colors.accent}, transparent)`,
+                                      };
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateAtoms({ footerBorderStyle: opt.id })}
+                            className={cn(
+                              'flex flex-col gap-2 p-2.5 rounded-lg border text-left transition-all cursor-pointer',
+                              active && 'ring-2 ring-[var(--blue-600)]',
+                            )}
+                            style={{
+                              borderColor: active ? 'var(--blue-600)' : 'var(--border)',
+                              background: 'var(--surface)',
+                              color: 'var(--text)',
+                            }}
+                          >
+                            <div
+                              className="w-full h-5 rounded-b flex items-start justify-center"
+                              style={{ background: resolved.colors.background }}
+                              aria-hidden
+                            >
+                              <span className="w-full block" style={topLineStyle} />
+                            </div>
+                            <span className="text-[11px] font-medium truncate">{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <span className="field__label">
+                      {tr(locale, 'Bölmə səth stili', 'Section surface style', 'Стиль поверхности секций')}
+                    </span>
+                    <div
+                      className="grid gap-2"
+                      style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))' }}
+                    >
+                      {(
+                        [
+                          { id: 'flat', label: tr(locale, 'Düz', 'Flat', 'Плоская') },
+                          { id: 'elevated_card', label: tr(locale, 'Qabarıq kart', 'Elevated', 'Приподнятая') },
+                          { id: 'bordered_frame', label: tr(locale, 'Çərçivəli', 'Bordered', 'С рамкой') },
+                          { id: 'subtle_tint', label: tr(locale, 'Yumşaq ton', 'Subtle tint', 'Лёгкий тон') },
+                          { id: 'glass_panel', label: tr(locale, 'Şüşə panel', 'Glass panel', 'Стекло') },
+                        ] as const
+                      ).map((opt) => {
+                        const active = (resolved.atoms?.sectionSurfaceStyle ?? 'flat') === opt.id;
+                        const surfaceBoxStyle: React.CSSProperties =
+                          opt.id === 'flat'
+                            ? { background: resolved.colors.background, border: 'none' }
+                            : opt.id === 'elevated_card'
+                              ? {
+                                  background: resolved.colors.surface,
+                                  border: `1px solid ${resolved.colors.border}`,
+                                  boxShadow: '0 4px 10px -4px rgba(15,23,42,0.25)',
+                                }
+                              : opt.id === 'bordered_frame'
+                                ? {
+                                    background: resolved.colors.surface,
+                                    border: `1.5px solid ${resolved.colors.textPrimary}33`,
+                                  }
+                                : opt.id === 'subtle_tint'
+                                  ? {
+                                      background: `${resolved.colors.primary}12`,
+                                      border: `1px solid ${resolved.colors.primary}26`,
+                                    }
+                                  : {
+                                      background: `${resolved.colors.surface}AA`,
+                                      border: `1px solid ${resolved.colors.border}`,
+                                      backdropFilter: 'blur(6px)',
+                                    };
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateAtoms({ sectionSurfaceStyle: opt.id })}
+                            className={cn(
+                              'flex flex-col gap-2 p-2.5 rounded-lg border text-left transition-all cursor-pointer',
+                              active && 'ring-2 ring-[var(--blue-600)]',
+                            )}
+                            style={{
+                              borderColor: active ? 'var(--blue-600)' : 'var(--border)',
+                              background: 'var(--surface)',
+                              color: 'var(--text)',
+                            }}
+                          >
+                            <div
+                              className="w-full h-5 rounded flex items-center px-1.5"
+                              style={surfaceBoxStyle}
+                              aria-hidden
+                            >
+                              <span
+                                className="w-6 h-1 rounded-full block"
+                                style={{ background: resolved.colors.textSecondary, opacity: 0.55 }}
+                              />
                             </div>
                             <span className="text-[11px] font-medium truncate">{opt.label}</span>
                           </button>
@@ -2435,9 +2580,88 @@ export function ThemeEditorSection({
               <PanelSection
                 title={tr(
                   locale,
-                  'Karusel və Naviqasiya',
-                  'Carousel & Navigation',
-                  'Карусель и навигация',
+                  'Naviqasiya & Link Hərəkətləri',
+                  'Navigation & Link Hover',
+                  'Навигация и эффекты ссылок',
+                )}
+              >
+                <div className="field">
+                  <span className="field__label">
+                    {tr(locale, 'Menyu link hover stili', 'Menu link hover style', 'Стиль наведения на ссылки')}
+                  </span>
+                  <div
+                    className="grid gap-2"
+                    style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))' }}
+                  >
+                    {(
+                      [
+                        { id: 'color_shift', label: tr(locale, 'Rəng dəyişimi', 'Color shift', 'Смена цвета') },
+                        { id: 'underline_slide', label: tr(locale, 'Alt xətt', 'Underline', 'Подчёркивание') },
+                        { id: 'pill_bg', label: tr(locale, 'Kapsul fon', 'Pill bg', 'Фон капсулой') },
+                        { id: 'dot_indicator', label: tr(locale, 'Nöqtə', 'Dot', 'Точка') },
+                        { id: 'overline', label: tr(locale, 'Üst xətt', 'Overline', 'Надчёркивание') },
+                      ] as const
+                    ).map((opt) => {
+                      const active = (resolved.atoms?.navLinkHoverStyle ?? 'color_shift') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => updateAtoms({ navLinkHoverStyle: opt.id })}
+                          className={cn(
+                            'flex flex-col items-center gap-1.5 p-2.5 rounded-lg border transition-all cursor-pointer',
+                            active && 'ring-2 ring-[var(--blue-600)]',
+                          )}
+                          style={{
+                            borderColor: active ? 'var(--blue-600)' : 'var(--border)',
+                            background: 'var(--surface)',
+                            color: 'var(--text)',
+                          }}
+                        >
+                          <span
+                            className="inline-flex flex-col items-center justify-center h-6 px-2.5 text-[10px] font-semibold"
+                            style={{
+                              borderRadius: opt.id === 'pill_bg' ? 999 : 4,
+                              background:
+                                opt.id === 'pill_bg' ? `${resolved.colors.primary}1A` : 'transparent',
+                              color:
+                                opt.id === 'color_shift' || opt.id === 'pill_bg'
+                                  ? resolved.colors.primary
+                                  : resolved.colors.textPrimary,
+                              borderTop:
+                                opt.id === 'overline'
+                                  ? `2px solid ${resolved.colors.primary}`
+                                  : undefined,
+                              borderBottom:
+                                opt.id === 'underline_slide'
+                                  ? `2px solid ${resolved.colors.primary}`
+                                  : undefined,
+                            }}
+                            aria-hidden
+                          >
+                            <span>{tr(locale, 'Menyu', 'Menu', 'Меню')}</span>
+                            {opt.id === 'dot_indicator' ? (
+                              <span
+                                className="w-1 h-1 rounded-full block mt-0.5"
+                                style={{ background: resolved.colors.primary }}
+                              />
+                            ) : null}
+                          </span>
+                          <span className="text-[11px] font-medium truncate">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </PanelSection>
+
+              <PanelSection
+                title={tr(
+                  locale,
+                  'Karusel Oxları & Səhifələmə',
+                  'Carousel Arrows & Pagination',
+                  'Стрелки и пагинация карусели',
                 )}
               >
                 <div className="flex flex-col gap-4">
@@ -2693,9 +2917,9 @@ export function ThemeEditorSection({
               <PanelSection
                 title={tr(
                   locale,
-                  'İnteraktiv Elementlər',
-                  'Interactive Elements',
-                  'Интерактивные элементы',
+                  'Düymələr, Nişanlar & Qiymət Stili',
+                  'Buttons, Badges & Price Style',
+                  'Кнопки, бейджи и стиль цен',
                 )}
               >
                 <div className="flex flex-col gap-4">
@@ -2758,6 +2982,156 @@ export function ThemeEditorSection({
                     </div>
                   </div>
 
+                  <div className="field">
+                    <span className="field__label">
+                      {tr(locale, 'Nişan forması', 'Badge shape', 'Форма бейджей')}
+                    </span>
+                    <div
+                      className="grid gap-2"
+                      style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))' }}
+                    >
+                      {(
+                        [
+                          { id: 'pill', label: tr(locale, 'Kapsul', 'Pill', 'Капсула') },
+                          { id: 'rounded', label: tr(locale, 'Yuvarlaq', 'Rounded', 'Скруглённый') },
+                          { id: 'sharp', label: tr(locale, 'Kəskin', 'Sharp', 'Острый') },
+                          { id: 'outline_tag', label: tr(locale, 'Çərçivə etiket', 'Outline tag', 'Контурный тег') },
+                        ] as const
+                      ).map((opt) => {
+                        const active = (resolved.atoms?.badgeShape ?? 'pill') === opt.id;
+                        const tagStyle: React.CSSProperties =
+                          opt.id === 'pill'
+                            ? {
+                                borderRadius: 999,
+                                background: `${resolved.colors.accent}22`,
+                                color: resolved.colors.accent,
+                              }
+                            : opt.id === 'rounded'
+                              ? {
+                                  borderRadius: 6,
+                                  background: `${resolved.colors.accent}22`,
+                                  color: resolved.colors.accent,
+                                }
+                              : opt.id === 'sharp'
+                                ? {
+                                    borderRadius: 0,
+                                    background: resolved.colors.accent,
+                                    color: pickReadableTextColor(resolved.colors.accent),
+                                  }
+                                : {
+                                    borderRadius: 2,
+                                    background: 'transparent',
+                                    border: `1px solid ${resolved.colors.accent}`,
+                                    color: resolved.colors.accent,
+                                  };
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateAtoms({ badgeShape: opt.id })}
+                            className={cn(
+                              'flex flex-col items-center gap-1.5 p-2.5 rounded-lg border transition-all cursor-pointer',
+                              active && 'ring-2 ring-[var(--blue-600)]',
+                            )}
+                            style={{
+                              borderColor: active ? 'var(--blue-600)' : 'var(--border)',
+                              background: 'var(--surface)',
+                              color: 'var(--text)',
+                            }}
+                          >
+                            <span
+                              className="inline-flex items-center justify-center px-2 h-5 text-[9px] font-bold"
+                              style={tagStyle}
+                              aria-hidden
+                            >
+                              -20%
+                            </span>
+                            <span className="text-[11px] font-medium truncate">{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <span className="field__label">
+                      {tr(locale, 'Qiymət yazılışı', 'Price style', 'Стиль отображения цены')}
+                    </span>
+                    <div
+                      className="grid gap-2"
+                      style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))' }}
+                    >
+                      {(
+                        [
+                          { id: 'bold_clean', label: tr(locale, 'Qalın təmiz', 'Bold clean', 'Жирный чистый') },
+                          { id: 'accent_highlight', label: tr(locale, 'Vurğulu rəng', 'Accent', 'Акцентный') },
+                          { id: 'editorial_serif', label: tr(locale, 'Editorial Serif', 'Editorial serif', 'Эдиториал') },
+                          { id: 'mono_tabular', label: tr(locale, 'Mono cədvəl', 'Mono tabular', 'Моноширинный') },
+                        ] as const
+                      ).map((opt) => {
+                        const active = (resolved.atoms?.priceStyle ?? 'bold_clean') === opt.id;
+                        const priceTextStyle: React.CSSProperties =
+                          opt.id === 'bold_clean'
+                            ? {
+                                fontWeight: 700,
+                                color: resolved.colors.textPrimary,
+                              }
+                            : opt.id === 'accent_highlight'
+                              ? {
+                                  fontWeight: 700,
+                                  color: resolved.colors.accent,
+                                }
+                              : opt.id === 'editorial_serif'
+                                ? {
+                                    fontFamily: 'Georgia, serif',
+                                    fontWeight: 500,
+                                    letterSpacing: '0.02em',
+                                    color: resolved.colors.textPrimary,
+                                  }
+                                : {
+                                    fontFamily: `"${resolved.typography.monoFont}", monospace`,
+                                    fontWeight: 600,
+                                    fontVariantNumeric: 'tabular-nums',
+                                    color: resolved.colors.textPrimary,
+                                  };
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateAtoms({ priceStyle: opt.id })}
+                            className={cn(
+                              'flex flex-col items-center gap-1.5 p-2.5 rounded-lg border transition-all cursor-pointer',
+                              active && 'ring-2 ring-[var(--blue-600)]',
+                            )}
+                            style={{
+                              borderColor: active ? 'var(--blue-600)' : 'var(--border)',
+                              background: 'var(--surface)',
+                              color: 'var(--text)',
+                            }}
+                          >
+                            <span className="h-5 inline-flex items-center text-[12px]" style={priceTextStyle} aria-hidden>
+                              149 ₼
+                            </span>
+                            <span className="text-[11px] font-medium truncate">{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </PanelSection>
+
+              <PanelSection
+                title={tr(
+                  locale,
+                  'Formlar, İnputlar & Overlay Atmosferi',
+                  'Forms, Inputs & Overlay Atmosphere',
+                  'Формы, поля ввода и оверлеи',
+                )}
+              >
+                <div className="flex flex-col gap-4">
                   <div className="field">
                     <span className="field__label">
                       {tr(locale, 'Seçim qutusu', 'Selection box style', 'Стиль галочек')}
@@ -2895,6 +3269,75 @@ export function ThemeEditorSection({
                               aria-hidden
                             >
                               Abc...
+                            </span>
+                            <span className="text-[11px] font-medium truncate">{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <span className="field__label">
+                      {tr(locale, 'Overlay arxa planı', 'Overlay backdrop', 'Фон оверлеев')}
+                    </span>
+                    <div
+                      className="grid gap-2"
+                      style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))' }}
+                    >
+                      {(
+                        [
+                          { id: 'dim', label: tr(locale, 'Qaraltma', 'Dim', 'Затемнение') },
+                          { id: 'blur_light', label: tr(locale, 'Açıq bulanıq', 'Light blur', 'Светлый блюр') },
+                          { id: 'blur_dark', label: tr(locale, 'Tünd bulanıq', 'Dark blur', 'Тёмный блюр') },
+                          { id: 'vignette', label: tr(locale, 'Vinyet', 'Vignette', 'Виньетка') },
+                        ] as const
+                      ).map((opt) => {
+                        const active = (resolved.atoms?.overlayBackdropStyle ?? 'dim') === opt.id;
+                        const backdropBg =
+                          opt.id === 'dim'
+                            ? 'rgba(15, 23, 42, 0.45)'
+                            : opt.id === 'blur_light'
+                              ? 'rgba(255, 255, 255, 0.55)'
+                              : opt.id === 'blur_dark'
+                                ? 'rgba(15, 23, 42, 0.65)'
+                                : 'radial-gradient(circle, rgba(15,23,42,0.12) 0%, rgba(15,23,42,0.68) 100%)';
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateAtoms({ overlayBackdropStyle: opt.id })}
+                            className={cn(
+                              'flex flex-col gap-1.5 p-2.5 rounded-lg border text-left transition-all cursor-pointer',
+                              active && 'ring-2 ring-[var(--blue-600)]',
+                            )}
+                            style={{
+                              borderColor: active ? 'var(--blue-600)' : 'var(--border)',
+                              background: 'var(--surface)',
+                              color: 'var(--text)',
+                            }}
+                          >
+                            <span
+                              className="w-full h-5 rounded overflow-hidden relative flex items-center justify-center"
+                              style={{
+                                background: `linear-gradient(135deg, ${resolved.colors.primary}, ${resolved.colors.accent})`,
+                              }}
+                              aria-hidden
+                            >
+                              <span
+                                className="absolute inset-0"
+                                style={{
+                                  background: backdropBg,
+                                  backdropFilter:
+                                    opt.id === 'blur_light' || opt.id === 'blur_dark'
+                                      ? 'blur(3px)'
+                                      : undefined,
+                                }}
+                              />
+                              <span
+                                className="relative w-6 h-2.5 rounded-sm bg-white/90 shadow-sm block"
+                              />
                             </span>
                             <span className="text-[11px] font-medium truncate">{opt.label}</span>
                           </button>
