@@ -78,6 +78,7 @@ public sealed record FooterZoneConfig
 {
     public int ColumnsDesktop { get; init; } = 4;
     public string Tone { get; init; } = "surface";
+    public string? LayoutVariant { get; init; }
     public int? MaxWidthPx { get; init; }
     public int? PaddingY { get; init; }
     public string? CopyrightText { get; init; }

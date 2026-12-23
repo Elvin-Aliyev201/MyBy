@@ -1,12 +1,23 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, CreditCard, Mail, MessageCircle, Phone, ShieldCheck, Truck } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  Clock,
+  CreditCard,
+  Mail,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+  Truck,
+} from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { ZoneBackgroundMedia } from '@/components/storefront/ZoneBackgroundMedia';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
 import type {
+  FooterLayoutArchetype,
   FooterZoneConfig,
   NavigationItemConfig,
   SemanticBlockConfig,
@@ -38,7 +49,10 @@ export function StorefrontSemanticFooter({
   tr: trDyn = identityTranslate,
 }: StorefrontSemanticFooterProps) {
   const { t, locale } = useTranslation();
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterState, setNewsletterState] = useState<'idle' | 'error' | 'subscribed'>('idle');
 
+  const footerArch: FooterLayoutArchetype = footer.layoutVariant ?? 'multi_column_retail';
   const enabledBlocks = footer.blocks.filter(
     (block) => block.enabled && (block.visibleDesktop || block.visibleMobile),
   );
@@ -46,6 +60,32 @@ export function StorefrontSemanticFooter({
     (n) => n.enabled && (n.placementSlot as string) === 'footer',
   );
   const colsDesktop = Math.min(4, Math.max(1, footer.columnsDesktop || enabledBlocks.length || 1));
+  const aboutBlock = enabledBlocks.find((b) => b.type === 'brand_about_column');
+  const tagline = aboutBlock?.bodyText?.trim()
+    ? trDyn(aboutBlock.bodyText)
+    : aboutBlock?.subtitle?.trim()
+      ? trDyn(aboutBlock.subtitle)
+      : tr(
+          locale,
+          'Keyfiyyətli məhsullar, şəffaf qiymətlər və sürətli müştəri dəstəyi.',
+          'Curated catalog, transparent pricing, and reliable delivery.',
+          'Отобранные товары, прозрачные цены и надёжная доставка.',
+        );
+
+  const copyrightLabel = footer.copyrightText?.trim()
+    ? trDyn(footer.copyrightText)
+    : `© ${new Date().getFullYear()} ${storeTitle}`;
+
+  function handleNewsletterSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const trimmed = newsletterEmail.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setNewsletterState('error');
+      return;
+    }
+    setNewsletterState('subscribed');
+    setNewsletterEmail('');
+  }
 
   function renderFooterColumn(block: SemanticBlockConfig) {
     const vis = visibilityClass(block);
@@ -208,25 +248,239 @@ export function StorefrontSemanticFooter({
     }
   }
 
+  const footerStyle = {
+    width: '100%',
+    ...(footer.maxWidthPx ? { '--sf-footer-max-width': `${footer.maxWidthPx}px` } : {}),
+    ...(footer.paddingY ? { '--sf-footer-py': `${footer.paddingY}px` } : {}),
+  } as CSSProperties;
+
+  const hasBgMedia = Boolean(
+    footer.backgroundImageUrl?.trim() || footer.backgroundVideoUrl?.trim(),
+  );
+
+  const rootClassName = cn(
+    'sf-footer-wrap',
+    `sf-footer-wrap--${footer.tone}`,
+    hasBgMedia && 'sf-zone-has-media',
+  );
+
+  const bgMediaNode = (
+    <ZoneBackgroundMedia
+      imageUrl={footer.backgroundImageUrl}
+      videoUrl={footer.backgroundVideoUrl}
+      overlayOpacity={footer.backgroundOverlayOpacity}
+    />
+  );
+
+  if (footerArch === 'minimal_editorial') {
+    const hasQuickContact = Boolean(
+      support?.supportEmail || support?.supportPhone || support?.whatsAppPhone,
+    );
+    return (
+      <footer
+        className={rootClassName}
+        data-sf-footer-arch={footerArch}
+        style={footerStyle}
+      >
+        {bgMediaNode}
+        <div className="sf-footer-editorial">
+          <div className="sf-footer-editorial__brand">
+            <span className="sf-footer-editorial__wordmark">{storeTitle}</span>
+            <p className="sf-footer-editorial__tagline">{tagline}</p>
+          </div>
+
+          <nav
+            className="sf-footer-editorial__nav"
+            aria-label={tr(locale, 'Alt naviqasiya', 'Footer navigation', 'Навигация в подвале')}
+          >
+            {slug ? (
+              <>
+                <Link to={`/s/${slug}`} className="sf-footer-editorial__link">
+                  {t.storefront.catalog}
+                </Link>
+                <Link to={`/s/${slug}/track`} className="sf-footer-editorial__link">
+                  {t.storefront.trackOrder}
+                </Link>
+              </>
+            ) : null}
+            <Link to="/about" className="sf-footer-editorial__link">
+              {t.help.aboutLinkLabel}
+            </Link>
+            {slug && footerNavs.length > 0 ? (
+              <StorefrontNavItems
+                slug={slug}
+                items={footerNavs.map((item) => ({ ...item, label: trDyn(item.label) }))}
+                className="sf-footer-editorial__link"
+              />
+            ) : null}
+          </nav>
+
+          <div className="sf-footer-editorial__rule" aria-hidden="true" />
+
+          <div className="sf-footer-editorial__bottom">
+            <span className="sf-footer-editorial__copy">{copyrightLabel}</span>
+            {hasQuickContact ? (
+              <div className="sf-footer-editorial__meta">
+                {support?.supportEmail ? (
+                  <a
+                    href={`mailto:${support.supportEmail}`}
+                    className="sf-footer-editorial__icon-link"
+                    aria-label={support.supportEmail}
+                  >
+                    <Mail size={14} aria-hidden="true" />
+                    <span>{support.supportEmail}</span>
+                  </a>
+                ) : null}
+                {support?.supportPhone ? (
+                  <a
+                    href={`tel:${support.supportPhone}`}
+                    className="sf-footer-editorial__icon-link"
+                    aria-label={support.supportPhone}
+                  >
+                    <Phone size={14} aria-hidden="true" />
+                    <span>{support.supportPhone}</span>
+                  </a>
+                ) : null}
+                {support?.whatsAppPhone ? (
+                  <span className="sf-footer-editorial__icon-link">
+                    <MessageCircle size={14} aria-hidden="true" />
+                    <span>{support.whatsAppPhone}</span>
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            {footer.showPoweredBy ? (
+              <span className="sf-footer-editorial__powered">HPS</span>
+            ) : null}
+          </div>
+        </div>
+      </footer>
+    );
+  }
+
+  if (footerArch === 'newsletter_split') {
+    const rightBlocks = enabledBlocks.filter((b) => b.type !== 'brand_about_column');
+    const rightGridCols = Math.min(3, Math.max(1, rightBlocks.length || 2));
+
+    return (
+      <footer
+        className={rootClassName}
+        data-sf-footer-arch={footerArch}
+        style={footerStyle}
+      >
+        {bgMediaNode}
+        <div className="sf-footer-split">
+          <div className="sf-footer-split__cta">
+            <span className="sf-footer-split__eyebrow">{storeTitle}</span>
+            <h3 className="sf-footer-split__heading">
+              {tr(
+                locale,
+                'Yeniliklərdən ilk siz xəbərdar olun',
+                'Stay in the loop',
+                'Будьте в курсе новинок',
+              )}
+            </h3>
+            <p className="sf-footer-split__copy">
+              {tr(
+                locale,
+                'Yeni kolleksiyalar, xüsusi təkliflər və mövsümi endirimlər birbaşa e-poçtunuza.',
+                'Early access to new arrivals, curated picks, and seasonal offers delivered to your inbox.',
+                'Ранний доступ к новинкам, подборкам и сезонным предложениям прямо на вашу почту.',
+              )}
+            </p>
+            <form
+              className="sf-footer-split__form"
+              onSubmit={handleNewsletterSubmit}
+              noValidate
+            >
+              <label className="sf-sr-only" htmlFor={`sf-nl-email-${slug ?? 'store'}`}>
+                {tr(locale, 'E-poçt ünvanı', 'Email address', 'Электронная почта')}
+              </label>
+              <input
+                id={`sf-nl-email-${slug ?? 'store'}`}
+                type="email"
+                className="sf-footer-split__input"
+                value={newsletterEmail}
+                onChange={(e) => {
+                  setNewsletterEmail(e.target.value);
+                  if (newsletterState !== 'idle') setNewsletterState('idle');
+                }}
+                placeholder={tr(
+                  locale,
+                  'E-poçt ünvanınız',
+                  'Enter your email',
+                  'Введите ваш e-mail',
+                )}
+              />
+              <button type="submit" className="sf-footer-split__submit">
+                {newsletterState === 'subscribed' ? (
+                  <>
+                    <Check size={15} aria-hidden="true" />
+                    <span>{tr(locale, 'Abunə olundu', 'Subscribed', 'Вы подписаны')}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{tr(locale, 'Abunə ol', 'Subscribe', 'Подписаться')}</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </form>
+            {newsletterState === 'error' ? (
+              <p className="sf-footer-split__feedback is-error" role="alert">
+                {tr(
+                  locale,
+                  'Zəhmət olmasa düzgün e-poçt ünvanı daxil edin.',
+                  'Please enter a valid email address.',
+                  'Пожалуйста, введите корректный e-mail.',
+                )}
+              </p>
+            ) : newsletterState === 'subscribed' ? (
+              <p className="sf-footer-split__feedback is-success" role="status">
+                {tr(
+                  locale,
+                  'Təşəkkür edirik! Abunəliyiniz qeydə alındı.',
+                  'Thanks for subscribing! Watch your inbox for updates.',
+                  'Спасибо! Ваша подписка успешно оформлена.',
+                )}
+              </p>
+            ) : (
+              <p className="sf-footer-split__hint">
+                {tr(
+                  locale,
+                  'Spam yoxdur. İstənilən vaxt çıxa bilərsiniz.',
+                  'No spam. Unsubscribe anytime.',
+                  'Без спама. Отписаться можно в любой момент.',
+                )}
+              </p>
+            )}
+          </div>
+
+          <div
+            className="sf-footer-split__columns"
+            style={{ '--sf-footer-split-cols': rightGridCols } as CSSProperties}
+          >
+            {(rightBlocks.length > 0 ? rightBlocks : enabledBlocks).map((block) =>
+              renderFooterColumn(block),
+            )}
+          </div>
+        </div>
+
+        <div className="sf-footer">
+          <span>{copyrightLabel}</span>
+          {footer.showPoweredBy ? <span>HPS</span> : null}
+        </div>
+      </footer>
+    );
+  }
+
   return (
     <footer
-      className={cn(
-        'sf-footer-wrap',
-        `sf-footer-wrap--${footer.tone}`,
-        Boolean(footer.backgroundImageUrl?.trim() || footer.backgroundVideoUrl?.trim()) &&
-          'sf-zone-has-media',
-      )}
-      style={{
-        width: '100%',
-        ...(footer.maxWidthPx ? { '--sf-footer-max-width': `${footer.maxWidthPx}px` } : {}),
-        ...(footer.paddingY ? { '--sf-footer-py': `${footer.paddingY}px` } : {}),
-      } as CSSProperties}
+      className={rootClassName}
+      data-sf-footer-arch={footerArch}
+      style={footerStyle}
     >
-      <ZoneBackgroundMedia
-        imageUrl={footer.backgroundImageUrl}
-        videoUrl={footer.backgroundVideoUrl}
-        overlayOpacity={footer.backgroundOverlayOpacity}
-      />
+      {bgMediaNode}
       {enabledBlocks.length > 0 ? (
         <div
           className="sf-footer-grid"
@@ -237,11 +491,7 @@ export function StorefrontSemanticFooter({
       ) : null}
 
       <div className="sf-footer">
-        <span>
-          {footer.copyrightText?.trim()
-            ? trDyn(footer.copyrightText)
-            : `© ${new Date().getFullYear()} ${storeTitle}`}
-        </span>
+        <span>{copyrightLabel}</span>
         {footer.showPoweredBy ? <span>HPS</span> : null}
       </div>
     </footer>

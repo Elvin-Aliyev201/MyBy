@@ -1247,6 +1247,13 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"tone '{footer.Tone}' is not an allowed option."));
             }
 
+            if (!StoreConfigValidationRules.IsAllowedFooterLayoutVariant(footer.LayoutVariant))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "footer",
+                    $"layoutVariant '{footer.LayoutVariant}' is not an allowed option."));
+            }
+
             if (footer.ColumnsDesktop is < StoreConfigValidationRules.FooterMinColumnsDesktop or > StoreConfigValidationRules.FooterMaxColumnsDesktop)
             {
                 errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
@@ -1386,6 +1393,22 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
                     zoneName,
                     $"Block '{blockId}' allows at most {StoreConfigValidationRules.HeroSliderMaxSlides} slides."));
+            }
+
+            if (string.Equals(block.Type, "hero_banner", StringComparison.Ordinal) &&
+                !StoreConfigValidationRules.IsAllowedHeroVariantStyle(block.VariantStyle))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' variantStyle '{block.VariantStyle}' is not an allowed option for hero_banner."));
+            }
+
+            if (string.Equals(block.Type, "category_bento", StringComparison.Ordinal) &&
+                !StoreConfigValidationRules.IsAllowedCategoryVariantStyle(block.VariantStyle))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' variantStyle '{block.VariantStyle}' is not an allowed option for category_bento."));
             }
 
             ValidateSemanticBlockSecurity(zoneName, blockId, block, errors);
