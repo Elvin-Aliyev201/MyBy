@@ -313,9 +313,20 @@ export type HeaderLayoutVariant =
   | 'classic'
   | 'centered_logo'
   | 'retail_two_row'
-  | 'minimal';
+  | 'minimal'
+  | 'retail_marketplace'
+  | 'luxury_editorial'
+  | 'floating_pill'
+  | 'double_deck';
+
+export type ProductCardArchitecture =
+  | 'tech_spec_card'
+  | 'editorial_poster'
+  | 'minimal_gallery'
+  | 'compact_deal_tile';
 
 export interface ThemeProductCardConfig {
+  architecture?: ProductCardArchitecture | null;
   imageFit?: ProductCardImageFit | null;
   imagePaddingPx?: number | null;
   hoverEffect?: ProductCardHoverEffect | null;

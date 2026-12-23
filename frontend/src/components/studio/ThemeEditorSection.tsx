@@ -50,6 +50,7 @@ import { Panel, PanelSection } from '@/components/ui/Panel';
 import { Segmented } from '@/components/ui/Segmented';
 import type { Locale } from '@/i18n/types';
 import type {
+  ProductCardArchitecture,
   ThemeAtomsConfig,
   ThemeBadgeStyle,
   ThemeButtonVariant,
@@ -375,6 +376,7 @@ export function ThemeEditorSection({
   }
 
   const productCard = resolved.productCard ?? {
+    architecture: 'tech_spec_card' as ProductCardArchitecture,
     imageFit: 'cover' as const,
     imagePaddingPx: 0,
     hoverEffect: 'zoom' as const,
@@ -1638,6 +1640,154 @@ export function ThemeEditorSection({
             'Настройте посадку фото, hover-эффект, выравнивание текста, сетку колонок и бейджи.',
           )}
         >
+          <PanelSection
+            title={tr(
+              locale,
+              'Məhsul Kartı Memarlığı',
+              'Product Card Architecture',
+              'Архитектура карточки товара',
+            )}
+          >
+            <div
+              className="grid gap-3"
+              style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))' }}
+            >
+              {(
+                [
+                  {
+                    id: 'tech_spec_card' as ProductCardArchitecture,
+                    labelAz: 'Texniki Kart',
+                    labelEn: 'Tech Spec Card',
+                    labelRu: 'Техническая карточка',
+                    hintAz: 'Çərçivə, xüsusiyyət çipləri, taksit və stok',
+                    hintEn: 'Bordered with specs, installment & stock',
+                    hintRu: 'Рамка, характеристики, рассрочка и наличие',
+                  },
+                  {
+                    id: 'editorial_poster' as ProductCardArchitecture,
+                    labelAz: 'Editorial Poster',
+                    labelEn: 'Editorial Poster',
+                    labelRu: 'Эдиториал постер',
+                    hintAz: '3:4 çərçivəsiz foto, mərkəzi mətn, hover CTA',
+                    hintEn: 'Borderless 3:4 photo, centered text, hover CTA',
+                    hintRu: 'Фото 3:4 без рамки, центр, hover-кнопка',
+                  },
+                  {
+                    id: 'minimal_gallery' as ProductCardArchitecture,
+                    labelAz: 'Minimal Qalereya',
+                    labelEn: 'Minimal Gallery',
+                    labelRu: 'Минимальная галерея',
+                    hintAz: 'Təmiz kafel, tək sətirli ad və qiymət',
+                    hintEn: 'Clean tile, single-line title & price',
+                    hintRu: 'Чистая плитка, одна строка названия и цена',
+                  },
+                  {
+                    id: 'compact_deal_tile' as ProductCardArchitecture,
+                    labelAz: 'Kompakt Endirim',
+                    labelEn: 'Compact Deal Tile',
+                    labelRu: 'Компактная акция',
+                    hintAz: 'Sıx boşluq, vurğulanan qiymət və endirim',
+                    hintEn: 'Dense padding, bold discount & price',
+                    hintRu: 'Плотный отступ, яркая скидка и цена',
+                  },
+                ] as const
+              ).map((item) => {
+                const active = (productCard.architecture ?? 'tech_spec_card') === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    className={cn(
+                      'flex flex-col gap-2 p-2.5 rounded-xl border text-left transition-all',
+                      active && 'ring-2 ring-[var(--blue-600)]',
+                    )}
+                    style={{
+                      borderColor: active ? 'var(--blue-600)' : 'var(--border)',
+                      background: 'var(--surface)',
+                      color: 'var(--text)',
+                      cursor: 'pointer',
+                    }}
+                    onClick={() => updateProductCard({ architecture: item.id })}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="w-full h-[92px] rounded-lg p-2 flex flex-col justify-between overflow-hidden"
+                      style={{
+                        background: 'var(--surface-2)',
+                        border:
+                          item.id === 'tech_spec_card' || item.id === 'compact_deal_tile'
+                            ? '1px solid var(--border)'
+                            : '1px dashed var(--border)',
+                      }}
+                    >
+                      {item.id === 'tech_spec_card' ? (
+                        <>
+                          <div className="w-full h-[36px] rounded bg-[var(--border)] opacity-70" />
+                          <div className="flex flex-col gap-1">
+                            <div className="h-1.5 w-4/5 rounded bg-[var(--text-3)] opacity-60" />
+                            <div className="flex gap-1">
+                              <span className="h-2 w-6 rounded bg-[var(--border)]" />
+                              <span className="h-2 w-8 rounded bg-[var(--border)]" />
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="h-2 w-9 rounded bg-[var(--text)] opacity-75" />
+                              <span className="h-2 w-7 rounded bg-[var(--blue-600)] opacity-80" />
+                            </div>
+                            <div className="h-3 w-full rounded bg-[var(--blue-600)]" />
+                          </div>
+                        </>
+                      ) : item.id === 'editorial_poster' ? (
+                        <div className="flex flex-col items-center justify-between h-full">
+                          <div className="w-[54px] h-[54px] bg-[var(--border)] opacity-75 flex items-end justify-center pb-1">
+                            <span className="h-2 w-9 bg-[var(--text)] opacity-85" />
+                          </div>
+                          <div className="flex flex-col items-center gap-1 w-full">
+                            <div className="h-1.5 w-3/5 rounded bg-[var(--text-3)] opacity-65" />
+                            <div className="h-1.5 w-2/5 rounded bg-[var(--text)] opacity-80" />
+                          </div>
+                        </div>
+                      ) : item.id === 'minimal_gallery' ? (
+                        <>
+                          <div className="w-full h-[54px] rounded bg-[var(--border)] opacity-70" />
+                          <div className="flex items-center justify-between gap-1 pt-1">
+                            <span className="h-1.5 w-3/5 rounded bg-[var(--text-3)] opacity-65" />
+                            <span className="h-2 w-8 rounded bg-[var(--text)] opacity-80" />
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="relative w-full h-[38px] rounded bg-[var(--border)] opacity-70">
+                            <span
+                              className="absolute top-1 left-1 h-2.5 w-7 rounded-sm"
+                              style={{ background: '#dc2626' }}
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <div className="h-1.5 w-full rounded bg-[var(--text-3)] opacity-65" />
+                            <div className="h-2.5 w-12 rounded bg-[var(--blue-600)]" />
+                            <div className="h-2.5 w-full rounded bg-[var(--text)] opacity-85" />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[12px] font-semibold leading-tight">
+                        {tr(locale, item.labelAz, item.labelEn, item.labelRu)}
+                      </span>
+                      {active ? (
+                        <Check size={14} style={{ color: 'var(--blue-600)' }} aria-hidden />
+                      ) : null}
+                    </div>
+                    <span className="text-[11px] leading-snug" style={{ color: 'var(--text-3)' }}>
+                      {tr(locale, item.hintAz, item.hintEn, item.hintRu)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </PanelSection>
+
           <PanelSection title={tr(locale, 'Şəkil və Hover', 'Image & Hover', 'Изображение и Hover')}>
             <div className="form-section__grid form-section__grid--3">
               <Field label={tr(locale, 'Şəkil uyğunlaşması', 'Image fit', 'Посадка фото')}>

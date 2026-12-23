@@ -118,7 +118,21 @@ internal static partial class StoreConfigValidationRules
         "default",
         "centered_logo",
         "split_nav",
-        "minimal"
+        "minimal",
+        "classic",
+        "retail_two_row",
+        "retail_marketplace",
+        "luxury_editorial",
+        "floating_pill",
+        "double_deck"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedProductCardArchitectures = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "tech_spec_card",
+        "editorial_poster",
+        "minimal_gallery",
+        "compact_deal_tile"
     };
 
     public static readonly IReadOnlySet<string> AllowedProductCardImageFits = new HashSet<string>(StringComparer.Ordinal)
