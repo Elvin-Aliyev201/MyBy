@@ -369,5 +369,11 @@ export function mergeThemeWithDefaults(theme?: ThemeConfig | null): ThemeConfig 
         DEFAULT_THEME.effects?.enableGlassmorphism ??
         true,
     },
+    ...(theme.colorSchemes !== undefined ? { colorSchemes: theme.colorSchemes } : {}),
+    ...(theme.shape !== undefined ? { shape: theme.shape } : {}),
+    ...(theme.density !== undefined ? { density: theme.density } : {}),
+    ...(theme.motionPreset !== undefined ? { motionPreset: theme.motionPreset } : {}),
+    ...(theme.productCard !== undefined ? { productCard: theme.productCard } : {}),
+    ...(theme.atoms !== undefined ? { atoms: theme.atoms } : {}),
   };
 }

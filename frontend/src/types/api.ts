@@ -418,6 +418,46 @@ export interface ThemeEffectsConfig {
   enableGlassmorphism: boolean;
 }
 
+export interface ThemeAtomsConfig {
+  headerBorderStyle?:
+    | 'none'
+    | 'hairline'
+    | 'solid'
+    | 'dashed'
+    | 'double'
+    | 'gradient_glow'
+    | 'glass_shadow'
+    | null;
+  dividerStyle?:
+    | 'none'
+    | 'hairline'
+    | 'solid'
+    | 'dashed'
+    | 'double'
+    | 'gradient_fade'
+    | 'glow_accent'
+    | null;
+  dividerThicknessPx?: number | null;
+  carouselArrowIcon?: 'chevron' | 'arrow' | 'thin_arrow' | 'caret' | null;
+  carouselArrowShape?:
+    | 'circle_solid'
+    | 'circle_glass'
+    | 'square_sharp'
+    | 'pill_floating'
+    | 'bare_icon'
+    | null;
+  carouselPagination?: 'dots' | 'progress_bar' | 'pill_expand' | 'fraction' | null;
+  buttonHoverEffect?: 'none' | 'lift' | 'fill_sweep' | 'glow' | 'scale' | null;
+  checkboxStyle?:
+    | 'square_sharp'
+    | 'rounded_soft'
+    | 'filled_check'
+    | 'pill_toggle'
+    | 'minimal_dot'
+    | null;
+  inputStyle?: 'outlined' | 'filled_surface' | 'bottom_border_editorial' | 'glass' | null;
+}
+
 export interface ThemeConfig {
   presetId?: string | null;
   colors: ThemeColorsConfig;
@@ -429,6 +469,7 @@ export interface ThemeConfig {
   density?: ThemeDensity | null;
   motionPreset?: ThemeMotionPreset | null;
   productCard?: ThemeProductCardConfig | null;
+  atoms?: ThemeAtomsConfig | null;
 }
 
 export type SemanticZoneKey = 'header' | 'main' | 'pdp' | 'sidebar' | 'cart_drawer' | 'footer';
