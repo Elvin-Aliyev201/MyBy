@@ -60,6 +60,7 @@ public sealed record MainZoneConfig
 public sealed record PdpZoneConfig
 {
     public string GalleryLayout { get; init; } = "thumbnails_bottom";
+    public string? LayoutVariant { get; init; }
     public int? MaxWidthPx { get; init; }
     public int? GalleryWidthPercent { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? Blocks { get; init; }
@@ -68,6 +69,7 @@ public sealed record PdpZoneConfig
 public sealed record AsideZoneConfig
 {
     public string SidebarPosition { get; init; } = "left";
+    public string? FilterLayoutVariant { get; init; }
     public int? SidebarWidthPx { get; init; }
     public int? CartDrawerWidthPx { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? SidebarBlocks { get; init; }

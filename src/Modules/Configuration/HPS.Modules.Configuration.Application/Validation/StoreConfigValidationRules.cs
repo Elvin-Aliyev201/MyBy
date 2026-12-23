@@ -171,12 +171,26 @@ internal static partial class StoreConfigValidationRules
         "stack"
     };
 
+    public static readonly IReadOnlySet<string> AllowedPdpLayoutVariants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "retail_classic",
+        "luxury_sticky_stack",
+        "centered_showcase"
+    };
+
     public static readonly IReadOnlySet<string> AllowedSidebarPositions = new HashSet<string>(StringComparer.Ordinal)
     {
         "left",
         "right",
         "both",
         "none"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedFilterLayoutVariants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "left_sidebar",
+        "top_drawer",
+        "inline_pills"
     };
 
     public static readonly IReadOnlySet<string> AllowedFooterTones = new HashSet<string>(StringComparer.Ordinal)
@@ -501,4 +515,10 @@ internal static partial class StoreConfigValidationRules
 
     public static bool IsAllowedFooterLayoutVariant(string? layoutVariant) =>
         string.IsNullOrWhiteSpace(layoutVariant) || AllowedFooterLayoutVariants.Contains(layoutVariant);
+
+    public static bool IsAllowedFilterLayoutVariant(string? variant) =>
+        string.IsNullOrWhiteSpace(variant) || AllowedFilterLayoutVariants.Contains(variant);
+
+    public static bool IsAllowedPdpLayoutVariant(string? variant) =>
+        string.IsNullOrWhiteSpace(variant) || AllowedPdpLayoutVariants.Contains(variant);
 }

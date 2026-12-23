@@ -66,6 +66,7 @@ import type {
   DiscoverySearchWidgetResponse,
   DiscoveryProductResponse,
   DiscoverySlotResponse,
+  FilterLayoutArchetype,
   SemanticBlockConfig,
 } from '@/types/api';
 
@@ -119,6 +120,7 @@ export function StorefrontDiscoveryPage() {
   const [sortBy, setSortBy] = useState<string>('newest');
   const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<DiscoveryProductResponse | null>(null);
   const [page, setPage] = useState(1);
 
@@ -332,6 +334,8 @@ export function StorefrontDiscoveryPage() {
     () => resolveSemanticLayout(configQuery.data?.config, storeTitle),
     [configQuery.data?.config, storeTitle],
   );
+  const filterArch: FilterLayoutArchetype =
+    semantic.aside.filterLayoutVariant ?? 'left_sidebar';
 
   const hasFeaturedSection = semantic.main.sections.some(
     (s) => s.enabled && (s.type === 'featured_products' || s.type === 'tabbed_products'),
@@ -702,6 +706,15 @@ export function StorefrontDiscoveryPage() {
   const rightSidebarNode = renderSidebar('right');
   const hasAnySidebar = Boolean(leftSidebarNode || rightSidebarNode);
 
+  const combinedSideFilterWidgets = dedupeById([
+    ...(leftSidebarSlot?.filterWidgets ?? []),
+    ...(rightSidebarSlot?.filterWidgets ?? []),
+  ]);
+  const combinedSideSearchWidgets = dedupeById([
+    ...(leftSidebarSlot?.searchWidgets ?? []),
+    ...(rightSidebarSlot?.searchWidgets ?? []),
+  ]);
+
   function renderResultsSection(catalogBlock: SemanticBlockConfig) {
     const desktopCols = Math.min(
       6,
@@ -784,7 +797,7 @@ export function StorefrontDiscoveryPage() {
           </div>
 
           <div className="sf-toolbar__controls">
-            {hasAnySidebar ? (
+            {filterArch === 'left_sidebar' && hasAnySidebar ? (
               <button
                 type="button"
                 className="sf-btn sf-btn--outline sf-filter-toggle"
@@ -1267,10 +1280,17 @@ export function StorefrontDiscoveryPage() {
         } as CSSProperties)
       : undefined;
 
+    const drawerBlocks = semantic.aside.sidebarBlocks
+      .map((block) =>
+        renderSidebarBlock(block, combinedSideSearchWidgets, combinedSideFilterWidgets),
+      )
+      .filter((node) => node !== null);
+
     return (
       <section
         key={section.id}
         id="catalog"
+        data-sf-filter-arch={filterArch}
         className={cn('sf-catalog-section scroll-mt-44', vis, widthClass, padClass)}
         style={schemeVars}
       >
@@ -1332,7 +1352,140 @@ export function StorefrontDiscoveryPage() {
           <StorefrontBannerSlot banners={translatedBanners} slotKey="above_product_grid" />
         ) : null}
 
-        {hasAnySidebar ? (
+        {filterArch === 'top_drawer' ? (
+          <>
+            <div className="sf-filter-bar">
+              <button
+                type="button"
+                className="sf-filter-bar__trigger"
+                aria-expanded={filterDrawerOpen}
+                onClick={() => setFilterDrawerOpen(true)}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                <span>{tr(locale, 'Filtrlər', 'Filters', 'Фильтры')}</span>
+                {filtersArray.length > 0 ? (
+                  <span className="sf-filter-bar__badge tabular">{filtersArray.length}</span>
+                ) : null}
+              </button>
+              {filtersArray.length > 0 ? (
+                <button
+                  type="button"
+                  className="sf-filter-bar__clear"
+                  onClick={() => setFilterInputs({})}
+                >
+                  <X size={14} aria-hidden="true" />
+                  <span>{tr(locale, 'Təmizlə', 'Reset', 'Сбросить')}</span>
+                </button>
+              ) : null}
+            </div>
+
+            <div className="sf-catalog sf-catalog--none">
+              {renderResultsSection(section)}
+            </div>
+
+            {filterDrawerOpen ? (
+              <>
+                <div
+                  className="sf-filter-drawer-backdrop"
+                  aria-hidden="true"
+                  onClick={() => setFilterDrawerOpen(false)}
+                />
+                <aside
+                  className="sf-filter-drawer"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={tr(locale, 'Filtrlər', 'Filters', 'Фильтры')}
+                >
+                  <div className="sf-filter-drawer__head">
+                    <h2>{tr(locale, 'Filtrlər', 'Filters', 'Фильтры')}</h2>
+                    <button
+                      type="button"
+                      aria-label={tr(locale, 'Bağla', 'Close', 'Закрыть')}
+                      onClick={() => setFilterDrawerOpen(false)}
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="sf-filter-drawer__body">
+                    {drawerBlocks.length > 0 ? (
+                      drawerBlocks
+                    ) : combinedSideFilterWidgets.length > 0 ? (
+                      combinedSideFilterWidgets.map((fw) => {
+                        const resolved = resolveWidget(fw.id, fw);
+                        return (
+                          <DynamicFilterWidget
+                            key={fw.id}
+                            widget={{ ...resolved, displayName: trDyn(resolved.displayName) }}
+                            value={filterInputs[fw.id]}
+                            onChange={(next) => updateFilter(fw.id, next)}
+                          />
+                        );
+                      })
+                    ) : (
+                      <p className="sf-text-muted" style={{ margin: '16px 0', fontSize: '13.5px' }}>
+                        {tr(locale, 'Aktiv filtr yoxdur.', 'No filters configured.', 'Активных фильтров нет.')}
+                      </p>
+                    )}
+                  </div>
+                  <div className="sf-filter-drawer__foot">
+                    {filtersArray.length > 0 ? (
+                      <button
+                        type="button"
+                        className="sf-btn sf-btn--outline"
+                        onClick={() => setFilterInputs({})}
+                      >
+                        {tr(locale, 'Təmizlə', 'Clear', 'Очистить')}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="sf-btn sf-btn--primary"
+                      onClick={() => setFilterDrawerOpen(false)}
+                    >
+                      {tr(locale, 'Tətbiq et', 'Apply', 'Применить')}
+                    </button>
+                  </div>
+                </aside>
+              </>
+            ) : null}
+          </>
+        ) : filterArch === 'inline_pills' ? (
+          <>
+            {combinedSideFilterWidgets.length > 0 || filtersArray.length > 0 ? (
+              <div className="sf-filter-pills-bar">
+                <div className="sf-filter-pills-bar__items">
+                  {combinedSideFilterWidgets.map((fw) => {
+                    const resolved = resolveWidget(fw.id, fw);
+                    return (
+                      <div key={fw.id} className="sf-filter-pills-bar__item">
+                        <DynamicFilterWidget
+                          widget={{ ...resolved, displayName: trDyn(resolved.displayName) }}
+                          value={filterInputs[fw.id]}
+                          onChange={(next) => updateFilter(fw.id, next)}
+                          compact
+                        />
+                      </div>
+                    );
+                  })}
+                  {filtersArray.length > 0 ? (
+                    <button
+                      type="button"
+                      className="sf-filter-pills-bar__reset"
+                      onClick={() => setFilterInputs({})}
+                    >
+                      <X size={13} aria-hidden="true" />
+                      <span>{tr(locale, 'Təmizlə', 'Reset', 'Сбросить')}</span>
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="sf-catalog sf-catalog--none">
+              {renderResultsSection(section)}
+            </div>
+          </>
+        ) : hasAnySidebar ? (
           <div
             className={catalogGridClass}
             style={
@@ -1516,7 +1669,13 @@ export function StorefrontDiscoveryPage() {
           cartItemCount={cartItemCount}
           cartEnabled={cartEnabled}
           customersEnabled={customersEnabled}
-          hasAnySidebar={hasAnySidebar}
+          hasAnySidebar={
+            filterArch === 'top_drawer'
+              ? combinedSideFilterWidgets.length > 0
+              : filterArch === 'left_sidebar'
+                ? hasAnySidebar
+                : false
+          }
           onResetHome={() => {
             setCategorySlug(null);
             setSearchInput('');
@@ -1524,7 +1683,10 @@ export function StorefrontDiscoveryPage() {
             setPage(1);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          onOpenFilters={() => setFiltersOpen(true)}
+          onOpenFilters={() => {
+            if (filterArch === 'top_drawer') setFilterDrawerOpen(true);
+            else setFiltersOpen(true);
+          }}
           onFocusSearch={() => {
             const input = document.querySelector<HTMLInputElement>('.sf-search__input');
             input?.focus();

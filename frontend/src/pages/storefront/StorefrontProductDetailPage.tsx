@@ -47,7 +47,11 @@ import {
   formatCurrency,
   resolveMediaUrl,
 } from '@/lib/format';
-import type { SemanticBlockConfig, ShippingMethodConfig } from '@/types/api';
+import type {
+  PdpLayoutArchetype,
+  SemanticBlockConfig,
+  ShippingMethodConfig,
+} from '@/types/api';
 
 type ExtendedShippingMethod = ShippingMethodConfig & {
   zone?: string | null;
@@ -239,6 +243,7 @@ export function StorefrontProductDetailPage() {
     () => resolveSemanticLayout(configQuery.data?.config, storeName),
     [configQuery.data?.config, storeName],
   );
+  const pdpArch: PdpLayoutArchetype = semantic.pdp.layoutVariant ?? 'retail_classic';
 
   const hasRelatedBlock = semantic.pdp.blocks.some(
     (b) => isBlockVisible(b) && b.type === 'related_products',
@@ -391,6 +396,50 @@ export function StorefrontProductDetailPage() {
     const productTitle = trDyn(product.title);
 
     const activeGalleryUrl = variantImageOverride ?? images[selectedImage] ?? null;
+
+    if (pdpArch === 'luxury_sticky_stack') {
+      const stackImages = variantImageOverride
+        ? [variantImageOverride, ...images.filter((u) => u !== variantImageOverride)]
+        : images.length > 0
+          ? images
+          : [null];
+      const totalCount = stackImages.length;
+
+      return (
+        <div
+          className="sf-pdp-luxury-stack"
+          aria-label={tr(locale, 'Məhsul qalereyası', 'Product gallery', 'Галерея товара')}
+        >
+          {stackImages.map((url, idx) => (
+            <figure
+              key={url ?? `empty-${idx}`}
+              className={`sf-pdp-luxury-stack__item${url ? '' : ' sf-pdp-luxury-stack__item--empty'}`}
+            >
+              {url ? (
+                <img
+                  src={resolveMediaUrl(url)}
+                  alt={idx === 0 ? productTitle : `${productTitle} ${idx + 1}`}
+                  className="sf-pdp-luxury-stack__img"
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                />
+              ) : (
+                <div className="sf-visual sf-pdp-luxury-stack__placeholder">
+                  <Package className="sf-visual__icon" aria-hidden />
+                  <span className="text-[13px] font-medium text-[var(--sf-text-muted)]">
+                    {tr(locale, 'Şəkil yoxdur', 'No image available', 'Изображение отсутствует')}
+                  </span>
+                </div>
+              )}
+              {totalCount > 1 && url ? (
+                <figcaption className="sf-pdp-luxury-stack__index tabular-nums">
+                  {String(idx + 1).padStart(2, '0')} / {String(totalCount).padStart(2, '0')}
+                </figcaption>
+              ) : null}
+            </figure>
+          ))}
+        </div>
+      );
+    }
 
     if (galleryLayout === 'stack') {
       const displayImages = variantImageOverride
@@ -1177,6 +1226,7 @@ export function StorefrontProductDetailPage() {
           <>
             <div
               className="sf-pdp-split"
+              data-sf-pdp-arch={pdpArch}
               style={
                 semantic.pdp.galleryWidthPercent
                   ? ({ '--sf-pdp-gallery-pct': `${semantic.pdp.galleryWidthPercent}%` } as CSSProperties)
@@ -1185,7 +1235,7 @@ export function StorefrontProductDetailPage() {
             >
               {renderGallery()}
 
-              <div className="flex flex-col gap-4">
+              <div className="sf-pdp-buy-col flex flex-col gap-4">
                 {rightColumnBlocks.map((block) => renderRightColumnBlock(block))}
               </div>
             </div>
