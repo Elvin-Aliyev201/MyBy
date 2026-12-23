@@ -7,7 +7,7 @@ import {
   useParams,
 } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, BookOpen, ExternalLink, HelpCircle, PlayCircle } from 'lucide-react';
+import { ArrowRight, BookOpen, ExternalLink, HelpCircle, PlayCircle, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
 import { authApi } from '@/api/authApi';
@@ -32,6 +32,7 @@ import { configStatusLabel, safeParseJson } from '@/lib/format';
 import {
   ConfigVersionStatus,
   TENANT_PERMISSIONS,
+  isSuperAdminRole,
   type ModulesConfig,
   type StoreConfigDocument,
 } from '@/types/api';
@@ -75,16 +76,19 @@ export function AdminLayout() {
   useEffect(() => {
     if (!meQuery.data) return;
     const nextAvatarUrl = meQuery.data.avatarUrl ?? null;
+    const nextPlatformRole = meQuery.data.platformRole ?? null;
     if (
       user?.fullName !== meQuery.data.fullName ||
-      (user?.avatarUrl ?? null) !== nextAvatarUrl
+      (user?.avatarUrl ?? null) !== nextAvatarUrl ||
+      (user?.platformRole ?? null) !== nextPlatformRole
     ) {
       updateUser({
         fullName: meQuery.data.fullName,
         avatarUrl: nextAvatarUrl,
+        platformRole: nextPlatformRole,
       });
     }
-  }, [meQuery.data, user?.fullName, user?.avatarUrl, updateUser]);
+  }, [meQuery.data, user?.fullName, user?.avatarUrl, user?.platformRole, updateUser]);
 
   const tenantsQuery = useQuery({
     queryKey: ['tenants', 'mine'],
@@ -321,6 +325,14 @@ export function AdminLayout() {
         rightExtras:
           mode !== 'studio' ? (
             <>
+              {isSuperAdminRole(meQuery.data?.platformRole ?? user?.platformRole) ? (
+                <Link to="/superadmin" className="btn btn--secondary btn--sm">
+                  <span className="btn__icon" aria-hidden>
+                    <Shield size={15} />
+                  </span>
+                  <span className="btn__label hidden lg:inline">SuperAdmin</span>
+                </Link>
+              ) : null}
               {publishedConfig ? (
                 <span className="topbar__status-badge">
                   <StatusBadge

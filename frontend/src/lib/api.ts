@@ -35,6 +35,8 @@ async function performTokenRefresh(): Promise<string | null> {
         userId: data.userId,
         email: data.email,
         fullName: data.fullName,
+        avatarUrl: data.avatarUrl ?? null,
+        platformRole: data.platformRole ?? null,
       },
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
@@ -88,7 +90,10 @@ apiClient.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${nextToken}`;
         return apiClient(originalRequest);
       }
-      if (window.location.pathname.startsWith('/admin')) {
+      if (
+        window.location.pathname.startsWith('/admin') ||
+        window.location.pathname.startsWith('/superadmin')
+      ) {
         window.location.href = '/login';
       }
     }
