@@ -39,4 +39,8 @@ public static class PlatformAdminErrors
     public static readonly Error InvalidReason = Error.Validation(
         "PlatformAdmin.InvalidReason",
         "A reason is required for this administrative action.");
+
+    public static readonly Error CannotRollbackToDraft = Error.Validation(
+        "PlatformAdmin.CannotRollbackToDraft",
+        "Cannot roll back to a draft configuration version.");
 }

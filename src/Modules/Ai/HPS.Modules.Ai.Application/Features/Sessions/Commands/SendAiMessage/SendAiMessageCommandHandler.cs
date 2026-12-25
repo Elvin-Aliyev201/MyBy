@@ -16,6 +16,7 @@ public sealed class SendAiMessageCommandHandler(
     IAiUnitOfWork unitOfWork,
     IAiEngineClient engineClient,
     IAiStoreApplier storeApplier,
+    IAiGovernanceGuard governanceGuard,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<SendAiMessageCommand, AiSendMessageResponse>
 {
@@ -41,6 +42,12 @@ public sealed class SendAiMessageCommandHandler(
         if (authResult.IsFailure)
         {
             return Result.Failure<AiSendMessageResponse>(authResult.Error);
+        }
+
+        var governanceResult = await governanceGuard.EnsureCanExecuteAsync(command.TenantId, cancellationToken);
+        if (governanceResult.IsFailure)
+        {
+            return Result.Failure<AiSendMessageResponse>(governanceResult.Error);
         }
 
         var session = await sessionRepository.GetByIdWithDetailsAsync(

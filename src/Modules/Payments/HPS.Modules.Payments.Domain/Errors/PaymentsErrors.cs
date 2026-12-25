@@ -27,4 +27,12 @@ public static class PaymentsErrors
     public static readonly Error AccessDenied = Error.Forbidden(
         "Payments.AccessDenied",
         "You do not have permission to manage payments for this store.");
+
+    public static readonly Error InvalidAmount = Error.Validation(
+        "Payments.InvalidAmount",
+        "Payment amount must be greater than zero.");
+
+    public static readonly Error InvalidOrderNumber = Error.Validation(
+        "Payments.InvalidOrderNumber",
+        "Order number is required.");
 }

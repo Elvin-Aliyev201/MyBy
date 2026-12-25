@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, ShoppingCart, Trash2, X } from 'lucide-react';
 import { useWishlistStore } from '@/stores/wishlistStore';
@@ -16,6 +17,17 @@ export function WishlistDrawer({ slug, onAddToCart }: WishlistDrawerProps) {
   const bySlug = useWishlistStore((s) => s.bySlug);
   const removeItem = useWishlistStore((s) => s.removeItem);
   const clearStore = useWishlistStore((s) => s.clearStore);
+
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        closeDrawer();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDrawerOpen, closeDrawer]);
 
   if (!isDrawerOpen) return null;
 

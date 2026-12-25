@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Copy,
@@ -37,6 +37,8 @@ const COVER_GRADIENTS = [
 export function StoresDashboardPage() {
   const { t, locale } = useTranslation();
   const setActiveTenantId = useAuthStore((s) => s.setActiveTenantId);
+  const outletContext = useOutletContext<{ search?: string } | null>();
+  const topBarSearch = outletContext?.search ?? '';
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -49,14 +51,17 @@ export function StoresDashboardPage() {
   const tenants = tenantsQuery.data ?? [];
 
   const filteredTenants = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const localQuery = search.trim().toLowerCase();
+    const globalQuery = topBarSearch.trim().toLowerCase();
     return tenants.filter((tenant) => {
       if (statusFilter === 'active' && tenant.status !== TenantStatus.Active) return false;
       if (statusFilter === 'suspended' && tenant.status !== TenantStatus.Suspended) return false;
-      if (query && !`${tenant.name} ${tenant.slug}`.toLowerCase().includes(query)) return false;
+      const haystack = `${tenant.name} ${tenant.slug}`.toLowerCase();
+      if (localQuery && !haystack.includes(localQuery)) return false;
+      if (globalQuery && !haystack.includes(globalQuery)) return false;
       return true;
     });
-  }, [tenants, search, statusFilter]);
+  }, [tenants, search, topBarSearch, statusFilter]);
 
   const copyStorefrontUrl = async (tenant: TenantResponse) => {
     const path = `/s/${tenant.slug}`;
@@ -345,7 +350,7 @@ export function StoresDashboardPage() {
             );
           })}
 
-          {!search && statusFilter === 'all' && (
+          {!search && !topBarSearch.trim() && statusFilter === 'all' && (
             <button
               type="button"
               className="store-add"

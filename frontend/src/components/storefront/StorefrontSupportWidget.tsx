@@ -86,7 +86,7 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
 
   return (
     <div
-      className={`fixed ${hasCompareItems ? 'bottom-24' : 'bottom-4'} right-4 z-30 flex flex-col items-end gap-2.5`}
+      className={`sf-support-widget fixed ${hasCompareItems ? 'sf-support-widget--above-compare bottom-40 md:bottom-24' : 'bottom-20 md:bottom-4'} right-4 z-30 flex flex-col items-end gap-2.5`}
     >
       {open ? (
         <div

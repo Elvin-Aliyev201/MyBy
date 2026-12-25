@@ -1684,8 +1684,16 @@ export function StorefrontDiscoveryPage() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onOpenFilters={() => {
-            if (filterArch === 'top_drawer') setFilterDrawerOpen(true);
-            else setFiltersOpen(true);
+            if (filterArch !== 'left_sidebar') {
+              document
+                .getElementById('catalog')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              if (filterArch === 'top_drawer') {
+                setFilterDrawerOpen(true);
+              }
+            } else {
+              setFiltersOpen(true);
+            }
           }}
           onFocusSearch={() => {
             const input = document.querySelector<HTMLInputElement>('.sf-search__input');

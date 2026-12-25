@@ -35,6 +35,10 @@ export function StorefrontCheckoutPage() {
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   const [selectedShippingId, setSelectedShippingId] = useState<string | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [promoCodeInput, setPromoCodeInput] = useState('');
@@ -302,6 +306,26 @@ export function StorefrontCheckoutPage() {
   });
 
   const selectedPayment = watch('paymentMethod');
+
+  useEffect(() => {
+    if (!paymentOptions) return;
+    const isEnabled = (method: number) => {
+      if (method === PaymentMethod.CashOnDelivery) return paymentOptions.cashOnDeliveryEnabled;
+      if (method === PaymentMethod.ManualTransfer) return paymentOptions.manualTransferEnabled;
+      if (method === PaymentMethod.OnlineCard) return paymentOptions.onlineCardEnabled;
+      return false;
+    };
+    if (isEnabled(selectedPayment)) return;
+    const candidates: PaymentMethodValue[] = [
+      PaymentMethod.CashOnDelivery,
+      PaymentMethod.ManualTransfer,
+      PaymentMethod.OnlineCard,
+    ];
+    const firstEnabled = candidates.find((m) => isEnabled(m));
+    if (firstEnabled !== undefined) {
+      setValue('paymentMethod', firstEnabled);
+    }
+  }, [paymentOptions, selectedPayment, setValue]);
 
   const sfTokens = themeConfigToTokens(configQuery.data?.config.theme);
   const sfStyle = themeToCssVars(sfTokens);

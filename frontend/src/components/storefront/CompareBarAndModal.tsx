@@ -108,7 +108,7 @@ export function CompareBarAndModal({ slug }: CompareBarAndModalProps) {
   return (
     <>
       <div
-        className="sf-card fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        className="sf-card sf-compare-bar fixed bottom-20 md:bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
         style={{
           background: 'var(--sf-surface, var(--surface))',
           borderColor: 'var(--sf-border, var(--border))',

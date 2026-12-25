@@ -1,6 +1,7 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, FileQuestion, ShoppingBag } from 'lucide-react';
 import { storefrontApi } from '@/api/storefrontApi';
 import { ordersApi } from '@/api/ordersApi';
 import { useCartUiStore } from '@/stores/cartUiStore';
@@ -9,7 +10,7 @@ import {
   themeDataAttributes,
   themeToCssVars,
 } from '@/lib/themeVars';
-import { useTranslation } from '@/i18n/useTranslation';
+import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { StorefrontBrandMark, StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
@@ -20,8 +21,12 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function StorefrontCustomPage() {
   const { slug, pageSlug } = useParams<{ slug: string; pageSlug: string }>();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const openDrawer = useCartUiStore((s) => s.openDrawer);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
@@ -150,6 +155,25 @@ export function StorefrontCustomPage() {
           </div>
         ) : configQuery.isError ? (
           <ErrorState onRetry={() => configQuery.refetch()} />
+        ) : !activePage ? (
+          <div className="sf-empty">
+            <FileQuestion aria-hidden="true" />
+            <h3>
+              {tr(locale, 'Səhifə tapılmadı', 'Page not found', 'Страница не найдена')}
+            </h3>
+            <p>
+              {tr(
+                locale,
+                'Axtardığınız səhifə mövcud deyil və ya silinib.',
+                'The page you are looking for does not exist or has been removed.',
+                'Запрашиваемая страница не существует или была удалена.',
+              )}
+            </p>
+            <Link to={`/s/${slug}`} className="sf-btn sf-btn--primary">
+              <ArrowLeft aria-hidden="true" />
+              <span>{t.storefront.backToCatalog}</span>
+            </Link>
+          </div>
         ) : (
           <article
             className="sf-card"
@@ -175,7 +199,7 @@ export function StorefrontCustomPage() {
                   lineHeight: 1.2,
                 }}
               >
-                {activePage?.pageTitle || activePage?.label || pageSlug}
+                {activePage.pageTitle || activePage.label || pageSlug}
               </h1>
               <div
                 style={{
@@ -187,7 +211,7 @@ export function StorefrontCustomPage() {
                   whiteSpace: 'pre-line',
                 }}
               >
-                {activePage?.pageContent || t.about.heroSubtitle}
+                {activePage.pageContent || ''}
               </div>
             </div>
           </article>

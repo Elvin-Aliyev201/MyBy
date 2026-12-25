@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Switch } from '@/components/ui/Controls';
@@ -16,12 +17,14 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, slugify } from '@/lib/format';
-import type { CategoryResponse } from '@/types/api';
+import { TENANT_PERMISSIONS, type CategoryResponse } from '@/types/api';
 
 export function CategoriesManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
+  const canManageCatalog = !accessLoading && !accessError && can(TENANT_PERMISSIONS.CatalogManage);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [deletingCategory, setDeletingCategory] = useState<CategoryResponse | null>(null);
@@ -89,6 +92,7 @@ export function CategoriesManagerPage() {
   });
 
   function openCreate() {
+    if (!canManageCatalog) return;
     setEditing(null);
     setDisplayName('');
     setSlug('');
@@ -99,6 +103,7 @@ export function CategoriesManagerPage() {
   }
 
   function openEdit(category: CategoryResponse) {
+    if (!canManageCatalog) return;
     setEditing(category);
     setDisplayName(category.displayName);
     setSlug(category.slug);
@@ -183,6 +188,7 @@ export function CategoriesManagerPage() {
           <Button
             size="sm"
             variant="secondary"
+            disabled={!canManageCatalog}
             onClick={() => openEdit(cat)}
             aria-label={`${t.common.edit} ${cat.displayName}`}
             title={t.common.edit}
@@ -191,7 +197,7 @@ export function CategoriesManagerPage() {
           <Button
             size="sm"
             variant="ghost"
-            disabled={toggleActiveMutation.isPending}
+            disabled={!canManageCatalog || toggleActiveMutation.isPending}
             onClick={() => toggleActiveMutation.mutate(cat)}
             aria-label={`${cat.displayName} status`}
             leadingIcon={cat.isActive ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -199,6 +205,7 @@ export function CategoriesManagerPage() {
           <Button
             size="sm"
             variant="ghost"
+            disabled={!canManageCatalog}
             onClick={() => setDeletingCategory(cat)}
             aria-label={`${tr(locale, 'Sil', 'Delete', 'Удалить')} ${cat.displayName}`}
             title={tr(locale, 'Sil', 'Delete', 'Удалить')}
@@ -219,6 +226,7 @@ export function CategoriesManagerPage() {
         <div className="page-head__actions">
           <Button
             variant="primary"
+            disabled={!canManageCatalog}
             data-help-key="newCategory"
             leadingIcon={<Plus size={18} />}
             onClick={openCreate}
@@ -255,13 +263,15 @@ export function CategoriesManagerPage() {
             emptyTitle={t.categories.emptyTitle}
             emptyDescription={t.categories.emptyDesc}
             emptyActions={
-              <Button
-                variant="primary"
-                leadingIcon={<Plus size={18} />}
-                onClick={openCreate}
-              >
-                {t.categories.createCategory}
-              </Button>
+              canManageCatalog ? (
+                <Button
+                  variant="primary"
+                  leadingIcon={<Plus size={18} />}
+                  onClick={openCreate}
+                >
+                  {t.categories.createCategory}
+                </Button>
+              ) : undefined
             }
           />
         </Panel>
@@ -278,7 +288,7 @@ export function CategoriesManagerPage() {
             </Button>
             <Button
               variant="primary"
-              disabled={saveMutation.isPending}
+              disabled={!canManageCatalog || saveMutation.isPending}
               onClick={() => saveMutation.mutate()}
             >
               {saveMutation.isPending ? t.common.saving : t.categories.saveCategory}
@@ -368,7 +378,7 @@ export function CategoriesManagerPage() {
         open={Boolean(deletingCategory)}
         onClose={() => setDeletingCategory(null)}
         onConfirm={() => {
-          if (deletingCategory) deleteMutation.mutate(deletingCategory.id);
+          if (deletingCategory && canManageCatalog) deleteMutation.mutate(deletingCategory.id);
         }}
         tone="danger"
         loading={deleteMutation.isPending}

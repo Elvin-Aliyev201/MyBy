@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
 import { Modal } from '@/components/ui/Modal';
 import { extractProblemMessage, formatCurrency, resolveMediaUrl } from '@/lib/format';
+import { generateUuid, safeGetItem, safeSetItem } from '@/lib/safeStorage';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { PaymentMethod } from '@/types/api';
 
@@ -57,44 +58,64 @@ export function OneClickOrderModal({
       const trimmedPhone = customerPhone.trim();
       const trimmedNote = addressNote.trim();
 
-      await ordersApi.addCartItem(slug, {
-        productId,
-        quantity,
-        variantId: variantId ?? null,
-      });
+      const storageKey = `hps_cart_session_${slug}`;
+      const originalSession = safeGetItem(storageKey);
+      const tempSession = `oneclick-${generateUuid()}`;
+      safeSetItem(storageKey, tempSession);
 
-      const order = await ordersApi.checkout(slug, {
-        customerName: trimmedName,
-        customerPhone: trimmedPhone,
-        customerEmail: null,
-        shippingAddress:
-          trimmedNote ||
-          tr(
-            locale,
-            'Sürətli sifariş (ünvan zənglə dəqiqləşdiriləcək)',
-            'Quick order (address to be confirmed by phone)',
-            'Быстрый заказ (адрес уточняется по телефону)',
-          ),
-        notes: trimmedNote
-          ? tr(
+      try {
+        await ordersApi.addCartItem(slug, {
+          productId,
+          quantity,
+          variantId: variantId ?? null,
+        });
+
+        const order = await ordersApi.checkout(slug, {
+          customerName: trimmedName,
+          customerPhone: trimmedPhone,
+          customerEmail: null,
+          shippingAddress:
+            trimmedNote ||
+            tr(
               locale,
-              `1 kliklə sifariş · ${trimmedNote}`,
-              `1-click order · ${trimmedNote}`,
-              `Заказ в 1 клик · ${trimmedNote}`,
-            )
-          : tr(
-              locale,
-              '1 kliklə sifariş',
-              '1-click order',
-              'Заказ в 1 клик',
+              'Sürətli sifariş (ünvan zənglə dəqiqləşdiriləcək)',
+              'Quick order (address to be confirmed by phone)',
+              'Быстрый заказ (адрес уточняется по телефону)',
             ),
-        paymentMethod: PaymentMethod.CashOnDelivery,
-      });
+          notes: trimmedNote
+            ? tr(
+                locale,
+                `1 kliklə sifariş · ${trimmedNote}`,
+                `1-click order · ${trimmedNote}`,
+                `Заказ в 1 клик · ${trimmedNote}`,
+              )
+            : tr(
+                locale,
+                '1 kliklə sifariş',
+                '1-click order',
+                'Заказ в 1 клик',
+              ),
+          paymentMethod: PaymentMethod.CashOnDelivery,
+        });
 
-      return { order, phone: trimmedPhone };
+        return { order, phone: trimmedPhone };
+      } finally {
+        if (originalSession !== null) {
+          safeSetItem(storageKey, originalSession);
+        } else {
+          try {
+            window.localStorage.removeItem(storageKey);
+          } catch {
+            /* ignore storage removal errors */
+          }
+        }
+      }
     },
     onSuccess: ({ order, phone }) => {
       queryClient.invalidateQueries({ queryKey: ['cart', slug] });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      queryClient.invalidateQueries({ queryKey: ['storefront'] });
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
       toast.success(
         tr(
           locale,
