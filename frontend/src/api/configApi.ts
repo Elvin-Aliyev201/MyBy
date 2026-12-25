@@ -5,6 +5,22 @@ import type {
   StoreConfigVersionResponse,
 } from '@/types/api';
 
+export interface ConfigDiffEntry {
+  section: string;
+  path: string;
+  changeType: 'Added' | 'Removed' | 'Modified';
+  oldValue: string | null;
+  newValue: string | null;
+}
+
+export interface ConfigVersionDiffResponse {
+  fromVersionId: string;
+  fromVersionNumber: number;
+  toVersionId: string;
+  toVersionNumber: number;
+  changes: ConfigDiffEntry[];
+}
+
 export const configApi = {
   async getLayoutSlots(): Promise<LayoutSlotResponse[]> {
     const { data } = await apiClient.get<LayoutSlotResponse[]>('/api/v1/layout-slots');
@@ -52,6 +68,27 @@ export const configApi = {
   ): Promise<StoreConfigVersionResponse> {
     const { data } = await apiClient.post<StoreConfigVersionResponse>(
       `/api/v1/tenants/${tenantId}/configs/${versionId}/publish`,
+    );
+    return data;
+  },
+
+  async cloneVersion(
+    tenantId: string,
+    versionId: string,
+  ): Promise<StoreConfigVersionResponse> {
+    const { data } = await apiClient.post<StoreConfigVersionResponse>(
+      `/api/v1/tenants/${tenantId}/configs/${versionId}/clone`,
+    );
+    return data;
+  },
+
+  async diffVersions(
+    tenantId: string,
+    fromVersionId: string,
+    toVersionId: string,
+  ): Promise<ConfigVersionDiffResponse> {
+    const { data } = await apiClient.get<ConfigVersionDiffResponse>(
+      `/api/v1/tenants/${tenantId}/configs/${fromVersionId}/diff/${toVersionId}`,
     );
     return data;
   },

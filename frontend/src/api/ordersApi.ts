@@ -184,10 +184,12 @@ export const ordersApi = {
       couponCode?: string | null;
       shippingMethodId?: string | null;
     },
+    idempotencyKey?: string,
   ): Promise<OrderResponse> {
     const customerToken = useCustomerAuthStore.getState().bySlug[slug]?.sessionToken;
     const headers: Record<string, string> = {
       ...cartHeaders(slug),
+      'Idempotency-Key': idempotencyKey ?? crypto.randomUUID(),
       ...(customerToken ? { 'X-Customer-Session': customerToken } : {}),
     };
     const { data } = await apiClient.post<OrderResponse>(

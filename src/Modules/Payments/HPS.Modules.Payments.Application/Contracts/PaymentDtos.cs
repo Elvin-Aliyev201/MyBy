@@ -9,7 +9,10 @@ public sealed record PlatformPaymentConfigDto(
     bool HasWebhookSecret,
     bool IsSandboxMode,
     string? DefaultInstructions,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    string? MaskedApiKey = null,
+    string? MaskedSecretKey = null,
+    string? MaskedWebhookSecret = null);
 
 public sealed record MerchantPaymentConfigDto(
     Guid TenantId,
@@ -19,7 +22,8 @@ public sealed record MerchantPaymentConfigDto(
     string? CustomMerchantId,
     bool HasCustomApiKey,
     string? PaymentInstructions,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    string? MaskedCustomApiKey = null);
 
 public sealed record PaymentCardDto(
     Guid Id,

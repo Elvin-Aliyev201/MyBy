@@ -37,6 +37,9 @@ public static class PaymentsInfrastructureExtensions
                 .AddInterceptors(auditableInterceptor);
         });
 
+        services.AddSingleton<IPaymentSecretProtector, AesGcmPaymentSecretProtector>();
+        services.AddSingleton<IPaymentGatewayProvider, CardTransferGatewayProvider>();
+        services.AddSingleton<IPaymentGatewayFactory, PaymentGatewayFactory>();
         services.AddScoped<IPaymentsService, PaymentsService>();
         return services;
     }

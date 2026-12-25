@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   ChevronDown,
   Code2,
+  Copy,
   ExternalLink,
   FileCode2,
+  GitCompareArrows,
   LayoutGrid,
   Lightbulb,
   MoreHorizontal,
@@ -31,6 +33,7 @@ import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
 import { DEFAULT_THEME } from '@/lib/themeTokens';
 import { cn } from '@/lib/cn';
 import { AgencyTemplateGalleryModal } from '@/components/studio/AgencyTemplateGalleryModal';
+import { ConfigVersionDiffModal } from '@/components/studio/ConfigVersionDiffModal';
 import { ThemeEditorSection } from '@/components/studio/ThemeEditorSection';
 import { SemanticBuilderSection } from '@/components/studio/builder/SemanticBuilderSection';
 import { Badge } from '@/components/ui/Badge';
@@ -310,6 +313,11 @@ export function VisualConfigurationStudioPage() {
   const [liveValidationErrors, setLiveValidationErrors] = useState<ProblemValidationError[]>([]);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [diffModalState, setDiffModalState] = useState<{
+    open: boolean;
+    fromId?: string;
+    toId?: string;
+  }>({ open: false });
 
   useEffect(() => {
     if (!isDirty && !rawJsonDirty) return;
@@ -406,6 +414,30 @@ export function VisualConfigurationStudioPage() {
       setIsDirty(false);
       setLiveValidationErrors([]);
       setLastSavedAt(formatSaveTime());
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  const cloneMutation = useMutation({
+    mutationFn: (versionId: string) =>
+      configApi.cloneVersion(tenantId!, versionId),
+    onSuccess: (cloned) => {
+      toast.success(
+        tr(
+          locale,
+          `Yeni qaralama yaradıldı: v${cloned.versionNumber}`,
+          `Cloned to new draft: v${cloned.versionNumber}`,
+          `Создан новый черновик: v${cloned.versionNumber}`,
+        ),
+      );
+      setSelectedVersion(cloned);
+      const parsed = safeParseJson<StoreConfigDocument>(
+        cloned.configJson,
+        buildEmptyConfig(tenantId!, locale),
+      );
+      syncDoc(parsed, false);
+      setLiveValidationErrors([]);
       queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
@@ -889,42 +921,78 @@ export function VisualConfigurationStudioPage() {
 
   const versionHistoryContent = (
     <div className="flex flex-col gap-2 max-h-96 overflow-y-auto">
-      {(versionsQuery.data ?? []).map((version) => {
+      {(versionsQuery.data ?? []).map((version, idx, allVersions) => {
         const isSelected = selectedVersion?.id === version.id;
+        const compareFromId =
+          (publishedVersion && publishedVersion.id !== version.id
+            ? publishedVersion.id
+            : allVersions[idx + 1]?.id ?? allVersions.find((v) => v.id !== version.id)?.id) ??
+          version.id;
         return (
-          <button
+          <div
             key={version.id}
-            type="button"
-            onClick={() =>
-              runWithDiscardGuard(() => {
-                setSelectedVersion(version);
-                const parsed = safeParseJson<StoreConfigDocument>(
-                  version.configJson,
-                  buildEmptyConfig(tenantId!, locale),
-                );
-                syncDoc(parsed, false);
-              })
-            }
-            className="w-full text-left p-3 rounded-xl border transition-colors flex flex-col gap-1.5"
+            className="w-full p-3 rounded-xl border transition-colors flex flex-col gap-2"
             style={{
               borderColor: isSelected ? 'var(--blue-500)' : 'var(--border)',
               background: isSelected ? 'var(--blue-50)' : 'var(--surface)',
             }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[13px] font-semibold tabular">
-                v{version.versionNumber}
-              </span>
-              <StatusBadge
-                kind="config"
-                value={version.status}
-                label={configStatusLabel(version.status)}
-              />
+            <button
+              type="button"
+              onClick={() =>
+                runWithDiscardGuard(() => {
+                  setSelectedVersion(version);
+                  const parsed = safeParseJson<StoreConfigDocument>(
+                    version.configJson,
+                    buildEmptyConfig(tenantId!, locale),
+                  );
+                  syncDoc(parsed, false);
+                })
+              }
+              className="w-full text-left flex flex-col gap-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[13px] font-semibold tabular">
+                  v{version.versionNumber}
+                </span>
+                <StatusBadge
+                  kind="config"
+                  value={version.status}
+                  label={configStatusLabel(version.status)}
+                />
+              </div>
+              <p className="font-mono text-[11px] truncate" style={{ color: 'var(--text-3)' }}>
+                {formatDateTime(version.publishedAtUtc ?? version.createdAtUtc)}
+              </p>
+            </button>
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t" style={{ borderColor: 'var(--border)' }}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                leadingIcon={<GitCompareArrows size={13} />}
+                onClick={() =>
+                  setDiffModalState({
+                    open: true,
+                    fromId: compareFromId,
+                    toId: version.id,
+                  })
+                }
+              >
+                {tr(locale, 'Fərqlərə bax (Diff)', 'View Diff', 'Сравнить (Diff)')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                leadingIcon={<Copy size={13} />}
+                disabled={!canManageStudio || cloneMutation.isPending}
+                onClick={() => cloneMutation.mutate(version.id)}
+              >
+                {tr(locale, 'Klonla (Draft)', 'Clone (Draft)', 'Клонировать (Draft)')}
+              </Button>
             </div>
-            <p className="font-mono text-[11px] truncate" style={{ color: 'var(--text-3)' }}>
-              {formatDateTime(version.publishedAtUtc ?? version.createdAtUtc)}
-            </p>
-          </button>
+          </div>
         );
       })}
     </div>
@@ -1570,6 +1638,15 @@ export function VisualConfigurationStudioPage() {
           </div>
         </div>
       </Modal>
+
+      <ConfigVersionDiffModal
+        open={diffModalState.open}
+        onClose={() => setDiffModalState({ open: false })}
+        tenantId={tenantId ?? ''}
+        versions={versionsQuery.data ?? []}
+        initialFromId={diffModalState.fromId}
+        initialToId={diffModalState.toId}
+      />
 
       <AgencyTemplateGalleryModal
         open={presetModalOpen}
