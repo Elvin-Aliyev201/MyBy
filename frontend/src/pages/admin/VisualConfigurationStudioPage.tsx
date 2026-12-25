@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
 import { tenantsApi } from '@/api/tenantsApi';
 import { useTenantAccess } from '@/hooks/useTenantAccess';
+import { useAuthStore } from '@/stores/authStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
@@ -267,6 +268,7 @@ export function VisualConfigurationStudioPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const setActiveTenantId = useAuthStore((s) => s.setActiveTenantId);
   const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
   const canManageStudio = !accessLoading && !accessError && can(TENANT_PERMISSIONS.StudioManage);
   const helpLabels = getErrorHelpLabels(locale);
@@ -736,6 +738,30 @@ export function VisualConfigurationStudioPage() {
   });
   const tenants: TenantResponse[] = tenantsQuery.data ?? [];
   const activeTenant = tenants.find((item) => item.id === tenantId) ?? null;
+
+  useEffect(() => {
+    if (!tenantsQuery.isSuccess || !tenantId || activeTenant) return;
+    if (!versionsQuery.isError) return;
+    if (tenants.length > 0) {
+      const fallbackTenant = tenants[0];
+      setActiveTenantId(fallbackTenant.id);
+      navigate(`/admin/stores/${fallbackTenant.id}/studio?section=${activeSection}`, {
+        replace: true,
+      });
+      return;
+    }
+    setActiveTenantId(null);
+    navigate('/admin/stores', { replace: true });
+  }, [
+    tenantsQuery.isSuccess,
+    tenantId,
+    activeTenant,
+    versionsQuery.isError,
+    tenants,
+    activeSection,
+    navigate,
+    setActiveTenantId,
+  ]);
 
   const publishedVersion = useMemo(
     () =>

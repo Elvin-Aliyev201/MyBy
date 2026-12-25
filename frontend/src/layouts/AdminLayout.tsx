@@ -96,7 +96,11 @@ export function AdminLayout() {
   });
 
   const tenants = tenantsQuery.data ?? [];
-  const resolvedTenantId = routeTenantId ?? activeTenantId ?? tenants[0]?.id ?? null;
+  const validActiveTenantId =
+    activeTenantId && tenants.some((item) => item.id === activeTenantId)
+      ? activeTenantId
+      : null;
+  const resolvedTenantId = routeTenantId ?? validActiveTenantId ?? tenants[0]?.id ?? null;
   const activeTenant = tenants.find((item) => item.id === resolvedTenantId) ?? null;
   const {
     isOwner,
@@ -108,10 +112,15 @@ export function AdminLayout() {
   useEffect(() => {
     if (routeTenantId && routeTenantId !== activeTenantId) {
       setActiveTenantId(routeTenantId);
-    } else if (!routeTenantId && !activeTenantId && tenants.length > 0) {
+    } else if (
+      !routeTenantId &&
+      tenantsQuery.isSuccess &&
+      tenants.length > 0 &&
+      (!activeTenantId || !tenants.some((item) => item.id === activeTenantId))
+    ) {
       setActiveTenantId(tenants[0].id);
     }
-  }, [routeTenantId, activeTenantId, tenants, setActiveTenantId]);
+  }, [routeTenantId, activeTenantId, tenantsQuery.isSuccess, tenants, setActiveTenantId]);
 
   const versionsQuery = useQuery({
     queryKey: ['configs', activeTenant?.id],
