@@ -3,6 +3,7 @@ import { Copy, CreditCard, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PaymentCardDto, UpsertPaymentCardPayload } from '@/api/paymentsApi';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 
@@ -11,6 +12,7 @@ interface PaymentCardsManagerProps {
   subtitle: string;
   cards: PaymentCardDto[];
   isLoading: boolean;
+  readOnly?: boolean;
   onCreate: (payload: UpsertPaymentCardPayload) => Promise<void>;
   onUpdate: (cardId: string, payload: UpsertPaymentCardPayload) => Promise<void>;
   onDelete: (cardId: string) => Promise<void>;
@@ -32,6 +34,7 @@ export function PaymentCardsManager({
   subtitle,
   cards,
   isLoading,
+  readOnly = false,
   onCreate,
   onUpdate,
   onDelete,
@@ -42,6 +45,8 @@ export function PaymentCardsManager({
   const [editing, setEditing] = useState<PaymentCardDto | null>(null);
   const [form, setForm] = useState<UpsertPaymentCardPayload>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<PaymentCardDto | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   function openCreate() {
     setEditing(null);
@@ -108,6 +113,17 @@ export function PaymentCardsManager({
     }
   }
 
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await onDelete(pendingDelete.id);
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div className="sa-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="sa-header" style={{ alignItems: 'center' }}>
@@ -115,9 +131,11 @@ export function PaymentCardsManager({
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>{title}</h2>
           <p style={{ fontSize: 13, margin: '2px 0 0' }}>{subtitle}</p>
         </div>
-        <Button variant="primary" size="sm" leadingIcon={<Plus size={15} />} onClick={openCreate}>
-          {tr(locale, 'Kart əlavə et', 'Add Card', 'Добавить карту')}
-        </Button>
+        {!readOnly ? (
+          <Button variant="primary" size="sm" leadingIcon={<Plus size={15} />} onClick={openCreate}>
+            {tr(locale, 'Kart əlavə et', 'Add Card', 'Добавить карту')}
+          </Button>
+        ) : null}
       </div>
 
       {isLoading ? (
@@ -155,7 +173,9 @@ export function PaymentCardsManager({
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {card.isDefault ? (
-                    <span className="sa-pill sa-pill--blue">Default</span>
+                    <span className="sa-pill sa-pill--blue">
+                      {tr(locale, 'Əsas', 'Default', 'Основная')}
+                    </span>
                   ) : null}
                   <span className={`sa-pill ${card.isActive ? 'sa-pill--green' : 'sa-pill--slate'}`}>
                     {card.isActive ? tr(locale, 'Aktiv', 'Active', 'Активна') : tr(locale, 'Passiv', 'Inactive', 'Неактивна')}
@@ -172,6 +192,7 @@ export function PaymentCardsManager({
                   className="btn btn--secondary btn--sm"
                   onClick={() => void copyNumber(card.cardNumber)}
                   title={tr(locale, 'Kopyala', 'Copy', 'Копировать')}
+                  aria-label={tr(locale, 'Kart nömrəsini kopyala', 'Copy card number', 'Копировать номер карты')}
                 >
                   <Copy size={13} />
                 </button>
@@ -182,25 +203,36 @@ export function PaymentCardsManager({
                 {card.iban ? <div style={{ marginTop: 2, wordBreak: 'break-all' }}>IBAN: {card.iban}</div> : null}
               </div>
 
-              <div className="sa-actions" style={{ marginTop: 4 }}>
-                <Button variant="secondary" size="sm" leadingIcon={<Pencil size={13} />} onClick={() => openEdit(card)} />
-                {!card.isDefault ? (
+              {!readOnly ? (
+                <div className="sa-actions" style={{ marginTop: 4 }}>
                   <Button
                     variant="secondary"
                     size="sm"
-                    leadingIcon={<Star size={13} />}
-                    onClick={() => void onSetDefault(card.id)}
-                  >
-                    {tr(locale, 'Əsas et', 'Set Default', 'Основная')}
-                  </Button>
-                ) : null}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leadingIcon={<Trash2 size={13} />}
-                  onClick={() => void onDelete(card.id)}
-                />
-              </div>
+                    leadingIcon={<Pencil size={13} />}
+                    onClick={() => openEdit(card)}
+                    aria-label={tr(locale, 'Kartı redaktə et', 'Edit card', 'Редактировать карту')}
+                    title={tr(locale, 'Kartı redaktə et', 'Edit card', 'Редактировать карту')}
+                  />
+                  {!card.isDefault ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leadingIcon={<Star size={13} />}
+                      onClick={() => void onSetDefault(card.id)}
+                    >
+                      {tr(locale, 'Əsas et', 'Set Default', 'Основная')}
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<Trash2 size={13} />}
+                    onClick={() => setPendingDelete(card)}
+                    aria-label={tr(locale, 'Kartı sil', 'Delete card', 'Удалить карту')}
+                    title={tr(locale, 'Kartı sil', 'Delete card', 'Удалить карту')}
+                  />
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
@@ -295,6 +327,21 @@ export function PaymentCardsManager({
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={tr(locale, 'Kartı silmək istəyirsiniz?', 'Delete this card?', 'Удалить эту карту?')}
+        description={
+          pendingDelete
+            ? `${pendingDelete.bankName} — ${pendingDelete.cardNumber}`
+            : undefined
+        }
+        confirmLabel={tr(locale, 'Sil', 'Delete', 'Удалить')}
+        tone="danger"
+        loading={deleting}
+        onConfirm={() => void handleConfirmDelete()}
+        onClose={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

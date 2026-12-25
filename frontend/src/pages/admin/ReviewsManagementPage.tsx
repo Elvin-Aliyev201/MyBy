@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Search, Star, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { reviewsApi } from '@/api/reviewsApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -16,7 +17,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, formatDateTime } from '@/lib/format';
-import type { ProductReviewResponse } from '@/types/api';
+import { TENANT_PERMISSIONS, type ProductReviewResponse } from '@/types/api';
 
 type ApprovalFilter = 'all' | 'pending' | 'approved';
 
@@ -24,6 +25,8 @@ export function ReviewsManagementPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
+  const canManageCatalog = !accessLoading && !accessError && can(TENANT_PERMISSIONS.CatalogManage);
 
   const [filter, setFilter] = useState<ApprovalFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -258,7 +261,7 @@ export function ReviewsManagementPage() {
           <Button
             size="sm"
             variant={review.isApproved ? 'secondary' : 'soft'}
-            disabled={approvalMutation.isPending}
+            disabled={!canManageCatalog || approvalMutation.isPending}
             onClick={() =>
               approvalMutation.mutate({
                 reviewId: review.id,
@@ -275,7 +278,7 @@ export function ReviewsManagementPage() {
           <Button
             size="sm"
             variant="danger"
-            disabled={deleteMutation.isPending}
+            disabled={!canManageCatalog || deleteMutation.isPending}
             onClick={() => setDeleteTarget(review)}
             aria-label={copy.deleteLabel}
             leadingIcon={<Trash2 size={16} />}
@@ -388,7 +391,7 @@ export function ReviewsManagementPage() {
                 <Button
                   variant="danger"
                   size="sm"
-                  disabled={deleteMutation.isPending}
+                  disabled={!canManageCatalog || deleteMutation.isPending}
                   onClick={() => setDeleteTarget(selectedReview)}
                 >
                   {copy.deleteLabel}
@@ -396,7 +399,7 @@ export function ReviewsManagementPage() {
                 <Button
                   variant="primary"
                   size="sm"
-                  disabled={approvalMutation.isPending}
+                  disabled={!canManageCatalog || approvalMutation.isPending}
                   onClick={() =>
                     approvalMutation.mutate({
                       reviewId: selectedReview.id,
@@ -473,7 +476,7 @@ export function ReviewsManagementPage() {
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (deleteTarget) {
+          if (deleteTarget && canManageCatalog) {
             deleteMutation.mutate(deleteTarget.id);
             setDeleteTarget(null);
           }

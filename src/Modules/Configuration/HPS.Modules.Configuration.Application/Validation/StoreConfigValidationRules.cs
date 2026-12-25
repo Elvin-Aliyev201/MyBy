@@ -164,7 +164,8 @@ internal static partial class StoreConfigValidationRules
         "top_left",
         "top_right",
         "bottom_left",
-        "bottom_right"
+        "bottom_right",
+        "inline"
     };
 
     public static readonly IReadOnlySet<string> AllowedPdpGalleryLayouts = new HashSet<string>(StringComparer.Ordinal)
@@ -464,7 +465,8 @@ internal static partial class StoreConfigValidationRules
     {
         "1:1",
         "4:5",
-        "4:3"
+        "4:3",
+        "2:3"
     };
 
     public static readonly IReadOnlySet<string> AllowedButtonVariants = new HashSet<string>(StringComparer.Ordinal)

@@ -2,6 +2,7 @@ using System.Text.Json;
 using HPS.BuildingBlocks.Application.Abstractions;
 using HPS.BuildingBlocks.Application.Caching;
 using HPS.BuildingBlocks.Domain.Results;
+using HPS.Modules.Configuration.Domain.Enums;
 using HPS.Modules.Configuration.Infrastructure.Persistence;
 using HPS.Modules.Identity.Domain.Enums;
 using HPS.Modules.Identity.Infrastructure.Persistence;
@@ -99,6 +100,36 @@ internal sealed class PlatformGovernanceService(
         if (version is null)
         {
             return PlatformAdminErrors.ConfigVersionNotFound;
+        }
+
+        if (version.Status == ConfigVersionStatus.Draft)
+        {
+            return PlatformAdminErrors.CannotRollbackToDraft;
+        }
+
+        var utcNow = dateTimeProvider.UtcNow;
+        var publishedVersions = await configurationDb.StoreConfigVersions
+            .Where(v => v.TenantId == tenantId && v.Status == ConfigVersionStatus.Published && v.Id != version.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var published in publishedVersions)
+        {
+            published.Archive();
+        }
+
+        if (version.Status == ConfigVersionStatus.Validated)
+        {
+            var publishResult = version.Publish(utcNow);
+            if (publishResult.IsFailure)
+            {
+                return publishResult;
+            }
+        }
+        else if (version.Status == ConfigVersionStatus.Archived)
+        {
+            var entry = configurationDb.Entry(version);
+            entry.Property(v => v.Status).CurrentValue = ConfigVersionStatus.Published;
+            entry.Property(v => v.PublishedAtUtc).CurrentValue = utcNow;
         }
 
         var previousVersionId = tenant.ActiveConfigVersionId;

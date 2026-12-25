@@ -74,10 +74,18 @@ export const ordersApi = {
     tenantId: string,
     params?: { status?: OrderReturnStatusValue; page?: number; pageSize?: number },
   ): Promise<OrdersPagedResponse<OrderReturnResponse>> {
-    const { data } = await apiClient.get<OrdersPagedResponse<OrderReturnResponse>>(
-      `/api/v1/tenants/${tenantId}/orders/returns`,
-      { params },
-    );
+    const { data } = await apiClient.get<
+      OrdersPagedResponse<OrderReturnResponse> | OrderReturnResponse[]
+    >(`/api/v1/tenants/${tenantId}/orders/returns`, { params });
+    if (Array.isArray(data)) {
+      return {
+        items: data,
+        totalCount: data.length,
+        page: 1,
+        pageSize: data.length,
+        totalPages: data.length > 0 ? 1 : 0,
+      };
+    }
     return data;
   },
 

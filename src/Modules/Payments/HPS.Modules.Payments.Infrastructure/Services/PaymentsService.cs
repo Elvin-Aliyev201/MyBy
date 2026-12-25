@@ -442,6 +442,16 @@ internal sealed class PaymentsService(
         RecordStorefrontPaymentCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (command.GrossAmount <= 0m)
+        {
+            return Result.Failure<PaymentTransactionDto>(PaymentsErrors.InvalidAmount);
+        }
+
+        if (string.IsNullOrWhiteSpace(command.OrderNumber))
+        {
+            return Result.Failure<PaymentTransactionDto>(PaymentsErrors.InvalidOrderNumber);
+        }
+
         var tenant = await tenantLookupService.GetBySlugAsync(command.Slug, cancellationToken);
         if (tenant is null || !tenant.IsActive)
         {
@@ -471,7 +481,16 @@ internal sealed class PaymentsService(
         {
             card = await dbContext.Cards
                 .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.Id == command.CardId.Value && c.IsActive, cancellationToken);
+                .FirstOrDefaultAsync(
+                    c => c.Id == command.CardId.Value &&
+                         c.IsActive &&
+                         (c.TenantId == tenant.Id || c.OwnerScope == PaymentOwnerScope.Platform),
+                    cancellationToken);
+
+            if (card is null)
+            {
+                return Result.Failure<PaymentTransactionDto>(PaymentsErrors.CardNotFound);
+            }
         }
 
         card ??= await dbContext.Cards
@@ -485,9 +504,6 @@ internal sealed class PaymentsService(
             .Where(c => c.OwnerScope == PaymentOwnerScope.Platform && c.IsActive)
             .OrderByDescending(c => c.IsDefault)
             .FirstOrDefaultAsync(cancellationToken);
-
-        var utcNow = dateTimeProvider.UtcNow;
-        var status = command.MarkAsPaid ? PaymentTransactionStatus.Paid : PaymentTransactionStatus.Pending;
 
         var transaction = PaymentTransaction.Create(
             tenant.Id,
@@ -503,8 +519,8 @@ internal sealed class PaymentsService(
             card?.BankName,
             card?.CardNumber,
             card?.CardHolderName,
-            status,
-            command.MarkAsPaid ? utcNow : null);
+            PaymentTransactionStatus.Pending,
+            null);
 
         await dbContext.Transactions.AddAsync(transaction, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);

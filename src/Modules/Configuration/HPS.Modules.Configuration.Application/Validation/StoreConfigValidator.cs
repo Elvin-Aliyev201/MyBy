@@ -348,6 +348,14 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
     private static void ValidateModuleDependencies(StoreConfigDocument document, List<Error> errors)
     {
         var modules = document.Modules;
+        if (modules is null)
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                StoreConfigValidationRules.ValSchema001Code,
+                "Configuration 'modules' section is required and cannot be null."));
+            return;
+        }
+
         if (modules.Orders && (!modules.Cart || !modules.Products))
         {
             errors.Add(ConfigurationErrors.ModuleDependencyOrdersRequiresCartAndProducts());
@@ -654,8 +662,18 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         IReadOnlyList<LayoutSlot> layoutSlots,
         List<Error> errors)
     {
+        if (document.Layout is null)
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                StoreConfigValidationRules.ValSchema001Code,
+                "Configuration 'layout' section is required and cannot be null."));
+            return;
+        }
+
         var slotsByKey = layoutSlots.ToDictionary(s => s.SlotKey, StringComparer.OrdinalIgnoreCase);
-        var activeSlots = new HashSet<string>(document.Layout.ActiveSlots ?? [], StringComparer.OrdinalIgnoreCase);
+        var activeSlots = new HashSet<string>(
+            (document.Layout.ActiveSlots ?? []).Where(s => s is not null),
+            StringComparer.OrdinalIgnoreCase);
         var widgets = CollectWidgetPlacements(document);
 
         ValidateWidgetSlotPlacement(widgets, slotsByKey, activeSlots, errors);
@@ -1140,6 +1158,63 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"Header announcementCtaUrl '{header.AnnouncementCtaUrl}' is unsafe."));
             }
 
+            if (ContainsUnsafeHtml(header.UtilityPhone) ||
+                ContainsUnsafeHtml(header.UtilityLocation) ||
+                ContainsUnsafeHtml(header.UtilityHours))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    "Header utility bar contains unsafe HTML or script content."));
+            }
+
+            if (header.UtilityLinks is not null)
+            {
+                foreach (var link in header.UtilityLinks)
+                {
+                    if (link is null)
+                    {
+                        continue;
+                    }
+
+                    if (ContainsUnsafeHtml(link.Label))
+                    {
+                        errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                            "Header utilityLinks label contains unsafe HTML or script content."));
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(link.Url) && !IsSafeUrl(link.Url))
+                    {
+                        errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                            $"Header utilityLinks url '{link.Url}' is unsafe."));
+                    }
+                }
+            }
+
+            if (ContainsUnsafeHtml(header.MegaMenuPromoTitle) ||
+                ContainsUnsafeHtml(header.MegaMenuPromoSubtitle) ||
+                ContainsUnsafeHtml(header.MegaMenuPromoCtaLabel))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    "Header mega menu promo contains unsafe HTML or script content."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(header.MegaMenuPromoCtaUrl) && !IsSafeUrl(header.MegaMenuPromoCtaUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Header megaMenuPromoCtaUrl '{header.MegaMenuPromoCtaUrl}' is unsafe."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(header.BackgroundImageUrl) && !IsSafeUrl(header.BackgroundImageUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Header backgroundImageUrl '{header.BackgroundImageUrl}' is unsafe."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(header.BackgroundVideoUrl) && !IsSafeUrl(header.BackgroundVideoUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Header backgroundVideoUrl '{header.BackgroundVideoUrl}' is unsafe."));
+            }
+
             if (header.LayoutVariant is not null && !StoreConfigValidationRules.AllowedHeaderLayoutVariants.Contains(header.LayoutVariant))
             {
                 errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
@@ -1312,6 +1387,18 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             {
                 errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                     "Footer copyrightText contains unsafe HTML or script content."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(footer.BackgroundImageUrl) && !IsSafeUrl(footer.BackgroundImageUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Footer backgroundImageUrl '{footer.BackgroundImageUrl}' is unsafe."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(footer.BackgroundVideoUrl) && !IsSafeUrl(footer.BackgroundVideoUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Footer backgroundVideoUrl '{footer.BackgroundVideoUrl}' is unsafe."));
             }
         }
     }
@@ -1486,6 +1573,18 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                 $"Semantic block '{blockId}' in '{zoneName}' contains unsafe sectionStyle.colorSchemeId."));
         }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.BackgroundImageUrl) && !IsSafeUrl(sectionStyle.BackgroundImageUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe sectionStyle.backgroundImageUrl '{sectionStyle.BackgroundImageUrl}'."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.BackgroundVideoUrl) && !IsSafeUrl(sectionStyle.BackgroundVideoUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe sectionStyle.backgroundVideoUrl '{sectionStyle.BackgroundVideoUrl}'."));
+        }
     }
 
     private static void ValidateSemanticBlockSecurity(
@@ -1587,7 +1686,7 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             }
         }
 
-        if (document.Modules.Products && semanticLayout.Main?.Sections is { Count: > 0 } mainSections)
+        if (document.Modules?.Products == true && semanticLayout.Main?.Sections is { Count: > 0 } mainSections)
         {
             RequireEnabledBlockType(mainSections, "main.sections", StoreConfigValidationRules.SemanticBlockCatalogExplorer, errors);
         }

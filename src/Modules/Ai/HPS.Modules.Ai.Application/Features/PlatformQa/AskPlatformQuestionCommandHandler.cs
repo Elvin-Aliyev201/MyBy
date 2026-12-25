@@ -5,7 +5,9 @@ using HPS.Modules.Ai.Application.Contracts;
 
 namespace HPS.Modules.Ai.Application.Features.PlatformQa;
 
-public sealed class AskPlatformQuestionCommandHandler(IAiEngineClient engineClient)
+public sealed class AskPlatformQuestionCommandHandler(
+    IAiEngineClient engineClient,
+    IAiGovernanceGuard governanceGuard)
     : ICommandHandler<AskPlatformQuestionCommand, AiAskPlatformResponse>
 {
     private const string QaMode = "qa";
@@ -14,6 +16,12 @@ public sealed class AskPlatformQuestionCommandHandler(IAiEngineClient engineClie
         AskPlatformQuestionCommand command,
         CancellationToken cancellationToken)
     {
+        var governanceResult = await governanceGuard.EnsureCanExecuteAsync(null, cancellationToken);
+        if (governanceResult.IsFailure)
+        {
+            return Result.Failure<AiAskPlatformResponse>(governanceResult.Error);
+        }
+
         var request = new AiEnginePlanRequest(
             Guid.Empty,
             Guid.Empty,

@@ -24,6 +24,7 @@ import {
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
 import { tenantsApi } from '@/api/tenantsApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
@@ -53,6 +54,7 @@ import {
 } from '@/lib/format';
 import {
   ConfigVersionStatus,
+  TENANT_PERMISSIONS,
   type AttributeDefinitionConfig,
   type ConfigAttributeDataType,
   type ConfigValidationErrorItem,
@@ -262,6 +264,8 @@ export function VisualConfigurationStudioPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
+  const canManageStudio = !accessLoading && !accessError && can(TENANT_PERMISSIONS.StudioManage);
   const helpLabels = getErrorHelpLabels(locale);
   const studioHeadRef = useRef<HTMLDivElement>(null);
 
@@ -472,6 +476,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleApplyRawJson() {
+    if (!canManageStudio) return;
     const parsed = parseConfigJson(rawJson);
     if (!parsed) {
       toast.error(t.studio.toastInvalidJson);
@@ -504,6 +509,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleSaveDraft(): StoreConfigDocument | null {
+    if (!canManageStudio) return null;
     const payload = resolveCurrentPayload();
     if (!payload) return null;
     upsertMutation.mutate(payload);
@@ -511,7 +517,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   async function handleValidateNow() {
-    if (isValidating || isPublishing) return;
+    if (!canManageStudio || isValidating || isPublishing) return;
     const payload = resolveCurrentPayload();
     if (!payload) return;
     setIsValidating(true);
@@ -542,7 +548,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   async function handlePublishNow(): Promise<boolean> {
-    if (isValidating || isPublishing) return false;
+    if (!canManageStudio || isValidating || isPublishing) return false;
     const payload = resolveCurrentPayload();
     if (!payload) return false;
     setIsPublishing(true);
@@ -586,6 +592,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleToggleModule(key: keyof ModulesConfig) {
+    if (!canManageStudio) return;
     syncDoc({
       ...doc,
       modules: { ...doc.modules, [key]: !Boolean(doc.modules?.[key]) },
@@ -593,6 +600,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleAddAttribute() {
+    if (!canManageStudio) return;
     const cleanKey = newAttrKey
       .trim()
       .toLowerCase()
@@ -644,6 +652,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleRemoveAttribute(key: string) {
+    if (!canManageStudio) return;
     syncDoc({
       ...doc,
       attributes: doc.attributes.filter((a) => a.key !== key),
@@ -1023,7 +1032,7 @@ export function VisualConfigurationStudioPage() {
             leadingIcon={<Save size={14} />}
             data-help-key="saveDraft"
             onClick={handleSaveDraft}
-            disabled={upsertMutation.isPending}
+            disabled={!canManageStudio || upsertMutation.isPending}
           >
             {tr(locale, 'Qaralama', 'Draft', 'Черновик')}
           </Button>
@@ -1034,7 +1043,7 @@ export function VisualConfigurationStudioPage() {
             leadingIcon={<Rocket size={14} />}
             data-help-key="publishLive"
             onClick={() => setPublishModalOpen(true)}
-            disabled={isPublishing}
+            disabled={!canManageStudio || isPublishing}
           >
             {tr(locale, 'Yayımla', 'Publish', 'Опубликовать')}
           </Button>
@@ -1057,18 +1066,22 @@ export function VisualConfigurationStudioPage() {
               </Button>
             )}
             items={[
-              {
-                id: 'load-sample',
-                icon: <Sparkles size={15} />,
-                label: t.studio.loadSample,
-                onSelect: () => setPresetModalOpen(true),
-              },
-              {
-                id: 'validate',
-                icon: <CheckCircle2 size={15} />,
-                label: isValidating ? t.common.loading : t.studio.validate,
-                onSelect: () => void handleValidateNow(),
-              },
+              ...(canManageStudio
+                ? [
+                    {
+                      id: 'load-sample',
+                      icon: <Sparkles size={15} />,
+                      label: t.studio.loadSample,
+                      onSelect: () => setPresetModalOpen(true),
+                    },
+                    {
+                      id: 'validate',
+                      icon: <CheckCircle2 size={15} />,
+                      label: isValidating ? t.common.loading : t.studio.validate,
+                      onSelect: () => void handleValidateNow(),
+                    },
+                  ]
+                : []),
               {
                 id: 'toggle-json',
                 icon:
@@ -1197,6 +1210,7 @@ export function VisualConfigurationStudioPage() {
                   variant="primary"
                   leadingIcon={<Plus size={16} />}
                   data-help-key="addAttribute"
+                  disabled={!canManageStudio}
                   onClick={() => setAttrModalOpen(true)}
                 >
                   {t.studio.addAttrSubmit}
@@ -1213,13 +1227,15 @@ export function VisualConfigurationStudioPage() {
               <h2 className="empty__title">{t.studio.customAttributes}</h2>
               <p className="empty__text">{t.studio.noAttributesHint}</p>
               <div className="empty__actions">
-                <Button
-                  variant="primary"
-                  leadingIcon={<Plus size={16} />}
-                  onClick={() => setAttrModalOpen(true)}
-                >
-                  {t.studio.addAttrSubmit}
-                </Button>
+                {canManageStudio ? (
+                  <Button
+                    variant="primary"
+                    leadingIcon={<Plus size={16} />}
+                    onClick={() => setAttrModalOpen(true)}
+                  >
+                    {t.studio.addAttrSubmit}
+                  </Button>
+                ) : null}
               </div>
             </Panel>
           ) : (
@@ -1232,6 +1248,7 @@ export function VisualConfigurationStudioPage() {
                   <Button
                     variant="ghost"
                     size="sm"
+                    disabled={!canManageStudio}
                     onClick={() => handleRemoveAttribute(attr.key)}
                     aria-label={tr(
                       locale,
@@ -1324,7 +1341,12 @@ export function VisualConfigurationStudioPage() {
             description={t.studio.liveSchema}
             actions={
               rawJsonDirty ? (
-                <Button variant="primary" size="sm" onClick={handleApplyRawJson}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={!canManageStudio}
+                  onClick={handleApplyRawJson}
+                >
                   {tr(
                     locale,
                     'JSON Dəyişikliklərini Tətbiq Et',
@@ -1395,7 +1417,7 @@ export function VisualConfigurationStudioPage() {
             </Button>
             <Button
               variant="primary"
-              disabled={isPublishing}
+              disabled={!canManageStudio || isPublishing}
               leadingIcon={<Rocket size={15} />}
               onClick={() => void handleConfirmPublish()}
             >
@@ -1540,7 +1562,11 @@ export function VisualConfigurationStudioPage() {
             <Button variant="ghost" onClick={() => setAttrModalOpen(false)}>
               {t.common.cancel}
             </Button>
-            <Button variant="primary" onClick={handleAddAttribute}>
+            <Button
+              variant="primary"
+              disabled={!canManageStudio}
+              onClick={handleAddAttribute}
+            >
               {t.studio.addAttrSubmit}
             </Button>
           </>

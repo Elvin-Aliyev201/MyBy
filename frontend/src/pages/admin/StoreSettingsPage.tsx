@@ -7,6 +7,7 @@ import { Globe, Image as ImageIcon, Trash2, Upload } from 'lucide-react';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { tenantsApi } from '@/api/tenantsApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -16,12 +17,14 @@ import { Panel, PanelSection } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { extractProblemMessage, resolveMediaUrl, tenantStatusLabel } from '@/lib/format';
-import { TenantStatus } from '@/types/api';
+import { TENANT_PERMISSIONS, TenantStatus } from '@/types/api';
 
 export function StoreSettingsPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
+  const canManageSettings = !accessLoading && !accessError && can(TENANT_PERMISSIONS.SettingsManage);
 
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const faviconInputRef = useRef<HTMLInputElement | null>(null);
@@ -86,7 +89,7 @@ export function StoreSettingsPage() {
     onSuccess: (updated) => {
       toast.success(`${t.settings.renamedToast}: "${updated.name}"`);
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
-      queryClient.invalidateQueries({ queryKey: ['config', 'storefront'] });
+      queryClient.invalidateQueries({ queryKey: ['storefront', 'config'] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -110,7 +113,7 @@ export function StoreSettingsPage() {
         ),
       );
       queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
-      queryClient.invalidateQueries({ queryKey: ['config', 'storefront'] });
+      queryClient.invalidateQueries({ queryKey: ['storefront', 'config'] });
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -128,7 +131,7 @@ export function StoreSettingsPage() {
   });
 
   async function handleFileUpload(kind: 'logo' | 'favicon', file: File | undefined) {
-    if (!file || !tenant) return;
+    if (!file || !tenant || !canManageSettings) return;
     if (file.size > 5 * 1024 * 1024) {
       toast.error(
         tr(
@@ -207,9 +210,24 @@ export function StoreSettingsPage() {
       <div className="page">
         <Panel>
           <PanelSection>
-            <p style={{ fontSize: 'var(--fs-14)', color: 'var(--text-2)' }}>
-              {t.settings.loading}
-            </p>
+            <div className="empty" style={{ padding: '32px 16px' }}>
+              <h2 className="empty__title">
+                {tr(
+                  locale,
+                  'Mağaza tapılmadı',
+                  'Store not found',
+                  'Магазин не найден',
+                )}
+              </h2>
+              <p className="empty__text">
+                {tr(
+                  locale,
+                  'Seçilmiş mağaza mövcud deyil və ya bu mağazaya giriş icazəniz yoxdur.',
+                  'The selected store does not exist or you do not have access to it.',
+                  'Выбранный магазин не существует или у вас нет к нему доступа.',
+                )}
+              </p>
+            </div>
           </PanelSection>
         </Panel>
       </div>
@@ -245,7 +263,12 @@ export function StoreSettingsPage() {
       </div>
 
       <Panel flush>
-        <form onSubmit={handleSubmit((values) => renameMutation.mutate(values))}>
+        <form
+          onSubmit={handleSubmit((values) => {
+            if (!canManageSettings) return;
+            renameMutation.mutate(values);
+          })}
+        >
           <FormSection
             title={t.settings.generalIdentity}
             columns={2}
@@ -253,7 +276,7 @@ export function StoreSettingsPage() {
               <Button
                 type="submit"
                 variant="primary"
-                disabled={renameMutation.isPending}
+                disabled={!canManageSettings || renameMutation.isPending}
               >
                 {renameMutation.isPending
                   ? t.common.saving
@@ -295,6 +318,7 @@ export function StoreSettingsPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!canManageSettings) return;
             brandingMutation.mutate({
               logoUrl: logoUrl.trim() || null,
               faviconUrl: faviconUrl.trim() || null,
@@ -320,6 +344,7 @@ export function StoreSettingsPage() {
                 type="submit"
                 variant="primary"
                 disabled={
+                  !canManageSettings ||
                   brandingMutation.isPending ||
                   uploadingLogo ||
                   uploadingFavicon ||
@@ -403,7 +428,7 @@ export function StoreSettingsPage() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      disabled={uploadingLogo || brandingMutation.isPending}
+                      disabled={!canManageSettings || uploadingLogo || brandingMutation.isPending}
                       onClick={() => logoInputRef.current?.click()}
                     >
                       <Upload size={15} aria-hidden />
@@ -418,7 +443,7 @@ export function StoreSettingsPage() {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        disabled={brandingMutation.isPending}
+                        disabled={!canManageSettings || brandingMutation.isPending}
                         onClick={() => {
                           setLogoUrl('');
                           void brandingMutation.mutate({
@@ -541,7 +566,7 @@ export function StoreSettingsPage() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      disabled={uploadingFavicon || brandingMutation.isPending}
+                      disabled={!canManageSettings || uploadingFavicon || brandingMutation.isPending}
                       onClick={() => faviconInputRef.current?.click()}
                     >
                       <ImageIcon size={15} aria-hidden />
@@ -556,7 +581,7 @@ export function StoreSettingsPage() {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        disabled={brandingMutation.isPending}
+                        disabled={!canManageSettings || brandingMutation.isPending}
                         onClick={() => {
                           setFaviconUrl('');
                           void brandingMutation.mutate({
@@ -617,7 +642,7 @@ export function StoreSettingsPage() {
             <Button
               type="button"
               variant={isActive ? 'danger' : 'primary'}
-              disabled={statusMutation.isPending}
+              disabled={!canManageSettings || statusMutation.isPending}
               onClick={() =>
                 statusMutation.mutate(
                   isActive ? TenantStatus.Suspended : TenantStatus.Active,

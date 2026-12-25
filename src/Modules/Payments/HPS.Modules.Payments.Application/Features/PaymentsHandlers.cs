@@ -70,6 +70,25 @@ internal sealed class UpdatePlatformCardCommandHandler(IPaymentsService service)
         service.UpdatePlatformCardAsync(request, ct);
 }
 
+internal sealed class UpdatePlatformCardCommandValidator : AbstractValidator<UpdatePlatformCardCommand>
+{
+    public UpdatePlatformCardCommandValidator()
+    {
+        RuleFor(x => x.CardId).NotEmpty();
+        RuleFor(x => x.BankName).NotEmpty().MaximumLength(120);
+        RuleFor(x => x.CardHolderName).NotEmpty().MaximumLength(150);
+        RuleFor(x => x.CardNumber)
+            .NotEmpty()
+            .Must(v =>
+            {
+                var d = PaymentCard.ExtractDigits(v);
+                return d.Length is >= 12 and <= 19;
+            })
+            .WithMessage("Card number must contain between 12 and 19 digits.");
+        RuleFor(x => x.Currency).NotEmpty().MaximumLength(10);
+    }
+}
+
 internal sealed class DeletePlatformCardCommandHandler(IPaymentsService service)
     : ICommandHandler<DeletePlatformCardCommand>
 {
@@ -145,6 +164,26 @@ internal sealed class UpdateMerchantCardCommandHandler(IPaymentsService service)
         service.UpdateMerchantCardAsync(request, ct);
 }
 
+internal sealed class UpdateMerchantCardCommandValidator : AbstractValidator<UpdateMerchantCardCommand>
+{
+    public UpdateMerchantCardCommandValidator()
+    {
+        RuleFor(x => x.TenantId).NotEmpty();
+        RuleFor(x => x.CardId).NotEmpty();
+        RuleFor(x => x.BankName).NotEmpty().MaximumLength(120);
+        RuleFor(x => x.CardHolderName).NotEmpty().MaximumLength(150);
+        RuleFor(x => x.CardNumber)
+            .NotEmpty()
+            .Must(v =>
+            {
+                var d = PaymentCard.ExtractDigits(v);
+                return d.Length is >= 12 and <= 19;
+            })
+            .WithMessage("Card number must contain between 12 and 19 digits.");
+        RuleFor(x => x.Currency).NotEmpty().MaximumLength(10);
+    }
+}
+
 internal sealed class DeleteMerchantCardCommandHandler(IPaymentsService service)
     : ICommandHandler<DeleteMerchantCardCommand>
 {
@@ -194,7 +233,7 @@ internal sealed class RecordStorefrontPaymentCommandValidator : AbstractValidato
         RuleFor(x => x.Slug).NotEmpty();
         RuleFor(x => x.OrderId).NotEmpty();
         RuleFor(x => x.OrderNumber).NotEmpty().MaximumLength(64);
-        RuleFor(x => x.GrossAmount).GreaterThanOrEqualTo(0m);
+        RuleFor(x => x.GrossAmount).GreaterThan(0m);
         RuleFor(x => x.Currency).NotEmpty().MaximumLength(10);
     }
 }

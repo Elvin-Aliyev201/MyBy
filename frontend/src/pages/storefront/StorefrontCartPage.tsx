@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
@@ -20,6 +21,10 @@ export function StorefrontCartPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
