@@ -2,11 +2,13 @@ mod auth;
 mod gemini;
 mod grounding;
 mod guardrails;
+mod media;
 mod models;
 mod pipeline;
 
 use std::env;
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 use axum::{
     extract::State,
@@ -21,11 +23,13 @@ use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 use gemini::{GeminiClient, GeminiError};
+use media::MediaResolver;
 use models::{HealthResponse, PlanRequest, RepairRequest};
 
 #[derive(Clone)]
 pub struct AppState {
     pub gemini: GeminiClient,
+    pub media: Arc<MediaResolver>,
     pub internal_secret: Option<String>,
 }
 
@@ -66,6 +70,7 @@ async fn main() {
 
     let state = AppState {
         gemini: GeminiClient::new(api_key, model),
+        media: Arc::new(MediaResolver::from_env()),
         internal_secret,
     };
 
@@ -108,7 +113,7 @@ async fn plan_handler(
     State(state): State<AppState>,
     Json(req): Json<PlanRequest>,
 ) -> Response {
-    match pipeline::handle_plan(&state.gemini, &req).await {
+    match pipeline::handle_plan(&state.gemini, &state.media, &req).await {
         Ok(res) => (StatusCode::OK, Json(res)).into_response(),
         Err(err) => map_gemini_error(err),
     }

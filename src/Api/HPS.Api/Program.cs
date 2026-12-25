@@ -1,6 +1,9 @@
+using System.IO.Compression;
 using System.Net;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using HPS.Api.Extensions;
+using HPS.Api.Health;
 using HPS.Api.Middlewares;
 using HPS.Api.Services;
 using HPS.BuildingBlocks.Application.Caching;
@@ -36,6 +39,7 @@ using HPS.Modules.PlatformAdmin.Presentation.DependencyInjection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.FileProviders;
 using Scalar.AspNetCore;
 
@@ -46,9 +50,10 @@ const string HealthEndpointPath = "/health";
 const string HealthLiveEndpointPath = "/health/live";
 const string HealthReadyEndpointPath = "/health/ready";
 const string HealthCacheEndpointPath = "/health/cache";
+const string ReadyHealthTag = "ready";
 const string UploadsRequestPath = "/uploads";
-const string NoSniffHeaderName = "X-Content-Type-Options";
-const string NoSniffHeaderValue = "nosniff";
+const string DefaultRetryAfterSeconds = "60";
+const string SubjectClaimType = "sub";
 
 DotEnvLoader.Load();
 
@@ -76,7 +81,23 @@ builder.Services.AddPlatformAdminApplication();
 builder.Services.AddPlatformAdminInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddProblemDetails();
-builder.Services.AddHealthChecks();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
+builder.Services.AddHealthChecks()
+    .AddCheck<SqlServerHealthCheck>("sqlserver", tags: [ReadyHealthTag])
+    .AddCheck<CacheHealthCheck>("cache", tags: [ReadyHealthTag]);
 builder.Services.AddSingleton<LocalMediaStorageService>();
 builder.Services.AddSingleton<PilotTelemetryService>();
 
@@ -102,6 +123,16 @@ builder.Services.AddRateLimiter(options =>
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+        }
+        else
+        {
+            context.HttpContext.Response.Headers.RetryAfter = DefaultRetryAfterSeconds;
+        }
+
         await context.HttpContext.Response.WriteAsJsonAsync(
             new ProblemDetails
             {
@@ -117,7 +148,7 @@ builder.Services.AddRateLimiter(options =>
 
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey: ResolveRateLimitPartitionKey(httpContext),
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 300,
@@ -127,7 +158,7 @@ builder.Services.AddRateLimiter(options =>
 
     options.AddPolicy(ApiRateLimitPolicy, httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey: ResolveRateLimitPartitionKey(httpContext),
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 300,
@@ -137,7 +168,7 @@ builder.Services.AddRateLimiter(options =>
 
     options.AddPolicy(SensitiveRateLimitPolicy, httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey: ResolveRateLimitPartitionKey(httpContext),
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 60,
@@ -182,19 +213,23 @@ if (configuredProxies is not null)
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseForwardedHeaders(forwardedHeadersOptions);
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseResponseCompression();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(uploadsRoot),
-    RequestPath = UploadsRequestPath,
-    OnPrepareResponse = ctx =>
-        ctx.Context.Response.Headers.Append(NoSniffHeaderName, NoSniffHeaderValue)
+    RequestPath = UploadsRequestPath
 });
 
 app.UseCors(DefaultCorsPolicy);
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
@@ -211,7 +246,25 @@ if (app.Environment.IsDevelopment())
 app.MapControllers();
 app.MapHealthChecks(HealthEndpointPath).AllowAnonymous();
 app.MapHealthChecks(HealthLiveEndpointPath, new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
-app.MapHealthChecks(HealthReadyEndpointPath).AllowAnonymous();
+app.MapHealthChecks(HealthReadyEndpointPath, new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains(ReadyHealthTag)
+}).AllowAnonymous();
 app.MapGet(HealthCacheEndpointPath, (ICacheService cache) => Results.Ok(new { provider = cache.ProviderName })).AllowAnonymous();
 
 app.Run();
+
+static string ResolveRateLimitPartitionKey(HttpContext httpContext)
+{
+    if (httpContext.User.Identity?.IsAuthenticated == true)
+    {
+        var userId = httpContext.User.FindFirstValue(SubjectClaimType)
+            ?? httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrWhiteSpace(userId))
+        {
+            return $"user:{userId}";
+        }
+    }
+
+    return $"ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+}

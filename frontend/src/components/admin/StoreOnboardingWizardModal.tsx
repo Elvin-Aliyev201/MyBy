@@ -7,13 +7,9 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  Cpu,
   Layers,
   Loader2,
   Rocket,
-  Scissors,
-  Shirt,
-  Sofa,
   Sparkles,
   Store,
 } from 'lucide-react';
@@ -21,6 +17,7 @@ import { toast } from 'sonner';
 import { catalogApi } from '@/api/catalogApi';
 import { configApi } from '@/api/configApi';
 import { tenantsApi } from '@/api/tenantsApi';
+import { TemplateWireframe } from '@/components/studio/AgencyTemplateGalleryModal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Controls';
@@ -28,11 +25,13 @@ import { Field, TextInput } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Panel, PanelSection } from '@/components/ui/Panel';
 import {
-  VERTICAL_PRESETS,
-  type VerticalPresetId,
-  type VerticalPresetLocaleMeta,
-  type VerticalPresetMeta,
-} from '@/data/verticalPresets';
+  AGENCY_TEMPLATES,
+  AGENCY_TEMPLATE_CATEGORIES,
+  applyAgencyTemplateToDoc,
+  type AgencyTemplate,
+  type AgencyTemplateCategory,
+} from '@/data/agencyTemplates';
+import { VERTICAL_PRESETS } from '@/data/verticalPresets';
 import type { Locale } from '@/i18n/types';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/cn';
@@ -44,7 +43,7 @@ import {
   type TenantResponse,
 } from '@/types/api';
 
-type TemplateSelection = VerticalPresetId | 'blank';
+type TemplateSelection = string | 'blank';
 type WizardStep = 1 | 2 | 3;
 type LaunchPhaseStatus = 'pending' | 'running' | 'done' | 'skipped' | 'error';
 
@@ -61,61 +60,13 @@ interface StoreOnboardingWizardModalProps {
 
 const SLUG_REGEX = /^[a-z0-9-]+$/;
 
-const PRESET_ICONS: Record<TemplateSelection, typeof Cpu> = {
-  electronics: Cpu,
-  fashion: Shirt,
-  barber: Scissors,
-  cosmetics: Sparkles,
-  furniture: Sofa,
-  flagship_pro_retail: Store,
-  blank: Layers,
-};
-
-const RU_PRESET_META: Record<VerticalPresetId, VerticalPresetLocaleMeta> = {
-  electronics: {
-    name: 'Электроника и техника',
-    description:
-      'Технический каталог со слайдером ОЗУ, вариантами SSD, цветами корпуса и быстрой доставкой.',
-    strategyLabel: 'Левая панель + верхняя панель',
-  },
-  fashion: {
-    name: 'Одежда и мода',
-    description:
-      'Витрина моды и одежды с размерами, палитрой цветов, материалами, сезонами и экспресс-доставкой.',
-    strategyLabel: 'Верхняя панель + заголовок категории + правая панель',
-  },
-  barber: {
-    name: 'Барбершоп и уход',
-    description:
-      'Каталог для барбершопа и мужского ухода с типом волос, степенью фиксации, финишем, ароматом и объёмом.',
-    strategyLabel: 'Левая панель + верхняя панель',
-  },
-  cosmetics: {
-    name: 'Косметика и парфюмерия',
-    description:
-      'Витрина красоты и ухода с типом кожи, объёмом (мл), уровнем защиты SPF и органическими фильтрами.',
-    strategyLabel: 'Верхняя панель + левая панель',
-  },
-  furniture: {
-    name: 'Мебель и интерьер',
-    description:
-      'Каталог товаров для дома с шириной (см), выбором материала, палитрой цветов и опцией сборки.',
-    strategyLabel: 'Правая панель + верхняя панель',
-  },
-  flagship_pro_retail: {
-    name: 'Флагманский ритейл PRO',
-    description:
-      'Флагманский шаблон витрины с мега-меню, бейджами скидок, калькулятором рассрочки и заказом в 1 клик.',
-    strategyLabel: 'Мега-меню + левая панель + быстрый заказ',
-  },
-};
-
-function getPresetMeta(
-  preset: VerticalPresetMeta,
+function getCategoryLabel(
+  categoryId: AgencyTemplateCategory,
   locale: Locale,
-): VerticalPresetLocaleMeta {
-  if (locale === 'ru') return RU_PRESET_META[preset.id];
-  return preset[locale];
+): string {
+  const found = AGENCY_TEMPLATE_CATEGORIES.find((cat) => cat.id === categoryId);
+  if (!found) return categoryId;
+  return tr(locale, found.az, found.en, found.ru);
 }
 
 const WIZARD_COPY = {
@@ -124,7 +75,7 @@ const WIZARD_COPY = {
     modalSubtitle: '3 addımda mağazanızı, şablonunuzu və ilkin kataloqunuzu hazırlayın.',
     steps: [
       { num: 1 as const, label: 'Mağaza Kimliyi' },
-      { num: 2 as const, label: 'Vertical Şablonu' },
+      { num: 2 as const, label: 'Dizayn Şablonu' },
       { num: 3 as const, label: 'Sürətli Başlanğıc' },
     ],
     nameLabel: 'Mağaza Adı',
@@ -132,8 +83,8 @@ const WIZARD_COPY = {
     slugHint: 'Yalnız kiçik latın hərfləri, rəqəmlər və defis (-).',
     errNameMin: 'Mağaza adı ən azı 2 simvol olmalıdır.',
     errSlugInvalid: 'Slug ən azı 2 simvol olmalı və yalnız a-z, 0-9, - simvollarından ibarət olmalıdır.',
-    templateTitle: 'Sektor şablonu seçin',
-    templatePrompt: 'Mağazanızın başlanğıc sxemini seçin. İstənilən vaxt Studio-da dəyişə bilərsiniz.',
+    templateTitle: 'Mağaza şablonu seçin',
+    templatePrompt: `${AGENCY_TEMPLATES.length} peşəkar dizayn şablonundan birini seçin və ya boş mağaza ilə başlayın. İstənilən vaxt Studio-da dəyişə bilərsiniz.`,
     attributesLabel: 'atribut',
     filtersLabel: 'filtr',
     blankName: 'Boş Mağaza',
@@ -171,7 +122,7 @@ const WIZARD_COPY = {
     modalSubtitle: 'Set up your storefront identity, vertical schema, and launch options in 3 steps.',
     steps: [
       { num: 1 as const, label: 'Store Identity' },
-      { num: 2 as const, label: 'Vertical Template' },
+      { num: 2 as const, label: 'Design Template' },
       { num: 3 as const, label: 'Quick Launch' },
     ],
     nameLabel: 'Store Name',
@@ -179,8 +130,8 @@ const WIZARD_COPY = {
     slugHint: 'Lowercase letters, numbers, and hyphens (-) only.',
     errNameMin: 'Store name must be at least 2 characters.',
     errSlugInvalid: 'Slug must be at least 2 characters and match a-z, 0-9, and - only.',
-    templateTitle: 'Choose a vertical template',
-    templatePrompt: 'Choose a starting schema for your storefront. You can customize everything later in Studio.',
+    templateTitle: 'Choose a design template',
+    templatePrompt: `Pick one of ${AGENCY_TEMPLATES.length} curated storefront templates or start with a blank store. You can customize everything later in Studio.`,
     attributesLabel: 'attributes',
     filtersLabel: 'filters',
     blankName: 'Blank Store',
@@ -218,7 +169,7 @@ const WIZARD_COPY = {
     modalSubtitle: 'Настройте профиль магазина, вертикальный шаблон и стартовый каталог за 3 шага.',
     steps: [
       { num: 1 as const, label: 'Данные магазина' },
-      { num: 2 as const, label: 'Шаблон ниши' },
+      { num: 2 as const, label: 'Дизайн-шаблон' },
       { num: 3 as const, label: 'Быстрый запуск' },
     ],
     nameLabel: 'Название магазина',
@@ -226,9 +177,8 @@ const WIZARD_COPY = {
     slugHint: 'Только строчные латинские буквы, цифры и дефисы (-).',
     errNameMin: 'Название магазина должно содержать не менее 2 символов.',
     errSlugInvalid: 'Slug должен содержать не менее 2 символов и только a-z, 0-9, -.',
-    templateTitle: 'Выберите вертикальный шаблон',
-    templatePrompt:
-      'Выберите стартовую схему для вашей витрины. Позже вы сможете изменить всё в Студии.',
+    templateTitle: 'Выберите дизайн-шаблон',
+    templatePrompt: `Выберите один из ${AGENCY_TEMPLATES.length} профессиональных шаблонов или начните с пустого магазина. Позже можно изменить всё в Студии.`,
     attributesLabel: 'атрибутов',
     filtersLabel: 'фильтров',
     blankName: 'Пустой магазин',
@@ -278,8 +228,9 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
   const [slugTouched, setSlugTouched] = useState(false);
   const [step1Attempted, setStep1Attempted] = useState(false);
 
-  const defaultPresetId: TemplateSelection = VERTICAL_PRESETS[0]?.id ?? 'blank';
-  const [selectedPreset, setSelectedPreset] = useState<TemplateSelection>(defaultPresetId);
+  const defaultTemplateId: TemplateSelection = AGENCY_TEMPLATES[0]?.id ?? 'blank';
+  const [selectedPreset, setSelectedPreset] = useState<TemplateSelection>(defaultTemplateId);
+  const [activeCategory, setActiveCategory] = useState<AgencyTemplateCategory | 'all'>('all');
   const [autoPublish, setAutoPublish] = useState(true);
   const [createStarterCategory, setCreateStarterCategory] = useState(true);
 
@@ -289,22 +240,35 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
   const [partialTenant, setPartialTenant] = useState<TenantResponse | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
 
-  const presetSummaries = useMemo(
-    () =>
-      VERTICAL_PRESETS.map((preset) => {
-        const doc = preset.build('preview');
-        return {
-          preset,
-          attributeCount: doc.attributes.length,
-          filterCount: doc.filters.length,
-        };
-      }),
-    [],
-  );
+  const baseDocMetrics = useMemo(() => {
+    const basePreset = VERTICAL_PRESETS[0];
+    if (!basePreset) return { attributeCount: 0, filterCount: 0 };
+    const doc = basePreset.build('preview');
+    return {
+      attributeCount: doc.attributes.length,
+      filterCount: doc.filters.length,
+    };
+  }, []);
 
-  const selectedPresetSummary = useMemo(
-    () => presetSummaries.find((item) => item.preset.id === selectedPreset) ?? null,
-    [presetSummaries, selectedPreset],
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<AgencyTemplateCategory, number>();
+    for (const tpl of AGENCY_TEMPLATES) {
+      counts.set(tpl.category, (counts.get(tpl.category) ?? 0) + 1);
+    }
+    return counts;
+  }, []);
+
+  const filteredTemplates = useMemo<AgencyTemplate[]>(() => {
+    if (activeCategory === 'all') return AGENCY_TEMPLATES;
+    return AGENCY_TEMPLATES.filter((tpl) => tpl.category === activeCategory);
+  }, [activeCategory]);
+
+  const selectedTemplate = useMemo(
+    () =>
+      selectedPreset === 'blank'
+        ? null
+        : AGENCY_TEMPLATES.find((tpl) => tpl.id === selectedPreset) ?? null,
+    [selectedPreset],
   );
 
   const trimmedName = name.trim();
@@ -319,7 +283,8 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
     setSlug('');
     setSlugTouched(false);
     setStep1Attempted(false);
-    setSelectedPreset(defaultPresetId);
+    setSelectedPreset(defaultTemplateId);
+    setActiveCategory('all');
     setAutoPublish(true);
     setCreateStarterCategory(true);
     setIsLaunching(false);
@@ -413,16 +378,15 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
 
       let draft: StoreConfigVersionResponse | null = null;
 
-      if (selectedPreset !== 'blank') {
-        const presetMeta = VERTICAL_PRESETS.find((p) => p.id === selectedPreset);
-        if (presetMeta) {
+      if (selectedPreset !== 'blank' && selectedTemplate) {
+        const basePreset = VERTICAL_PRESETS[0];
+        if (basePreset) {
           activeKey = 'config';
           updateLaunchStep('config', 'running');
           setStepStatus(copy.stepSavingConfig);
-          draft = await configApi.upsertDraft(
-            createdTenant.id,
-            presetMeta.build(createdTenant.id),
-          );
+          const baseDoc = basePreset.build(createdTenant.id);
+          const composedDoc = applyAgencyTemplateToDoc(baseDoc, selectedTemplate);
+          draft = await configApi.upsertDraft(createdTenant.id, composedDoc);
           updateLaunchStep('config', 'done');
         }
       }
@@ -663,75 +627,253 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
       ) : null}
 
       {step === 2 ? (
-        <div className="wizard-sectors">
-          <h3 className="wizard__question">{copy.templateTitle}</h3>
-          <p className="wizard__hint">{copy.templatePrompt}</p>
-          <div className="sector-grid" role="radiogroup" aria-label={copy.steps[1].label}>
-            {presetSummaries.map(({ preset, attributeCount, filterCount }) => {
-              const isSelected = selectedPreset === preset.id;
-              const meta = getPresetMeta(preset, locale);
-              const Icon = PRESET_ICONS[preset.id];
+        <div className="wizard-sectors" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <h3 className="wizard__question">{copy.templateTitle}</h3>
+            <p className="wizard__hint">{copy.templatePrompt}</p>
+          </div>
+
+          <div
+            className="atg-cats"
+            role="group"
+            aria-label={tr(locale, 'Kateqoriyalar', 'Categories', 'Категории')}
+          >
+            <button
+              type="button"
+              aria-pressed={activeCategory === 'all'}
+              className={cn('atg-cat-pill', activeCategory === 'all' && 'is-active')}
+              onClick={() => setActiveCategory('all')}
+            >
+              {tr(
+                locale,
+                `Hamısı (${AGENCY_TEMPLATES.length})`,
+                `All (${AGENCY_TEMPLATES.length})`,
+                `Все (${AGENCY_TEMPLATES.length})`,
+              )}
+            </button>
+            {AGENCY_TEMPLATE_CATEGORIES.map((cat) => {
+              const count = categoryCounts.get(cat.id) ?? 0;
+              const active = activeCategory === cat.id;
               return (
                 <button
-                  key={preset.id}
+                  key={cat.id}
                   type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  className={cn('sector-card', isSelected && 'is-selected')}
-                  onClick={() => handleSelectTemplate(preset.id)}
+                  aria-pressed={active}
+                  className={cn('atg-cat-pill', active && 'is-active')}
+                  onClick={() => setActiveCategory(cat.id)}
                 >
-                  <span className="sector-card__radio" aria-hidden>
-                    {isSelected && <Check size={13} strokeWidth={3} />}
-                  </span>
-                  <span className="sector-card__art" aria-hidden>
-                    <Icon size={28} />
-                  </span>
-                  <span className="sector-card__body">
-                    <span className="sector-card__title">
-                      {meta.name}
-                      <Badge tone="info">{preset.placementBadge}</Badge>
-                    </span>
-                    <span className="sector-card__desc">{meta.description}</span>
-                    <span className="sector-card__chips">
-                      <span className="chip chip--blue tabular">
-                        {attributeCount} {copy.attributesLabel}
-                      </span>
-                      <span className="chip chip--green tabular">
-                        {filterCount} {copy.filtersLabel}
-                      </span>
-                      <span className="chip">{meta.strategyLabel}</span>
-                    </span>
-                  </span>
+                  {tr(locale, cat.az, cat.en, cat.ru)} ({count})
                 </button>
               );
             })}
+          </div>
 
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selectedPreset === 'blank'}
-              className={cn('sector-card', selectedPreset === 'blank' && 'is-selected')}
-              onClick={() => handleSelectTemplate('blank')}
-            >
-              <span className="sector-card__radio" aria-hidden>
-                {selectedPreset === 'blank' && <Check size={13} strokeWidth={3} />}
-              </span>
-              <span className="sector-card__art" aria-hidden>
-                <Layers size={28} />
-              </span>
-              <span className="sector-card__body">
-                <span className="sector-card__title">
-                  {copy.blankName}
+          <div
+            role="radiogroup"
+            aria-label={copy.steps[1].label}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+              gap: 12,
+              maxHeight: 400,
+              overflowY: 'auto',
+              paddingRight: 4,
+              paddingBottom: 4,
+            }}
+          >
+            {activeCategory === 'all' ? (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={selectedPreset === 'blank'}
+                onClick={() => handleSelectTemplate('blank')}
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  padding: 12,
+                  borderRadius: 'var(--r-card)',
+                  border:
+                    selectedPreset === 'blank'
+                      ? '2px solid var(--blue-600)'
+                      : '1px solid var(--border)',
+                  background:
+                    selectedPreset === 'blank' ? 'var(--blue-50)' : 'var(--surface)',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  aria-hidden
+                  style={{
+                    position: 'absolute',
+                    top: 10,
+                    right: 10,
+                    width: 20,
+                    height: 20,
+                    borderRadius: '50%',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border:
+                      selectedPreset === 'blank'
+                        ? '2px solid var(--blue-600)'
+                        : '1.5px solid var(--border-strong)',
+                    background:
+                      selectedPreset === 'blank' ? 'var(--blue-600)' : 'var(--surface)',
+                    color: '#ffffff',
+                  }}
+                >
+                  {selectedPreset === 'blank' && <Check size={12} strokeWidth={3} />}
+                </span>
+                <div
+                  style={{
+                    height: 104,
+                    borderRadius: 'var(--r-small)',
+                    border: '1px dashed var(--border-strong)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: 'var(--bg, var(--canvas))',
+                    color: 'var(--text-2)',
+                  }}
+                >
+                  <Layers size={28} aria-hidden />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Badge tone="neutral">{copy.blankBadge}</Badge>
-                </span>
-                <span className="sector-card__desc">{copy.blankDescription}</span>
-                <span className="sector-card__chips">
-                  <span className="chip chip--blue tabular">0 {copy.attributesLabel}</span>
-                  <span className="chip chip--green tabular">0 {copy.filtersLabel}</span>
-                  <span className="chip">{copy.blankStrategy}</span>
-                </span>
-              </span>
-            </button>
+                </div>
+                <div>
+                  <div style={{ fontSize: 'var(--fs-13)', fontWeight: 600, color: 'var(--text)' }}>
+                    {copy.blankName}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 'var(--fs-12)',
+                      color: 'var(--text-2)',
+                      marginTop: 2,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {copy.blankDescription}
+                  </div>
+                </div>
+              </button>
+            ) : null}
+
+            {filteredTemplates.map((tpl) => {
+              const isSelected = selectedPreset === tpl.id;
+              const localized = tr(locale, tpl.az, tpl.en, tpl.ru);
+              const categoryLabel = getCategoryLabel(tpl.category, locale);
+
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => handleSelectTemplate(tpl.id)}
+                  style={{
+                    position: 'relative',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    padding: 12,
+                    borderRadius: 'var(--r-card)',
+                    border: isSelected
+                      ? '2px solid var(--blue-600)'
+                      : '1px solid var(--border)',
+                    background: isSelected ? 'var(--blue-50)' : 'var(--surface)',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    style={{
+                      position: 'absolute',
+                      top: 10,
+                      right: 10,
+                      zIndex: 2,
+                      width: 20,
+                      height: 20,
+                      borderRadius: '50%',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: isSelected
+                        ? '2px solid var(--blue-600)'
+                        : '1.5px solid var(--border-strong)',
+                      background: isSelected ? 'var(--blue-600)' : 'rgba(255,255,255,0.9)',
+                      color: '#ffffff',
+                    }}
+                  >
+                    {isSelected && <Check size={12} strokeWidth={3} />}
+                  </span>
+
+                  <div style={{ pointerEvents: 'none' }}>
+                    <TemplateWireframe swatches={tpl.swatches} />
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: 'var(--text-2)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {categoryLabel}
+                    </span>
+                    <div
+                      className="atg-swatches"
+                      aria-label={tr(locale, 'Rəng palitrası', 'Color palette', 'Цветовая палитра')}
+                    >
+                      {tpl.swatches.slice(0, 4).map((hex, idx) => (
+                        <span
+                          key={`${tpl.id}-sw-${idx}`}
+                          className="atg-swatch-dot"
+                          style={{ backgroundColor: hex }}
+                          title={hex}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: 'var(--fs-13)', fontWeight: 600, color: 'var(--text)' }}>
+                      {localized.name}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 'var(--fs-12)',
+                        color: 'var(--text-2)',
+                        marginTop: 2,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {localized.tagline}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : null}
@@ -755,17 +897,32 @@ export function StoreOnboardingWizardModal({ open, onClose }: StoreOnboardingWiz
                     <Sparkles size={14} aria-hidden />
                     {copy.summaryTemplate}
                   </dt>
-                  <dd>
-                    {selectedPresetSummary
-                      ? getPresetMeta(selectedPresetSummary.preset, locale).name
-                      : copy.blankName}
+                  <dd style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    {selectedTemplate ? (
+                      <>
+                        <span>
+                          {tr(locale, selectedTemplate.az, selectedTemplate.en, selectedTemplate.ru).name}
+                        </span>
+                        <span className="atg-swatches" aria-hidden>
+                          {selectedTemplate.swatches.slice(0, 4).map((hex, idx) => (
+                            <span
+                              key={`summary-sw-${idx}`}
+                              className="atg-swatch-dot"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </span>
+                      </>
+                    ) : (
+                      copy.blankName
+                    )}
                   </dd>
                 </div>
                 <div>
                   <dt>{copy.attributesLabel} / {copy.filtersLabel}</dt>
                   <dd className="tabular">
-                    {selectedPresetSummary
-                      ? `${selectedPresetSummary.attributeCount} ${copy.attributesLabel} · ${selectedPresetSummary.filterCount} ${copy.filtersLabel}`
+                    {selectedTemplate
+                      ? `${baseDocMetrics.attributeCount} ${copy.attributesLabel} · ${baseDocMetrics.filterCount} ${copy.filtersLabel}`
                       : copy.blankStrategy}
                   </dd>
                 </div>

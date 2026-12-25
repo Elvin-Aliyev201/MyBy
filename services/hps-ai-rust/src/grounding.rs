@@ -2005,7 +2005,12 @@ fn ensure_hero_variant_and_wave2(sections: &mut Vec<Value>, mood_key: &str, lang
             .is_some_and(|v| {
                 matches!(
                     v,
-                    "editorial_fullbleed" | "marketplace_triad" | "promo_mosaic" | "split_classic"
+                    "editorial_fullbleed"
+                        | "marketplace_triad"
+                        | "promo_mosaic"
+                        | "split_classic"
+                        | "split_magazine"
+                        | "bento_showcase"
                 )
             });
         if !valid {

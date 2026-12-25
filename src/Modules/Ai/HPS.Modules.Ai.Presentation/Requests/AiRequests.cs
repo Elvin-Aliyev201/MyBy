@@ -13,4 +13,5 @@ public sealed record ApplyAiPlanRequest(
 
 public sealed record AskPlatformRequest(
     string Prompt,
-    string? PreferredLocale = null);
+    string? PreferredLocale = null,
+    Guid? TenantId = null);

@@ -8,7 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Maximize2, Minimize2, Send, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { aiApi } from '@/api/aiApi';
+import { aiApi, askPlatformQuestion } from '@/api/aiApi';
 import { tenantsApi } from '@/api/tenantsApi';
 import { AICompanion, type AICompanionHandle } from '@/components/ai/companion';
 import { AiStoreArchitectSection } from '@/components/studio/AiStoreArchitectSection';
@@ -74,7 +74,13 @@ function getPlatformStarterChips(locale: Locale): string[] {
   ];
 }
 
-function PlatformGuidePanel({ locale }: { locale: Locale }) {
+function PlatformGuidePanel({
+  locale,
+  tenantId,
+}: {
+  locale: Locale;
+  tenantId?: string | null;
+}) {
   const [messages, setMessages] = useState<PlatformMessage[]>([]);
   const [promptInput, setPromptInput] = useState('');
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
@@ -89,7 +95,7 @@ function PlatformGuidePanel({ locale }: { locale: Locale }) {
 
   const askMutation = useMutation({
     mutationFn: (prompt: string) =>
-      aiApi.askPlatform({ prompt, preferredLocale: locale }),
+      askPlatformQuestion(prompt, locale, tenantId),
     onSuccess: (res) => {
       setLastFailedPrompt(null);
       setMessages((prev) => [
@@ -541,7 +547,7 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
                     }}
                   />
                 ) : (
-                  <PlatformGuidePanel locale={locale} />
+                  <PlatformGuidePanel locale={locale} tenantId={activeTenantId} />
                 )}
               </WebGlErrorBoundary>
             </div>

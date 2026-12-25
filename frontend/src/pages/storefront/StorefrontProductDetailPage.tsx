@@ -26,6 +26,7 @@ import { useWishlistStore } from '@/stores/wishlistStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
 import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
+import { useStorefrontSeo } from '@/hooks/useStorefrontSeo';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { InstallmentCalculatorCard } from '@/components/storefront/InstallmentCalculatorCard';
 import { OneClickOrderModal } from '@/components/storefront/OneClickOrderModal';
@@ -392,6 +393,109 @@ export function StorefrontProductDetailPage() {
   ]);
 
   const { tr: trDyn } = useDynamicTranslations(dynamicTexts, Boolean(configQuery.data));
+
+  const productCategory = useMemo(() => {
+    if (!product?.categoryId || !categoriesQuery.data) return undefined;
+    return categoriesQuery.data.find((c) => c.id === product.categoryId);
+  }, [product?.categoryId, categoriesQuery.data]);
+
+  const seoProductTitle = product ? trDyn(product.title) : '';
+  const seoProductDescription = useMemo(() => {
+    if (!product?.description) return undefined;
+    const text = trDyn(product.description).replace(/\s+/g, ' ').trim();
+    return text ? text.slice(0, 160) : undefined;
+  }, [product?.description, trDyn]);
+
+  const seoPrimaryImage = useMemo(() => {
+    const raw = variantImageOverride ?? product?.imageUrls[0] ?? null;
+    return raw ? resolveMediaUrl(raw) : undefined;
+  }, [variantImageOverride, product?.imageUrls]);
+
+  const productSeoJsonLd = useMemo<Record<string, unknown>[] | undefined>(() => {
+    if (!product || typeof window === 'undefined') return undefined;
+    const origin = window.location.origin;
+    const currentUrl = window.location.href;
+    const storeUrl = slug ? `${origin}/s/${slug}` : origin;
+    const absoluteImages = product.imageUrls
+      .map((url) => resolveMediaUrl(url))
+      .filter(Boolean)
+      .map((url) => {
+        try {
+          return new URL(url, origin).href;
+        } catch {
+          return url;
+        }
+      });
+
+    const productSchema: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: seoProductTitle,
+      ...(seoProductDescription ? { description: seoProductDescription } : {}),
+      ...(displaySku ? { sku: displaySku } : {}),
+      ...(absoluteImages.length > 0 ? { image: absoluteImages } : {}),
+      offers: {
+        '@type': 'Offer',
+        price: displayPrice,
+        priceCurrency: product.currency,
+        availability:
+          displayStock > 0
+            ? 'https://schema.org/InStock'
+            : 'https://schema.org/OutOfStock',
+        url: currentUrl,
+      },
+    };
+
+    const breadcrumbItems: Record<string, unknown>[] = [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: storeName,
+        item: storeUrl,
+      },
+    ];
+    if (productCategory) {
+      breadcrumbItems.push({
+        '@type': 'ListItem',
+        position: 2,
+        name: trDyn(productCategory.displayName),
+        item: `${storeUrl}?category=${encodeURIComponent(productCategory.slug)}`,
+      });
+    }
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      position: breadcrumbItems.length + 1,
+      name: seoProductTitle,
+      item: currentUrl,
+    });
+
+    const breadcrumbSchema: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: breadcrumbItems,
+    };
+
+    return [productSchema, breadcrumbSchema];
+  }, [
+    product,
+    slug,
+    storeName,
+    productCategory,
+    seoProductTitle,
+    seoProductDescription,
+    displaySku,
+    displayPrice,
+    displayStock,
+    trDyn,
+  ]);
+
+  useStorefrontSeo({
+    title: product && seoProductTitle ? `${seoProductTitle} | ${storeName}` : storeName || undefined,
+    description: seoProductDescription,
+    image: seoPrimaryImage,
+    type: product ? 'product' : 'website',
+    jsonLd: productSeoJsonLd,
+  });
 
   function renderGallery() {
     if (!product) return null;

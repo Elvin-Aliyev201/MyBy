@@ -28,7 +28,7 @@ public sealed class AiPlatformController(ISender sender) : ApiControllerBase(sen
         CancellationToken cancellationToken)
     {
         var result = await Sender.SendAsync(
-            new AskPlatformQuestionCommand(request.Prompt, request.PreferredLocale),
+            new AskPlatformQuestionCommand(request.Prompt, request.PreferredLocale, request.TenantId),
             cancellationToken);
 
         return ToActionResult(result, Ok);
