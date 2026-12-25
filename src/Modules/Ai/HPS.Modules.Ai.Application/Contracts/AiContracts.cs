@@ -9,6 +9,14 @@ public sealed record AiEngineHealthResponse(
     string? Model,
     int? LatencyMs = null);
 
+public sealed record StoreContextSnapshot(
+    string TenantName,
+    int ProductCount,
+    int CategoryCount,
+    int OrderCount,
+    decimal TotalRevenue,
+    int LowStockCount);
+
 public sealed record AiEnginePlanRequest(
     Guid TenantId,
     Guid SessionId,
@@ -16,7 +24,8 @@ public sealed record AiEnginePlanRequest(
     string Mode,
     string? CurrentConfigJson,
     string? PreferredLocale,
-    IReadOnlyList<AiEngineConversationMessage> History);
+    IReadOnlyList<AiEngineConversationMessage> History,
+    StoreContextSnapshot? StoreContext = null);
 
 public sealed record AiEngineConversationMessage(
     string Role,
@@ -158,7 +167,8 @@ public sealed record GetAiEngineHealthQuery() : IQuery<AiEngineHealthResponse>;
 
 public sealed record AskPlatformQuestionCommand(
     string Prompt,
-    string? PreferredLocale) : ICommand<AiAskPlatformResponse>;
+    string? PreferredLocale,
+    Guid? TenantId = null) : ICommand<AiAskPlatformResponse>;
 
 public sealed record CreateAiSessionCommand(
     Guid TenantId,

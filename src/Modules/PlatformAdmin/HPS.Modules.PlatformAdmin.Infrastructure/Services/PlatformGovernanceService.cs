@@ -86,63 +86,94 @@ internal sealed class PlatformGovernanceService(
         string reason,
         CancellationToken cancellationToken = default)
     {
-        var tenant = await configurationDb.Tenants
-            .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
-
-        if (tenant is null)
-        {
-            return PlatformAdminErrors.TenantNotFound;
-        }
-
-        var version = await configurationDb.StoreConfigVersions
-            .FirstOrDefaultAsync(v => v.Id == versionId && v.TenantId == tenantId, cancellationToken);
-
-        if (version is null)
-        {
-            return PlatformAdminErrors.ConfigVersionNotFound;
-        }
-
-        if (version.Status == ConfigVersionStatus.Draft)
-        {
-            return PlatformAdminErrors.CannotRollbackToDraft;
-        }
-
         var utcNow = dateTimeProvider.UtcNow;
-        var publishedVersions = await configurationDb.StoreConfigVersions
-            .Where(v => v.TenantId == tenantId && v.Status == ConfigVersionStatus.Published && v.Id != version.Id)
-            .ToListAsync(cancellationToken);
+        string? tenantNormalizedSlug = null;
+        Guid? previousVersionId = null;
+        var targetVersionNumber = 0;
 
-        foreach (var published in publishedVersions)
+        var strategy = configurationDb.Database.CreateExecutionStrategy();
+        var rollbackResult = await strategy.ExecuteAsync(async () =>
         {
-            published.Archive();
-        }
+            await using var transaction = await configurationDb.Database.BeginTransactionAsync(cancellationToken);
 
-        if (version.Status == ConfigVersionStatus.Validated)
-        {
-            var publishResult = version.Publish(utcNow);
-            if (publishResult.IsFailure)
+            var tenant = await configurationDb.Tenants
+                .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
+
+            if (tenant is null)
             {
-                return publishResult;
+                await transaction.RollbackAsync(cancellationToken);
+                return PlatformAdminErrors.TenantNotFound;
             }
-        }
-        else if (version.Status == ConfigVersionStatus.Archived)
+
+            var version = await configurationDb.StoreConfigVersions
+                .FirstOrDefaultAsync(v => v.Id == versionId && v.TenantId == tenantId, cancellationToken);
+
+            if (version is null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return PlatformAdminErrors.ConfigVersionNotFound;
+            }
+
+            if (version.Status == ConfigVersionStatus.Draft)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return PlatformAdminErrors.CannotRollbackToDraft;
+            }
+
+            var publishedVersions = await configurationDb.StoreConfigVersions
+                .Where(v => v.TenantId == tenantId && v.Status == ConfigVersionStatus.Published && v.Id != version.Id)
+                .ToListAsync(cancellationToken);
+
+            foreach (var published in publishedVersions)
+            {
+                published.Archive();
+            }
+
+            await configurationDb.SaveChangesAsync(cancellationToken);
+
+            if (version.Status == ConfigVersionStatus.Validated)
+            {
+                var publishResult = version.Publish(utcNow);
+                if (publishResult.IsFailure)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return publishResult;
+                }
+            }
+            else if (version.Status == ConfigVersionStatus.Archived)
+            {
+                var restoreResult = version.RestoreFromArchive(utcNow);
+                if (restoreResult.IsFailure)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return restoreResult;
+                }
+            }
+
+            previousVersionId = tenant.ActiveConfigVersionId;
+            tenantNormalizedSlug = tenant.NormalizedSlug;
+            targetVersionNumber = version.VersionNumber;
+
+            tenant.ActivateConfigVersion(version.Id);
+            await configurationDb.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return Result.Success();
+        });
+
+        if (rollbackResult.IsFailure)
         {
-            var entry = configurationDb.Entry(version);
-            entry.Property(v => v.Status).CurrentValue = ConfigVersionStatus.Published;
-            entry.Property(v => v.PublishedAtUtc).CurrentValue = utcNow;
+            return rollbackResult;
         }
 
-        var previousVersionId = tenant.ActiveConfigVersionId;
-        tenant.ActivateConfigVersion(version.Id);
-        await configurationDb.SaveChangesAsync(cancellationToken);
-        await InvalidateTenantCachesAsync(tenant.Id, tenant.NormalizedSlug, cancellationToken);
+        await InvalidateTenantCachesAsync(tenantId, tenantNormalizedSlug!, cancellationToken);
 
         await WriteAuditAsync(
             "TenantConfigRolledBack",
             "Tenant",
-            tenant.Id.ToString(),
+            tenantId.ToString(),
             reason,
-            new { previousVersionId, targetVersionId = version.Id, version.VersionNumber },
+            new { previousVersionId, targetVersionId = versionId, versionNumber = targetVersionNumber },
             cancellationToken);
 
         return Result.Success();

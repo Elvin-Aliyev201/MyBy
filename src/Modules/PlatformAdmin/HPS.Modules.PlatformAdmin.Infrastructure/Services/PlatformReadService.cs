@@ -540,10 +540,12 @@ internal sealed class PlatformReadService(
             await cacheService.SetAsync(probeKey, "ok", TimeSpan.FromSeconds(15), cancellationToken);
             var probeVal = await cacheService.GetAsync<string>(probeKey, cancellationToken);
             cacheSw.Stop();
-            var healthy = string.Equals(probeVal, "ok", StringComparison.Ordinal);
+            var probeOk = string.Equals(probeVal, "ok", StringComparison.Ordinal);
+            var isFallback = string.Equals(cacheService.ProviderName, "MemoryFallback", StringComparison.OrdinalIgnoreCase);
+            var cacheStatus = probeOk && !isFallback ? "healthy" : "degraded";
             services.Add(new ServiceHealthItemDto(
                 "Cache",
-                healthy ? "healthy" : "degraded",
+                cacheStatus,
                 cacheSw.ElapsedMilliseconds,
                 $"Provider: {cacheService.ProviderName}"));
         }

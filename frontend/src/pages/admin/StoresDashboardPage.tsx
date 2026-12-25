@@ -123,6 +123,33 @@ export function StoresDashboardPage() {
               aria-label={tr(locale, 'Mağaza axtarışı', 'Search stores', 'Поиск магазинов')}
             />
           </div>
+          {topBarSearch.trim() ? (
+            <span
+              className="chip"
+              role="status"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 500,
+                background: 'var(--blue-50)',
+                color: 'var(--blue-700)',
+                border: '1px solid var(--border)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Search size={12} aria-hidden />
+              {tr(
+                locale,
+                `Ümumi axtarış: "${topBarSearch.trim()}"`,
+                `Global search: "${topBarSearch.trim()}"`,
+                `Общий поиск: «${topBarSearch.trim()}»`,
+              )}
+            </span>
+          ) : null}
           <Segmented
             value={statusFilter}
             onChange={setStatusFilter}

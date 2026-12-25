@@ -31,4 +31,12 @@ public static class AiErrors
     public static readonly Error DailyQuotaExceeded = Error.Conflict(
         "Ai.DailyQuotaExceeded",
         "The daily AI request quota for this store has been exceeded.");
+
+    public static readonly Error RateLimited = Error.Failure(
+        "Ai.RateLimited",
+        "The AI service is temporarily rate-limited. Please try again in a moment.");
+
+    public static readonly Error Overloaded = Error.Failure(
+        "Ai.Overloaded",
+        "The AI service is temporarily overloaded. Please try again shortly.");
 }

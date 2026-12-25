@@ -94,7 +94,7 @@ public sealed class SendAiMessageCommandHandler(
         {
             var failureMessage = session.AddMessage(
                 AiMessageRole.Assistant,
-                planResult.Error.Description,
+                FormatEngineErrorMessage(planResult.Error.Code, command.PreferredLocale),
                 AiExecutionStatus.Failed,
                 createdAtUtc: dateTimeProvider.UtcNow);
             sessionRepository.AddMessage(failureMessage);
@@ -310,7 +310,7 @@ public sealed class SendAiMessageCommandHandler(
         {
             var invalidMessage = session.AddMessage(
                 AiMessageRole.Assistant,
-                AiErrors.EngineInvalidResponse.Description,
+                FormatEngineErrorMessage(AiErrors.EngineInvalidResponse.Code, command.PreferredLocale),
                 AiExecutionStatus.Failed,
                 tokensUsed: totalTokens,
                 latencyMs: totalLatency,
@@ -497,6 +497,46 @@ public sealed class SendAiMessageCommandHandler(
             session.LatestCatalogBlueprintJson,
             session.LatestDiffSummaryJson,
             autoApplied));
+    }
+
+    private static string FormatEngineErrorMessage(string errorCode, string? preferredLocale)
+    {
+        var locale = (preferredLocale ?? "en").Trim().ToLowerInvariant();
+        if (locale.StartsWith("az", StringComparison.Ordinal))
+        {
+            return errorCode switch
+            {
+                "Ai.RateLimited" => "Hazırda sorğu limiti dolub. Bir neçə saniyə sonra yenidən cəhd edin.",
+                "Ai.Overloaded" => "AI köməkçisi hazırda yüklüdür. Zəhmət olmasa bir qədər sonra yenidən cəhd edin.",
+                "Ai.EngineInvalidResponse" => "Cavab düzgün formatda alınmadı. Zəhmət olmasa sorğunuzu bir daha göndərin.",
+                "Ai.Disabled" => "AI funksiyaları hazırda platforma administratoru tərəfindən deaktiv edilib.",
+                "Ai.DailyQuotaExceeded" => "Bu mağaza üçün gündəlik AI sorğu limiti bitib.",
+                _ => "AI köməkçisi ilə əlaqə hazırda mümkün deyil. Zəhmət olmasa bir az sonra yenidən cəhd edin."
+            };
+        }
+
+        if (locale.StartsWith("ru", StringComparison.Ordinal))
+        {
+            return errorCode switch
+            {
+                "Ai.RateLimited" => "Сейчас достигнут лимит запросов. Повторите попытку через несколько секунд.",
+                "Ai.Overloaded" => "AI-помощник временно перегружен. Пожалуйста, попробуйте чуть позже.",
+                "Ai.EngineInvalidResponse" => "Не удалось корректно обработать ответ. Пожалуйста, повторите запрос.",
+                "Ai.Disabled" => "Функции AI временно отключены администратором платформы.",
+                "Ai.DailyQuotaExceeded" => "Дневной лимит AI-запросов для этого магазина исчерпан.",
+                _ => "AI-помощник временно недоступен. Пожалуйста, попробуйте позже."
+            };
+        }
+
+        return errorCode switch
+        {
+            "Ai.RateLimited" => "Too many requests right now. Please try again in a few seconds.",
+            "Ai.Overloaded" => "The AI assistant is temporarily overloaded. Please try again shortly.",
+            "Ai.EngineInvalidResponse" => "The response could not be processed properly. Please try your request again.",
+            "Ai.Disabled" => "AI features are currently disabled by the platform administrator.",
+            "Ai.DailyQuotaExceeded" => "The daily AI request quota for this store has been reached.",
+            _ => "The AI assistant is temporarily unavailable. Please try again shortly."
+        };
     }
 
     private static string FormatRepairFailureMessage(string? preferredLocale)

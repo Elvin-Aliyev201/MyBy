@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HPS.BuildingBlocks.Domain.Results;
@@ -103,7 +104,7 @@ internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
                     "AI engine plan generation returned HTTP {StatusCode}: {Body}",
                     (int)response.StatusCode,
                     errorBody);
-                return Result.Failure<AiEnginePlanResponse>(AiErrors.EngineUnavailable);
+                return Result.Failure<AiEnginePlanResponse>(MapHttpError(response.StatusCode));
             }
 
             var payload = await response.Content.ReadFromJsonAsync<AiEnginePlanResponse>(JsonOptions, cancellationToken);
@@ -148,7 +149,7 @@ internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
                     "AI engine repair returned HTTP {StatusCode}: {Body}",
                     (int)response.StatusCode,
                     errorBody);
-                return Result.Failure<AiEngineRepairResponse>(AiErrors.EngineUnavailable);
+                return Result.Failure<AiEngineRepairResponse>(MapHttpError(response.StatusCode));
             }
 
             var payload = await response.Content.ReadFromJsonAsync<AiEngineRepairResponse>(JsonOptions, cancellationToken);
@@ -195,6 +196,15 @@ internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
 
         return request;
     }
+
+    private static Error MapHttpError(HttpStatusCode statusCode) =>
+        statusCode switch
+        {
+            HttpStatusCode.TooManyRequests => AiErrors.RateLimited,
+            HttpStatusCode.ServiceUnavailable => AiErrors.Overloaded,
+            HttpStatusCode.BadGateway => AiErrors.EngineInvalidResponse,
+            _ => AiErrors.EngineUnavailable
+        };
 
     private static async Task<string> ReadTruncatedBodyAsync(
         HttpResponseMessage response,

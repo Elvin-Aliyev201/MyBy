@@ -108,7 +108,7 @@ const ALLOWED_CARD_STYLES: &[&str] = &[
     "frosted_glass",
 ];
 const ALLOWED_CARD_RADII: &[&str] = &["sharp", "soft", "rounded", "pill"];
-const ALLOWED_CARD_IMAGE_RATIOS: &[&str] = &["1:1", "4:5", "4:3"];
+const ALLOWED_CARD_IMAGE_RATIOS: &[&str] = &["1:1", "4:5", "4:3", "2:3"];
 const ALLOWED_BUTTON_VARIANTS: &[&str] = &[
     "solid_sharp",
     "solid_rounded",
@@ -434,7 +434,7 @@ pub fn sanitize_and_ground(
         .collect();
     doc.insert("attributes".to_string(), Value::Array(attributes));
 
-    let filters = normalize_filters(doc.remove("filters"), &filterable_types, filters_enabled);
+    let filters = normalize_filters(doc.remove("filters"), &filterable_types, filters_enabled, lang);
     doc.insert("filters".to_string(), Value::Array(filters));
 
     let search = normalize_search_widgets(doc.remove("search"), &searchable_keys, search_enabled);
@@ -1095,7 +1095,7 @@ fn sanitize_product_card(pc: &mut Map<String, Value>) {
         enforce_allowed_enum(
             pc,
             "badgePosition",
-            &["top_left", "top_right", "bottom_left", "bottom_right"],
+            &["top_left", "top_right", "bottom_left", "bottom_right", "inline"],
             "top_left",
             |_| None,
         );
@@ -1356,10 +1356,17 @@ fn normalize_filters(
     raw: Option<Value>,
     filterable_types: &std::collections::HashMap<String, (String, String)>,
     filters_enabled: bool,
+    lang: &str,
 ) -> Vec<Value> {
     if !filters_enabled {
         return Vec::new();
     }
+
+    let (category_label, price_label) = match lang {
+        "az" => ("Kateqoriya", "Qiymət"),
+        "ru" => ("Категория", "Цена"),
+        _ => ("Category", "Price"),
+    };
 
     let mut seen_ids = HashSet::new();
     let mut seen_names = HashSet::new();
@@ -1383,9 +1390,9 @@ fn normalize_filters(
             .map(|s| s.trim())
             .unwrap_or("");
         let (data_type, fallback_name) = if target == "built_in:price" {
-            ("range", "Qiymət")
+            ("range", price_label)
         } else if target == "built_in:category" {
-            ("category", "Kateqoriya")
+            ("category", category_label)
         } else if let Some((dt, dn)) = filterable_types.get(target) {
             (dt.as_str(), dn.as_str())
         } else {
@@ -1454,8 +1461,8 @@ fn normalize_filters(
     }
 
     for (target, default_name, filter_type) in [
-        ("built_in:category", "Kateqoriya", "checkbox"),
-        ("built_in:price", "Qiymət", "range_slider"),
+        ("built_in:category", category_label, "checkbox"),
+        ("built_in:price", price_label, "range_slider"),
     ] {
         if out.len() >= 12 {
             break;
@@ -1513,6 +1520,48 @@ fn normalize_filters(
     }
 
     out
+}
+
+fn pick_best_image<'a>(query: &str, fallback: &[&'a str], idx: usize) -> &'a str {
+    let tokens: Vec<String> = query
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| t.len() >= 3)
+        .map(ToOwned::to_owned)
+        .collect();
+
+    if !tokens.is_empty() {
+        let mut best_score: usize = 0;
+        let mut candidates: Vec<&'static str> = Vec::new();
+
+        for (url, tags) in VERIFIED_STOCK_PHOTOS {
+            let tag_tokens: Vec<&str> = tags.split_whitespace().collect();
+            let score = tokens
+                .iter()
+                .filter(|qt| {
+                    tag_tokens.iter().any(|tt| {
+                        *tt == qt.as_str()
+                            || (qt.len() >= 4 && tt.contains(qt.as_str()))
+                            || (tt.len() >= 4 && qt.contains(*tt))
+                    })
+                })
+                .count();
+
+            if score > best_score {
+                best_score = score;
+                candidates.clear();
+                candidates.push(*url);
+            } else if score > 0 && score == best_score {
+                candidates.push(*url);
+            }
+        }
+
+        if best_score > 0 && !candidates.is_empty() {
+            return candidates[idx % candidates.len()];
+        }
+    }
+
+    fallback[idx % fallback.len()]
 }
 
 pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>, config_doc: &Value) {
@@ -1622,7 +1671,10 @@ pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>, con
             .and_then(Value::as_str)
             .filter(|u| is_safe_https_url(u))
             .map(ToOwned::to_owned)
-            .unwrap_or_else(|| palette.images[idx % palette.images.len()].to_string());
+            .unwrap_or_else(|| {
+                let query = format!("{title} {cat_slug}");
+                pick_best_image(&query, palette.images, idx).to_string()
+            });
 
         let mut item = json!({
             "title": title,
@@ -1669,7 +1721,7 @@ pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>, con
                     let chosen = matched.unwrap_or_else(|| options[idx % options.len()]);
                     attrs_out.insert(key.to_string(), json!(chosen));
                 }
-                "multiselect" => {
+                "multi-select" | "multiselect" => {
                     let options: Vec<&str> = def
                         .get("options")
                         .and_then(Value::as_array)

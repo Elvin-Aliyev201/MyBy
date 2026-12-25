@@ -96,7 +96,7 @@ export function SuperAdminPaymentsPage() {
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             {tr(locale, 'Aktiv Rejim / Provayder', 'Active Provider', 'Активный провайдер')}
             <select className="sa-select" value={provider} onChange={(e) => setProvider(e.target.value)}>
-              <option value="CardTransfer">{tr(locale, 'Kartdan-karta (Kartsiz API / Manual)', 'Direct Card Transfer', 'Перевод на карту')}</option>
+              <option value="CardTransfer">{tr(locale, 'Karta birbaşa köçürmə (Manual)', 'Direct Card Transfer (Manual)', 'Прямой перевод на карту (вручную)')}</option>
               <option value="Sandbox">Sandbox (Test 3DS)</option>
               <option value="KapitalBank">Kapital Bank (API)</option>
               <option value="Epoint">Epoint.az (API)</option>
