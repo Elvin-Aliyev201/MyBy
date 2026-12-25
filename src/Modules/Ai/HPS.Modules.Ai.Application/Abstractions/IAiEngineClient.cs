@@ -15,4 +15,12 @@ public interface IAiEngineClient
     Task<Result<AiEngineRepairResponse>> RepairPlanAsync(
         AiEngineRepairRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<Result<AiEngineEnrichProductResponse>> EnrichProductAsync(
+        AiEngineEnrichProductRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<AiEngineAuditStoreResponse>> AuditStoreAsync(
+        AiEngineAuditStoreRequest request,
+        CancellationToken cancellationToken = default);
 }

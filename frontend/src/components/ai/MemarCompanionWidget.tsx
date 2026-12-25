@@ -6,9 +6,25 @@ import {
   type ReactNode,
 } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Maximize2, Minimize2, Send, Sparkles, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { aiApi, askPlatformQuestion } from '@/api/aiApi';
+import {
+  aiApi,
+  askPlatformQuestion,
+  type StoreAuditFinding,
+  type StoreAuditResponse,
+} from '@/api/aiApi';
 import { tenantsApi } from '@/api/tenantsApi';
 import { AICompanion, type AICompanionHandle } from '@/components/ai/companion';
 import { AiStoreArchitectSection } from '@/components/studio/AiStoreArchitectSection';
@@ -367,12 +383,360 @@ function PlatformGuidePanel({
   );
 }
 
+type MemarDrawerTab = 'builder' | 'audit';
+
+function getAuditScoreMeta(score: number): {
+  tone: 'success' | 'warning' | 'danger';
+  barColor: string;
+  textColor: string;
+  bgColor: string;
+  borderColor: string;
+} {
+  if (score >= 80) {
+    return {
+      tone: 'success',
+      barColor: '#10b981',
+      textColor: '#047857',
+      bgColor: '#ecfdf5',
+      borderColor: '#a7f3d0',
+    };
+  }
+  if (score >= 55) {
+    return {
+      tone: 'warning',
+      barColor: '#f59e0b',
+      textColor: '#b45309',
+      bgColor: '#fffbeb',
+      borderColor: '#fde68a',
+    };
+  }
+  return {
+    tone: 'danger',
+    barColor: '#ef4444',
+    textColor: '#b91c1c',
+    bgColor: '#fef2f2',
+    borderColor: '#fecaca',
+  };
+}
+
+function getSeverityBadgeMeta(
+  severity: StoreAuditFinding['severity'],
+  locale: Locale,
+): { tone: 'danger' | 'warning' | 'neutral'; label: string } {
+  if (severity === 'high') {
+    return {
+      tone: 'danger',
+      label: tr(locale, 'Yüksək', 'High', 'Высокий'),
+    };
+  }
+  if (severity === 'medium') {
+    return {
+      tone: 'warning',
+      label: tr(locale, 'Orta', 'Medium', 'Средний'),
+    };
+  }
+  return {
+    tone: 'neutral',
+    label: tr(locale, 'Aşağı', 'Low', 'Низкий'),
+  };
+}
+
+function StoreAuditPanel({
+  tenantId,
+  locale,
+  onFixFinding,
+}: {
+  tenantId: string;
+  locale: Locale;
+  onFixFinding: (fixPrompt: string) => void;
+}) {
+  const [auditResult, setAuditResult] = useState<StoreAuditResponse | null>(null);
+
+  useEffect(() => {
+    setAuditResult(null);
+  }, [tenantId]);
+
+  const auditMutation = useMutation({
+    mutationFn: () => aiApi.auditStore(tenantId, locale),
+    onSuccess: (data) => {
+      setAuditResult(data);
+    },
+    onError: (err) => {
+      toast.error(extractProblemMessage(err));
+    },
+  });
+
+  const clampedScore = auditResult
+    ? Math.max(0, Math.min(100, Math.round(auditResult.score)))
+    : 0;
+  const scoreMeta = getAuditScoreMeta(clampedScore);
+
+  return (
+    <div className="flex flex-col flex-1 min-h-0 gap-3">
+      <div
+        className="flex items-center justify-between gap-2 shrink-0"
+        style={{ paddingBottom: 8, borderBottom: '1px solid var(--border)' }}
+      >
+        <div className="flex flex-col min-w-0">
+          <span className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>
+            {tr(locale, 'Mağaza CRO Auditi', 'Store CRO Audit', 'CRO-аудит магазина')}
+          </span>
+          <span className="text-[11px]" style={{ color: 'var(--text-2)' }}>
+            {tr(
+              locale,
+              'Konversiya, struktur və kataloq keyfiyyətini yoxlayın.',
+              'Analyze conversion, layout, and catalog readiness.',
+              'Проверьте конверсию, структуру и готовность каталога.',
+            )}
+          </span>
+        </div>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={auditMutation.isPending}
+          leadingIcon={
+            auditMutation.isPending ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <ClipboardCheck size={14} />
+            )
+          }
+          onClick={() => auditMutation.mutate()}
+        >
+          {auditMutation.isPending
+            ? tr(locale, 'Yoxlanılır...', 'Auditing...', 'Аудит...')
+            : tr(locale, 'Mağazanı Audit Et', 'Audit Store', 'Провести аудит')}
+        </Button>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pr-0.5">
+        {auditMutation.isPending ? (
+          <div
+            className="flex flex-col items-center justify-center gap-2.5 py-10 text-center border"
+            style={{
+              borderRadius: 'var(--r-card)',
+              borderColor: 'var(--border)',
+              background: 'var(--surface)',
+              padding: '28px 16px',
+            }}
+          >
+            <Loader2
+              size={22}
+              className="animate-spin"
+              style={{ color: 'var(--accent, var(--blue-600))' }}
+            />
+            <p className="text-[13px] font-medium" style={{ color: 'var(--text)' }}>
+              {tr(
+                locale,
+                'Memar mağazanızı təhlil edir...',
+                'Memar is analyzing your store...',
+                'Мемар анализирует ваш магазин...',
+              )}
+            </p>
+            <p className="text-[11px]" style={{ color: 'var(--text-2)' }}>
+              {tr(
+                locale,
+                'Vitrin, kataloq və satış axını yoxlanılır.',
+                'Reviewing storefront, catalog, and conversion flow.',
+                'Проверяются витрина, каталог и воронка продаж.',
+              )}
+            </p>
+          </div>
+        ) : !auditResult ? (
+          <div
+            className="flex flex-col items-center justify-center gap-3 py-8 text-center border"
+            style={{
+              borderRadius: 'var(--r-card)',
+              borderColor: 'var(--border)',
+              background: 'var(--bg, var(--canvas))',
+              padding: '24px 16px',
+            }}
+          >
+            <span
+              className="inline-flex items-center justify-center border"
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 'var(--r-panel)',
+                borderColor: 'var(--border)',
+                background: 'var(--surface)',
+                color: 'var(--accent, var(--blue-600))',
+              }}
+            >
+              <ClipboardCheck size={19} aria-hidden />
+            </span>
+            <div className="max-w-xs flex flex-col gap-1">
+              <p className="text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
+                {tr(
+                  locale,
+                  'Mağazanızın satış gücünü ölçün',
+                  'Measure your store conversion health',
+                  'Оцените готовность магазина к продажам',
+                )}
+              </p>
+              <p className="text-[12px]" style={{ color: 'var(--text-2)' }}>
+                {tr(
+                  locale,
+                  'Bir kliklə 0–100 xallı audit və düzəltmə təklifləri əldə edin.',
+                  'Get a 0–100 score and one-click fix suggestions.',
+                  'Получите оценку 0–100 и готовые улучшения в один клик.',
+                )}
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              leadingIcon={<Sparkles size={14} />}
+              onClick={() => auditMutation.mutate()}
+            >
+              {tr(locale, 'Mağazanı Audit Et', 'Audit Store', 'Провести аудит')}
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div
+              className="border flex flex-col gap-2.5"
+              style={{
+                padding: '12px',
+                borderRadius: 'var(--r-card)',
+                borderColor: scoreMeta.borderColor,
+                background: scoreMeta.bgColor,
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="text-[12px] font-semibold uppercase tracking-wide"
+                  style={{ color: scoreMeta.textColor }}
+                >
+                  {tr(locale, 'CRO Xalı', 'CRO Score', 'CRO-оценка')}
+                </span>
+                <Badge tone={scoreMeta.tone}>
+                  <span className="tabular font-bold">{clampedScore} / 100</span>
+                </Badge>
+              </div>
+              <div
+                style={{
+                  width: '100%',
+                  height: 8,
+                  borderRadius: 999,
+                  background: 'rgba(15, 23, 42, 0.08)',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${clampedScore}%`,
+                    height: '100%',
+                    borderRadius: 999,
+                    background: scoreMeta.barColor,
+                    transition: 'width 0.35s ease',
+                  }}
+                />
+              </div>
+              <p className="text-[12px] leading-relaxed" style={{ color: 'var(--text)' }}>
+                {auditResult.summary}
+              </p>
+            </div>
+
+            {auditResult.findings.length === 0 ? (
+              <div
+                className="border flex items-center gap-2.5 text-[12px]"
+                style={{
+                  padding: '12px',
+                  borderRadius: 'var(--r-card)',
+                  borderColor: '#a7f3d0',
+                  background: '#ecfdf5',
+                  color: '#047857',
+                }}
+              >
+                <CheckCircle2 size={16} />
+                <span>
+                  {tr(
+                    locale,
+                    'Ciddi problem aşkarlanmadı. Mağazanız yaxşı vəziyyətdədir!',
+                    'No critical issues found. Your store looks great!',
+                    'Критических проблем не найдено. Ваш магазин в отличной форме!',
+                  )}
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                {auditResult.findings.map((finding) => {
+                  const sevMeta = getSeverityBadgeMeta(finding.severity, locale);
+                  return (
+                    <article
+                      key={finding.id}
+                      className="border flex flex-col gap-2"
+                      style={{
+                        padding: '12px',
+                        borderRadius: 'var(--r-card)',
+                        borderColor: 'var(--border)',
+                        background: 'var(--surface)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          <Badge tone={sevMeta.tone}>{sevMeta.label}</Badge>
+                          <Badge tone="neutral">{finding.category}</Badge>
+                        </div>
+                        {finding.severity === 'high' ? (
+                          <ShieldAlert
+                            size={14}
+                            style={{ color: '#dc2626' }}
+                            aria-hidden
+                          />
+                        ) : null}
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <h4
+                          className="text-[13px] font-semibold leading-snug"
+                          style={{ color: 'var(--text)', margin: 0 }}
+                        >
+                          {finding.title}
+                        </h4>
+                        <p
+                          className="text-[12px] leading-relaxed"
+                          style={{ color: 'var(--text-2)', margin: 0 }}
+                        >
+                          {finding.whyItMatters}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-end pt-1">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          leadingIcon={<Wrench size={13} />}
+                          onClick={() => onFixFinding(finding.fixPrompt)}
+                        >
+                          {tr(
+                            locale,
+                            'Memar ilə Düzəlt',
+                            'Fix with Memar',
+                            'Исправить с Мемар',
+                          )}
+                        </Button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetProps) {
   const { locale } = useTranslation();
   const queryClient = useQueryClient();
   const botRef = useRef<AICompanionHandle>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [activeTab, setActiveTab] = useState<MemarDrawerTab>('builder');
+  const [pendingFixPrompt, setPendingFixPrompt] = useState<string | null>(null);
   const [selectedTenantId, setSelectedTenantId] = useState<string | undefined>(tenantId);
 
   const tenantsQuery = useQuery({
@@ -400,6 +764,58 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
   }, [tenantId, stores, selectedTenantId]);
 
   const activeTenantId = tenantId ?? selectedTenantId;
+
+  useEffect(() => {
+    setPendingFixPrompt(null);
+  }, [activeTenantId]);
+
+  function applyPromptToBuilderTextarea(prompt: string): boolean {
+    const root = bodyRef.current;
+    if (!root) return false;
+    const textarea = root.querySelector('textarea');
+    if (!textarea) return false;
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      'value',
+    )?.set;
+    if (setter) {
+      setter.call(textarea, prompt);
+    } else {
+      textarea.value = prompt;
+    }
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    textarea.focus();
+    return true;
+  }
+
+  useEffect(() => {
+    if (activeTab !== 'builder' || !pendingFixPrompt) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (applyPromptToBuilderTextarea(pendingFixPrompt)) {
+        toast.success(
+          tr(
+            locale,
+            'Düzəltmə təklifi Memar sahəsinə əlavə edildi',
+            'Fix prompt loaded into Memar',
+            'Запрос на исправление загружен в Мемар',
+          ),
+        );
+        setPendingFixPrompt(null);
+        window.clearInterval(timer);
+      } else if (attempts >= 15) {
+        window.clearInterval(timer);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [activeTab, pendingFixPrompt, locale]);
+
+  function handleFixFinding(fixPrompt: string) {
+    botRef.current?.wake();
+    setPendingFixPrompt(fixPrompt);
+    setActiveTab('builder');
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -511,7 +927,7 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
                 </button>
               </div>
             </header>
-            <div className="memar-drawer__body">
+            <div className="memar-drawer__body" ref={bodyRef}>
               <WebGlErrorBoundary
                 fallback={
                   <div className="p-4 text-[13px]" style={{ color: 'var(--text-2)' }}>
@@ -525,27 +941,89 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
                 }
               >
                 {activeTenantId ? (
-                  <AiStoreArchitectSection
-                    key={activeTenantId}
-                    tenantId={activeTenantId}
-                    locale={locale}
-                    compact={!expanded}
-                    onApplied={(result) => {
-                      botRef.current?.wake();
-                      const appliedId = result?.appliedTenantId ?? activeTenantId;
-                      void queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
-                      void queryClient.invalidateQueries({ queryKey: ['tenants'] });
-                      void queryClient.invalidateQueries({ queryKey: ['config', appliedId] });
-                      void queryClient.invalidateQueries({ queryKey: ['configs', appliedId] });
-                      if (appliedId !== activeTenantId) {
-                        void queryClient.invalidateQueries({ queryKey: ['config', activeTenantId] });
-                        void queryClient.invalidateQueries({ queryKey: ['configs', activeTenantId] });
-                        if (!tenantId) {
-                          setSelectedTenantId(appliedId);
-                        }
-                      }
-                    }}
-                  />
+                  <div className="flex flex-col flex-1 min-h-0 gap-2.5">
+                    <div
+                      className="flex items-center gap-1 p-1 border shrink-0"
+                      role="tablist"
+                      aria-label={tr(locale, 'Memar bölmələri', 'Memar modes', 'Режимы Мемар')}
+                      style={{
+                        borderRadius: 'var(--r-control)',
+                        borderColor: 'var(--border)',
+                        background: 'var(--surface-2)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'builder'}
+                        onClick={() => setActiveTab('builder')}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors"
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: 'var(--r-small)',
+                          border: 0,
+                          cursor: 'pointer',
+                          background: activeTab === 'builder' ? 'var(--surface)' : 'transparent',
+                          color: activeTab === 'builder' ? 'var(--text)' : 'var(--text-2)',
+                          boxShadow:
+                            activeTab === 'builder' ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                        }}
+                      >
+                        <Sparkles size={13} aria-hidden />
+                        <span>{tr(locale, 'Memar', 'Builder', 'Конструктор')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'audit'}
+                        onClick={() => setActiveTab('audit')}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors"
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: 'var(--r-small)',
+                          border: 0,
+                          cursor: 'pointer',
+                          background: activeTab === 'audit' ? 'var(--surface)' : 'transparent',
+                          color: activeTab === 'audit' ? 'var(--text)' : 'var(--text-2)',
+                          boxShadow:
+                            activeTab === 'audit' ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                        }}
+                      >
+                        <ClipboardCheck size={13} aria-hidden />
+                        <span>{tr(locale, 'Audit', 'Audit', 'Аудит')}</span>
+                      </button>
+                    </div>
+
+                    {activeTab === 'audit' ? (
+                      <StoreAuditPanel
+                        tenantId={activeTenantId}
+                        locale={locale}
+                        onFixFinding={handleFixFinding}
+                      />
+                    ) : (
+                      <AiStoreArchitectSection
+                        key={activeTenantId}
+                        tenantId={activeTenantId}
+                        locale={locale}
+                        compact={!expanded}
+                        onApplied={(result) => {
+                          botRef.current?.wake();
+                          const appliedId = result?.appliedTenantId ?? activeTenantId;
+                          void queryClient.invalidateQueries({ queryKey: ['tenants', 'mine'] });
+                          void queryClient.invalidateQueries({ queryKey: ['tenants'] });
+                          void queryClient.invalidateQueries({ queryKey: ['config', appliedId] });
+                          void queryClient.invalidateQueries({ queryKey: ['configs', appliedId] });
+                          if (appliedId !== activeTenantId) {
+                            void queryClient.invalidateQueries({ queryKey: ['config', activeTenantId] });
+                            void queryClient.invalidateQueries({ queryKey: ['configs', activeTenantId] });
+                            if (!tenantId) {
+                              setSelectedTenantId(appliedId);
+                            }
+                          }
+                        }}
+                      />
+                    )}
+                  </div>
                 ) : (
                   <PlatformGuidePanel locale={locale} tenantId={activeTenantId} />
                 )}

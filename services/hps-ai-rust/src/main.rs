@@ -24,7 +24,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilte
 
 use gemini::{GeminiClient, GeminiError};
 use media::MediaResolver;
-use models::{HealthResponse, PlanRequest, RepairRequest};
+use models::{AuditRequest, CatalogEnrichRequest, HealthResponse, PlanRequest, RepairRequest};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -80,6 +80,10 @@ async fn main() {
         .route("/internal/v1/plan", post(plan_handler))
         .route("/v1/repair", post(repair_handler))
         .route("/internal/v1/repair", post(repair_handler))
+        .route("/v1/catalog/enrich", post(catalog_enrich_handler))
+        .route("/internal/v1/catalog/enrich", post(catalog_enrich_handler))
+        .route("/v1/audit", post(audit_handler))
+        .route("/internal/v1/audit", post(audit_handler))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::internal_auth_middleware,
@@ -124,6 +128,26 @@ async fn repair_handler(
     Json(req): Json<RepairRequest>,
 ) -> Response {
     match pipeline::handle_repair(&state.gemini, &req).await {
+        Ok(res) => (StatusCode::OK, Json(res)).into_response(),
+        Err(err) => map_gemini_error(err),
+    }
+}
+
+async fn catalog_enrich_handler(
+    State(state): State<AppState>,
+    Json(req): Json<CatalogEnrichRequest>,
+) -> Response {
+    match pipeline::handle_catalog_enrich(&state.gemini, &req).await {
+        Ok(res) => (StatusCode::OK, Json(res)).into_response(),
+        Err(err) => map_gemini_error(err),
+    }
+}
+
+async fn audit_handler(
+    State(state): State<AppState>,
+    Json(req): Json<AuditRequest>,
+) -> Response {
+    match pipeline::handle_audit(&state.gemini, &req).await {
         Ok(res) => (StatusCode::OK, Json(res)).into_response(),
         Err(err) => map_gemini_error(err),
     }
