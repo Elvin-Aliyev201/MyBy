@@ -33,14 +33,20 @@ pub struct GeminiClient {
     http: reqwest::Client,
     api_key: Option<String>,
     model: String,
+    fallback_model: Option<String>,
 }
 
 impl GeminiClient {
     pub fn new(api_key: Option<String>, model: String) -> Self {
         let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(35))
+            .timeout(Duration::from_secs(25))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
+
+        let fallback_model = std::env::var("GEMINI_FALLBACK_MODEL")
+            .ok()
+            .map(|m| m.trim().to_string())
+            .filter(|m| !m.is_empty());
 
         Self {
             http,
@@ -48,6 +54,7 @@ impl GeminiClient {
                 .map(|k| k.trim().to_string())
                 .filter(|k| !k.is_empty()),
             model,
+            fallback_model,
         }
     }
 
@@ -87,21 +94,50 @@ impl GeminiClient {
         });
 
         let mut candidate_models = vec![self.model.clone()];
-        if self.model != "gemini-3.5-flash-lite" {
-            candidate_models.push("gemini-3.5-flash-lite".to_string());
+        if let Some(ref fallback) = self.fallback_model {
+            if fallback != &self.model {
+                candidate_models.push(fallback.clone());
+            }
         }
 
         let mut last_err: Option<GeminiError> = None;
+        let mut request_failed_attempts: u32 = 0;
 
         for (idx, model_name) in candidate_models.iter().enumerate() {
-            let max_attempts: u32 = if idx == 0 { 3 } else { 1 };
-            for attempt in 0..max_attempts {
+            let max_attempts: u32 = if idx == 0 { 2 } else { 1 };
+            let mut json_retried = false;
+            let mut attempt: u32 = 0;
+            while attempt < max_attempts {
                 if attempt > 0 {
                     tokio::time::sleep(Duration::from_millis(450 * attempt as u64)).await;
                 }
 
-                match self.send_model_request(model_name, api_key, &body).await {
+                let attempt_body = if json_retried {
+                    let mut low_temp = body.clone();
+                    if let Some(cfg) = low_temp
+                        .get_mut("generationConfig")
+                        .and_then(Value::as_object_mut)
+                    {
+                        cfg.insert("temperature".to_string(), json!(temperature.min(0.1)));
+                    }
+                    low_temp
+                } else {
+                    body.clone()
+                };
+
+                match self
+                    .send_model_request(model_name, api_key, &attempt_body)
+                    .await
+                {
                     Ok(result) => return Ok(result),
+                    Err(GeminiError::InvalidJson(msg)) => {
+                        last_err = Some(GeminiError::InvalidJson(msg));
+                        if !json_retried {
+                            json_retried = true;
+                            continue;
+                        }
+                        break;
+                    }
                     Err(GeminiError::HttpError(status, err_body))
                         if matches!(status, 404 | 429 | 500 | 502 | 503 | 504) =>
                     {
@@ -111,10 +147,15 @@ impl GeminiClient {
                         }
                     }
                     Err(GeminiError::RequestFailed(msg)) => {
+                        request_failed_attempts += 1;
                         last_err = Some(GeminiError::RequestFailed(msg));
+                        if request_failed_attempts >= 2 {
+                            return Err(last_err.unwrap());
+                        }
                     }
                     Err(other) => return Err(other),
                 }
+                attempt += 1;
             }
         }
 
@@ -172,12 +213,65 @@ impl GeminiClient {
                 GeminiError::InvalidResponse("Missing candidate text in Gemini payload.".into())
             })?;
 
-        let cleaned = strip_code_fences(text);
-        let parsed: Value = serde_json::from_str(cleaned)
-            .map_err(|e| GeminiError::InvalidJson(format!("{e}: {cleaned}")))?;
+        let repaired = extract_and_repair_json(text);
+        let parsed: Value = serde_json::from_str(&repaired)
+            .map_err(|e| GeminiError::InvalidJson(format!("{e}: {repaired}")))?;
 
         Ok((parsed, tokens_used))
     }
+}
+
+fn extract_and_repair_json(raw: &str) -> String {
+    let fenced = strip_code_fences(raw);
+    let sliced = match (fenced.find('{'), fenced.rfind('}')) {
+        (Some(start), Some(end)) if end >= start => &fenced[start..=end],
+        _ => fenced,
+    };
+
+    let chars: Vec<char> = sliced.chars().collect();
+    let mut out = String::with_capacity(sliced.len());
+    let mut in_string = false;
+    let mut escape = false;
+    let mut i = 0;
+
+    while i < chars.len() {
+        let ch = chars[i];
+        if in_string {
+            out.push(ch);
+            if escape {
+                escape = false;
+            } else if ch == '\\' {
+                escape = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+
+        if ch == '"' {
+            in_string = true;
+            out.push(ch);
+            i += 1;
+            continue;
+        }
+
+        if ch == ',' {
+            let mut j = i + 1;
+            while j < chars.len() && chars[j].is_whitespace() {
+                j += 1;
+            }
+            if j < chars.len() && matches!(chars[j], '}' | ']') {
+                i += 1;
+                continue;
+            }
+        }
+
+        out.push(ch);
+        i += 1;
+    }
+
+    out
 }
 
 fn strip_code_fences(raw: &str) -> &str {

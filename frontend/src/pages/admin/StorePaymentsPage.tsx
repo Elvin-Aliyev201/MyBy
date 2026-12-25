@@ -239,7 +239,7 @@ export function StorePaymentsPage() {
                   disabled={!canManage}
                   onChange={(e) => setOnlineCardEnabled(e.target.checked)}
                 />
-                {tr(locale, 'Onlayn kart', 'Online Card', 'Онлайн картой')}
+                {tr(locale, 'Karta birbaşa köçürmə', 'Direct Card Transfer', 'Прямой перевод на карту')}
               </label>
             </div>
 

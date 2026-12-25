@@ -12,16 +12,12 @@ import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useCompareStore } from '@/stores/compareStore';
 import type { SupportConfig } from '@/types/api';
 
-const DEFAULT_SUPPORT_PHONE = '+994 55 892 32 81';
-
 function toWaDigits(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  return digits.length > 0 ? digits : '994558923281';
+  return phone.replace(/\D/g, '');
 }
 
 function toTelHref(phone: string): string {
-  const cleaned = phone.replace(/[^\d+]/g, '');
-  return `tel:${cleaned || '+994558923281'}`;
+  return `tel:${phone.replace(/[^\d+]/g, '')}`;
 }
 
 interface StorefrontSupportWidgetProps {
@@ -49,14 +45,14 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const whatsAppDisplay =
-    support?.whatsAppPhone?.trim() || DEFAULT_SUPPORT_PHONE;
-  const supportPhoneDisplay =
-    support?.supportPhone?.trim() || whatsAppDisplay || DEFAULT_SUPPORT_PHONE;
-  const workingHours =
-    support?.workingHours?.trim() ||
-    tr(locale, 'Hər gün 09:00 – 21:00', 'Daily 09:00 – 21:00', 'Ежедневно 09:00 – 21:00');
+  const whatsAppDisplay = support?.whatsAppPhone?.trim() || '';
+  const supportPhoneDisplay = support?.supportPhone?.trim() || whatsAppDisplay || '';
+  const workingHours = support?.workingHours?.trim() || '';
   const faqs = support?.faqs ?? [];
+
+  if (!whatsAppDisplay && !supportPhoneDisplay && faqs.length === 0) {
+    return null;
+  }
 
   const copy = {
     buttonLabel: tr(locale, 'Dəstək & WhatsApp', 'Support & FAQ', 'Поддержка и FAQ'),
@@ -86,7 +82,7 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
 
   return (
     <div
-      className={`sf-support-widget fixed ${hasCompareItems ? 'sf-support-widget--above-compare bottom-40 md:bottom-24' : 'bottom-20 md:bottom-4'} right-4 z-30 flex flex-col items-end gap-2.5`}
+      className={`sf-support-widget fixed ${hasCompareItems ? 'sf-support-widget--above-compare bottom-40 md:bottom-24' : 'bottom-20 md:bottom-4'} right-4 ${open ? 'z-50' : 'z-30'} flex flex-col items-end gap-2.5`}
     >
       {open ? (
         <div
@@ -142,84 +138,92 @@ export function StorefrontSupportWidget({ support }: StorefrontSupportWidgetProp
           </div>
 
           <div className="p-4 flex flex-col gap-3 max-h-[65vh] overflow-y-auto">
-            <a
-              href={`https://wa.me/${toWaDigits(whatsAppDisplay)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full px-3.5 py-2.5 border hover:brightness-95 transition-all flex items-center justify-between gap-3"
-              style={{
-                borderRadius: 'var(--sf-radius-control, var(--r-control))',
-                background: 'var(--green-50)',
-                borderColor: 'var(--green-line)',
-                color: 'var(--green-700)',
-              }}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className="w-8 h-8 rounded-[var(--sf-radius-control,var(--r-small))] flex items-center justify-center shrink-0"
-                  style={{
-                    background: 'var(--green-600)',
-                    color: 'var(--color-on-primary)',
-                  }}
-                >
-                  <MessageCircle className="w-4 h-4" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold truncate">{copy.whatsappCta}</p>
-                  <p className="font-mono text-[11px] opacity-85 truncate">
-                    {whatsAppDisplay}
-                  </p>
-                </div>
-              </div>
-              <span className="font-mono text-[11px] font-semibold shrink-0">→</span>
-            </a>
-
-            <div className="grid grid-cols-1 gap-2">
+            {whatsAppDisplay ? (
               <a
-                href={toTelHref(supportPhoneDisplay)}
-                className="px-3 py-2 border transition-opacity hover:opacity-85 flex items-center justify-between gap-2"
+                href={`https://wa.me/${toWaDigits(whatsAppDisplay)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full px-3.5 py-2.5 border hover:brightness-95 transition-all flex items-center justify-between gap-3"
                 style={{
                   borderRadius: 'var(--sf-radius-control, var(--r-control))',
-                  borderColor: 'var(--sf-border, var(--border))',
-                  background: 'var(--sf-surface, var(--surface))',
-                  color: 'var(--sf-text, var(--text))',
+                  background: 'var(--green-50)',
+                  borderColor: 'var(--green-line)',
+                  color: 'var(--green-700)',
                 }}
               >
-                <span className="inline-flex items-center gap-2 text-[12px] font-medium">
-                  <Phone
-                    className="w-3.5 h-3.5"
-                    style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
-                  />
-                  <span>{copy.callLabel}</span>
-                </span>
-                <span className="font-mono text-[12px] tabular-nums">
-                  {supportPhoneDisplay}
-                </span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-8 h-8 rounded-[var(--sf-radius-control,var(--r-small))] flex items-center justify-center shrink-0"
+                    style={{
+                      background: 'var(--green-600)',
+                      color: 'var(--color-on-primary)',
+                    }}
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold truncate">{copy.whatsappCta}</p>
+                    <p className="font-mono text-[11px] opacity-85 truncate">
+                      {whatsAppDisplay}
+                    </p>
+                  </div>
+                </div>
+                <span className="font-mono text-[11px] font-semibold shrink-0">→</span>
               </a>
+            ) : null}
 
-              <div
-                className="px-3 py-2 border flex items-center justify-between gap-2"
-                style={{
-                  borderRadius: 'var(--sf-radius-control, var(--r-control))',
-                  borderColor: 'var(--sf-border, var(--border))',
-                  background: 'var(--sf-surface-muted, var(--surface-2))',
-                }}
-              >
-                <span
-                  className="inline-flex items-center gap-2 text-[12px]"
-                  style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{copy.hoursLabel}</span>
-                </span>
-                <span
-                  className="font-mono text-[11px]"
-                  style={{ color: 'var(--sf-text, var(--text))' }}
-                >
-                  {workingHours}
-                </span>
+            {(supportPhoneDisplay || workingHours) ? (
+              <div className="grid grid-cols-1 gap-2">
+                {supportPhoneDisplay ? (
+                  <a
+                    href={toTelHref(supportPhoneDisplay)}
+                    className="px-3 py-2 border transition-opacity hover:opacity-85 flex items-center justify-between gap-2"
+                    style={{
+                      borderRadius: 'var(--sf-radius-control, var(--r-control))',
+                      borderColor: 'var(--sf-border, var(--border))',
+                      background: 'var(--sf-surface, var(--surface))',
+                      color: 'var(--sf-text, var(--text))',
+                    }}
+                  >
+                    <span className="inline-flex items-center gap-2 text-[12px] font-medium">
+                      <Phone
+                        className="w-3.5 h-3.5"
+                        style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                      />
+                      <span>{copy.callLabel}</span>
+                    </span>
+                    <span className="font-mono text-[12px] tabular-nums">
+                      {supportPhoneDisplay}
+                    </span>
+                  </a>
+                ) : null}
+
+                {workingHours ? (
+                  <div
+                    className="px-3 py-2 border flex items-center justify-between gap-2"
+                    style={{
+                      borderRadius: 'var(--sf-radius-control, var(--r-control))',
+                      borderColor: 'var(--sf-border, var(--border))',
+                      background: 'var(--sf-surface-muted, var(--surface-2))',
+                    }}
+                  >
+                    <span
+                      className="inline-flex items-center gap-2 text-[12px]"
+                      style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
+                    >
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{copy.hoursLabel}</span>
+                    </span>
+                    <span
+                      className="font-mono text-[11px]"
+                      style={{ color: 'var(--sf-text, var(--text))' }}
+                    >
+                      {workingHours}
+                    </span>
+                  </div>
+                ) : null}
               </div>
-            </div>
+            ) : null}
 
             {faqs.length > 0 ? (
               <div

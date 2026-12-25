@@ -29,6 +29,8 @@ pub struct PlanRequest {
     pub preferred_locale: Option<String>,
     #[serde(default)]
     pub history: Vec<ConversationMessage>,
+    #[serde(default)]
+    pub store_context: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -16,7 +16,7 @@ public sealed class AskPlatformQuestionCommandHandler(
         AskPlatformQuestionCommand command,
         CancellationToken cancellationToken)
     {
-        var governanceResult = await governanceGuard.EnsureCanExecuteAsync(null, cancellationToken);
+        var governanceResult = await governanceGuard.EnsureCanExecuteAsync(command.TenantId, cancellationToken);
         if (governanceResult.IsFailure)
         {
             return Result.Failure<AiAskPlatformResponse>(governanceResult.Error);

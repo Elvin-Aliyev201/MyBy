@@ -612,10 +612,10 @@ export function StorefrontCheckoutPage() {
                   >
                     <span className="text-[14px] font-semibold text-[var(--sf-text)] flex items-center gap-2">
                       <CreditCard className="w-4 h-4" />
-                      {tr(locale, 'Onlayn kartla ödəniş', 'Online Card Payment', 'Оплата картой онлайн')}
+                      {tr(locale, 'Karta birbaşa köçürmə', 'Direct Card Transfer', 'Прямой перевод на карту')}
                     </span>
                     <span className="text-[12px] text-[var(--sf-text-muted)]">
-                      {tr(locale, 'Kart nömrəsinə köçürmə', 'Direct card transfer', 'Перевод на карту')}
+                      {tr(locale, 'Mağaza kartına köçürmə', 'Transfer to store card', 'Перевод на карту магазина')}
                     </span>
                   </button>
                 ) : null}
@@ -631,14 +631,27 @@ export function StorefrontCheckoutPage() {
                     </div>
 
                     {paymentCards.length > 0 ? (
-                      <div className="flex flex-col gap-2">
+                      <div
+                        role="radiogroup"
+                        aria-label={tr(locale, 'Ödəniş ediləcək kart', 'Card to Transfer Payment To', 'Карта для перевода оплаты')}
+                        className="flex flex-col gap-2"
+                      >
                         {paymentCards.map((card) => {
                           const isSelected = card.id === selectedCardId;
                           return (
                             <div
                               key={card.id}
+                              role="radio"
+                              aria-checked={isSelected}
+                              tabIndex={0}
                               onClick={() => setSelectedCardId(card.id)}
-                              className={`p-3 rounded-[var(--sf-radius-control)] border bg-[var(--sf-surface)] flex items-center justify-between gap-3 cursor-pointer ${
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setSelectedCardId(card.id);
+                                }
+                              }}
+                              className={`p-3 rounded-[var(--sf-radius-control)] border bg-[var(--sf-surface)] flex items-center justify-between gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-primary)] ${
                                 isSelected ? 'border-[var(--sf-primary)]' : 'border-[var(--sf-border)]'
                               }`}
                             >
