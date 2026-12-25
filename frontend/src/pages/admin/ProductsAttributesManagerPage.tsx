@@ -7,14 +7,17 @@ import {
   Download,
   FileSpreadsheet,
   Layers,
+  Loader2,
   Package,
   Pencil,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { aiApi, type EnrichAttributeSpec } from '@/api/aiApi';
 import { catalogApi } from '@/api/catalogApi';
 import { configApi } from '@/api/configApi';
 import { growthApi } from '@/api/growthApi';
@@ -446,6 +449,154 @@ export function ProductsAttributesManagerPage() {
       toast.success(tr(locale, 'Məhsul silindi', 'Product deleted', 'Товар удалён'));
       setDeletingProduct(null);
       queryClient.invalidateQueries({ queryKey: ['products', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
+  function mapAttributeDataTypeToEnrich(dataType: AttributeDefinitionResponse['dataType']): string {
+    switch (dataType) {
+      case CatalogAttributeDataType.Select:
+        return 'select';
+      case CatalogAttributeDataType.MultiSelect:
+        return 'multiselect';
+      case CatalogAttributeDataType.Range:
+        return 'range';
+      case CatalogAttributeDataType.Boolean:
+        return 'boolean';
+      default:
+        return 'text';
+    }
+  }
+
+  function coerceSuggestedAttributeValue(
+    attr: AttributeDefinitionResponse,
+    raw: unknown,
+  ): AttributeFormValue | undefined {
+    if (raw === null || raw === undefined) return undefined;
+    const options = attr.options ?? [];
+
+    if (attr.dataType === CatalogAttributeDataType.Select) {
+      const str = String(raw).trim();
+      if (!str) return undefined;
+      const matched = options.find(
+        (o) =>
+          o.value.toLowerCase() === str.toLowerCase() ||
+          o.label.toLowerCase() === str.toLowerCase(),
+      );
+      return matched ? matched.value : str;
+    }
+
+    if (attr.dataType === CatalogAttributeDataType.MultiSelect) {
+      const items = Array.isArray(raw) ? raw : [raw];
+      const normalized = items
+        .map((item) => String(item).trim())
+        .filter(Boolean)
+        .map((str) => {
+          const matched = options.find(
+            (o) =>
+              o.value.toLowerCase() === str.toLowerCase() ||
+              o.label.toLowerCase() === str.toLowerCase(),
+          );
+          return matched ? matched.value : str;
+        });
+      return normalized.length > 0 ? Array.from(new Set(normalized)) : undefined;
+    }
+
+    if (attr.dataType === CatalogAttributeDataType.Range) {
+      const num = typeof raw === 'number' ? raw : Number(String(raw).replace(',', '.'));
+      return Number.isFinite(num) ? num : undefined;
+    }
+
+    if (attr.dataType === CatalogAttributeDataType.Boolean) {
+      if (typeof raw === 'boolean') return raw;
+      const lower = String(raw).trim().toLowerCase();
+      if (lower === 'true' || lower === 'yes' || lower === '1' || lower === 'bəli') return true;
+      if (lower === 'false' || lower === 'no' || lower === '0' || lower === 'xeyr') return false;
+      return undefined;
+    }
+
+    const text = String(raw).trim();
+    return text || undefined;
+  }
+
+  const enrichProductMutation = useMutation({
+    mutationFn: () => {
+      if (!tenantId || !draft) {
+        return Promise.reject(new Error('Missing draft'));
+      }
+      const selectedCategory = categories.find((c) => c.id === draft.categoryId);
+      const selectedCategorySlug = selectedCategory?.slug?.toLowerCase() ?? null;
+      const applicableAttributes = attributes.filter(
+        (attr) =>
+          !attr.categoryScope ||
+          attr.categoryScope.length === 0 ||
+          !selectedCategorySlug ||
+          attr.categoryScope.some((s) => s.toLowerCase() === selectedCategorySlug),
+      );
+      const attrSpecs: EnrichAttributeSpec[] = applicableAttributes.map((attr) => ({
+        key: attr.key,
+        label: attr.displayName,
+        dataType: mapAttributeDataTypeToEnrich(attr.dataType),
+        options: (attr.options ?? []).map((o) => o.value),
+        minValue: attr.rangeBounds?.min ?? null,
+        maxValue: attr.rangeBounds?.max ?? null,
+      }));
+      const numericPrice = Number(draft.price);
+
+      return aiApi.enrichProduct(tenantId, {
+        title: draft.title.trim(),
+        categoryName: selectedCategory?.displayName ?? null,
+        sku: draft.sku.trim() || null,
+        price: Number.isFinite(numericPrice) && numericPrice > 0 ? numericPrice : null,
+        preferredLocale: locale,
+        attributes: attrSpecs,
+      });
+    },
+    onSuccess: (res) => {
+      let appliedAttrsCount = 0;
+      setDraft((prev) => {
+        if (!prev) return prev;
+        const nextAttrValues: Record<string, AttributeFormValue> = { ...prev.attrValues };
+        const suggested = res.suggestedAttributes ?? {};
+        const attrByKey = new Map(attributes.map((a) => [a.key.toLowerCase(), a]));
+
+        for (const [key, rawVal] of Object.entries(suggested)) {
+          const def = attrByKey.get(key.toLowerCase());
+          if (!def) continue;
+          const coerced = coerceSuggestedAttributeValue(def, rawVal);
+          if (coerced !== undefined) {
+            nextAttrValues[def.key] = coerced;
+            appliedAttrsCount += 1;
+          }
+        }
+
+        const nextSlug = prev.slug.trim()
+          ? prev.slug
+          : res.seoSlug?.trim() || slugify(prev.title);
+
+        return {
+          ...prev,
+          description: res.description?.trim() ? res.description.trim() : prev.description,
+          slug: nextSlug,
+          attrValues: nextAttrValues,
+        };
+      });
+
+      toast.success(
+        appliedAttrsCount > 0
+          ? tr(
+              locale,
+              `Memar məhsulu zənginləşdirdi (${appliedAttrsCount} atribut dolduruldu)`,
+              `Memar enriched the product (${appliedAttrsCount} attributes filled)`,
+              `Мемар заполнил карточку товара (${appliedAttrsCount} атрибутов)`,
+            )
+          : tr(
+              locale,
+              'Memar təsvir və SEO məlumatlarını doldurdu',
+              'Memar filled description and SEO details',
+              'Мемар заполнил описание и SEO-данные',
+            ),
+      );
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
@@ -1745,6 +1896,30 @@ export function ProductsAttributesManagerPage() {
                 'Основные данные товара',
               )}
               columns={2}
+              aside={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={
+                    !canManageCatalog ||
+                    !draft.title.trim() ||
+                    enrichProductMutation.isPending
+                  }
+                  leadingIcon={
+                    enrichProductMutation.isPending ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Sparkles size={14} />
+                    )
+                  }
+                  onClick={() => enrichProductMutation.mutate()}
+                >
+                  {enrichProductMutation.isPending
+                    ? tr(locale, 'Doldurulur...', 'Filling...', 'Заполнение...')
+                    : tr(locale, 'Memar ilə Doldur', 'Fill with Memar', 'Заполнить с Мемар')}
+                </Button>
+              }
             >
               <div style={{ gridColumn: '1 / -1' }}>
                 <Field label={t.products.productTitle}>

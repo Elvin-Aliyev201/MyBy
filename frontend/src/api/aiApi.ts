@@ -143,6 +143,50 @@ export interface AiApplyPlanResponse {
   appliedStoreSlug?: string | null;
 }
 
+export interface EnrichAttributeSpec {
+  key: string;
+  label: string;
+  dataType: string;
+  options: string[];
+  minValue?: number | null;
+  maxValue?: number | null;
+}
+
+export interface EnrichProductPayload {
+  title: string;
+  categoryName?: string | null;
+  sku?: string | null;
+  price?: number | null;
+  preferredLocale?: string | null;
+  attributes: EnrichAttributeSpec[];
+}
+
+export interface EnrichProductResponse {
+  description: string;
+  seoSlug: string;
+  highlights: string[];
+  suggestedAttributes: Record<string, unknown>;
+  tokensUsed?: number | null;
+  latencyMs?: number | null;
+}
+
+export interface StoreAuditFinding {
+  id: string;
+  severity: 'high' | 'medium' | 'low';
+  category: string;
+  title: string;
+  whyItMatters: string;
+  fixPrompt: string;
+}
+
+export interface StoreAuditResponse {
+  score: number;
+  summary: string;
+  findings: StoreAuditFinding[];
+  tokensUsed?: number | null;
+  latencyMs?: number | null;
+}
+
 export const aiApi = {
   async getPlatformHealth(): Promise<AiHealthResponse> {
     const { data } = await apiClient.get<AiHealthResponse>('/api/v1/ai/health');
@@ -227,6 +271,28 @@ export const aiApi = {
     const { data } = await apiClient.post<AiApplyPlanResponse>(
       `/api/v1/tenants/${tenantId}/ai/sessions/${sessionId}/apply`,
       payload,
+    );
+    return data;
+  },
+
+  async enrichProduct(
+    tenantId: string,
+    payload: EnrichProductPayload,
+  ): Promise<EnrichProductResponse> {
+    const { data } = await apiClient.post<EnrichProductResponse>(
+      `/api/v1/tenants/${tenantId}/ai/catalog/enrich`,
+      payload,
+    );
+    return data;
+  },
+
+  async auditStore(
+    tenantId: string,
+    preferredLocale?: string | null,
+  ): Promise<StoreAuditResponse> {
+    const { data } = await apiClient.post<StoreAuditResponse>(
+      `/api/v1/tenants/${tenantId}/ai/audit`,
+      { preferredLocale: preferredLocale ?? null },
     );
     return data;
   },

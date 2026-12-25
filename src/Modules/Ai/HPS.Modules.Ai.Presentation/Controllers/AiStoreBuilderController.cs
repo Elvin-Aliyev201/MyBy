@@ -98,4 +98,39 @@ public sealed class AiStoreBuilderController(ISender sender) : ApiControllerBase
 
         return ToActionResult(result, Ok);
     }
+
+    [HttpPost("catalog/enrich")]
+    [ProducesResponseType(typeof(EnrichProductResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> EnrichProduct(
+        Guid tenantId,
+        [FromBody] EnrichProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new EnrichProductCommand(
+                tenantId,
+                request.Title,
+                request.CategoryName,
+                request.Sku,
+                request.Price,
+                request.PreferredLocale,
+                request.Attributes ?? []),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost("audit")]
+    [ProducesResponseType(typeof(RunStoreAuditResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RunStoreAudit(
+        Guid tenantId,
+        [FromBody] RunStoreAuditRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new RunStoreAuditCommand(tenantId, request?.PreferredLocale),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
 }

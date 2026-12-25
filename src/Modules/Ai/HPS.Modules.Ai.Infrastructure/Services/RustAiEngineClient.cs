@@ -19,6 +19,8 @@ internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
     private const string HealthPath = "/health";
     private const string PlanPath = "/v1/plan";
     private const string RepairPath = "/v1/repair";
+    private const string EnrichCatalogPath = "/v1/catalog/enrich";
+    private const string AuditPath = "/v1/audit";
     private const string DefaultProviderName = "hps-ai-rust";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -174,6 +176,100 @@ internal sealed class RustAiEngineClient : IAiEngineClient, IDisposable
         {
             _logger.LogWarning(ex, "AI engine repair returned invalid JSON.");
             return Result.Failure<AiEngineRepairResponse>(AiErrors.EngineInvalidResponse);
+        }
+    }
+
+    public async Task<Result<AiEngineEnrichProductResponse>> EnrichProductAsync(
+        AiEngineEnrichProductRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var httpRequest = CreateRequest(HttpMethod.Post, EnrichCatalogPath);
+            httpRequest.Content = JsonContent.Create(request, options: JsonOptions);
+
+            using var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await ReadTruncatedBodyAsync(response, cancellationToken);
+                _logger.LogWarning(
+                    "AI engine catalog enrich returned HTTP {StatusCode}: {Body}",
+                    (int)response.StatusCode,
+                    errorBody);
+                return Result.Failure<AiEngineEnrichProductResponse>(MapHttpError(response.StatusCode));
+            }
+
+            var payload = await response.Content.ReadFromJsonAsync<AiEngineEnrichProductResponse>(
+                JsonOptions,
+                cancellationToken);
+            if (payload is null)
+            {
+                return Result.Failure<AiEngineEnrichProductResponse>(AiErrors.EngineInvalidResponse);
+            }
+
+            return Result.Success(payload);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "AI engine catalog enrich connection failed.");
+            return Result.Failure<AiEngineEnrichProductResponse>(AiErrors.EngineUnavailable);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "AI engine catalog enrich timed out.");
+            return Result.Failure<AiEngineEnrichProductResponse>(AiErrors.EngineUnavailable);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "AI engine catalog enrich returned invalid JSON.");
+            return Result.Failure<AiEngineEnrichProductResponse>(AiErrors.EngineInvalidResponse);
+        }
+    }
+
+    public async Task<Result<AiEngineAuditStoreResponse>> AuditStoreAsync(
+        AiEngineAuditStoreRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var httpRequest = CreateRequest(HttpMethod.Post, AuditPath);
+            httpRequest.Content = JsonContent.Create(request, options: JsonOptions);
+
+            using var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await ReadTruncatedBodyAsync(response, cancellationToken);
+                _logger.LogWarning(
+                    "AI engine store audit returned HTTP {StatusCode}: {Body}",
+                    (int)response.StatusCode,
+                    errorBody);
+                return Result.Failure<AiEngineAuditStoreResponse>(MapHttpError(response.StatusCode));
+            }
+
+            var payload = await response.Content.ReadFromJsonAsync<AiEngineAuditStoreResponse>(
+                JsonOptions,
+                cancellationToken);
+            if (payload is null)
+            {
+                return Result.Failure<AiEngineAuditStoreResponse>(AiErrors.EngineInvalidResponse);
+            }
+
+            return Result.Success(payload);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "AI engine store audit connection failed.");
+            return Result.Failure<AiEngineAuditStoreResponse>(AiErrors.EngineUnavailable);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "AI engine store audit timed out.");
+            return Result.Failure<AiEngineAuditStoreResponse>(AiErrors.EngineUnavailable);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "AI engine store audit returned invalid JSON.");
+            return Result.Failure<AiEngineAuditStoreResponse>(AiErrors.EngineInvalidResponse);
         }
     }
 

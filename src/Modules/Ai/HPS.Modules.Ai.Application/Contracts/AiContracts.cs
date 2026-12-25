@@ -192,3 +192,77 @@ public sealed record ApplyAiPlanCommand(
     bool Publish,
     bool SeedDemoCatalog,
     string? NewStoreName = null) : ICommand<AiApplyPlanResponse>;
+
+public sealed record EnrichAttributeSpec(
+    string Key,
+    string Label,
+    string DataType,
+    IReadOnlyList<string> Options,
+    decimal? MinValue,
+    decimal? MaxValue);
+
+public sealed record EnrichProductCommand(
+    Guid TenantId,
+    string Title,
+    string? CategoryName,
+    string? Sku,
+    decimal? Price,
+    string? PreferredLocale,
+    IReadOnlyList<EnrichAttributeSpec> Attributes) : ICommand<EnrichProductResponse>;
+
+public sealed record EnrichProductResponse(
+    string Description,
+    string SeoSlug,
+    IReadOnlyList<string> Highlights,
+    IReadOnlyDictionary<string, object?> SuggestedAttributes,
+    int? TokensUsed,
+    int? LatencyMs);
+
+public sealed record StoreAuditFindingDto(
+    string Id,
+    string Severity,
+    string Category,
+    string Title,
+    string WhyItMatters,
+    string FixPrompt);
+
+public sealed record RunStoreAuditCommand(
+    Guid TenantId,
+    string? PreferredLocale) : ICommand<RunStoreAuditResponse>;
+
+public sealed record RunStoreAuditResponse(
+    int Score,
+    string Summary,
+    IReadOnlyList<StoreAuditFindingDto> Findings,
+    int? TokensUsed,
+    int? LatencyMs);
+
+public sealed record AiEngineEnrichProductRequest(
+    Guid TenantId,
+    string Title,
+    string? CategoryName,
+    string? Sku,
+    decimal? Price,
+    string? PreferredLocale,
+    IReadOnlyList<EnrichAttributeSpec> Attributes);
+
+public sealed record AiEngineEnrichProductResponse(
+    string Description,
+    string SeoSlug,
+    IReadOnlyList<string> Highlights,
+    IReadOnlyDictionary<string, object?> SuggestedAttributes,
+    int? TokensUsed,
+    int? LatencyMs);
+
+public sealed record AiEngineAuditStoreRequest(
+    Guid TenantId,
+    string? CurrentConfigJson,
+    StoreContextSnapshot? StoreContext,
+    string? PreferredLocale);
+
+public sealed record AiEngineAuditStoreResponse(
+    int Score,
+    string Summary,
+    IReadOnlyList<StoreAuditFindingDto> Findings,
+    int? TokensUsed,
+    int? LatencyMs);

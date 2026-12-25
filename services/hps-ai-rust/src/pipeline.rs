@@ -6,9 +6,13 @@ use crate::gemini::{GeminiClient, GeminiError};
 use crate::grounding::{
     registry_summary, sanitize_and_ground, sanitize_catalog_blueprint, MOOD_KEYS,
 };
-use crate::guardrails::{pre_check, refusal_message};
+use crate::guardrails::{detect_language, pre_check, refusal_message};
 use crate::media::MediaResolver;
-use crate::models::{ConversationMessage, PlanRequest, PlanResponse, RepairRequest, RepairResponse};
+use crate::models::{
+    AuditFinding, AuditRequest, AuditResponse, CatalogEnrichRequest, CatalogEnrichResponse,
+    ConversationMessage, EnrichAttributeSpec, PlanRequest, PlanResponse, RepairRequest,
+    RepairResponse,
+};
 
 const HPS_PLATFORM_KNOWLEDGE: &str = r#"HPS (Configurable Commerce Platform) Knowledge Base:
 - What HPS is: A multi-tenant, declarative e-commerce platform where business owners build, brand, configure, and launch online storefronts without writing code. Every store runs on a structured, validated StoreConfigDocument JSON instead of hardcoded templates.
@@ -873,4 +877,394 @@ fn normalize_brief(
         palette_mood,
         raw: normalized_raw,
     }
+}
+
+const ENRICH_SYSTEM_INSTRUCTION: &str = r#"You are Memar, the AI Product Copywriter & Catalog Merchandiser for the HPS Configurable Commerce Platform.
+You generate persuasive, vertical-agnostic e-commerce product copy, SEO metadata, and schema-grounded attribute suggestions.
+Rules:
+- ALWAYS write "description" and "highlights" in the exact language specified by "locale" ("az" = Azerbaijani, "en" = English, "ru" = Russian).
+- "description": concise, persuasive, customer-facing product description (2-4 sentences, plain text, no markdown, no HTML).
+- "seoSlug": SEO-friendly lowercase hyphenated slug using ASCII letters, digits, and hyphens only (no spaces, no leading/trailing hyphens).
+- "highlights": array of 3 to 5 concise, scannable bullet highlights in the target language.
+- "suggestedAttributes": object keyed by the exact "key" values provided in "attributes".
+  * For "select" attributes: pick EXACTLY one value from the attribute's "options" list (or omit the key if uncertain).
+  * For "multi-select" / "multiselect" attributes: return an array containing ONLY values from the attribute's "options" list.
+  * For "number" / "range" attributes: return a numeric value within [minValue, maxValue] when specified.
+  * For "boolean" / "bool" attributes: return true or false only.
+  * For "text" attributes: return a concise plain-text value in the target language.
+  * Do NOT invent attribute keys outside the provided "attributes" list.
+- NEVER output raw HTML, CSS, JavaScript, SQL, or executable code.
+- NEVER mention internal implementation details such as "Rust", "Gemini", "backend", or "localhost".
+
+Output strict JSON only:
+{
+  "description": "persuasive product copy in target locale",
+  "seoSlug": "lowercase-hyphenated-slug",
+  "highlights": ["highlight 1", "highlight 2", "highlight 3"],
+  "suggestedAttributes": {}
+}"#;
+
+const AUDIT_SYSTEM_INSTRUCTION: &str = r#"You are Memar, the AI Store Conversion & Merchandising Auditor for the HPS Configurable Commerce Platform.
+You inspect a merchant's declarative storefront StoreConfigDocument JSON together with live storeContext metrics and deliver a crisp, high-impact conversion rate optimization (CRO) audit.
+Rules:
+- ALWAYS write "summary", and every finding's "title", "whyItMatters", and "fixPrompt" in the exact language specified by "locale" ("az" = Azerbaijani, "en" = English, "ru" = Russian).
+- "score": integer 0 to 100 reflecting overall storefront readiness, conversion UX, discoverability, visual hierarchy, and catalog completeness.
+- "summary": 1-3 concise sentences summarizing the store's biggest strengths and highest-leverage improvements.
+- "findings": up to 6 concrete, actionable findings ordered by severity ("high", "medium", "low").
+  * "id": short unique slug-style identifier (e.g., "missing-hero-cta", "weak-filter-coverage").
+  * "severity": strictly "high", "medium", or "low".
+  * "category": short area name (e.g., "conversion", "navigation", "discovery", "merchandising", "design", "shipping", "trust").
+  * "title": concise issue title in target locale.
+  * "whyItMatters": brief, business-focused explanation of the conversion or UX impact in target locale.
+  * "fixPrompt": a copy-ready instruction that the merchant can send directly to Memar to apply the exact configuration change in target locale.
+- Base findings strictly on the supplied configDocument and storeContext. Do not invent non-existent products or undocumented platform features.
+- NEVER output raw HTML, CSS, JavaScript, SQL, or executable code.
+- NEVER mention internal implementation details such as "Rust", "Gemini", "backend", or "localhost".
+
+Output strict JSON only:
+{
+  "score": 78,
+  "summary": "concise executive summary in target locale",
+  "findings": [
+    {
+      "id": "finding-id",
+      "severity": "high",
+      "category": "conversion",
+      "title": "concise title",
+      "whyItMatters": "business impact",
+      "fixPrompt": "copy-ready config change prompt"
+    }
+  ]
+}"#;
+
+pub async fn handle_catalog_enrich(
+    gemini: &GeminiClient,
+    req: &CatalogEnrichRequest,
+) -> Result<CatalogEnrichResponse, GeminiError> {
+    let started = Instant::now();
+
+    if !gemini.configured() {
+        return Err(GeminiError::MissingApiKey);
+    }
+
+    let locale = normalize_locale(req.locale.as_deref(), &req.title);
+
+    let payload = json!({
+        "title": req.title.trim(),
+        "categoryName": req.category_name,
+        "sku": req.sku,
+        "price": req.price,
+        "locale": locale,
+        "attributes": req.attributes,
+    });
+
+    let (result_json, tokens_used) = gemini
+        .generate_json(ENRICH_SYSTEM_INSTRUCTION, &payload.to_string(), 0.4)
+        .await?;
+
+    let description = result_json
+        .get("description")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| req.title.trim().to_string());
+
+    let raw_slug = result_json
+        .get("seoSlug")
+        .and_then(Value::as_str)
+        .unwrap_or(&req.title);
+    let seo_slug = sanitize_seo_slug(raw_slug, &req.title);
+
+    let highlights: Vec<String> = result_json
+        .get("highlights")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .take(5)
+                .map(ToOwned::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let raw_attrs = result_json
+        .get("suggestedAttributes")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let suggested_attributes = sanitize_suggested_attributes(&raw_attrs, &req.attributes);
+
+    Ok(CatalogEnrichResponse {
+        description,
+        seo_slug,
+        highlights,
+        suggested_attributes,
+        tokens_used,
+        latency_ms: Some(started.elapsed().as_millis() as i32),
+    })
+}
+
+pub async fn handle_audit(
+    gemini: &GeminiClient,
+    req: &AuditRequest,
+) -> Result<AuditResponse, GeminiError> {
+    let started = Instant::now();
+
+    if !gemini.configured() {
+        return Err(GeminiError::MissingApiKey);
+    }
+
+    let config_doc: Value = serde_json::from_str(&req.config_json)
+        .map_err(|e| GeminiError::InvalidJson(format!("Invalid configJson: {e}")))?;
+
+    let locale = normalize_locale(req.locale.as_deref(), "");
+
+    let mut payload = json!({
+        "locale": locale,
+        "configDocument": config_doc,
+    });
+    if let Some(ctx) = req.store_context.as_ref() {
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("storeContext".to_string(), ctx.clone());
+        }
+    }
+
+    let (result_json, tokens_used) = gemini
+        .generate_json(AUDIT_SYSTEM_INSTRUCTION, &payload.to_string(), 0.25)
+        .await?;
+
+    let score = result_json
+        .get("score")
+        .and_then(|v| {
+            v.as_f64()
+                .or_else(|| v.as_str().and_then(|s| s.trim().parse::<f64>().ok()))
+        })
+        .map(|n| n.round().clamp(0.0, 100.0) as u8)
+        .unwrap_or(0);
+
+    let summary = result_json
+        .get("summary")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("")
+        .to_string();
+
+    let findings: Vec<AuditFinding> = result_json
+        .get("findings")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .enumerate()
+                .filter_map(|(idx, item)| {
+                    let obj = item.as_object()?;
+                    let title = obj.get("title").and_then(Value::as_str)?.trim();
+                    if title.is_empty() {
+                        return None;
+                    }
+                    let id = obj
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(ToOwned::to_owned)
+                        .unwrap_or_else(|| format!("finding-{}", idx + 1));
+                    let severity = match obj
+                        .get("severity")
+                        .and_then(Value::as_str)
+                        .map(|s| s.trim().to_ascii_lowercase())
+                        .as_deref()
+                    {
+                        Some("high") => "high",
+                        Some("medium") => "medium",
+                        _ => "low",
+                    }
+                    .to_string();
+                    let category = obj
+                        .get("category")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or("general")
+                        .to_string();
+                    let why_it_matters = obj
+                        .get("whyItMatters")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .unwrap_or("")
+                        .to_string();
+                    let fix_prompt = obj
+                        .get("fixPrompt")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .unwrap_or("")
+                        .to_string();
+
+                    Some(AuditFinding {
+                        id,
+                        severity,
+                        category,
+                        title: title.to_string(),
+                        why_it_matters,
+                        fix_prompt,
+                    })
+                })
+                .take(6)
+                .collect()
+        })
+        .unwrap_or_default();
+
+    Ok(AuditResponse {
+        score,
+        summary,
+        findings,
+        tokens_used,
+        latency_ms: Some(started.elapsed().as_millis() as i32),
+    })
+}
+
+fn normalize_locale(locale: Option<&str>, fallback_text: &str) -> &'static str {
+    if let Some(loc) = locale {
+        let normalized = loc.trim().to_ascii_lowercase();
+        if normalized.starts_with("az") {
+            return "az";
+        }
+        if normalized.starts_with("ru") {
+            return "ru";
+        }
+        if normalized.starts_with("en") {
+            return "en";
+        }
+    }
+    if !fallback_text.trim().is_empty() {
+        return detect_language(fallback_text, None);
+    }
+    "en"
+}
+
+fn sanitize_seo_slug(raw_slug: &str, fallback_title: &str) -> String {
+    let build = |input: &str| -> String {
+        let mut slug = String::with_capacity(input.len());
+        let mut prev_hyphen = true;
+        for ch in input.trim().to_lowercase().chars() {
+            let mapped = match ch {
+                'ə' => Some('e'),
+                'ğ' => Some('g'),
+                'ş' => Some('s'),
+                'ç' => Some('c'),
+                'ö' => Some('o'),
+                'ü' => Some('u'),
+                'ı' => Some('i'),
+                c if c.is_ascii_alphanumeric() => Some(c),
+                _ => None,
+            };
+            if let Some(c) = mapped {
+                slug.push(c);
+                prev_hyphen = false;
+            } else if !prev_hyphen {
+                slug.push('-');
+                prev_hyphen = true;
+            }
+        }
+        slug.trim_matches('-').to_string()
+    };
+
+    let primary = build(raw_slug);
+    if !primary.is_empty() {
+        return primary;
+    }
+    let fallback = build(fallback_title);
+    if !fallback.is_empty() {
+        return fallback;
+    }
+    "product".to_string()
+}
+
+fn sanitize_suggested_attributes(raw: &Value, specs: &[EnrichAttributeSpec]) -> Value {
+    let mut sanitized = serde_json::Map::new();
+    let Some(obj) = raw.as_object() else {
+        return Value::Object(sanitized);
+    };
+
+    for spec in specs {
+        let Some(val) = obj.get(&spec.key) else {
+            continue;
+        };
+        let dtype = spec.data_type.trim().to_ascii_lowercase();
+        match dtype.as_str() {
+            "select" => {
+                if let Some(candidate) = val.as_str().map(str::trim) {
+                    if let Some(canonical) = spec
+                        .options
+                        .iter()
+                        .find(|opt| opt.eq_ignore_ascii_case(candidate))
+                    {
+                        sanitized.insert(spec.key.clone(), Value::String(canonical.clone()));
+                    }
+                }
+            }
+            "multi-select" | "multiselect" => {
+                if let Some(arr) = val.as_array() {
+                    let mut filtered: Vec<Value> = Vec::new();
+                    for item in arr {
+                        if let Some(candidate) = item.as_str().map(str::trim) {
+                            if let Some(canonical) = spec
+                                .options
+                                .iter()
+                                .find(|opt| opt.eq_ignore_ascii_case(candidate))
+                            {
+                                let already_added = filtered
+                                    .iter()
+                                    .any(|existing| existing.as_str() == Some(canonical.as_str()));
+                                if !already_added {
+                                    filtered.push(Value::String(canonical.clone()));
+                                }
+                            }
+                        }
+                    }
+                    if !filtered.is_empty() {
+                        sanitized.insert(spec.key.clone(), Value::Array(filtered));
+                    }
+                }
+            }
+            "number" | "range" => {
+                let parsed = val
+                    .as_f64()
+                    .or_else(|| val.as_str().and_then(|s| s.trim().parse::<f64>().ok()));
+                if let Some(mut num) = parsed.filter(|n| n.is_finite()) {
+                    if let Some(min) = spec.min_value {
+                        if num < min {
+                            num = min;
+                        }
+                    }
+                    if let Some(max) = spec.max_value {
+                        if num > max {
+                            num = max;
+                        }
+                    }
+                    if num.fract() == 0.0 && num >= i64::MIN as f64 && num <= i64::MAX as f64 {
+                        sanitized.insert(spec.key.clone(), json!(num as i64));
+                    } else if let Some(json_num) = serde_json::Number::from_f64(num) {
+                        sanitized.insert(spec.key.clone(), Value::Number(json_num));
+                    }
+                }
+            }
+            "boolean" | "bool" => {
+                if let Some(b) = val.as_bool() {
+                    sanitized.insert(spec.key.clone(), Value::Bool(b));
+                }
+            }
+            "text" => {
+                if let Some(s) = val.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                    sanitized.insert(spec.key.clone(), Value::String(s.to_string()));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    Value::Object(sanitized)
 }
