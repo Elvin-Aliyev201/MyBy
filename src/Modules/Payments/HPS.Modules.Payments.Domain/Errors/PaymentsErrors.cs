@@ -35,4 +35,16 @@ public static class PaymentsErrors
     public static readonly Error InvalidOrderNumber = Error.Validation(
         "Payments.InvalidOrderNumber",
         "Order number is required.");
+
+    public static readonly Error GatewayProviderNotFound = Error.NotFound(
+        "Payments.GatewayProviderNotFound",
+        "The requested payment gateway provider is not registered.");
+
+    public static readonly Error InvalidWebhookSignature = Error.Validation(
+        "Payments.InvalidWebhookSignature",
+        "The payment webhook signature could not be verified.");
+
+    public static readonly Error GatewayOperationNotSupported = Error.Validation(
+        "Payments.GatewayOperationNotSupported",
+        "This operation is not supported by the selected payment gateway provider.");
 }

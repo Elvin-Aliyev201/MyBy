@@ -244,10 +244,16 @@ export const paymentsApi = {
       cardId?: string | null;
       markAsPaid?: boolean;
     },
+    idempotencyKey?: string,
   ): Promise<PaymentTransactionDto> {
     const { data } = await apiClient.post<PaymentTransactionDto>(
       `/api/v1/storefront/${slug}/payments/record`,
       payload,
+      {
+        headers: {
+          'Idempotency-Key': idempotencyKey ?? crypto.randomUUID(),
+        },
+      },
     );
     return data;
   },

@@ -16,7 +16,8 @@ internal sealed class PaymentsService(
     ITenantLookupService tenantLookupService,
     ITenantAccessService tenantAccessService,
     ICurrentUserContext currentUserContext,
-    IDateTimeProvider dateTimeProvider) : IPaymentsService
+    IDateTimeProvider dateTimeProvider,
+    IPaymentSecretProtector secretProtector) : IPaymentsService
 {
     public async Task<Result<PlatformPaymentConfigDto>> GetPlatformConfigAsync(CancellationToken cancellationToken = default)
     {
@@ -47,9 +48,9 @@ internal sealed class PaymentsService(
             provider,
             command.CommissionPercent,
             command.MerchantId,
-            command.ApiKey,
-            command.SecretKey,
-            command.WebhookSecret,
+            ProtectIfProvided(command.ApiKey),
+            ProtectIfProvided(command.SecretKey),
+            ProtectIfProvided(command.WebhookSecret),
             command.IsSandboxMode,
             command.DefaultInstructions);
 
@@ -205,7 +206,7 @@ internal sealed class PaymentsService(
             command.ManualTransferEnabled,
             command.OnlineCardEnabled,
             command.CustomMerchantId,
-            command.CustomApiKey,
+            ProtectIfProvided(command.CustomApiKey),
             command.PaymentInstructions);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -542,18 +543,33 @@ internal sealed class PaymentsService(
             query = query.Where(t => t.TenantId == tenantId.Value);
         }
 
-        var allStats = await query
-            .Select(t => new { t.GrossAmount, t.PlatformFeeAmount, t.MerchantNetAmount, t.Status, t.Currency })
+        var groupedStats = await query
+            .GroupBy(t => t.Status)
+            .Select(g => new
+            {
+                Status = g.Key,
+                Count = g.Count(),
+                GrossAmount = g.Sum(x => x.GrossAmount),
+                PlatformFeeAmount = g.Sum(x => x.PlatformFeeAmount),
+                MerchantNetAmount = g.Sum(x => x.MerchantNetAmount)
+            })
             .ToListAsync(cancellationToken);
 
+        var totalCount = groupedStats.Sum(x => x.Count);
+        var paidCount = groupedStats.FirstOrDefault(x => x.Status == PaymentTransactionStatus.Paid)?.Count ?? 0;
+        var pendingCount = groupedStats.FirstOrDefault(x => x.Status == PaymentTransactionStatus.Pending)?.Count ?? 0;
+        var currency = totalCount > 0
+            ? await query.Select(t => t.Currency).FirstOrDefaultAsync(cancellationToken) ?? "AZN"
+            : "AZN";
+
         var summary = new PaymentSummaryDto(
-            Math.Round(allStats.Sum(x => x.GrossAmount), 2),
-            Math.Round(allStats.Sum(x => x.PlatformFeeAmount), 2),
-            Math.Round(allStats.Sum(x => x.MerchantNetAmount), 2),
-            allStats.Count,
-            allStats.Count(x => x.Status == PaymentTransactionStatus.Paid),
-            allStats.Count(x => x.Status == PaymentTransactionStatus.Pending),
-            allStats.Select(x => x.Currency).FirstOrDefault() ?? "AZN");
+            Math.Round(groupedStats.Sum(x => x.GrossAmount), 2),
+            Math.Round(groupedStats.Sum(x => x.PlatformFeeAmount), 2),
+            Math.Round(groupedStats.Sum(x => x.MerchantNetAmount), 2),
+            totalCount,
+            paidCount,
+            pendingCount,
+            currency);
 
         var items = await query
             .OrderByDescending(t => t.CreatedAtUtc)
@@ -562,7 +578,7 @@ internal sealed class PaymentsService(
             .Select(t => ToTransactionDto(t))
             .ToListAsync(cancellationToken);
 
-        return Result.Success(new PaymentTransactionsPageDto(items, allStats.Count, safePage, safePageSize, summary));
+        return Result.Success(new PaymentTransactionsPageDto(items, totalCount, safePage, safePageSize, summary));
     }
 
     private async Task<Result> EnsureTenantAccessAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -591,7 +607,17 @@ internal sealed class PaymentsService(
         return decision.HasAccess ? Result.Success() : PaymentsErrors.AccessDenied;
     }
 
-    private static PlatformPaymentConfigDto ToPlatformConfigDto(PlatformPaymentConfig? config) =>
+    private string? ProtectIfProvided(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Contains('•'))
+        {
+            return null;
+        }
+
+        return secretProtector.Protect(value);
+    }
+
+    private PlatformPaymentConfigDto ToPlatformConfigDto(PlatformPaymentConfig? config) =>
         new(
             (config?.Provider ?? PaymentGatewayProvider.CardTransfer).ToString(),
             config?.CommissionPercent ?? 0m,
@@ -601,9 +627,12 @@ internal sealed class PaymentsService(
             !string.IsNullOrWhiteSpace(config?.WebhookSecret),
             config?.IsSandboxMode ?? true,
             config?.DefaultInstructions,
-            config?.UpdatedAtUtc ?? config?.CreatedAtUtc);
+            config?.UpdatedAtUtc ?? config?.CreatedAtUtc,
+            secretProtector.Mask(config?.ApiKey),
+            secretProtector.Mask(config?.SecretKey),
+            secretProtector.Mask(config?.WebhookSecret));
 
-    private static MerchantPaymentConfigDto ToMerchantConfigDto(Guid tenantId, MerchantPaymentConfig? config) =>
+    private MerchantPaymentConfigDto ToMerchantConfigDto(Guid tenantId, MerchantPaymentConfig? config) =>
         new(
             tenantId,
             config?.CashOnDeliveryEnabled ?? true,
@@ -612,7 +641,8 @@ internal sealed class PaymentsService(
             config?.CustomMerchantId,
             !string.IsNullOrWhiteSpace(config?.CustomApiKey),
             config?.PaymentInstructions,
-            config?.UpdatedAtUtc ?? config?.CreatedAtUtc);
+            config?.UpdatedAtUtc ?? config?.CreatedAtUtc,
+            secretProtector.Mask(config?.CustomApiKey));
 
     private static PaymentCardDto ToCardDto(PaymentCard card) =>
         new(

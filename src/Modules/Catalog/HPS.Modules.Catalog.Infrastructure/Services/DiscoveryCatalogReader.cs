@@ -103,6 +103,7 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .Include(p => p.AttributeValues)
+                .AsSplitQuery()
                 .ToListAsync(cancellationToken);
 
             items = products
@@ -439,13 +440,13 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
                         break;
                     }
 
-                    var normalizedValues = filter.Values
+                    var filterValues = filter.Values
                         .Where(v => !string.IsNullOrWhiteSpace(v))
-                        .Select(v => v.Trim().ToLowerInvariant())
-                        .Distinct(StringComparer.Ordinal)
+                        .Select(v => v.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
                         .ToArray();
 
-                    if (normalizedValues.Length == 0)
+                    if (filterValues.Length == 0)
                     {
                         query = query.Where(_ => false);
                     }
@@ -454,7 +455,7 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
                         query = query.Where(p => p.AttributeValues.Any(v =>
                             v.AttributeDefinitionId == definitionId &&
                             v.ValueText != null &&
-                            normalizedValues.Contains(v.ValueText.ToLower())));
+                            filterValues.Contains(v.ValueText)));
                     }
 
                     break;
@@ -559,9 +560,16 @@ public sealed class DiscoveryCatalogReader(CatalogDbContext dbContext) : IDiscov
         (decimal? Min, decimal? Max)? priceBounds = null;
         if (needsPriceFacet)
         {
-            var minPrice = await filteredQuery.MinAsync(p => (decimal?)p.Price, cancellationToken);
-            var maxPrice = await filteredQuery.MaxAsync(p => (decimal?)p.Price, cancellationToken);
-            priceBounds = (minPrice, maxPrice);
+            var bounds = await filteredQuery
+                .GroupBy(_ => 1)
+                .Select(g => new
+                {
+                    Min = g.Min(p => (decimal?)p.Price),
+                    Max = g.Max(p => (decimal?)p.Price)
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            priceBounds = bounds is null ? (null, null) : (bounds.Min, bounds.Max);
         }
 
         IReadOnlyList<DiscoveryFacetOptionSnapshot> categoryOptions = [];

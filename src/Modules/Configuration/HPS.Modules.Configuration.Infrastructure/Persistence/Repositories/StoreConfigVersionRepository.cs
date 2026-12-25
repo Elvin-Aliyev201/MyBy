@@ -19,6 +19,18 @@ internal sealed class StoreConfigVersionRepository(ConfigurationDbContext dbCont
             cancellationToken);
     }
 
+    public async Task<StoreConfigVersion?> GetByTenantAndVersionIdAsNoTrackingAsync(
+        Guid tenantId,
+        Guid versionId,
+        CancellationToken cancellationToken = default)
+    {
+        return await DbSet
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                v => v.TenantId == tenantId && v.Id == versionId,
+                cancellationToken);
+    }
+
     public async Task<StoreConfigVersion?> GetLatestDraftByTenantAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default)
