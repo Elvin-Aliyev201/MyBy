@@ -7,7 +7,8 @@ namespace HPS.Modules.Ai.Application.Features.PlatformQa;
 
 public sealed class AskPlatformQuestionCommandHandler(
     IAiEngineClient engineClient,
-    IAiGovernanceGuard governanceGuard)
+    IAiGovernanceGuard governanceGuard,
+    IStoreContextProvider storeContextProvider)
     : ICommandHandler<AskPlatformQuestionCommand, AiAskPlatformResponse>
 {
     private const string QaMode = "qa";
@@ -22,14 +23,21 @@ public sealed class AskPlatformQuestionCommandHandler(
             return Result.Failure<AiAskPlatformResponse>(governanceResult.Error);
         }
 
+        StoreContextSnapshot? storeContext = null;
+        if (command.TenantId.HasValue && command.TenantId.Value != Guid.Empty)
+        {
+            storeContext = await storeContextProvider.GetSnapshotAsync(command.TenantId.Value, cancellationToken);
+        }
+
         var request = new AiEnginePlanRequest(
-            Guid.Empty,
+            command.TenantId ?? Guid.Empty,
             Guid.Empty,
             command.Prompt.Trim(),
             QaMode,
             null,
             command.PreferredLocale,
-            []);
+            [],
+            storeContext);
 
         var planResult = await engineClient.GeneratePlanAsync(request, cancellationToken);
         if (planResult.IsFailure)

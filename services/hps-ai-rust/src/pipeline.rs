@@ -7,6 +7,7 @@ use crate::grounding::{
     registry_summary, sanitize_and_ground, sanitize_catalog_blueprint, MOOD_KEYS,
 };
 use crate::guardrails::{pre_check, refusal_message};
+use crate::media::MediaResolver;
 use crate::models::{ConversationMessage, PlanRequest, PlanResponse, RepairRequest, RepairResponse};
 
 const HPS_PLATFORM_KNOWLEDGE: &str = r#"HPS (Configurable Commerce Platform) Knowledge Base:
@@ -125,7 +126,7 @@ Golden Schema Details (V1/V2/V3 features):
 - "shippingMethods": each entry should describe real storefront delivery options including "zone" (city/region), "cutOffHour" (0-23 daily dispatch cutoff), "sameDayEligible" (boolean), and "isPickup" (boolean).
 - Icons & Motion: use verified Iconify IDs in "iconId" (matching "^[a-z0-9-]+:[a-z0-9-]+$") and optional "lottieUrl" (valid https URL) only when appropriate.
 - Images: ALWAYS select context-appropriate URLs from "verifiedImages" (matching their "tags" to the store's domain/products) for "hero_banner.imageUrl" and every product's "imageUrls": ["..."] in "catalogBlueprint.products".
-- Hero Banner Copy: ALWAYS populate non-empty "title", "subtitle", "badgeText", "ctaLabel", and "ctaUrl": "#catalog" on "hero_banner" in the user's detected language. Choose "variantStyle" from "split_classic", "marketplace_triad", "editorial_fullbleed", or "promo_mosaic".
+- Hero Banner Copy: ALWAYS populate non-empty "title", "subtitle", "badgeText", "ctaLabel", and "ctaUrl": "#catalog" on "hero_banner" in the user's detected language. Choose "variantStyle" from "split_classic", "marketplace_triad", "editorial_fullbleed", "promo_mosaic", "split_magazine", or "bento_showcase".
 - High-Conversion Sections: you may include "story_strip", "flash_deal_carousel", "horizontal_product_rail", "promo_bento_grid", and "recently_viewed" in "semanticLayout.main.sections" for richer non-template storefronts.
 - Two-Tier Header & Mega Menu Promo: optional "utilityBarEnabled", "utilityPhone", "utilityLocation", "utilityLinks", and "megaMenuPromoTitle" on "semanticLayout.header".
 
@@ -230,6 +231,7 @@ struct Brief {
 
 pub async fn handle_plan(
     gemini: &GeminiClient,
+    media: &MediaResolver,
     req: &PlanRequest,
 ) -> Result<PlanResponse, GeminiError> {
     let started = Instant::now();
@@ -457,6 +459,22 @@ pub async fn handle_plan(
         .as_deref()
         .filter(|n| *n != "HPS New Store");
 
+    let mut catalog_blueprint = result_json
+        .get("catalogBlueprint")
+        .filter(|v| v.is_object())
+        .cloned();
+
+    if media.is_configured() {
+        enrich_media_fallbacks(
+            &mut config_doc,
+            &mut catalog_blueprint,
+            media,
+            brand_for_hero,
+            &brief.palette_mood,
+        )
+        .await;
+    }
+
     sanitize_and_ground(
         &mut config_doc,
         &req.tenant_id,
@@ -477,14 +495,10 @@ pub async fn handle_plan(
         .cloned()
         .unwrap_or_else(|| json!([]));
 
-    let catalog_blueprint_json = result_json
-        .get("catalogBlueprint")
-        .filter(|v| v.is_object())
-        .cloned()
-        .and_then(|mut bp| {
-            sanitize_catalog_blueprint(&mut bp, Some(&brief.palette_mood), &config_doc);
-            serde_json::to_string(&bp).ok()
-        });
+    let catalog_blueprint_json = catalog_blueprint.and_then(|mut bp| {
+        sanitize_catalog_blueprint(&mut bp, Some(&brief.palette_mood), &config_doc);
+        serde_json::to_string(&bp).ok()
+    });
 
     Ok(PlanResponse {
         status: "ready".to_string(),
@@ -498,6 +512,106 @@ pub async fn handle_plan(
         suggested_store_name,
         intent: Some(brief.intent),
     })
+}
+
+async fn enrich_media_fallbacks(
+    config_doc: &mut Value,
+    catalog_blueprint: &mut Option<Value>,
+    media: &MediaResolver,
+    brand_name: Option<&str>,
+    mood_key: &str,
+) {
+    if let Some(sections) = config_doc
+        .get_mut("semanticLayout")
+        .and_then(|s| s.get_mut("main"))
+        .and_then(|m| m.get_mut("sections"))
+        .and_then(Value::as_array_mut)
+    {
+        for block in sections.iter_mut() {
+            let Some(obj) = block.as_object_mut() else {
+                continue;
+            };
+            let is_hero = obj
+                .get("type")
+                .and_then(Value::as_str)
+                .map(|t| t.contains("hero"))
+                .unwrap_or(false);
+            if !is_hero {
+                continue;
+            }
+            let has_valid_image = obj
+                .get("imageUrl")
+                .and_then(Value::as_str)
+                .map(is_https_url)
+                .unwrap_or(false);
+            if has_valid_image {
+                continue;
+            }
+            let title = obj
+                .get("title")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let query = match (title, brand_name) {
+                (Some(t), Some(b)) => format!("{b} {t}"),
+                (Some(t), None) => t.to_string(),
+                (None, Some(b)) => format!("{b} store"),
+                (None, None) => mood_key.replace('_', " "),
+            };
+            if let Some(url) = media.search_photo(&query).await {
+                obj.insert("imageUrl".to_string(), json!(url));
+            }
+        }
+    }
+
+    if let Some(bp) = catalog_blueprint.as_mut().and_then(Value::as_object_mut) {
+        let products_key = if bp.contains_key("products") {
+            "products"
+        } else {
+            "sampleProducts"
+        };
+        if let Some(products) = bp.get_mut(products_key).and_then(Value::as_array_mut) {
+            for product in products.iter_mut() {
+                let Some(obj) = product.as_object_mut() else {
+                    continue;
+                };
+                let has_valid_image = obj
+                    .get("imageUrls")
+                    .and_then(Value::as_array)
+                    .and_then(|arr| arr.first())
+                    .and_then(Value::as_str)
+                    .map(is_https_url)
+                    .unwrap_or(false);
+                if has_valid_image {
+                    continue;
+                }
+                let title = obj
+                    .get("title")
+                    .or_else(|| obj.get("name"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                let cat_slug = obj
+                    .get("categorySlug")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim()
+                    .replace(['-', '_'], " ");
+                let query = format!("{title} {cat_slug}").trim().to_string();
+                if query.is_empty() {
+                    continue;
+                }
+                if let Some(url) = media.search_photo(&query).await {
+                    obj.insert("imageUrls".to_string(), json!([url]));
+                }
+            }
+        }
+    }
+}
+
+fn is_https_url(value: &str) -> bool {
+    let trimmed = value.trim();
+    trimmed.starts_with("https://") && !trimmed.contains(' ')
 }
 
 fn detect_apply_action(prompt: &str) -> Option<(&'static str, Option<String>)> {

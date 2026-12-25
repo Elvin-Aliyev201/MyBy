@@ -152,10 +152,22 @@ export const aiApi = {
   async askPlatform(payload: {
     prompt: string;
     preferredLocale?: string | null;
+    tenantId?: string | null;
   }): Promise<AiAskPlatformResponse> {
+    const body: {
+      prompt: string;
+      preferredLocale?: string | null;
+      tenantId?: string;
+    } = {
+      prompt: payload.prompt,
+      preferredLocale: payload.preferredLocale,
+    };
+    if (payload.tenantId) {
+      body.tenantId = payload.tenantId;
+    }
     const { data } = await apiClient.post<AiAskPlatformResponse>(
       '/api/v1/ai/ask',
-      payload,
+      body,
     );
     return data;
   },
@@ -219,3 +231,15 @@ export const aiApi = {
     return data;
   },
 };
+
+export async function askPlatformQuestion(
+  prompt: string,
+  preferredLocale?: string,
+  tenantId?: string | null,
+): Promise<AiAskPlatformResponse> {
+  return aiApi.askPlatform({
+    prompt,
+    preferredLocale: preferredLocale ?? null,
+    tenantId: tenantId ?? null,
+  });
+}

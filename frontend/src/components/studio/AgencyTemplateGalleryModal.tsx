@@ -123,7 +123,7 @@ function getCategoryLabel(
   return tr(locale, found.az, found.en, found.ru);
 }
 
-function TemplateWireframe({ swatches }: { swatches: AgencyTemplate['swatches'] }) {
+export function TemplateWireframe({ swatches }: { swatches: AgencyTemplate['swatches'] }) {
   const bg = swatches[0] ?? '#f8fafc';
   const accent = swatches[1] ?? '#2563eb';
   const surface = swatches[2] ?? '#ffffff';

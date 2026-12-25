@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -40,6 +40,7 @@ import { colorSchemeToCssVars, findColorScheme } from '@/lib/colorSchemes';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
 import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
+import { useStorefrontSeo } from '@/hooks/useStorefrontSeo';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { WishlistDrawer } from '@/components/storefront/WishlistDrawer';
 import { CompareBarAndModal } from '@/components/storefront/CompareBarAndModal';
@@ -99,9 +100,115 @@ function resolveSafeSidebarHref(
   return { href: safe, kind: 'external' };
 }
 
+const FILTER_PARAM_PREFIX = 'f_';
+const DEFAULT_SORT = 'newest';
+
+function serializeFilterInput(input: DiscoveryFilterInput): string | null {
+  if (input.values && input.values.length > 0) {
+    return `v:${input.values.map((v) => encodeURIComponent(v)).join(',')}`;
+  }
+  if (typeof input.boolValue === 'boolean') {
+    return `b:${input.boolValue ? '1' : '0'}`;
+  }
+  const hasMin = typeof input.min === 'number' && Number.isFinite(input.min);
+  const hasMax = typeof input.max === 'number' && Number.isFinite(input.max);
+  if (hasMin || hasMax) {
+    return `r:${hasMin ? input.min : ''}:${hasMax ? input.max : ''}`;
+  }
+  return null;
+}
+
+function parseFilterParam(filterId: string, raw: string): DiscoveryFilterInput | null {
+  if (!raw) return null;
+  if (raw.startsWith('v:')) {
+    const body = raw.slice(2);
+    if (!body) return null;
+    const values = body
+      .split(',')
+      .map((part) => {
+        try {
+          return decodeURIComponent(part);
+        } catch {
+          return part;
+        }
+      })
+      .filter(Boolean);
+    return values.length > 0 ? { filterId, values } : null;
+  }
+  if (raw.startsWith('b:')) {
+    const flag = raw.slice(2);
+    if (flag === '1' || flag === 'true') return { filterId, boolValue: true };
+    if (flag === '0' || flag === 'false') return { filterId, boolValue: false };
+    return null;
+  }
+  if (raw.startsWith('r:')) {
+    const [minStr = '', maxStr = ''] = raw.slice(2).split(':');
+    const min = minStr !== '' && Number.isFinite(Number(minStr)) ? Number(minStr) : null;
+    const max = maxStr !== '' && Number.isFinite(Number(maxStr)) ? Number(maxStr) : null;
+    if (min === null && max === null) return null;
+    return { filterId, min, max };
+  }
+  return null;
+}
+
+function parseFiltersFromSearchParams(params: URLSearchParams): Record<string, DiscoveryFilterInput> {
+  const result: Record<string, DiscoveryFilterInput> = {};
+  params.forEach((value, key) => {
+    if (!key.startsWith(FILTER_PARAM_PREFIX)) return;
+    const filterId = key.slice(FILTER_PARAM_PREFIX.length);
+    if (!filterId) return;
+    const parsed = parseFilterParam(filterId, value);
+    if (parsed) result[filterId] = parsed;
+  });
+  return result;
+}
+
+function parsePageParam(raw: string | null): number {
+  if (!raw) return 1;
+  const num = Number(raw);
+  return Number.isInteger(num) && num >= 1 ? num : 1;
+}
+
+function buildDiscoverySearchParams(
+  current: URLSearchParams,
+  state: {
+    categorySlug: string | null;
+    searchTerm: string;
+    sortBy: string;
+    page: number;
+    filterInputs: Record<string, DiscoveryFilterInput>;
+  },
+): URLSearchParams {
+  const next = new URLSearchParams(current);
+  next.delete('category');
+  next.delete('q');
+  next.delete('sort');
+  next.delete('page');
+  for (const key of Array.from(next.keys())) {
+    if (key.startsWith(FILTER_PARAM_PREFIX)) {
+      next.delete(key);
+    }
+  }
+
+  if (state.categorySlug) next.set('category', state.categorySlug);
+  if (state.searchTerm) next.set('q', state.searchTerm);
+  if (state.sortBy && state.sortBy !== DEFAULT_SORT) next.set('sort', state.sortBy);
+  if (state.page > 1) next.set('page', String(state.page));
+
+  const sortedFilterIds = Object.keys(state.filterInputs).sort();
+  for (const filterId of sortedFilterIds) {
+    const serialized = serializeFilterInput(state.filterInputs[filterId]);
+    if (serialized) {
+      next.set(`${FILTER_PARAM_PREFIX}${filterId}`, serialized);
+    }
+  }
+
+  return next;
+}
+
 export function StorefrontDiscoveryPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
   const openDrawer = useCartUiStore((s) => s.openDrawer);
@@ -111,31 +218,71 @@ export function StorefrontDiscoveryPage() {
   const compareBySlug = useCompareStore((s) => s.bySlug);
   const toggleCompare = useCompareStore((s) => s.toggleItem);
 
-  const queryCategory = searchParams.get('category');
-  const [categorySlug, setCategorySlug] = useState<string | null>(queryCategory);
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [categorySlug, setCategorySlug] = useState<string | null>(
+    () => searchParams.get('category') || null,
+  );
+  const [searchInput, setSearchInput] = useState<string>(() => searchParams.get('q') ?? '');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(
+    () => (searchParams.get('q') ?? '').trim(),
+  );
   const [activeSearchId, setActiveSearchId] = useState<string | null>(null);
-  const [filterInputs, setFilterInputs] = useState<Record<string, DiscoveryFilterInput>>({});
-  const [sortBy, setSortBy] = useState<string>('newest');
+  const [filterInputs, setFilterInputs] = useState<Record<string, DiscoveryFilterInput>>(
+    () => parseFiltersFromSearchParams(searchParams),
+  );
+  const [sortBy, setSortBy] = useState<string>(
+    () => searchParams.get('sort') || DEFAULT_SORT,
+  );
   const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<DiscoveryProductResponse | null>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState<number>(() => parsePageParam(searchParams.get('page')));
+
+  const lastSearchStringRef = useRef<string>(searchParams.toString());
 
   useEffect(() => {
-    setCategorySlug(queryCategory);
-    setPage(1);
-  }, [queryCategory]);
+    const incomingStr = searchParams.toString();
+    if (incomingStr === lastSearchStringRef.current) return;
+    lastSearchStringRef.current = incomingStr;
+
+    const nextCategory = searchParams.get('category') || null;
+    const nextQ = searchParams.get('q') ?? '';
+    const nextSort = searchParams.get('sort') || DEFAULT_SORT;
+    const nextPage = parsePageParam(searchParams.get('page'));
+    const nextFilters = parseFiltersFromSearchParams(searchParams);
+
+    setCategorySlug(nextCategory);
+    setSearchInput(nextQ);
+    setDebouncedSearch(nextQ.trim());
+    setSortBy(nextSort);
+    setPage(nextPage);
+    setFilterInputs(nextFilters);
+  }, [searchParams]);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) return;
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
+      setDebouncedSearch(trimmed);
       setPage(1);
     }, 280);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
+
+  useEffect(() => {
+    const nextParams = buildDiscoverySearchParams(searchParams, {
+      categorySlug,
+      searchTerm: debouncedSearch,
+      sortBy,
+      page,
+      filterInputs,
+    });
+    const nextStr = nextParams.toString();
+    const currentStr = searchParams.toString();
+    if (nextStr === currentStr) return;
+    lastSearchStringRef.current = nextStr;
+    setSearchParams(nextParams, { replace: true });
+  }, [categorySlug, debouncedSearch, sortBy, page, filterInputs, searchParams, setSearchParams]);
 
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
@@ -472,6 +619,57 @@ export function StorefrontDiscoveryPage() {
   const activeCategoryName = matchedCategory
     ? trDyn(matchedCategory.displayName)
     : t.storefront.catalog;
+
+  const seoDescription = useMemo(() => {
+    const firstBanner = translatedBanners[0];
+    const raw =
+      firstBanner?.subtitle?.trim() ||
+      firstBanner?.title?.trim() ||
+      `${storeTitle} - ${activeCategoryName}`;
+    return raw.replace(/\s+/g, ' ').trim().slice(0, 160);
+  }, [translatedBanners, storeTitle, activeCategoryName]);
+
+  const seoImage = useMemo(() => {
+    const raw = translatedBanners[0]?.imageUrl || configQuery.data?.logoUrl || null;
+    return raw ? resolveMediaUrl(raw) : undefined;
+  }, [translatedBanners, configQuery.data?.logoUrl]);
+
+  const discoverySeoJsonLd = useMemo<Record<string, unknown>[] | undefined>(() => {
+    if (!storeTitle || typeof window === 'undefined') return undefined;
+    const origin = window.location.origin;
+    const storeUrl = slug ? `${origin}/s/${slug}` : window.location.href;
+    let absoluteImage: string | undefined;
+    if (seoImage) {
+      try {
+        absoluteImage = new URL(seoImage, origin).href;
+      } catch {
+        absoluteImage = seoImage;
+      }
+    }
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: storeTitle,
+        url: storeUrl,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Store',
+        name: storeTitle,
+        url: storeUrl,
+        ...(absoluteImage ? { image: absoluteImage } : {}),
+      },
+    ];
+  }, [storeTitle, slug, seoImage]);
+
+  useStorefrontSeo({
+    title: storeTitle,
+    description: seoDescription,
+    image: seoImage,
+    type: 'website',
+    jsonLd: discoverySeoJsonLd,
+  });
 
   const hasTopBarExtras = Boolean(
     topBarSlot &&

@@ -17,6 +17,7 @@ public sealed class SendAiMessageCommandHandler(
     IAiEngineClient engineClient,
     IAiStoreApplier storeApplier,
     IAiGovernanceGuard governanceGuard,
+    IStoreContextProvider storeContextProvider,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<SendAiMessageCommand, AiSendMessageResponse>
 {
@@ -80,6 +81,8 @@ public sealed class SendAiMessageCommandHandler(
         var mode = isPatchRefine ? AiExecutionMode.PatchRefine : AiExecutionMode.FullBuild;
         var modeWire = isPatchRefine ? PatchRefineMode : FullBuildMode;
 
+        var storeContext = await storeContextProvider.GetSnapshotAsync(command.TenantId, cancellationToken);
+
         var planRequest = new AiEnginePlanRequest(
             command.TenantId,
             command.SessionId,
@@ -87,7 +90,8 @@ public sealed class SendAiMessageCommandHandler(
             modeWire,
             currentActiveConfigJson,
             command.PreferredLocale,
-            history);
+            history,
+            storeContext);
 
         var planResult = await engineClient.GeneratePlanAsync(planRequest, cancellationToken);
         if (planResult.IsFailure)

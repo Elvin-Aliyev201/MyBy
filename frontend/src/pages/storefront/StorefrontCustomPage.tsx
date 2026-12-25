@@ -12,6 +12,8 @@ import {
 } from '@/lib/themeVars';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
+import { useStorefrontSeo } from '@/hooks/useStorefrontSeo';
+import { resolveMediaUrl } from '@/lib/format';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { StorefrontBrandMark, StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -64,6 +66,23 @@ export function StorefrontCustomPage() {
     configQuery.data?.faviconUrl,
     configQuery.data?.logoUrl,
   );
+
+  const pageTitle = activePage
+    ? (activePage.pageTitle || activePage.label || pageSlug || '').trim()
+    : '';
+  const seoDescription = activePage?.pageContent
+    ? activePage.pageContent.replace(/\s+/g, ' ').trim().slice(0, 160)
+    : undefined;
+  const seoImage = configQuery.data?.logoUrl
+    ? resolveMediaUrl(configQuery.data.logoUrl)
+    : undefined;
+
+  useStorefrontSeo({
+    title: activePage && pageTitle ? `${pageTitle} | ${storeTitle}` : storeTitle,
+    description: seoDescription,
+    image: seoImage,
+    type: 'website',
+  });
 
   return (
     <div

@@ -45,6 +45,7 @@ public static class AiInfrastructureExtensions
         services.AddScoped<IAiUnitOfWork, AiUnitOfWork>();
         services.AddScoped<IAiStoreApplier, AiStoreApplier>();
         services.AddScoped<IAiGovernanceGuard, AiGovernanceGuard>();
+        services.AddScoped<IStoreContextProvider, StoreContextProvider>();
         services.AddSingleton<IAiEngineClient, RustAiEngineClient>();
 
         return services;
