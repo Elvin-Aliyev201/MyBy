@@ -12,10 +12,12 @@ import {
   Package,
   Plus,
   RotateCcw,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   Truck,
   Zap,
+  ZoomIn,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { storefrontApi } from '@/api/storefrontApi';
@@ -30,11 +32,13 @@ import { useStorefrontSeo } from '@/hooks/useStorefrontSeo';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { InstallmentCalculatorCard } from '@/components/storefront/InstallmentCalculatorCard';
 import { OneClickOrderModal } from '@/components/storefront/OneClickOrderModal';
+import { ProductImageLightbox } from '@/components/storefront/ProductImageLightbox';
 import { ProductReviewsSection } from '@/components/storefront/ProductReviewsSection';
 import { StorefrontSemanticFooter } from '@/components/storefront/StorefrontSemanticFooter';
 import { StorefrontSupportWidget } from '@/components/storefront/StorefrontSupportWidget';
 import { StorefrontBrandMark } from '@/components/storefront/StorefrontNavItems';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { resolveSemanticLayout } from '@/lib/semanticLayout';
 import { recordRecentlyViewed } from '@/lib/recentlyViewed';
 import {
@@ -121,6 +125,8 @@ export function StorefrontProductDetailPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [buyActionsInView, setBuyActionsInView] = useState(true);
   const [oneClickOpen, setOneClickOpen] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
   const buyActionsRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -132,6 +138,8 @@ export function StorefrontProductDetailPage() {
     setVariantImageOverride(null);
     setQuantity(1);
     setSelectedVariantId(null);
+    setLightboxOpen(false);
+    setLightboxIndex(0);
   }, [productSlug]);
 
   useEffect(() => {
@@ -184,6 +192,53 @@ export function StorefrontProductDetailPage() {
   });
 
   const product = productQuery.data;
+
+  const galleryImages = useMemo(() => {
+    if (!product) return [];
+    const base = product.imageUrls.filter(Boolean);
+    if (variantImageOverride) {
+      return [variantImageOverride, ...base.filter((url) => url !== variantImageOverride)];
+    }
+    return base;
+  }, [product, variantImageOverride]);
+
+  function openLightbox(index: number) {
+    if (galleryImages.length === 0) return;
+    const clamped = Math.max(0, Math.min(index, galleryImages.length - 1));
+    setLightboxIndex(clamped);
+    setLightboxOpen(true);
+  }
+
+  async function handleShare() {
+    if (!product) return;
+    const url = window.location.href;
+    const title = trDyn(product.title);
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(
+        tr(locale, 'Link kopyalandı', 'Link copied', 'Ссылка скопирована'),
+      );
+    } catch {
+      toast.error(
+        tr(
+          locale,
+          'Linki kopyalamaq mümkün olmadı',
+          'Could not copy link',
+          'Не удалось скопировать ссылку',
+        ),
+      );
+    }
+  }
 
   useEffect(() => {
     if (!slug || !product) return;
@@ -504,13 +559,16 @@ export function StorefrontProductDetailPage() {
     const productTitle = trDyn(product.title);
 
     const activeGalleryUrl = variantImageOverride ?? images[selectedImage] ?? null;
+    const activeLightboxIndex = variantImageOverride ? 0 : selectedImage;
+    const zoomAriaLabel = tr(
+      locale,
+      'Şəkli tam ekranda aç',
+      'Open image fullscreen',
+      'Открыть изображение на весь экран',
+    );
 
     if (pdpArch === 'luxury_sticky_stack') {
-      const stackImages = variantImageOverride
-        ? [variantImageOverride, ...images.filter((u) => u !== variantImageOverride)]
-        : images.length > 0
-          ? images
-          : [null];
+      const stackImages = galleryImages.length > 0 ? galleryImages : [null];
       const totalCount = stackImages.length;
 
       return (
@@ -524,12 +582,22 @@ export function StorefrontProductDetailPage() {
               className={`sf-pdp-luxury-stack__item${url ? '' : ' sf-pdp-luxury-stack__item--empty'}`}
             >
               {url ? (
-                <img
-                  src={resolveMediaUrl(url)}
-                  alt={idx === 0 ? productTitle : `${productTitle} ${idx + 1}`}
-                  className="sf-pdp-luxury-stack__img"
-                  loading={idx === 0 ? 'eager' : 'lazy'}
-                />
+                <button
+                  type="button"
+                  onClick={() => openLightbox(idx)}
+                  className="sf-pdp-gallery-trigger"
+                  aria-label={zoomAriaLabel}
+                >
+                  <img
+                    src={resolveMediaUrl(url)}
+                    alt={idx === 0 ? productTitle : `${productTitle} ${idx + 1}`}
+                    className="sf-pdp-luxury-stack__img"
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                  />
+                  <span className="sf-pdp-zoom-badge" aria-hidden="true">
+                    <ZoomIn className="w-4 h-4" />
+                  </span>
+                </button>
               ) : (
                 <div className="sf-visual sf-pdp-luxury-stack__placeholder">
                   <Package className="sf-visual__icon" aria-hidden />
@@ -550,22 +618,28 @@ export function StorefrontProductDetailPage() {
     }
 
     if (galleryLayout === 'stack') {
-      const displayImages = variantImageOverride
-        ? [variantImageOverride, ...images.filter((u) => u !== variantImageOverride)]
-        : images.length > 0
-          ? images
-          : [null];
+      const displayImages = galleryImages.length > 0 ? galleryImages : [null];
       return (
         <div className="flex flex-col gap-4">
           {displayImages.map((url, idx) => (
             <div key={url ?? `empty-${idx}`} className="sf-card">
-              <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
+              <div className="sf-card__media relative flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
                 {url ? (
-                  <img
-                    src={resolveMediaUrl(url)}
-                    alt={idx === 0 ? productTitle : `${productTitle} ${idx + 1}`}
-                    className="w-full h-full object-contain"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => openLightbox(idx)}
+                    className="sf-pdp-gallery-trigger"
+                    aria-label={zoomAriaLabel}
+                  >
+                    <img
+                      src={resolveMediaUrl(url)}
+                      alt={idx === 0 ? productTitle : `${productTitle} ${idx + 1}`}
+                      className="w-full h-full object-contain"
+                    />
+                    <span className="sf-pdp-zoom-badge" aria-hidden="true">
+                      <ZoomIn className="w-4 h-4" />
+                    </span>
+                  </button>
                 ) : (
                   <div className="sf-visual">
                     <Package className="sf-visual__icon" aria-hidden />
@@ -611,13 +685,23 @@ export function StorefrontProductDetailPage() {
           ) : null}
 
           <div className="sf-card flex-1 min-w-0 w-full order-1 sm:order-2">
-            <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
+            <div className="sf-card__media relative flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
               {activeGalleryUrl ? (
-                <img
-                  src={resolveMediaUrl(activeGalleryUrl)}
-                  alt={productTitle}
-                  className="w-full h-full object-contain"
-                />
+                <button
+                  type="button"
+                  onClick={() => openLightbox(activeLightboxIndex)}
+                  className="sf-pdp-gallery-trigger"
+                  aria-label={zoomAriaLabel}
+                >
+                  <img
+                    src={resolveMediaUrl(activeGalleryUrl)}
+                    alt={productTitle}
+                    className="w-full h-full object-contain"
+                  />
+                  <span className="sf-pdp-zoom-badge" aria-hidden="true">
+                    <ZoomIn className="w-4 h-4" />
+                  </span>
+                </button>
               ) : (
                 <div className="sf-visual">
                   <Package className="sf-visual__icon" aria-hidden />
@@ -632,13 +716,23 @@ export function StorefrontProductDetailPage() {
     return (
       <div className="flex flex-col gap-3">
         <div className="sf-card">
-          <div className="sf-card__media flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
+          <div className="sf-card__media relative flex items-center justify-center p-6 bg-[var(--sf-surface-muted)]">
             {activeGalleryUrl ? (
-              <img
-                src={resolveMediaUrl(activeGalleryUrl)}
-                alt={productTitle}
-                className="w-full h-full object-contain"
-              />
+              <button
+                type="button"
+                onClick={() => openLightbox(activeLightboxIndex)}
+                className="sf-pdp-gallery-trigger"
+                aria-label={zoomAriaLabel}
+              >
+                <img
+                  src={resolveMediaUrl(activeGalleryUrl)}
+                  alt={productTitle}
+                  className="w-full h-full object-contain"
+                />
+                <span className="sf-pdp-zoom-badge" aria-hidden="true">
+                  <ZoomIn className="w-4 h-4" />
+                </span>
+              </button>
             ) : (
               <div className="sf-visual">
                 <Package className="sf-visual__icon" aria-hidden />
@@ -835,7 +929,6 @@ export function StorefrontProductDetailPage() {
       }
 
       case 'buy_actions': {
-        if (!cartEnabled && !wishlistEnabled) return null;
         return (
           <section
             key={block.id}
@@ -928,6 +1021,16 @@ export function StorefrontProductDetailPage() {
                   </span>
                 </button>
               ) : null}
+
+              <button
+                type="button"
+                onClick={handleShare}
+                className="sf-btn sf-btn--outline sf-btn--lg"
+                aria-label={tr(locale, 'Məhsulu paylaş', 'Share product', 'Поделиться товаром')}
+              >
+                <Share2 className="w-4 h-4" aria-hidden />
+                <span>{tr(locale, 'Paylaş', 'Share', 'Поделиться')}</span>
+              </button>
             </div>
           </section>
         );
@@ -1295,9 +1398,64 @@ export function StorefrontProductDetailPage() {
         ))}
 
         {configQuery.isLoading || (productsEnabled && productQuery.isLoading) ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-            <div className="lg:col-span-7 sf-card h-96 bg-[var(--sf-surface-muted)] animate-pulse" />
-            <div className="lg:col-span-5 sf-card h-96 bg-[var(--sf-surface-muted)] animate-pulse" />
+          <div
+            className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
+            aria-busy="true"
+            aria-label={tr(locale, 'Məhsul yüklənir', 'Loading product', 'Загрузка товара')}
+          >
+            <div className="lg:col-span-7 flex flex-col gap-3">
+              <div className="sf-card p-6">
+                <Skeleton className="w-full rounded-[var(--sf-radius-control)]" height={420} />
+              </div>
+              <div className="flex gap-2.5">
+                {[0, 1, 2, 3].map((idx) => (
+                  <Skeleton
+                    key={idx}
+                    width={64}
+                    height={64}
+                    className="rounded-[var(--sf-radius-control)] shrink-0"
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 flex flex-col gap-4">
+              <div className="sf-card p-6 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton width={96} height={14} />
+                  <Skeleton width={110} height={22} className="rounded-full" />
+                </div>
+                <Skeleton width="90%" height={28} />
+                <Skeleton width="62%" height={28} />
+                <div className="flex items-center gap-3 pt-1">
+                  <Skeleton width={120} height={30} />
+                  <Skeleton width={76} height={18} />
+                </div>
+                <Skeleton width="100%" height={44} className="rounded-[var(--sf-radius-control)]" />
+                <div className="flex flex-col gap-2 pt-1">
+                  <Skeleton width="100%" height={14} />
+                  <Skeleton width="84%" height={14} />
+                </div>
+              </div>
+
+              <div className="sf-card p-5 flex flex-wrap items-center gap-3">
+                <Skeleton width={120} height={48} className="rounded-[var(--sf-radius-control)]" />
+                <Skeleton height={48} className="flex-1 min-w-[160px] rounded-[var(--sf-radius-button)]" />
+                <Skeleton width={48} height={48} className="rounded-[var(--sf-radius-button)]" />
+              </div>
+
+              <div className="sf-card p-6 flex flex-col gap-3">
+                <Skeleton width={160} height={18} />
+                <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--sf-border)]">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <div key={idx} className="flex items-center justify-between gap-4">
+                      <Skeleton width="38%" height={14} />
+                      <Skeleton width="42%" height={14} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         ) : configQuery.data && modules?.products === false ? (
           <div className="sf-empty">
@@ -1416,6 +1574,21 @@ export function StorefrontProductDetailPage() {
           unitPrice={displayPrice}
           currency={product.currency}
           imageUrl={variantImageOverride ?? product.imageUrls[0] ?? null}
+        />
+      ) : null}
+      {product && galleryImages.length > 0 ? (
+        <ProductImageLightbox
+          open={lightboxOpen}
+          images={galleryImages}
+          initialIndex={lightboxIndex}
+          alt={trDyn(product.title)}
+          onClose={() => setLightboxOpen(false)}
+          onIndexChange={(idx) => {
+            setLightboxIndex(idx);
+            if (!variantImageOverride && idx < product.imageUrls.length) {
+              setSelectedImage(idx);
+            }
+          }}
         />
       ) : null}
       {supportEnabled ? (

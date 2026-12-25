@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, CheckCircle2, Copy, CreditCard, Flame, ShoppingBag, TicketPercent, Truck, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Copy, CreditCard, Flame, Lock, RotateCcw, ShieldCheck, ShoppingBag, TicketPercent, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { couponsApi } from '@/api/couponsApi';
 import { growthApi } from '@/api/growthApi';
@@ -331,6 +331,26 @@ export function StorefrontCheckoutPage() {
   const sfStyle = themeToCssVars(sfTokens);
   const sfAttrs = themeDataAttributes(sfTokens);
   const storeName = configQuery.data?.storeName ?? slug ?? '';
+  const activeStep = checkoutMutation.isSuccess ? 4 : checkoutMutation.isPending ? 3 : 2;
+  const checkoutSteps = [
+    {
+      step: 1,
+      label: tr(locale, 'Səbət', 'Cart', 'Корзина'),
+      to: `/s/${slug}/cart`,
+    },
+    {
+      step: 2,
+      label: tr(locale, 'Məlumatlar', 'Details', 'Данные'),
+    },
+    {
+      step: 3,
+      label: tr(locale, 'Ödəniş', 'Payment', 'Оплата'),
+    },
+    {
+      step: 4,
+      label: tr(locale, 'Təsdiq', 'Confirm', 'Подтверждение'),
+    },
+  ];
 
   useStorefrontBranding(
     configQuery.data?.storeName,
@@ -403,10 +423,77 @@ export function StorefrontCheckoutPage() {
             </Link>
           </div>
         ) : (
-          <form
-            onSubmit={handleSubmit((values) => checkoutMutation.mutate(values))}
-            className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
-          >
+          <div className="flex flex-col gap-6">
+            <nav
+              aria-label={tr(locale, 'Sifariş mərhələləri', 'Checkout progress', 'Этапы оформления заказа')}
+              className="sf-card px-4 py-3.5 sm:px-6"
+            >
+              <ol className="flex items-center justify-between gap-2">
+                {checkoutSteps.map((item, idx) => {
+                  const isCompleted = item.step < activeStep || (activeStep === 4 && item.step === 4);
+                  const isActive =
+                    item.step === activeStep ||
+                    (activeStep === 2 && item.step === 3);
+                  const content = (
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 border transition-colors ${
+                          isCompleted && item.step < activeStep
+                            ? 'bg-emerald-500 border-emerald-500 text-white'
+                            : isActive || item.step === 4 && activeStep === 4
+                              ? 'bg-[var(--sf-primary)] border-[var(--sf-primary)] text-white'
+                              : 'bg-[var(--sf-surface-muted)] border-[var(--sf-border)] text-[var(--sf-text-muted)]'
+                        }`}
+                      >
+                        {isCompleted && item.step < activeStep ? (
+                          <Check className="w-3.5 h-3.5" aria-hidden />
+                        ) : (
+                          item.step
+                        )}
+                      </span>
+                      <span
+                        className={`text-[12px] sm:text-[13px] truncate ${
+                          isActive || isCompleted
+                            ? 'font-semibold text-[var(--sf-text)]'
+                            : 'font-medium text-[var(--sf-text-muted)]'
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    </span>
+                  );
+
+                  return (
+                    <li key={item.step} className="flex items-center gap-2 flex-1 last:flex-none min-w-0">
+                      {item.to && item.step < activeStep ? (
+                        <Link to={item.to} className="hover:opacity-80 transition-opacity min-w-0">
+                          {content}
+                        </Link>
+                      ) : (
+                        content
+                      )}
+                      {idx < checkoutSteps.length - 1 ? (
+                        <span
+                          aria-hidden
+                          className={`hidden sm:block h-[2px] flex-1 rounded-full transition-colors ${
+                            item.step < activeStep
+                              ? 'bg-emerald-500/70'
+                              : item.step === 2 && activeStep === 2
+                                ? 'bg-[var(--sf-primary)]/40'
+                                : 'bg-[var(--sf-border)]'
+                          }`}
+                        />
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+
+            <form
+              onSubmit={handleSubmit((values) => checkoutMutation.mutate(values))}
+              className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
+            >
             <div className="lg:col-span-7 sf-card p-6 gap-6">
               <h1 className="text-[28px] font-bold tracking-[-0.025em]">
                 {t.checkout.title}
@@ -871,8 +958,30 @@ export function StorefrontCheckoutPage() {
                       currency,
                     )}`}
               </button>
+
+              <div className="pt-3 border-t border-[var(--sf-border)] grid grid-cols-3 gap-2">
+                <div className="flex flex-col items-center text-center gap-1">
+                  <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                  <span className="text-[11px] font-medium text-[var(--sf-text-muted)] leading-tight">
+                    {tr(locale, 'Təhlükəsiz sifariş', 'Secure checkout', 'Безопасная оплата')}
+                  </span>
+                </div>
+                <div className="flex flex-col items-center text-center gap-1">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                  <span className="text-[11px] font-medium text-[var(--sf-text-muted)] leading-tight">
+                    {tr(locale, 'Alıcı qoruması', 'Buyer protection', 'Защита покупателя')}
+                  </span>
+                </div>
+                <div className="flex flex-col items-center text-center gap-1">
+                  <RotateCcw className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                  <span className="text-[11px] font-medium text-[var(--sf-text-muted)] leading-tight">
+                    {tr(locale, 'Asan qaytarma', 'Easy returns', 'Лёгкий возврат')}
+                  </span>
+                </div>
+              </div>
             </aside>
           </form>
+          </div>
         )}
       </main>
 

@@ -8,7 +8,9 @@ import { storefrontApi } from '@/api/storefrontApi';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
 import { StorefrontBrandMark } from '@/components/storefront/StorefrontNavItems';
+import { FreeShippingProgressBar } from '@/components/storefront/FreeShippingProgressBar';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { Skeleton } from '@/components/ui/Skeleton';
 import {
   themeConfigToTokens,
   themeDataAttributes,
@@ -72,6 +74,19 @@ export function StorefrontCartPage() {
   const cart = cartQuery.data;
   const items = cart?.items ?? [];
   const currency = cart?.currency ?? items[0]?.currency ?? 'AZN';
+  const lowestShippingFreeOver = (configQuery.data?.config.shippingMethods ?? [])
+    .filter(
+      (m) => m.enabled && typeof m.freeOverAmount === 'number' && m.freeOverAmount > 0,
+    )
+    .map((m) => m.freeOverAmount as number)
+    .sort((a, b) => a - b)[0];
+  const configuredFreeShippingThreshold =
+    configQuery.data?.config.theme?.productCard?.freeShippingThreshold;
+  const freeShippingThreshold =
+    typeof configuredFreeShippingThreshold === 'number' &&
+    configuredFreeShippingThreshold > 0
+      ? configuredFreeShippingThreshold
+      : lowestShippingFreeOver;
   const sfTokens = themeConfigToTokens(configQuery.data?.config.theme);
   const sfStyle = themeToCssVars(sfTokens);
   const sfAttrs = themeDataAttributes(sfTokens);
@@ -116,8 +131,37 @@ export function StorefrontCartPage() {
 
         {configQuery.isLoading || (cartEnabled && cartQuery.isLoading) ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-8 sf-card h-64 bg-[var(--sf-surface-muted)] animate-pulse" />
-            <div className="lg:col-span-4 sf-card h-52 bg-[var(--sf-surface-muted)] animate-pulse" />
+            <div className="lg:col-span-8 flex flex-col gap-3">
+              <div className="sf-card p-5 flex items-center justify-between gap-4">
+                <div className="flex flex-col gap-2 flex-1">
+                  <Skeleton width="55%" height={18} />
+                  <Skeleton width="35%" height={14} />
+                </div>
+                <div className="flex items-center gap-3">
+                  <Skeleton width={96} height={36} />
+                  <Skeleton width={72} height={20} />
+                </div>
+              </div>
+              <div className="sf-card p-5 flex items-center justify-between gap-4">
+                <div className="flex flex-col gap-2 flex-1">
+                  <Skeleton width="48%" height={18} />
+                  <Skeleton width="30%" height={14} />
+                </div>
+                <div className="flex items-center gap-3">
+                  <Skeleton width={96} height={36} />
+                  <Skeleton width={72} height={20} />
+                </div>
+              </div>
+            </div>
+            <div className="lg:col-span-4 sf-card p-6 flex flex-col gap-4">
+              <Skeleton width="100%" height={56} />
+              <div className="flex items-center justify-between">
+                <Skeleton width="35%" height={16} />
+                <Skeleton width="30%" height={24} />
+              </div>
+              <Skeleton width="100%" height={44} />
+              <Skeleton width="100%" height={40} />
+            </div>
           </div>
         ) : configQuery.data && !cartEnabled ? (
           <div className="sf-empty">
@@ -229,6 +273,12 @@ export function StorefrontCartPage() {
             </div>
 
             <aside className="lg:col-span-4 sf-card p-6 gap-4 lg:sticky lg:top-24">
+              <FreeShippingProgressBar
+                subtotal={cart?.totalAmount ?? 0}
+                threshold={freeShippingThreshold}
+                currency={currency}
+                locale={locale}
+              />
               <div className="flex items-center justify-between pb-3 border-b border-[var(--sf-border)]">
                 <span className="text-[14px] text-[var(--sf-text-muted)]">
                   {t.cart.totalAmount}

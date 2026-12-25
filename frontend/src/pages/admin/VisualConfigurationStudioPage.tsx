@@ -516,6 +516,36 @@ export function VisualConfigurationStudioPage() {
     return payload;
   }
 
+  const isBusy = upsertMutation.isPending || isValidating || isPublishing;
+  const saveDraftRef = useRef(handleSaveDraft);
+  saveDraftRef.current = handleSaveDraft;
+  const canManageStudioRef = useRef(canManageStudio);
+  canManageStudioRef.current = canManageStudio;
+  const isBusyRef = useRef(isBusy);
+  isBusyRef.current = isBusy;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 's' && !event.shiftKey) {
+        event.preventDefault();
+        if (canManageStudioRef.current && !isBusyRef.current) {
+          saveDraftRef.current();
+        }
+        return;
+      }
+      if (key === 'p' && event.shiftKey) {
+        event.preventDefault();
+        if (canManageStudioRef.current) {
+          setPublishModalOpen(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   async function handleValidateNow() {
     if (!canManageStudio || isValidating || isPublishing) return;
     const payload = resolveCurrentPayload();

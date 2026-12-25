@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { TopBar, type TopBarProps } from './TopBar';
 import { Sidebar, type SidebarProps } from './Sidebar';
+import { CommandPalette } from './CommandPalette';
 
 const MemarCompanionWidget = lazy(() => import('@/components/ai/MemarCompanionWidget'));
 
@@ -48,6 +49,7 @@ export function AppShell({
   const { tenantId } = useParams<{ tenantId?: string }>();
   const { locale } = useTranslation();
   const [navOpen, setNavOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [adminCollapsed, setAdminCollapsed] = useState<boolean>(() =>
     readStoredFlag(ADMIN_SIDEBAR_COLLAPSED_KEY),
@@ -79,6 +81,17 @@ export function AppShell({
   }, [location.pathname, location.search]);
 
   useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
+
+  useEffect(() => {
     if (!navOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setNavOpen(false);
@@ -97,6 +110,7 @@ export function AppShell({
         onOpenNav={() => setNavOpen(true)}
         searchValue={search}
         onSearchChange={setSearch}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
       <div className="shell__body">
         <aside className="shell__sidebar">
@@ -151,6 +165,11 @@ export function AppShell({
           </div>
         </div>
       )}
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+      />
 
       <Suspense fallback={null}>
         <MemarCompanionWidget tenantId={tenantId} />
