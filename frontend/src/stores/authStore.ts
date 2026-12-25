@@ -32,7 +32,12 @@ export const useAuthStore = create<AuthState>()(
       refreshToken: null,
       activeTenantId: null,
       setSession: ({ user, accessToken, refreshToken }) =>
-        set({ user, accessToken, refreshToken }),
+        set((state) => ({
+          user,
+          accessToken,
+          refreshToken,
+          activeTenantId: state.user?.userId === user.userId ? state.activeTenantId : null,
+        })),
       updateUser: (patch) =>
         set((state) => ({
           user: state.user ? { ...state.user, ...patch } : null,
