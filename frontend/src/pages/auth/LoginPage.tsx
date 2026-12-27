@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -17,6 +18,7 @@ import { extractProblemMessage } from '@/lib/format';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const setSession = useAuthStore((s) => s.setSession);
   const [showPassword, setShowPassword] = useState(false);
@@ -44,6 +46,7 @@ export function LoginPage() {
   async function onSubmit(values: LoginFormValues) {
     try {
       const response = await authApi.login(values);
+      queryClient.clear();
       setSession({
         user: {
           userId: response.userId,

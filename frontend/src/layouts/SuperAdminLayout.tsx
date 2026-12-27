@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   ArrowLeft,
@@ -22,6 +23,7 @@ import { HpsLogo } from '@/components/brand/HpsLogo';
 export function SuperAdminLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { locale, setLocale } = useTranslation();
   const { user, refreshToken, clearSession } = useAuthStore();
 
@@ -79,6 +81,7 @@ export function SuperAdminLayout() {
       toast.error(tr(locale, 'Çıxış zamanı xəta baş verdi.', 'Logout failed.', 'Ошибка выхода.'));
     } finally {
       clearSession();
+      queryClient.clear();
       navigate('/login');
     }
   }
