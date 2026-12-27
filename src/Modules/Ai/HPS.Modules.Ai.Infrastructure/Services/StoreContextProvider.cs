@@ -74,6 +74,24 @@ internal sealed class StoreContextProvider(
                 ? Math.Round(row.TotalRevenue / row.OrderCount, 2)
                 : 0m;
 
+            decimal expensesLast30Days = 0m;
+            try
+            {
+                const string expensesSql = """
+                    SELECT CAST(COALESCE(SUM(e.[Amount]), 0) AS decimal(18,2)) AS [Value]
+                    FROM [analytics].[StoreExpenses] e
+                    WHERE e.[TenantId] = @tenantId AND e.[IncurredOnUtc] >= DATEADD(day, -30, SYSUTCDATETIME())
+                    """;
+                var expenseScalar = await dbContext.Database
+                    .SqlQueryRaw<decimal>(expensesSql, new SqlParameter("@tenantId", tenantId))
+                    .FirstOrDefaultAsync(cancellationToken);
+                expensesLast30Days = expenseScalar;
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                expensesLast30Days = 0m;
+            }
+
             return new StoreContextSnapshot(
                 row.TenantName,
                 row.ProductCount,
@@ -89,7 +107,8 @@ internal sealed class StoreContextProvider(
                 row.ActiveCampaignsCount,
                 row.DraftProductsCount,
                 topProducts.Select(p => new StoreContextProductBrief(p.Title, p.Price, p.StockQuantity)).ToList(),
-                lowStockProducts.Select(p => new StoreContextProductBrief(p.Title, p.Price, p.StockQuantity)).ToList());
+                lowStockProducts.Select(p => new StoreContextProductBrief(p.Title, p.Price, p.StockQuantity)).ToList(),
+                expensesLast30Days);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

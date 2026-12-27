@@ -24,6 +24,7 @@ import {
 import { toast } from 'sonner';
 import { analyticsApi } from '@/api/analyticsApi';
 import { AnalyticsAbandonedCartsTab } from '@/components/analytics/AnalyticsAbandonedCartsTab';
+import { AnalyticsAccountingTab } from '@/components/analytics/AnalyticsAccountingTab';
 import { AnalyticsRevenueChart } from '@/components/analytics/AnalyticsRevenueChart';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -192,7 +193,7 @@ function DeltaPill({
   );
 }
 
-type AnalyticsTab = 'overview' | 'abandoned-carts';
+type AnalyticsTab = 'overview' | 'accounting' | 'abandoned-carts';
 
 export function StoreAnalyticsPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
@@ -213,11 +214,13 @@ export function StoreAnalyticsPage() {
 
   const requestedTab = searchParams.get('tab');
   const activeTab: AnalyticsTab =
-    requestedTab === 'abandoned-carts' && canViewAbandonedCarts
-      ? 'abandoned-carts'
-      : canViewAnalytics
-        ? 'overview'
-        : 'abandoned-carts';
+    requestedTab === 'accounting' && canViewAnalytics
+      ? 'accounting'
+      : requestedTab === 'abandoned-carts' && canViewAbandonedCarts
+        ? 'abandoned-carts'
+        : canViewAnalytics
+          ? 'overview'
+          : 'abandoned-carts';
 
   function handleTabChange(nextTab: AnalyticsTab) {
     setSearchParams(
@@ -420,6 +423,15 @@ export function StoreAnalyticsPage() {
               </span>
             ),
           },
+          {
+            value: 'accounting' as const,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <CreditCard size={15} aria-hidden />
+                <span>{tr(locale, 'Mühasibatlıq & Mənfəət', 'Accounting & P&L', 'Бухгалтерия и P&L')}</span>
+              </span>
+            ),
+          },
         ]
       : []),
     ...(canViewAbandonedCarts
@@ -554,7 +566,9 @@ export function StoreAnalyticsPage() {
         />
       ) : null}
 
-      {activeTab === 'abandoned-carts' && !accessLoading && canViewAbandonedCarts && tenantId ? (
+      {activeTab === 'accounting' && !accessLoading && canViewAnalytics && tenantId ? (
+        <AnalyticsAccountingTab tenantId={tenantId} locale={locale} />
+      ) : activeTab === 'abandoned-carts' && !accessLoading && canViewAbandonedCarts && tenantId ? (
         <AnalyticsAbandonedCartsTab
           tenantId={tenantId}
           enabled={canViewAbandonedCarts}
