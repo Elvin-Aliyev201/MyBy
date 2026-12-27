@@ -30,7 +30,8 @@ public sealed record StoreContextSnapshot(
     int ActiveCampaignsCount = 0,
     int DraftProductsCount = 0,
     IReadOnlyList<StoreContextProductBrief>? TopProducts = null,
-    IReadOnlyList<StoreContextProductBrief>? LowStockProducts = null);
+    IReadOnlyList<StoreContextProductBrief>? LowStockProducts = null,
+    decimal ExpensesLast30Days = 0m);
 
 public sealed record AiEnginePlanRequest(
     Guid TenantId,
