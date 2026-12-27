@@ -52,7 +52,7 @@ const HPS_PLATFORM_KNOWLEDGE: &str = r#"HPS (Configurable Commerce Platform) Kno
   - Icons & Animations: Verified Iconify iconId values (prefix:name) and optional lottieUrl animations.
   - SVG Lines, Dividers & Shapes API: GET /api/v1/studio/assets/dividers offers 29 vertical-agnostic SVG dividers across 5 categories (line, wave, geometric, curve, ornament): hairline, dashed_line, dotted_line, double_line, zigzag_line, wave_line, scallop_line, stitch_line, diamond_rule, center_star_line, fade_beam, wave, wave_layered, wave_gentle, wave_asymmetric, wave_ocean, slant, slant_reverse, triangle_peak, chevron_cut, sawtooth, stepped_stairs, book_fold, curve, curve_concave, swoosh_asymmetric, dots_triad, minimal_bracket, sparkle_rule.
   - Full Independent Styling (Both Studio Tabs): Merchants can customize every section independently in Səhifə Qurucusu via sectionStyle (backgroundColor, surfaceColor, textColor, accentColor, borderColor, backgroundGradient, paddingYCustomPx 0-160, borderWidthPx 0-8, borderStyle, borderRadiusPx 0-48, shadowPreset, headingFont, bodyFont, dividerTop, dividerBottom, dividerTopColor, dividerBottomColor, dividerHeightPx 4-120, dividerStrokeWidth 1-8), customize Header/Footer independently (colors, gradients, dividerBottom/dividerTop), and set global/header/footer SVG dividers and colors in Tema və Dizayn (theme.atoms.dividerAssetId, dividerColor, headerBorderColor, headerDividerAssetId, footerBorderColor, footerDividerAssetId).
-  - Confirmation-Gated Co-Pilot Actions: Memar can propose structured store operations (create_coupon, create_campaign, create_category, create_brand, create_product, publish_draft_products, toggle_coupon, toggle_campaign) that are NEVER executed until the merchant clicks Confirm.
+  - Confirmation-Gated Co-Pilot Actions: Memar can propose structured store operations (create_coupon, create_campaign, create_category, create_brand, create_product, update_product_stock_price, publish_draft_products, toggle_coupon, toggle_campaign) that are NEVER executed until the merchant clicks Confirm.
   - Business Accounting & Net Profit (P&L): Analitika -> Mühasibatlıq & Mənfəət provides StoreExpenses CRUD (Rent, Salary, Marketing, Logistics, Utilities, Software, Packaging, Other), ProductCostEntries unit cost tracking, SQL-aggregated Gross Revenue, COGS, Gross Profit & Margin %, Operating Expenses, Net Profit & Net Margin %, and formula-safe CSV export. storeContext includes expensesLast30Days, revenueLast30Days, ordersLast30Days, averageOrderValue, pendingOrdersCount, draftProductsCount, topProducts, and lowStockProducts.
 - Shipping & Delivery Zones:
   - shippingMethods let merchants configure delivery options with zone (coverage area/region/city), cutOffHour (daily cutoff time for dispatch), sameDayEligible (whether same-day delivery applies), and isPickup (in-store pickup points vs courier delivery).
@@ -1297,6 +1297,7 @@ Allowed actionType values ONLY:
 - "create_category" -> payload: { "displayName": "...", "slug": "lowercase-slug" }
 - "create_brand" -> payload: { "name": "...", "slug": "lowercase-slug" }
 - "create_product" -> payload: { "title": "...", "sku": "SKU-001", "price": 99.0, "stockQuantity": 20, "description": "...", "currency": "AZN" }
+- "update_product_stock_price" -> payload: { "productTitle": "...", "sku": "SKU-001", "price": 99.0, "stockQuantity": 25 }
 - "publish_draft_products" -> payload: { "maxCount": 50 }
 - "toggle_coupon" -> payload: { "code": "SALE15", "isActive": false }
 - "toggle_campaign" -> payload: { "name": "...", "isActive": false }
@@ -1399,6 +1400,7 @@ pub async fn handle_copilot_propose(
         "create_category",
         "create_brand",
         "create_product",
+        "update_product_stock_price",
         "publish_draft_products",
         "toggle_coupon",
         "toggle_campaign",
