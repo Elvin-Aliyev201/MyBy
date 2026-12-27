@@ -30,6 +30,7 @@ import {
 } from '@/api/aiApi';
 import { tenantsApi } from '@/api/tenantsApi';
 import { AICompanion, type AICompanionHandle } from '@/components/ai/companion';
+import { MemarCopyButton, MemarMessageText } from '@/components/ai/MemarMessageText';
 import { AiStoreArchitectSection } from '@/components/studio/AiStoreArchitectSection';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -70,7 +71,29 @@ class WebGlErrorBoundary extends Component<
   }
 }
 
-function getPlatformStarterChips(locale: Locale): string[] {
+function getPlatformStarterChips(locale: Locale, hasTenant = false): string[] {
+  if (hasTenant) {
+    return [
+      tr(
+        locale,
+        'Son 30 gün gəlir və xərcim nə qədərdir?',
+        'What are my revenue and expenses in the last 30 days?',
+        'Каковы мои доходы и расходы за последние 30 дней?',
+      ),
+      tr(
+        locale,
+        'Hansı məhsullarım bitmək üzrədir?',
+        'Which of my products are low on stock?',
+        'Какие товары заканчиваются на складе?',
+      ),
+      tr(
+        locale,
+        'Satışları artırmaq üçün nə edim?',
+        'What should I do next to increase sales?',
+        'Что сделать, чтобы увеличить продажи?',
+      ),
+    ];
+  }
   return [
     tr(
       locale,
@@ -174,7 +197,7 @@ function PlatformGuidePanel({
     (healthQuery.data.status.toLowerCase() === 'ok' ||
       healthQuery.data.status.toLowerCase() === 'healthy');
 
-  const chips = getPlatformStarterChips(locale);
+  const chips = getPlatformStarterChips(locale, Boolean(tenantId));
 
   function handleSend(rawPrompt?: string) {
     const trimmed = (rawPrompt ?? promptInput).trim();
@@ -302,21 +325,33 @@ function PlatformGuidePanel({
                     color: 'var(--text)',
                   }}
                 >
-                  <div className="flex items-center gap-1.5 mb-1">
-                    {isUser ? null : (
-                      <Sparkles
-                        size={12}
-                        style={{ color: 'var(--accent, var(--blue-600))' }}
-                        aria-hidden
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex items-center gap-1.5">
+                      {isUser ? null : (
+                        <Sparkles
+                          size={12}
+                          style={{ color: 'var(--accent, var(--blue-600))' }}
+                          aria-hidden
+                        />
+                      )}
+                      <span className="text-[10px] font-semibold uppercase tracking-wide">
+                        {isUser
+                          ? tr(locale, 'Siz', 'You', 'Вы')
+                          : tr(locale, 'Memar', 'Memar', 'Мемар')}
+                      </span>
+                    </div>
+                    {!isUser && msg.content ? (
+                      <MemarCopyButton
+                        text={msg.content}
+                        label={tr(locale, 'Kopyala', 'Copy', 'Копировать')}
                       />
-                    )}
-                    <span className="text-[10px] font-semibold uppercase tracking-wide">
-                      {isUser
-                        ? tr(locale, 'Siz', 'You', 'Вы')
-                        : tr(locale, 'Memar', 'Memar', 'Мемар')}
-                    </span>
+                    ) : null}
                   </div>
-                  <p>{msg.content}</p>
+                  {isUser ? (
+                    <p className="m-0">{msg.content}</p>
+                  ) : (
+                    <MemarMessageText text={msg.content} />
+                  )}
                 </div>
               </div>
             );
