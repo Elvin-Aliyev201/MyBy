@@ -824,15 +824,21 @@ fn normalize_semantic_layout(
 
     let mut header = take_object(&mut semantic, "header");
     enforce_allowed_enum(&mut header, "height", ALLOWED_HEADER_HEIGHTS, "standard", |_| None);
+    let default_header_variant = match mood_key {
+        "dark_luxury" | "editorial_warm" => "luxury_editorial",
+        "modern_clean" | "bright_minimal" => "floating_pill",
+        "urban_bold" => "double_deck",
+        _ => "retail_marketplace",
+    };
     enforce_allowed_enum(
         &mut header,
         "layoutVariant",
         ALLOWED_HEADER_LAYOUT_VARIANTS,
-        "default",
+        default_header_variant,
         |v| match v {
-            "classic" | "standard" => Some("default"),
-            "centered" => Some("centered_logo"),
-            "split" => Some("split_nav"),
+            "default" | "classic" | "standard" => Some(default_header_variant),
+            "centered" => Some("luxury_editorial"),
+            "split" => Some("double_deck"),
             _ => None,
         },
     );
@@ -952,6 +958,31 @@ fn normalize_semantic_layout(
     }
     ensure_hero_copy(&mut sections, lang, brand_name);
     ensure_hero_variant_and_wave2(&mut sections, mood_key, lang);
+    for section in sections.iter_mut() {
+        if let Some(obj) = section.as_object_mut() {
+            let btype = obj
+                .get("type")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            if matches!(btype.as_str(), "promo_split" | "split_editorial" | "newsletter_cta") {
+                let style_entry = obj
+                    .entry("sectionStyle".to_string())
+                    .or_insert_with(|| json!({}));
+                if let Some(style_obj) = style_entry.as_object_mut() {
+                    if !style_obj.contains_key("dividerTop") && btype == "promo_split" {
+                        style_obj.insert("dividerTop".to_string(), json!("curve"));
+                    }
+                    if !style_obj.contains_key("dividerBottom") && matches!(btype.as_str(), "promo_split" | "split_editorial") {
+                        style_obj.insert("dividerBottom".to_string(), json!("wave"));
+                    }
+                    if !style_obj.contains_key("dividerTop") && btype == "newsletter_cta" {
+                        style_obj.insert("dividerTop".to_string(), json!("wave_gentle"));
+                    }
+                }
+            }
+        }
+    }
     assign_fallback_media(&mut sections, palette);
     main.insert("sections".to_string(), Value::Array(sections));
     semantic.insert("main".to_string(), Value::Object(main));
@@ -1011,6 +1042,20 @@ fn normalize_semantic_layout(
         footer.insert("columnsDesktop".to_string(), json!(4));
     }
     enforce_allowed_enum(&mut footer, "tone", ALLOWED_FOOTER_TONES, "surface", |_| None);
+    let default_footer_variant = match mood_key {
+        "dark_luxury" | "editorial_warm" => "minimal_editorial",
+        "modern_clean" | "bright_minimal" => "newsletter_split",
+        _ => "multi_column_retail",
+    };
+    if footer
+        .get("layoutVariant")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .is_none()
+    {
+        footer.insert("layoutVariant".to_string(), json!(default_footer_variant));
+    }
     ensure_default_bool(&mut footer, "showPoweredBy", true);
     let mut footer_blocks = normalize_zone_blocks(
         footer.remove("blocks"),

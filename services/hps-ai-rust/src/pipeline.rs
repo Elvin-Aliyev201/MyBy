@@ -142,7 +142,9 @@ Golden Schema Details (V1/V2/V3 features):
 - Two-Tier Header & Mega Menu Promo: optional "utilityBarEnabled", "utilityPhone", "utilityLocation", "utilityLinks", and "megaMenuPromoTitle" on "semanticLayout.header".
 
 - Give a crisp 2–3 sentence summary of the storefront plan (never a long essay) and at most 4 short "diffSummary" bullets.
-- Choose tailored M2–M4 archetypes matching the store's tone (do NOT always use "default") and tasteful SVG dividers ("wave", "wave_gentle", "slant", "curve", "diamond_rule", "hairline") where appropriate.
+- Choose tailored M2–M4 archetypes matching the store's tone and "designResearchBrief.selectedArchetypes" (NEVER use header "default") and tasteful SVG dividers ("wave", "wave_gentle", "slant", "curve", "diamond_rule", "hairline") where appropriate.
+- ALWAYS build an advanced, bespoke 8–11 section storefront based on "designResearchBrief.sectionPlan" (NEVER output a bare 2–3 section template): combine a strong hero (`video_hero` using a URL from `verifiedVideos`, or `hero_slider`, or `hero_banner` with `editorial_fullbleed`/`bento_showcase`/`promo_mosaic`), `story_strip`, `category_bento`, a dark-contrast `promo_split` (with `sectionStyle.backgroundColor`, `textColor`, `dividerTop`, `dividerBottom`), `flash_deal_carousel` or `horizontal_product_rail`, `split_editorial` (with `backgroundGradient`), `catalog_explorer`, `brand_marquee`, `trust_badges`, `faq_accordion`, and `newsletter_cta`.
+- Mention the researched reference benchmarks / chosen archetype mix briefly in "diffSummary".
 - Output JSON structure:
 {
   "assistantReply": "concise friendly summary in user language as Memar",
@@ -234,6 +236,75 @@ Output strict JSON:
   "configDocument": { ...repaired StoreConfigDocument... },
   "repairedSummary": ["short description of each fix applied"]
 }"#;
+
+const RESEARCH_SYSTEM_INSTRUCTION: &str = r##"You are a Senior E-Commerce Creative Director & UX Researcher for Memar.
+Given a merchant's store request, research real-world flagship e-commerce stores in that exact niche (using web search when available) and synthesize a bespoke, non-template design blueprint grounded in the HPS archetype matrix.
+Return STRICT JSON ONLY (no markdown fences, no commentary):
+{
+  "referenceSites": [
+    { "name": "Flagship brand/site name", "strength": "Specific layout/UX element that converts" }
+  ],
+  "bespokePalette": {
+    "background": "#...",
+    "surface": "#...",
+    "primary": "#...",
+    "onPrimary": "#...",
+    "accent": "#...",
+    "textPrimary": "#...",
+    "textSecondary": "#...",
+    "border": "#...",
+    "darkSectionBg": "#...",
+    "darkSectionText": "#..."
+  },
+  "selectedArchetypes": {
+    "header": "luxury_editorial" | "double_deck" | "floating_pill" | "retail_marketplace",
+    "hero": "editorial_fullbleed" | "bento_showcase" | "promo_mosaic" | "split_magazine" | "marketplace_triad" | "split_classic",
+    "category": "editorial_cards" | "bento_mosaic" | "circle_strip",
+    "productCard": "editorial_poster" | "tech_spec_card" | "minimal_gallery" | "compact_deal_tile",
+    "filter": "left_sidebar" | "top_drawer" | "inline_pills",
+    "pdp": "luxury_sticky_stack" | "retail_classic" | "centered_showcase",
+    "footer": "newsletter_split" | "minimal_editorial" | "multi_column_retail"
+  },
+  "svgDividers": {
+    "top": "wave" | "wave_gentle" | "curve" | "slant" | "chevron_cut",
+    "bottom": "wave" | "curve" | "slant" | "wave_layered" | "diamond_rule",
+    "inlineRule": "hairline" | "diamond_rule" | "center_star_line" | "fade_beam" | "dots_triad"
+  },
+  "sectionPlan": ["video_hero", "story_strip", "category_bento", "promo_split", "flash_deal_carousel", "split_editorial", "section_divider", "catalog_explorer", "brand_marquee", "trust_badges", "faq_accordion", "newsletter_cta"],
+  "nicheAttributes": [
+    { "key": "lowercase_snake", "displayName": "Label", "dataType": "select" | "boolean" | "range", "options": ["..."] }
+  ]
+}
+Rules:
+- NEVER pick generic template colors; craft a distinctive, WCAG AA accessible palette tailored to the niche.
+- NEVER use header "default"; always select one of the 4 M2-M4 header archetypes.
+- Include 8 to 11 rich alternating sections in sectionPlan.
+- Output JSON only."##;
+
+const VERIFIED_HERO_VIDEOS: &[&str] = &[
+    "https://videos.pexels.com/video-files/3209828/3209828-uhd_2560_1440_25fps.mp4",
+    "https://videos.pexels.com/video-files/3129671/3129671-uhd_2560_1440_30fps.mp4",
+];
+
+async fn research_niche_and_archetypes(
+    gemini: &GeminiClient,
+    prompt: &str,
+    brief: &Brief,
+) -> (Value, i32) {
+    let payload = json!({
+        "userRequest": prompt,
+        "language": brief.language,
+        "paletteMood": brief.palette_mood,
+        "brief": brief.raw,
+    });
+    match gemini
+        .generate_with_google_search(RESEARCH_SYSTEM_INSTRUCTION, &payload.to_string(), 0.3)
+        .await
+    {
+        Ok((val, toks)) => (val, toks.unwrap_or(0)),
+        Err(_) => (json!({}), 0),
+    }
+}
 
 struct Brief {
     intent: String,
@@ -429,14 +500,20 @@ pub async fn handle_plan(
                 .await?;
             (val, toks, current_config)
         } else {
+            let (research_brief, research_tokens) =
+                research_niche_and_archetypes(gemini, &req.prompt, &brief).await;
+            total_tokens += research_tokens;
+
             let payload = json!({
                 "userPrompt": req.prompt,
                 "recentHistory": recent_history,
                 "storeId": req.tenant_id,
                 "brief": brief.raw,
+                "designResearchBrief": research_brief,
                 "allowedFonts": registry["fonts"],
                 "verifiedIcons": registry["icons"],
                 "verifiedImages": registry["verifiedImages"],
+                "verifiedVideos": VERIFIED_HERO_VIDEOS,
                 "availableMoods": registry["moods"],
             });
             let (val, toks) = gemini
