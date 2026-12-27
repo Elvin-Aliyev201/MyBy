@@ -110,17 +110,50 @@ export function AdminLayout() {
   } = useTenantAccess(resolvedTenantId);
 
   useEffect(() => {
-    if (routeTenantId && routeTenantId !== activeTenantId) {
-      setActiveTenantId(routeTenantId);
-    } else if (
-      !routeTenantId &&
+    if (routeTenantId) {
+      if (tenantsQuery.isSuccess) {
+        if (tenants.some((item) => item.id === routeTenantId)) {
+          if (routeTenantId !== activeTenantId) {
+            setActiveTenantId(routeTenantId);
+          }
+          return;
+        }
+        if (tenants.length > 0) {
+          const fallbackId = tenants[0].id;
+          setActiveTenantId(fallbackId);
+          navigate(
+            `${location.pathname.replace(routeTenantId, fallbackId)}${location.search}`,
+            { replace: true },
+          );
+          return;
+        }
+        setActiveTenantId(null);
+        navigate('/admin/stores', { replace: true });
+        return;
+      }
+      if (routeTenantId !== activeTenantId) {
+        setActiveTenantId(routeTenantId);
+      }
+      return;
+    }
+
+    if (
       tenantsQuery.isSuccess &&
       tenants.length > 0 &&
       (!activeTenantId || !tenants.some((item) => item.id === activeTenantId))
     ) {
       setActiveTenantId(tenants[0].id);
     }
-  }, [routeTenantId, activeTenantId, tenantsQuery.isSuccess, tenants, setActiveTenantId]);
+  }, [
+    routeTenantId,
+    activeTenantId,
+    tenantsQuery.isSuccess,
+    tenants,
+    location.pathname,
+    location.search,
+    navigate,
+    setActiveTenantId,
+  ]);
 
   const versionsQuery = useQuery({
     queryKey: ['configs', activeTenant?.id],
