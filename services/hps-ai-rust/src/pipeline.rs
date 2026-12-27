@@ -1317,10 +1317,10 @@ pub fn build_qa_stream_prompts(req: &AskStreamRequest) -> Result<(String, String
         .as_deref()
         .map(|s| s.trim().to_ascii_lowercase())
         .filter(|s| matches!(s.as_str(), "az" | "en" | "ru"))
-        .unwrap_or_else(|| detect_language(&req.prompt).to_string());
+        .unwrap_or_else(|| detect_language(&req.prompt, req.preferred_locale.as_deref()).to_string());
 
-    if let Err(_reason) = pre_check(&req.prompt) {
-        return Err(refusal_message(&language));
+    if pre_check(&req.prompt, req.preferred_locale.as_deref()).is_err() {
+        return Err(refusal_message(&language).to_string());
     }
 
     let user_payload = json!({
@@ -1347,13 +1347,13 @@ pub async fn handle_copilot_propose(
         .as_deref()
         .map(|s| s.trim().to_ascii_lowercase())
         .filter(|s| matches!(s.as_str(), "az" | "en" | "ru"))
-        .unwrap_or_else(|| detect_language(&req.prompt).to_string());
+        .unwrap_or_else(|| detect_language(&req.prompt, req.preferred_locale.as_deref()).to_string());
 
-    if pre_check(&req.prompt).is_err() {
+    if pre_check(&req.prompt, req.preferred_locale.as_deref()).is_err() {
         return Ok(CopilotProposeResponse {
             status: "refused".to_string(),
             language: language.clone(),
-            assistant_reply: refusal_message(&language),
+            assistant_reply: refusal_message(&language).to_string(),
             actions: vec![],
             tokens_used: Some(0),
             latency_ms: Some(started.elapsed().as_millis() as i32),
