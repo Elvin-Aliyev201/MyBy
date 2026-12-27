@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
-import { colorSchemeToCssVars, findColorScheme } from '@/lib/colorSchemes';
+import { resolveSectionStyleVars } from '@/lib/themeVars';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import { getRecentlyViewed } from '@/lib/recentlyViewed';
 import { sanitizeHref } from '@/lib/safeUrl';
@@ -203,9 +203,7 @@ function wrapWithSectionStyle(
   const hasBgMedia = Boolean(
     styleCfg.backgroundImageUrl?.trim() || styleCfg.backgroundVideoUrl?.trim(),
   );
-  const scheme = styleCfg.colorSchemeId
-    ? findColorScheme(theme, styleCfg.colorSchemeId)
-    : undefined;
+  const sectionVars = resolveSectionStyleVars(theme, styleCfg);
   const overlayOpacity =
     block.type === 'hero_banner' ||
     block.type === 'hero_slider' ||
@@ -217,18 +215,12 @@ function wrapWithSectionStyle(
 
   const showExtraOverlay = !hasBgMedia && overlayOpacity > 0;
 
-  if (!widthClass && !padClass && !scheme && !patternClass && !dividerTop && !dividerBottom && !hasBgMedia && !showExtraOverlay) {
+  if (!widthClass && !padClass && !sectionVars && !patternClass && !dividerTop && !dividerBottom && !hasBgMedia && !showExtraOverlay) {
     return node;
   }
 
   const inlineStyle: CSSProperties = {
-    ...(scheme
-      ? {
-          ...colorSchemeToCssVars(scheme),
-          backgroundColor: 'var(--sf-bg)',
-          color: 'var(--sf-text)',
-        }
-      : {}),
+    ...(sectionVars ?? {}),
     ...(showExtraOverlay ? { position: 'relative' } : {}),
   };
 

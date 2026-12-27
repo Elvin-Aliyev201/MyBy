@@ -95,13 +95,14 @@ import {
   resolveSemanticLayout,
   type SemanticBlockCatalogItem,
 } from '@/lib/semanticLayout';
-import { themeConfigToTokens, themeDataAttributes, themeToCssVars } from '@/lib/themeVars';
-import { loadThemeFonts } from '@/lib/googleFontLoader';
 import {
-  colorSchemeToCssVars,
-  findColorScheme,
-  resolveThemeColorSchemes,
-} from '@/lib/colorSchemes';
+  resolveSectionStyleVars,
+  themeConfigToTokens,
+  themeDataAttributes,
+  themeToCssVars,
+} from '@/lib/themeVars';
+import { loadThemeFonts } from '@/lib/googleFontLoader';
+import { resolveThemeColorSchemes } from '@/lib/colorSchemes';
 import { tr } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import type {
@@ -850,6 +851,8 @@ export function SemanticBuilderSection({
   const [targetHeaderSubZone, setTargetHeaderSubZone] = useState<HeaderSubZone>('centerBlocks');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [gradColor1, setGradColor1] = useState('#0f172a');
+  const [gradColor2, setGradColor2] = useState('#1e3a8a');
 
   const productsQuery = useQuery({
     queryKey: ['builder-preview-products', effectiveTenantId],
@@ -2692,8 +2695,7 @@ export function SemanticBuilderSection({
     const isSelected = selectedBlockId === block.id;
     const typeName = getCatalogMeta(block.type)?.[locale].title ?? block.type;
     const secStyle = zone === 'main' ? block.sectionStyle : undefined;
-    const secScheme =
-      secStyle?.colorSchemeId ? findColorScheme(doc.theme, secStyle.colorSchemeId) : undefined;
+    const secVars = resolveSectionStyleVars(doc.theme, secStyle);
     const secOverlay =
       secStyle &&
       (block.type === 'hero_banner' ||
@@ -2706,11 +2708,9 @@ export function SemanticBuilderSection({
             : Math.min(0.9, secStyle.overlayOpacity)
           : 0
         : 0;
-    const blockWrapperStyle: CSSProperties | undefined = secScheme
+    const blockWrapperStyle: CSSProperties | undefined = secVars
       ? ({
-          ...colorSchemeToCssVars(secScheme),
-          backgroundColor: 'var(--sf-bg)',
-          color: 'var(--sf-text)',
+          ...secVars,
           position: secOverlay > 0 ? 'relative' : undefined,
         } as CSSProperties)
       : secOverlay > 0
@@ -4703,6 +4703,275 @@ export function SemanticBuilderSection({
                                 })}
                               </div>
                             </div>
+
+                            {(() => {
+                              const currentStyle = selectedEntry.block.sectionStyle ?? {};
+                              const colorFields: Array<{
+                                key:
+                                  | 'backgroundColor'
+                                  | 'surfaceColor'
+                                  | 'textColor'
+                                  | 'accentColor'
+                                  | 'borderColor';
+                                label: string;
+                                fallback: string;
+                              }> = [
+                                {
+                                  key: 'backgroundColor',
+                                  label: tr(locale, 'Fon', 'Background', 'Фон'),
+                                  fallback: themeTokens.colors.background,
+                                },
+                                {
+                                  key: 'surfaceColor',
+                                  label: tr(locale, 'Kart / Səth', 'Card / Surface', 'Карточка / Поверхность'),
+                                  fallback: themeTokens.colors.surface,
+                                },
+                                {
+                                  key: 'textColor',
+                                  label: tr(locale, 'Mətn', 'Text', 'Текст'),
+                                  fallback: themeTokens.colors.textPrimary,
+                                },
+                                {
+                                  key: 'accentColor',
+                                  label: tr(locale, 'Düymə / Vurğu', 'Button / Accent', 'Кнопка / Акцент'),
+                                  fallback: themeTokens.colors.primary,
+                                },
+                                {
+                                  key: 'borderColor',
+                                  label: tr(locale, 'Sərhəd', 'Border', 'Граница'),
+                                  fallback: themeTokens.colors.border,
+                                },
+                              ];
+                              const hasCustomColors = Boolean(
+                                currentStyle.backgroundColor ||
+                                  currentStyle.surfaceColor ||
+                                  currentStyle.textColor ||
+                                  currentStyle.accentColor ||
+                                  currentStyle.borderColor ||
+                                  currentStyle.backgroundGradient,
+                              );
+                              const toSafePickerHex = (val: string | null | undefined, fallback: string) => {
+                                const trimmed = val?.trim() ?? '';
+                                if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed;
+                                if (/^#[0-9a-fA-F]{6}$/.test(fallback)) return fallback;
+                                return '#000000';
+                              };
+                              return (
+                                <div
+                                  className="rounded-lg border p-2.5 flex flex-col gap-2.5"
+                                  style={{
+                                    borderColor: 'var(--border)',
+                                    background: 'var(--surface-2, rgba(0, 0, 0, 0.02))',
+                                  }}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span
+                                      style={{
+                                        fontSize: 'var(--fs-11)',
+                                        fontWeight: 700,
+                                        color: 'var(--text)',
+                                      }}
+                                    >
+                                      {tr(
+                                        locale,
+                                        'Müstəqil Rənglər',
+                                        'Independent Colors',
+                                        'Независимые цвета',
+                                      )}
+                                    </span>
+                                    {hasCustomColors ? (
+                                      <button
+                                        type="button"
+                                        className="text-[10.5px] font-medium px-1.5 py-0.5 rounded border transition-colors hover:bg-[var(--surface)]"
+                                        style={{
+                                          borderColor: 'var(--border)',
+                                          color: 'var(--text-2)',
+                                          background: 'transparent',
+                                          cursor: 'pointer',
+                                        }}
+                                        onClick={() =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...currentStyle,
+                                              backgroundColor: null,
+                                              surfaceColor: null,
+                                              textColor: null,
+                                              accentColor: null,
+                                              borderColor: null,
+                                              backgroundGradient: null,
+                                            },
+                                          })
+                                        }
+                                      >
+                                        {tr(
+                                          locale,
+                                          'Fərdi rəngləri sıfırla',
+                                          'Reset custom colors',
+                                          'Сбросить свои цвета',
+                                        )}
+                                      </button>
+                                    ) : null}
+                                  </div>
+
+                                  <div className="flex flex-col gap-1.5">
+                                    {colorFields.map((cf) => {
+                                      const rawVal = currentStyle[cf.key] ?? '';
+                                      return (
+                                        <div
+                                          key={cf.key}
+                                          className="flex items-center justify-between gap-2"
+                                        >
+                                          <span
+                                            className="text-[11px] font-medium truncate"
+                                            style={{ color: 'var(--text-2)' }}
+                                          >
+                                            {cf.label}
+                                          </span>
+                                          <div className="flex items-center gap-1.5 shrink-0">
+                                            <input
+                                              type="color"
+                                              aria-label={cf.label}
+                                              value={toSafePickerHex(rawVal, cf.fallback)}
+                                              onChange={(e) =>
+                                                handleUpdateSelectedBlock({
+                                                  sectionStyle: {
+                                                    ...currentStyle,
+                                                    [cf.key]: e.target.value,
+                                                  },
+                                                })
+                                              }
+                                              className="w-6 h-6 p-0 rounded border cursor-pointer shrink-0"
+                                              style={{ borderColor: 'var(--border)', background: 'transparent' }}
+                                            />
+                                            <input
+                                              type="text"
+                                              aria-label={`${cf.label} hex`}
+                                              placeholder={cf.fallback}
+                                              value={rawVal}
+                                              onChange={(e) =>
+                                                handleUpdateSelectedBlock({
+                                                  sectionStyle: {
+                                                    ...currentStyle,
+                                                    [cf.key]: e.target.value || null,
+                                                  },
+                                                })
+                                              }
+                                              className="w-[84px] h-6 px-1.5 rounded border text-[11px] font-mono bg-[var(--surface)]"
+                                              style={{
+                                                borderColor: 'var(--border)',
+                                                color: 'var(--text)',
+                                              }}
+                                            />
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  <div
+                                    className="flex flex-col gap-1.5 pt-2"
+                                    style={{ borderTop: '1px solid var(--border)' }}
+                                  >
+                                    <span
+                                      style={{
+                                        fontSize: 'var(--fs-11)',
+                                        fontWeight: 600,
+                                        color: 'var(--text-2)',
+                                      }}
+                                    >
+                                      {tr(locale, 'Qradient Fon', 'Gradient Background', 'Градиентный фон')}
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                      <label className="flex items-center gap-1 text-[10.5px]" style={{ color: 'var(--text-2)' }}>
+                                        <input
+                                          type="color"
+                                          aria-label={tr(locale, '1-ci rəng', 'Color 1', 'Цвет 1')}
+                                          value={gradColor1}
+                                          onChange={(e) => setGradColor1(e.target.value)}
+                                          className="w-6 h-6 p-0 rounded border cursor-pointer"
+                                          style={{ borderColor: 'var(--border)', background: 'transparent' }}
+                                        />
+                                        <span>{tr(locale, '1-ci rəng', 'Color 1', 'Цвет 1')}</span>
+                                      </label>
+                                      <label className="flex items-center gap-1 text-[10.5px]" style={{ color: 'var(--text-2)' }}>
+                                        <input
+                                          type="color"
+                                          aria-label={tr(locale, '2-ci rəng', 'Color 2', 'Цвет 2')}
+                                          value={gradColor2}
+                                          onChange={(e) => setGradColor2(e.target.value)}
+                                          className="w-6 h-6 p-0 rounded border cursor-pointer"
+                                          style={{ borderColor: 'var(--border)', background: 'transparent' }}
+                                        />
+                                        <span>{tr(locale, '2-ci rəng', 'Color 2', 'Цвет 2')}</span>
+                                      </label>
+                                      <button
+                                        type="button"
+                                        className="ml-auto px-2 h-6 rounded border text-[10.5px] font-semibold transition-colors"
+                                        style={{
+                                          borderColor: 'var(--border)',
+                                          background: 'var(--surface)',
+                                          color: 'var(--text)',
+                                          cursor: 'pointer',
+                                        }}
+                                        onClick={() =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...currentStyle,
+                                              backgroundGradient: `linear-gradient(135deg, ${gradColor1}, ${gradColor2})`,
+                                            },
+                                          })
+                                        }
+                                      >
+                                        {tr(locale, 'Qradient tətbiq et', 'Apply gradient', 'Применить')}
+                                      </button>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <input
+                                        type="text"
+                                        aria-label={tr(locale, 'CSS qradient', 'CSS gradient', 'CSS градиент')}
+                                        placeholder="linear-gradient(135deg, #0f172a, #1e3a8a)"
+                                        value={currentStyle.backgroundGradient ?? ''}
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...currentStyle,
+                                              backgroundGradient: e.target.value || null,
+                                            },
+                                          })
+                                        }
+                                        className="flex-1 min-w-0 h-7 px-2 rounded border text-[11px] font-mono bg-[var(--surface)]"
+                                        style={{
+                                          borderColor: 'var(--border)',
+                                          color: 'var(--text)',
+                                        }}
+                                      />
+                                      {currentStyle.backgroundGradient ? (
+                                        <button
+                                          type="button"
+                                          className="px-2 h-7 rounded border text-[10.5px] font-medium shrink-0"
+                                          style={{
+                                            borderColor: 'var(--border)',
+                                            background: 'transparent',
+                                            color: 'var(--text-2)',
+                                            cursor: 'pointer',
+                                          }}
+                                          onClick={() =>
+                                            handleUpdateSelectedBlock({
+                                              sectionStyle: {
+                                                ...currentStyle,
+                                                backgroundGradient: null,
+                                              },
+                                            })
+                                          }
+                                        >
+                                          {tr(locale, 'Təmizlə', 'Clear', 'Очистить')}
+                                        </button>
+                                      ) : null}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
 
                             <Field label={tr(locale, 'Bölmə eni', 'Section width', 'Ширина секции')}>
                               {(id) => (

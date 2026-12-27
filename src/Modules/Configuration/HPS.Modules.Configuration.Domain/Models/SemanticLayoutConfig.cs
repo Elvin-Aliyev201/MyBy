@@ -114,6 +114,12 @@ public sealed record SemanticBlockStyleConfig
     public string? BackgroundPattern { get; init; }
     public string? BackgroundImageUrl { get; init; }
     public string? BackgroundVideoUrl { get; init; }
+    public string? BackgroundColor { get; init; }
+    public string? SurfaceColor { get; init; }
+    public string? TextColor { get; init; }
+    public string? AccentColor { get; init; }
+    public string? BorderColor { get; init; }
+    public string? BackgroundGradient { get; init; }
 }
 
 public sealed record SemanticBlockConfig

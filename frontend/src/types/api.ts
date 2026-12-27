@@ -537,6 +537,12 @@ export interface SemanticBlockStyleConfig {
   backgroundPattern?: 'none' | 'mesh_glow' | 'dots' | 'grid_subtle' | null;
   backgroundImageUrl?: string | null;
   backgroundVideoUrl?: string | null;
+  backgroundColor?: string | null;
+  surfaceColor?: string | null;
+  textColor?: string | null;
+  accentColor?: string | null;
+  borderColor?: string | null;
+  backgroundGradient?: string | null;
 }
 
 export interface SemanticBlockConfig {
