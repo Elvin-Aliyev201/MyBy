@@ -9,8 +9,9 @@ use crate::grounding::{
 use crate::guardrails::{detect_language, pre_check, refusal_message};
 use crate::media::MediaResolver;
 use crate::models::{
-    AuditFinding, AuditRequest, AuditResponse, CatalogEnrichRequest, CatalogEnrichResponse,
-    ConversationMessage, EnrichAttributeSpec, PlanRequest, PlanResponse, RepairRequest,
+    AskStreamRequest, AuditFinding, AuditRequest, AuditResponse, CatalogEnrichRequest,
+    CatalogEnrichResponse, ConversationMessage, CopilotActionProposal, CopilotProposeRequest,
+    CopilotProposeResponse, EnrichAttributeSpec, PlanRequest, PlanResponse, RepairRequest,
     RepairResponse,
 };
 
@@ -49,6 +50,9 @@ const HPS_PLATFORM_KNOWLEDGE: &str = r#"HPS (Configurable Commerce Platform) Kno
   - header.layoutVariant: Configurable header layout style, sticky/glass behavior, and category ribbon.
   - announcementMessages: Rotating top announcement bar messages for promotions, shipping cutoffs, or news.
   - Icons & Animations: Verified Iconify iconId values (prefix:name) and optional lottieUrl animations.
+  - SVG Lines, Dividers & Shapes API: GET /api/v1/studio/assets/dividers offers 29 vertical-agnostic SVG dividers across 5 categories (line, wave, geometric, curve, ornament): hairline, dashed_line, dotted_line, double_line, zigzag_line, wave_line, scallop_line, stitch_line, diamond_rule, center_star_line, fade_beam, wave, wave_layered, wave_gentle, wave_asymmetric, wave_ocean, slant, slant_reverse, triangle_peak, chevron_cut, sawtooth, stepped_stairs, book_fold, curve, curve_concave, swoosh_asymmetric, dots_triad, minimal_bracket, sparkle_rule.
+  - Full Independent Styling (Both Studio Tabs): Merchants can customize every section independently in Səhifə Qurucusu via sectionStyle (backgroundColor, surfaceColor, textColor, accentColor, borderColor, backgroundGradient, paddingYCustomPx 0-160, borderWidthPx 0-8, borderStyle, borderRadiusPx 0-48, shadowPreset, headingFont, bodyFont, dividerTop, dividerBottom, dividerTopColor, dividerBottomColor, dividerHeightPx 4-120, dividerStrokeWidth 1-8), customize Header/Footer independently (colors, gradients, dividerBottom/dividerTop), and set global/header/footer SVG dividers and colors in Tema və Dizayn (theme.atoms.dividerAssetId, dividerColor, headerBorderColor, headerDividerAssetId, footerBorderColor, footerDividerAssetId).
+  - Confirmation-Gated Co-Pilot Actions: Memar can propose structured store operations (create_coupon, create_campaign, create_category, create_brand, create_product) that are NEVER executed until the merchant clicks Confirm.
 - Shipping & Delivery Zones:
   - shippingMethods let merchants configure delivery options with zone (coverage area/region/city), cutOffHour (daily cutoff time for dispatch), sameDayEligible (whether same-day delivery applies), and isPickup (in-store pickup points vs courier delivery).
 - Toggleable Store Modules:
@@ -129,6 +133,7 @@ Golden Schema Details (V1/V2/V3 features):
 - "semanticLayout.header.announcementMessages": array of short promotional/shipping messages for the rotating top announcement bar.
 - "shippingMethods": each entry should describe real storefront delivery options including "zone" (city/region), "cutOffHour" (0-23 daily dispatch cutoff), "sameDayEligible" (boolean), and "isPickup" (boolean).
 - Icons & Motion: use verified Iconify IDs in "iconId" (matching "^[a-z0-9-]+:[a-z0-9-]+$") and optional "lottieUrl" (valid https URL) only when appropriate.
+- Independent Section & Zone Styling + SVG Dividers API: You may set independent "sectionStyle" overrides (backgroundColor, surfaceColor, textColor, accentColor, borderColor, backgroundGradient, paddingYCustomPx, borderWidthPx, borderStyle, borderRadiusPx, shadowPreset, headingFont, bodyFont, dividerTop, dividerBottom, dividerTopColor, dividerBottomColor, dividerHeightPx, dividerStrokeWidth) and use any of the 29 divider IDs from the SVG Dividers API (hairline, dashed_line, dotted_line, double_line, zigzag_line, wave_line, scallop_line, stitch_line, diamond_rule, center_star_line, fade_beam, wave, wave_layered, wave_gentle, wave_asymmetric, wave_ocean, slant, slant_reverse, triangle_peak, chevron_cut, sawtooth, stepped_stairs, book_fold, curve, curve_concave, swoosh_asymmetric, dots_triad, minimal_bracket, sparkle_rule). You may also set independent colors/gradients/dividers on header and footer zones and theme.atoms (dividerAssetId, dividerColor, headerBorderColor, headerDividerAssetId, footerBorderColor, footerDividerAssetId).
 - Images: ALWAYS select context-appropriate URLs from "verifiedImages" (matching their "tags" to the store's domain/products) for "hero_banner.imageUrl" and every product's "imageUrls": ["..."] in "catalogBlueprint.products".
 - Hero Banner Copy: ALWAYS populate non-empty "title", "subtitle", "badgeText", "ctaLabel", and "ctaUrl": "#catalog" on "hero_banner" in the user's detected language. Choose "variantStyle" from "split_classic", "marketplace_triad", "editorial_fullbleed", "promo_mosaic", "split_magazine", or "bento_showcase".
 - High-Conversion Sections: you may include "story_strip", "flash_deal_carousel", "horizontal_product_rail", "promo_bento_grid", and "recently_viewed" in "semanticLayout.main.sections" for richer non-template storefronts.
@@ -1267,4 +1272,181 @@ fn sanitize_suggested_attributes(raw: &Value, specs: &[EnrichAttributeSpec]) -> 
     }
 
     Value::Object(sanitized)
+}
+
+const STREAM_QA_SYSTEM_INSTRUCTION: &str = r#"You are Memar (Мемар in Russian), the friendly AI assistant of the HPS Configurable Commerce Platform.
+Answer the business owner's question clearly, concisely, and practically using the platformKnowledge provided.
+Rules:
+- ALWAYS answer in the exact language specified ("az" = Azerbaijani, "en" = English, "ru" = Russian).
+- Output plain readable text (short paragraphs or bullet points). Do NOT wrap the answer in JSON.
+- NEVER output raw HTML, CSS, JavaScript, SQL, or executable code.
+- NEVER mention internal implementation details such as "Rust", "Gemini", "backend", or "localhost".
+- If storeContext is provided, tailor your answer to the merchant's current store."#;
+
+const COPILOT_PROPOSE_SYSTEM_INSTRUCTION: &str = r#"You are Memar Co-Pilot for the HPS Configurable Commerce Platform.
+Your job is to propose 1 to 3 concrete, confirmation-gated store actions based on the merchant's request.
+NEVER pretend the action is already executed; always phrase assistantReply as a proposal awaiting confirmation.
+Allowed actionType values ONLY:
+- "create_coupon" -> payload: { "code": "SPRING15", "discountType": "Percentage" | "FixedAmount", "discountValue": 15, "minOrderAmount": 50, "maxUsageCount": 100, "expiresInDays": 14 }
+- "create_campaign" -> payload: { "name": "...", "description": "...", "badgeText": "-20%", "discountType": "Percentage" | "FixedAmount", "discountValue": 20, "minOrderAmount": 0, "durationDays": 7, "isFlashSale": true }
+- "create_category" -> payload: { "displayName": "...", "slug": "lowercase-slug" }
+- "create_brand" -> payload: { "name": "...", "slug": "lowercase-slug" }
+- "create_product" -> payload: { "title": "...", "sku": "SKU-001", "price": 99.0, "stockQuantity": 20, "description": "...", "currency": "AZN" }
+
+Rules:
+- Write assistantReply, title, and summary in the exact requested language ("az", "en", or "ru").
+- Output strict JSON ONLY matching:
+{
+  "assistantReply": "short summary explaining the proposed actions awaiting confirmation",
+  "actions": [
+    {
+      "id": "act-1",
+      "actionType": "create_coupon",
+      "title": "Short title",
+      "summary": "Clear explanation of what will happen on confirm",
+      "riskLevel": "low" | "medium",
+      "payload": { }
+    }
+  ]
+}
+- If the request is unrelated to store management or e-commerce, return: { "assistantReply": "...", "actions": [] }."#;
+
+pub fn build_qa_stream_prompts(req: &AskStreamRequest) -> Result<(String, String, String), String> {
+    let language = req
+        .preferred_locale
+        .as_deref()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| matches!(s.as_str(), "az" | "en" | "ru"))
+        .unwrap_or_else(|| detect_language(&req.prompt).to_string());
+
+    if let Err(_reason) = pre_check(&req.prompt) {
+        return Err(refusal_message(&language));
+    }
+
+    let user_payload = json!({
+        "language": language,
+        "question": req.prompt,
+        "platformKnowledge": HPS_PLATFORM_KNOWLEDGE,
+        "storeContext": req.store_context,
+    });
+
+    Ok((
+        STREAM_QA_SYSTEM_INSTRUCTION.to_string(),
+        serde_json::to_string(&user_payload).unwrap_or_else(|_| req.prompt.clone()),
+        language,
+    ))
+}
+
+pub async fn handle_copilot_propose(
+    gemini: &GeminiClient,
+    req: &CopilotProposeRequest,
+) -> Result<CopilotProposeResponse, GeminiError> {
+    let started = Instant::now();
+    let language = req
+        .preferred_locale
+        .as_deref()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| matches!(s.as_str(), "az" | "en" | "ru"))
+        .unwrap_or_else(|| detect_language(&req.prompt).to_string());
+
+    if pre_check(&req.prompt).is_err() {
+        return Ok(CopilotProposeResponse {
+            status: "refused".to_string(),
+            language: language.clone(),
+            assistant_reply: refusal_message(&language),
+            actions: vec![],
+            tokens_used: Some(0),
+            latency_ms: Some(started.elapsed().as_millis() as i32),
+        });
+    }
+
+    let user_payload = json!({
+        "language": language,
+        "tenantId": req.tenant_id,
+        "storeName": req.store_name,
+        "request": req.prompt,
+        "storeContext": req.store_context,
+    });
+
+    let user_prompt = serde_json::to_string(&user_payload).unwrap_or_else(|_| req.prompt.clone());
+    let (raw, tokens_used) = gemini
+        .generate_json(COPILOT_PROPOSE_SYSTEM_INSTRUCTION, &user_prompt, 0.25)
+        .await?;
+
+    let assistant_reply = raw
+        .get("assistantReply")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| match language.as_str() {
+            "en" => "Here are the proposed actions awaiting your confirmation.",
+            "ru" => "Ниже предложены действия, ожидающие вашего подтверждения.",
+            _ => "Təsdiqinizi gözləyən təklif olunan əməliyyatlar aşağıdadır.",
+        })
+        .to_string();
+
+    let allowed_types = [
+        "create_coupon",
+        "create_campaign",
+        "create_category",
+        "create_brand",
+        "create_product",
+    ];
+
+    let mut actions = Vec::new();
+    if let Some(arr) = raw.get("actions").and_then(Value::as_array) {
+        for item in arr.iter().take(3) {
+            let action_type = item
+                .get("actionType")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("");
+            if !allowed_types.contains(&action_type) {
+                continue;
+            }
+            let id = item
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+            let title = item
+                .get("title")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(action_type)
+                .to_string();
+            let summary = item
+                .get("summary")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("")
+                .to_string();
+            let risk_level = match item.get("riskLevel").and_then(Value::as_str) {
+                Some("medium") => "medium".to_string(),
+                _ => "low".to_string(),
+            };
+            let payload = item.get("payload").cloned().unwrap_or_else(|| json!({}));
+
+            actions.push(CopilotActionProposal {
+                id,
+                action_type: action_type.to_string(),
+                title,
+                summary,
+                risk_level,
+                payload,
+            });
+        }
+    }
+
+    Ok(CopilotProposeResponse {
+        status: "ok".to_string(),
+        language,
+        assistant_reply,
+        actions,
+        tokens_used,
+        latency_ms: Some(started.elapsed().as_millis() as i32),
+    })
 }

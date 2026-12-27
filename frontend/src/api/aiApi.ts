@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api';
+import { useAuthStore } from '@/stores/authStore';
 import type { Locale } from '@/i18n/types';
 import { tr } from '@/i18n/useTranslation';
 
@@ -187,6 +188,31 @@ export interface StoreAuditResponse {
   latencyMs?: number | null;
 }
 
+export interface CopilotActionProposal {
+  id: string;
+  actionType: 'create_coupon' | 'create_campaign' | 'create_category' | 'create_brand' | 'create_product' | string;
+  title: string;
+  summary: string;
+  riskLevel: 'low' | 'medium' | string;
+  payload: Record<string, unknown>;
+}
+
+export interface ProposeCopilotActionsResponse {
+  status: string;
+  language: string;
+  assistantReply: string;
+  actions: CopilotActionProposal[];
+  tokensUsed?: number | null;
+  latencyMs?: number | null;
+}
+
+export interface ExecuteCopilotActionResponse {
+  success: boolean;
+  actionType: string;
+  createdEntityId?: string | null;
+  message: string;
+}
+
 export const aiApi = {
   async getPlatformHealth(): Promise<AiHealthResponse> {
     const { data } = await apiClient.get<AiHealthResponse>('/api/v1/ai/health');
@@ -296,7 +322,103 @@ export const aiApi = {
     );
     return data;
   },
+
+  async proposeCopilotActions(
+    tenantId: string,
+    payload: { prompt: string; preferredLocale?: string | null },
+  ): Promise<ProposeCopilotActionsResponse> {
+    const { data } = await apiClient.post<ProposeCopilotActionsResponse>(
+      `/api/v1/tenants/${tenantId}/ai/copilot/propose`,
+      {
+        prompt: payload.prompt,
+        preferredLocale: payload.preferredLocale ?? null,
+      },
+    );
+    return data;
+  },
+
+  async executeCopilotAction(
+    tenantId: string,
+    payload: { actionType: string; payload: Record<string, unknown> },
+  ): Promise<ExecuteCopilotActionResponse> {
+    const { data } = await apiClient.post<ExecuteCopilotActionResponse>(
+      `/api/v1/tenants/${tenantId}/ai/copilot/execute`,
+      payload,
+    );
+    return data;
+  },
 };
+
+export async function askPlatformStream(
+  payload: { prompt: string; preferredLocale?: string | null; tenantId?: string | null },
+  onDelta: (delta: string) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const token = useAuthStore.getState().accessToken;
+  const baseUrl = (apiClient.defaults.baseURL ?? '').replace(/\/$/, '');
+  const url = `${baseUrl}/api/v1/ai/ask/stream`;
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      prompt: payload.prompt,
+      preferredLocale: payload.preferredLocale ?? null,
+      tenantId: payload.tenantId ?? null,
+    }),
+    signal,
+  });
+
+  if (response.status === 404 || response.status === 405) {
+    const fallback = await aiApi.askPlatform(payload);
+    if (fallback.assistantMessage) {
+      onDelta(fallback.assistantMessage);
+    }
+    return;
+  }
+
+  if (!response.ok || !response.body) {
+    throw new Error(`Streaming request failed (${response.status})`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let newlineIndex = buffer.indexOf('\n');
+    while (newlineIndex >= 0) {
+      const line = buffer.slice(0, newlineIndex).trim();
+      buffer = buffer.slice(newlineIndex + 1);
+      if (line.startsWith('data:')) {
+        const raw = line.slice(5).trim();
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw) as { delta?: string; error?: string; done?: boolean };
+            if (parsed.error) {
+              throw new Error(parsed.error);
+            }
+            if (parsed.delta) {
+              onDelta(parsed.delta);
+            }
+          } catch (err) {
+            if (err instanceof Error && !err.message.includes('JSON')) {
+              throw err;
+            }
+          }
+        }
+      }
+      newlineIndex = buffer.indexOf('\n');
+    }
+  }
+}
 
 export async function askPlatformQuestion(
   prompt: string,

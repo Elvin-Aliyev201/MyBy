@@ -66,6 +66,113 @@ impl GeminiClient {
         &self.model
     }
 
+    pub async fn generate_text_stream(
+        &self,
+        system_instruction: &str,
+        user_prompt: &str,
+        temperature: f64,
+        tx: tokio::sync::mpsc::Sender<Result<String, String>>,
+    ) -> Result<(), GeminiError> {
+        let api_key = self.api_key.as_deref().ok_or(GeminiError::MissingApiKey)?;
+        let body = json!({
+            "systemInstruction": {
+                "parts": [
+                    { "text": system_instruction }
+                ]
+            },
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        { "text": user_prompt }
+                    ]
+                }
+            ],
+            "generationConfig": {
+                "temperature": temperature
+            }
+        });
+
+        let mut candidate_models = vec![self.model.clone()];
+        if let Some(ref fallback) = self.fallback_model {
+            if fallback != &self.model {
+                candidate_models.push(fallback.clone());
+            }
+        }
+
+        let mut last_err: Option<GeminiError> = None;
+
+        for model_name in &candidate_models {
+            let url = format!(
+                "https://generativelanguage.googleapis.com/v1beta/models/{model_name}:streamGenerateContent?alt=sse&key={api_key}"
+            );
+
+            let mut response = match self.http.post(&url).json(&body).send().await {
+                Ok(resp) => resp,
+                Err(err) => {
+                    last_err = Some(GeminiError::RequestFailed(err.to_string()));
+                    continue;
+                }
+            };
+
+            if !response.status().is_success() {
+                let status = response.status().as_u16();
+                let err_body = response.text().await.unwrap_or_default();
+                last_err = Some(GeminiError::HttpError(status, err_body));
+                if matches!(status, 404 | 429 | 500 | 502 | 503 | 504) {
+                    continue;
+                }
+                return Err(last_err.unwrap());
+            }
+
+            let mut buffer = String::new();
+            let mut emitted_any = false;
+
+            while let Ok(Some(chunk)) = response.chunk().await {
+                let text = String::from_utf8_lossy(&chunk);
+                buffer.push_str(&text);
+
+                while let Some(newline_idx) = buffer.find('\n') {
+                    let line = buffer[..newline_idx].trim().to_string();
+                    buffer.drain(..=newline_idx);
+
+                    if let Some(data) = line.strip_prefix("data:") {
+                        let payload = data.trim();
+                        if payload.is_empty() || payload == "[DONE]" {
+                            continue;
+                        }
+                        if let Ok(parsed) = serde_json::from_str::<Value>(payload) {
+                            if let Some(parts) = parsed
+                                .pointer("/candidates/0/content/parts")
+                                .and_then(Value::as_array)
+                            {
+                                for part in parts {
+                                    if let Some(delta) = part.get("text").and_then(Value::as_str) {
+                                        if !delta.is_empty() {
+                                            emitted_any = true;
+                                            if tx.send(Ok(delta.to_string())).await.is_err() {
+                                                return Ok(());
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if emitted_any {
+                return Ok(());
+            }
+            last_err = Some(GeminiError::InvalidResponse("Stream ended with no content.".into()));
+        }
+
+        Err(last_err.unwrap_or_else(|| {
+            GeminiError::RequestFailed("No Gemini model succeeded for streaming.".into())
+        }))
+    }
+
     pub async fn generate_json(
         &self,
         system_instruction: &str,

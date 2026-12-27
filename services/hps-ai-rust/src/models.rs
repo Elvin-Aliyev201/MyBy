@@ -139,3 +139,45 @@ pub struct AuditResponse {
     pub tokens_used: Option<i32>,
     pub latency_ms: Option<i32>,
 }
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AskStreamRequest {
+    pub prompt: String,
+    pub preferred_locale: Option<String>,
+    #[serde(default)]
+    pub store_context: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopilotProposeRequest {
+    pub tenant_id: String,
+    pub store_name: Option<String>,
+    pub prompt: String,
+    pub preferred_locale: Option<String>,
+    #[serde(default)]
+    pub store_context: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopilotActionProposal {
+    pub id: String,
+    pub action_type: String,
+    pub title: String,
+    pub summary: String,
+    pub risk_level: String,
+    pub payload: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopilotProposeResponse {
+    pub status: String,
+    pub language: String,
+    pub assistant_reply: String,
+    pub actions: Vec<CopilotActionProposal>,
+    pub tokens_used: Option<i32>,
+    pub latency_ms: Option<i32>,
+}
