@@ -52,7 +52,8 @@ const HPS_PLATFORM_KNOWLEDGE: &str = r#"HPS (Configurable Commerce Platform) Kno
   - Icons & Animations: Verified Iconify iconId values (prefix:name) and optional lottieUrl animations.
   - SVG Lines, Dividers & Shapes API: GET /api/v1/studio/assets/dividers offers 29 vertical-agnostic SVG dividers across 5 categories (line, wave, geometric, curve, ornament): hairline, dashed_line, dotted_line, double_line, zigzag_line, wave_line, scallop_line, stitch_line, diamond_rule, center_star_line, fade_beam, wave, wave_layered, wave_gentle, wave_asymmetric, wave_ocean, slant, slant_reverse, triangle_peak, chevron_cut, sawtooth, stepped_stairs, book_fold, curve, curve_concave, swoosh_asymmetric, dots_triad, minimal_bracket, sparkle_rule.
   - Full Independent Styling (Both Studio Tabs): Merchants can customize every section independently in Səhifə Qurucusu via sectionStyle (backgroundColor, surfaceColor, textColor, accentColor, borderColor, backgroundGradient, paddingYCustomPx 0-160, borderWidthPx 0-8, borderStyle, borderRadiusPx 0-48, shadowPreset, headingFont, bodyFont, dividerTop, dividerBottom, dividerTopColor, dividerBottomColor, dividerHeightPx 4-120, dividerStrokeWidth 1-8), customize Header/Footer independently (colors, gradients, dividerBottom/dividerTop), and set global/header/footer SVG dividers and colors in Tema və Dizayn (theme.atoms.dividerAssetId, dividerColor, headerBorderColor, headerDividerAssetId, footerBorderColor, footerDividerAssetId).
-  - Confirmation-Gated Co-Pilot Actions: Memar can propose structured store operations (create_coupon, create_campaign, create_category, create_brand, create_product) that are NEVER executed until the merchant clicks Confirm.
+  - Confirmation-Gated Co-Pilot Actions: Memar can propose structured store operations (create_coupon, create_campaign, create_category, create_brand, create_product, publish_draft_products, toggle_coupon, toggle_campaign) that are NEVER executed until the merchant clicks Confirm.
+  - Business Accounting & Net Profit (P&L): Analitika -> Mühasibatlıq & Mənfəət provides StoreExpenses CRUD (Rent, Salary, Marketing, Logistics, Utilities, Software, Packaging, Other), ProductCostEntries unit cost tracking, SQL-aggregated Gross Revenue, COGS, Gross Profit & Margin %, Operating Expenses, Net Profit & Net Margin %, and formula-safe CSV export. storeContext includes expensesLast30Days, revenueLast30Days, ordersLast30Days, averageOrderValue, pendingOrdersCount, draftProductsCount, topProducts, and lowStockProducts.
 - Shipping & Delivery Zones:
   - shippingMethods let merchants configure delivery options with zone (coverage area/region/city), cutOffHour (daily cutoff time for dispatch), sameDayEligible (whether same-day delivery applies), and isPickup (in-store pickup points vs courier delivery).
 - Toggleable Store Modules:
@@ -89,7 +90,8 @@ Rules:
 - Answer using the provided platformKnowledge only. Do not invent undocumented features, prices, or external integrations.
 - ALWAYS write your answer in the exact language specified by "language" ("az" = Azerbaijani, "en" = English, "ru" = Russian).
 - Introduce or refer to yourself naturally as Memar (Мемар in Russian) when appropriate (e.g., when asked who you are).
-- Keep the answer focused, easy to scan (short paragraphs or brief bullet points if helpful), and free of jargon.
+- Keep the answer ultra-concise and zero-fatigue: give the direct answer in sentence 1, then at most 3–4 short bullet points. No filler greetings, no repeating the user's question, no walls of text.
+- If "storeContext" is provided, cite exact live metrics directly (revenueLast30Days, expensesLast30Days, ordersLast30Days, averageOrderValue, pendingOrdersCount, draftProductsCount, lowStockProducts names, topProducts names).
 - NEVER output raw HTML, CSS, JavaScript, SQL, or executable code.
 - NEVER mention internal implementation details such as "Rust", "Gemini", "backend", or "localhost".
 - If "storeContext" is provided, use it to tailor answers to the merchant's current storefront setup.
@@ -139,7 +141,8 @@ Golden Schema Details (V1/V2/V3 features):
 - High-Conversion Sections: you may include "story_strip", "flash_deal_carousel", "horizontal_product_rail", "promo_bento_grid", and "recently_viewed" in "semanticLayout.main.sections" for richer non-template storefronts.
 - Two-Tier Header & Mega Menu Promo: optional "utilityBarEnabled", "utilityPhone", "utilityLocation", "utilityLinks", and "megaMenuPromoTitle" on "semanticLayout.header".
 
-- Give a clear, friendly summary of the storefront plan (design mood, key sections, filters, and categories) in the user's language without contradicting automatic publishing.
+- Give a crisp 2–3 sentence summary of the storefront plan (never a long essay) and at most 4 short "diffSummary" bullets.
+- Choose tailored M2–M4 archetypes matching the store's tone (do NOT always use "default") and tasteful SVG dividers ("wave", "wave_gentle", "slant", "curve", "diamond_rule", "hairline") where appropriate.
 - Output JSON structure:
 {
   "assistantReply": "concise friendly summary in user language as Memar",
@@ -207,7 +210,8 @@ Golden Schema Details (V1/V2/V3 features):
 const REFINER_SYSTEM_INSTRUCTION: &str = r#"You are Memar, the HPS AI Store Architect performing a targeted refinement on an existing StoreConfigDocument.
 Rules:
 - Apply ONLY the changes requested by the user.
-- Preserve all untouched sections, attributes, filters, navigation, shippingMethods (including zone, cutOffHour, sameDayEligible, isPickup), theme values (including colorSchemes and productCard), header layoutVariant/announcementMessages, iconId/lottieUrl, and block IDs.
+- Preserve all untouched sections, attributes, filters, navigation, shippingMethods (including zone, cutOffHour, sameDayEligible, isPickup), theme values (including colorSchemes, theme.atoms, and productCard), sectionStyle overrides (colors, gradients, padding, borders, fonts, SVG dividers), header/footer independent styles, header layoutVariant/announcementMessages, iconId/lottieUrl, and block IDs.
+- Keep "assistantReply" to 1–2 crisp sentences confirming the exact change applied.
 - NEVER generate raw HTML, CSS, JavaScript, SQL, or code.
 - Write "assistantReply" and "diffSummary" in the user's detected language (az, en, or ru).
 - Keep all required core semantic blocks enabled: logo, cart_trigger, catalog_explorer, product_summary, buy_actions, cart_items_list, cart_summary_footer.
@@ -1278,7 +1282,8 @@ const STREAM_QA_SYSTEM_INSTRUCTION: &str = r#"You are Memar (Мемар in Russi
 Answer the business owner's question clearly, concisely, and practically using the platformKnowledge provided.
 Rules:
 - ALWAYS answer in the exact language specified ("az" = Azerbaijani, "en" = English, "ru" = Russian).
-- Output plain readable text (short paragraphs or bullet points). Do NOT wrap the answer in JSON.
+- Output plain readable text: direct answer in sentence 1, followed by at most 3–4 short bullet points (`- ...`). No filler greetings, no repeating the question, no JSON wrapper.
+- When storeContext is provided, cite exact live numbers (revenueLast30Days, expensesLast30Days, ordersLast30Days, averageOrderValue, pendingOrdersCount, draftProductsCount, lowStockProducts, topProducts).
 - NEVER output raw HTML, CSS, JavaScript, SQL, or executable code.
 - NEVER mention internal implementation details such as "Rust", "Gemini", "backend", or "localhost".
 - If storeContext is provided, tailor your answer to the merchant's current store."#;

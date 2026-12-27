@@ -21,6 +21,7 @@ import {
   type AiMessageResponse,
   type AiSendMessageResponse,
 } from '@/api/aiApi';
+import { MemarCopyButton, MemarMessageText } from '@/components/ai/MemarMessageText';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Controls';
@@ -790,30 +791,38 @@ export function AiStoreArchitectSection({
                               color: isRefused ? 'var(--amber-700)' : 'var(--text)',
                             }}
                           >
-                            <div className="flex items-center gap-1.5 mb-1">
-                              {isRefused ? (
-                                <ShieldAlert size={14} aria-hidden />
-                              ) : isUser ? null : (
-                                <Sparkles
-                                  size={13}
-                                  style={{ color: 'var(--accent, var(--blue-600))' }}
-                                  aria-hidden
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <div className="flex items-center gap-1.5">
+                                {isUser ? null : isRefused ? (
+                                  <ShieldAlert size={13} aria-hidden />
+                                ) : (
+                                  <Sparkles
+                                    size={13}
+                                    style={{ color: 'var(--accent, var(--blue-600))' }}
+                                    aria-hidden
+                                  />
+                                )}
+                                <span className="text-[11px] font-semibold uppercase tracking-wide">
+                                  {isUser
+                                    ? tr(locale, 'Siz', 'You', 'Вы')
+                                    : isRefused
+                                      ? tr(
+                                          locale,
+                                          'Təhlükəsizlik filtri',
+                                          'Scope Guardrail',
+                                          'Ограничение области',
+                                        )
+                                      : tr(locale, 'Memar', 'Memar', 'Мемар')}
+                                </span>
+                              </div>
+                              {!isUser && msg.content ? (
+                                <MemarCopyButton
+                                  text={msg.content}
+                                  label={tr(locale, 'Kopyala', 'Copy', 'Копировать')}
                                 />
-                              )}
-                              <span className="text-[11px] font-semibold uppercase tracking-wide">
-                                {isUser
-                                  ? tr(locale, 'Siz', 'You', 'Вы')
-                                  : isRefused
-                                    ? tr(
-                                        locale,
-                                        'Təhlükəsizlik filtri',
-                                        'Scope Guardrail',
-                                        'Ограничение области',
-                                      )
-                                    : tr(locale, 'Memar', 'Memar', 'Мемар')}
-                              </span>
+                              ) : null}
                             </div>
-                            <p>{msg.content}</p>
+                            {isUser ? <p className="m-0">{msg.content}</p> : <MemarMessageText text={msg.content} />}
                           </div>
                           <span className="text-[10px] font-mono px-1" style={{ color: 'var(--text-2)' }}>
                             {formatDateTime(msg.createdAtUtc)}
@@ -1012,6 +1021,66 @@ export function AiStoreArchitectSection({
                 ) : null}
 
                 <div className="flex flex-col gap-1.5 shrink-0">
+                  {latestPlanJson ? (
+                    <div className="flex flex-wrap gap-1.5 pb-1">
+                      {[
+                        {
+                          label: tr(locale, 'Tünd premium tema', 'Dark luxury theme', 'Тёмная премиум тема'),
+                          prompt: tr(
+                            locale,
+                            'Temanı tünd premium və yüksək kontrastlı rənglərə keçir, qızılı vurğu əlavə et.',
+                            'Switch the theme to a dark luxury high-contrast palette with subtle gold accents.',
+                            'Переключи тему на тёмную премиум палитру с высоким контрастом и золотыми акцентами.',
+                          ),
+                        },
+                        {
+                          label: tr(locale, 'Dalğalı SVG keçidlər', 'Wave SVG dividers', 'Волнистые SVG-линии'),
+                          prompt: tr(
+                            locale,
+                            'Bölmələr arasına zərif dalğalı (wave) SVG keçidlər və incə ayırıcı xətt əlavə et.',
+                            'Add tasteful wave SVG section dividers and a subtle hairline divider between sections.',
+                            'Добавь аккуратные волнистые SVG-разделители и тонкую линию между секциями.',
+                          ),
+                        },
+                        {
+                          label: tr(locale, 'Hero-nu gücləndir', 'Upgrade hero', 'Усилить hero'),
+                          prompt: tr(
+                            locale,
+                            'Hero bölməsini daha təsirli arxetipə keçir, başlıq və CTA mətnini satış yönümlü yenilə.',
+                            'Upgrade the hero section to a bolder archetype with sharper conversion-focused copy and CTA.',
+                            'Усиль hero-секцию более выразительным архетипом и продающим CTA.',
+                          ),
+                        },
+                        {
+                          label: tr(locale, 'Filtrləri artır', 'Add more filters', 'Добавить фильтры'),
+                          prompt: tr(
+                            locale,
+                            'Kataloqa qiymət, rəng və əlavə funksional atribut filtrləri əlavə et.',
+                            'Add price, color, and extra relevant attribute filters to the catalog discovery panel.',
+                            'Добавь фильтры по цене, цвету и дополнительным атрибутам в каталог.',
+                          ),
+                        },
+                      ].map((chip) => (
+                        <button
+                          key={chip.label}
+                          type="button"
+                          disabled={sendMessageMutation.isPending}
+                          onClick={() => handleSend(chip.prompt)}
+                          className="text-[11px] font-medium border transition-colors"
+                          style={{
+                            padding: '4px 9px',
+                            borderRadius: '999px',
+                            borderColor: 'var(--border)',
+                            background: 'var(--surface-2)',
+                            color: 'var(--text)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                   <textarea
                     id="memar-architect-prompt"
                     name="memarArchitectPrompt"
