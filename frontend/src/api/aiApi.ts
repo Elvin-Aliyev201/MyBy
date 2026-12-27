@@ -190,7 +190,17 @@ export interface StoreAuditResponse {
 
 export interface CopilotActionProposal {
   id: string;
-  actionType: 'create_coupon' | 'create_campaign' | 'create_category' | 'create_brand' | 'create_product' | string;
+  actionType:
+    | 'create_coupon'
+    | 'create_campaign'
+    | 'create_category'
+    | 'create_brand'
+    | 'create_product'
+    | 'update_product_stock_price'
+    | 'publish_draft_products'
+    | 'toggle_coupon'
+    | 'toggle_campaign'
+    | string;
   title: string;
   summary: string;
   riskLevel: 'low' | 'medium' | string;

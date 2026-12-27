@@ -27,6 +27,7 @@ internal sealed class AiCopilotExecutor(ISender sender) : IAiCopilotExecutor
             "create_category" => await ExecuteCreateCategoryAsync(tenantId, payload, cancellationToken),
             "create_brand" => await ExecuteCreateBrandAsync(tenantId, payload, cancellationToken),
             "create_product" => await ExecuteCreateProductAsync(tenantId, payload, cancellationToken),
+            "update_product_stock_price" => await ExecuteUpdateProductStockPriceAsync(tenantId, payload, cancellationToken),
             "publish_draft_products" => await ExecutePublishDraftProductsAsync(tenantId, payload, cancellationToken),
             "toggle_coupon" => await ExecuteToggleCouponAsync(tenantId, payload, cancellationToken),
             "toggle_campaign" => await ExecuteToggleCampaignAsync(tenantId, payload, cancellationToken),
@@ -230,6 +231,93 @@ internal sealed class AiCopilotExecutor(ISender sender) : IAiCopilotExecutor
             "create_product",
             result.Value.Id.ToString(),
             $"Product '{result.Value.Title}' created as Draft."));
+    }
+
+    private async Task<Result<ExecuteCopilotActionResponse>> ExecuteUpdateProductStockPriceAsync(
+        Guid tenantId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
+    {
+        var sku = GetString(payload, "sku")?.Trim();
+        var title = (GetString(payload, "productTitle") ?? GetString(payload, "title"))?.Trim();
+        var newPrice = GetDecimal(payload, "price");
+        var newStock = GetInt(payload, "stockQuantity");
+
+        var searchTerm = !string.IsNullOrWhiteSpace(sku) ? sku : title;
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(
+                Error.Validation("Ai.ProductIdentifierRequired", "Product SKU or title is required."));
+        }
+
+        if (!newPrice.HasValue && !newStock.HasValue)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(
+                Error.Validation("Ai.ProductUpdateRequired", "Provide a new price or stock quantity."));
+        }
+
+        var searchResult = await sender.SendAsync(
+            new GetProductsQuery(tenantId, Search: searchTerm, Page: 1, PageSize: 20),
+            cancellationToken);
+
+        if (searchResult.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(searchResult.Error);
+        }
+
+        var target = searchResult.Value.Items.FirstOrDefault(p =>
+            (!string.IsNullOrWhiteSpace(sku) && string.Equals(p.Sku, sku, StringComparison.OrdinalIgnoreCase)) ||
+            (!string.IsNullOrWhiteSpace(title) && p.Title.Contains(title, StringComparison.OrdinalIgnoreCase)))
+            ?? searchResult.Value.Items.FirstOrDefault();
+
+        if (target is null)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(
+                Error.NotFound("Ai.ProductNotFound", $"Product '{searchTerm}' was not found."));
+        }
+
+        var finalPrice = newPrice is > 0m ? Math.Round(newPrice.Value, 2, MidpointRounding.AwayFromZero) : target.Price;
+        var finalStock = newStock is >= 0 ? newStock.Value : target.StockQuantity;
+
+        var attrInputs = target.Attributes.Select(a =>
+        {
+            object? rawValue = a.DataType switch
+            {
+                CatalogAttributeDataType.Range => a.ValueNumber,
+                CatalogAttributeDataType.Boolean => a.ValueBoolean,
+                CatalogAttributeDataType.MultiSelect => a.ValueArray,
+                _ => a.ValueText
+            };
+            return new ProductAttributeInput(a.Key, JsonSerializer.SerializeToElement(rawValue));
+        }).ToList();
+
+        var updateResult = await sender.SendAsync(
+            new UpdateProductCommand(
+                tenantId,
+                target.Id,
+                target.CategoryId,
+                target.Sku,
+                target.Title,
+                target.Slug,
+                target.Description,
+                finalPrice,
+                target.Currency,
+                finalStock,
+                target.ImageUrls,
+                attrInputs,
+                target.CompareAtPrice),
+            cancellationToken);
+
+        if (updateResult.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(updateResult.Error);
+        }
+
+        return Result.Success(new ExecuteCopilotActionResponse(
+            true,
+            "update_product_stock_price",
+            target.Id.ToString(),
+            $"Updated '{target.Title}': price={finalPrice:0.00} {target.Currency}, stock={finalStock}."));
     }
 
     private async Task<Result<ExecuteCopilotActionResponse>> ExecutePublishDraftProductsAsync(
