@@ -51,6 +51,19 @@ export interface StockVideoItem {
   source: string;
 }
 
+export interface DividerCatalogItem {
+  id: string;
+  name: string;
+  category: string;
+  viewBox: string;
+  pathData: string;
+  secondaryPathData?: string | null;
+  isStrokeOnly: boolean;
+  defaultHeightPx: number;
+  defaultStrokeWidth: number;
+  strokeDashArray?: string | null;
+}
+
 export const studioAssetsApi = {
   async getFontCatalog(params?: FontCatalogQuery): Promise<FontCatalogItem[]> {
     const { data } = await apiClient.get<FontCatalogItem[]>('/api/v1/studio/assets/fonts', {
@@ -98,6 +111,17 @@ export const studioAssetsApi = {
   }): Promise<StockVideoItem[]> {
     const { data } = await apiClient.get<StockVideoItem[]>(
       '/api/v1/studio/assets/stock-videos',
+      { params },
+    );
+    return data;
+  },
+
+  async searchDividers(params?: {
+    search?: string;
+    category?: string;
+  }): Promise<DividerCatalogItem[]> {
+    const { data } = await apiClient.get<DividerCatalogItem[]>(
+      '/api/v1/studio/assets/dividers',
       { params },
     );
     return data;

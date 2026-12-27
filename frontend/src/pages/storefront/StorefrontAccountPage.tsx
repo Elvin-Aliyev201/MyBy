@@ -42,6 +42,10 @@ export function StorefrontAccountPage() {
   const { t, locale } = useTranslation();
   const openDrawer = useCartUiStore((s) => s.openDrawer);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   const session = useCustomerAuthStore((s) => (slug ? s.bySlug[slug] : undefined));
   const setSession = useCustomerAuthStore((s) => s.setSession);
   const clearSession = useCustomerAuthStore((s) => s.clearSession);

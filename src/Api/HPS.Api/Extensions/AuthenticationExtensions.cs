@@ -1,4 +1,5 @@
 using System.Text;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.Modules.Identity.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
@@ -33,11 +34,17 @@ public static class AuthenticationExtensions
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey)),
                     ClockSkew = TimeSpan.Zero,
-                    NameClaimType = IdentityClaimTypes.Name
+                    NameClaimType = IdentityClaimTypes.Name,
+                    RoleClaimType = IdentityClaimTypes.Role
                 };
             });
 
-        services.AddAuthorization();
+        services.AddAuthorization(options =>
+        {
+            options.AddPolicy(
+                PlatformPolicies.SuperAdminOnly,
+                policy => policy.RequireAuthenticatedUser().RequireRole(PlatformPolicies.SuperAdminRole));
+        });
 
         return services;
     }

@@ -138,6 +138,13 @@ namespace HPS.Modules.Identity.Infrastructure.Persistence.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
 
+                    b.Property<string>("PlatformRole")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("User");
+
                     b.Property<string>("PrimaryProvider")
                         .IsRequired()
                         .HasMaxLength(32)

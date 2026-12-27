@@ -61,12 +61,13 @@ internal sealed class JwtTokenGenerator(
 
     private static List<Claim> BuildClaims(User user)
     {
-        var claims = new List<Claim>(5)
+        var claims = new List<Claim>(6)
         {
             new(IdentityClaimTypes.Subject, user.Id.ToString()),
             new(IdentityClaimTypes.Email, user.Email),
             new(IdentityClaimTypes.Name, user.FullName),
-            new(IdentityClaimTypes.JwtId, Guid.NewGuid().ToString())
+            new(IdentityClaimTypes.JwtId, Guid.NewGuid().ToString()),
+            new(IdentityClaimTypes.Role, user.PlatformRole.ToString())
         };
 
         if (user.DefaultTenantId.HasValue)

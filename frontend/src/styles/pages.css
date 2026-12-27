@@ -177,6 +177,13 @@
   border-radius: 4px;
 }
 
+.store-url__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 .store-url__link svg {
   flex-shrink: 0;
 }
@@ -250,13 +257,14 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 6px;
+  margin-top: auto;
 }
 
 .store-card__actions .btn {
   --btn-h: 36px;
   min-width: 0;
-  padding: 0 12px;
+  padding: 0 10px;
   font-size: var(--fs-13);
   white-space: nowrap;
 }

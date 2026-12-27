@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { couponsApi } from '@/api/couponsApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -21,6 +22,7 @@ import { cn } from '@/lib/cn';
 import { extractProblemMessage, formatCurrency, formatDateTime } from '@/lib/format';
 import {
   CouponDiscountType,
+  TENANT_PERMISSIONS,
   type CouponDiscountTypeValue,
   type CouponResponse,
 } from '@/types/api';
@@ -31,6 +33,8 @@ export function CouponsManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
+  const canManageOrders = !accessLoading && !accessError && can(TENANT_PERMISSIONS.OrdersManage);
 
   const copy = {
     title: tr(locale, 'Kuponlar & Promo Kodlar', 'Coupons & Promo Codes', 'Купоны и промокоды'),
@@ -197,6 +201,7 @@ export function CouponsManagerPage() {
   });
 
   function openCreate() {
+    if (!canManageOrders) return;
     setCode('');
     setDiscountType(CouponDiscountType.Percentage);
     setDiscountValue('10');
@@ -212,6 +217,7 @@ export function CouponsManagerPage() {
   }
 
   function handleCreate() {
+    if (!canManageOrders) return;
     const parsedVal = Number(discountValue);
     if (!code.trim() || !Number.isFinite(parsedVal) || parsedVal <= 0) {
       toast.error(copy.validationErr);
@@ -348,7 +354,7 @@ export function CouponsManagerPage() {
             role="switch"
             aria-checked={coupon.isActive}
             aria-label={`${copy.toggleAria} ${coupon.code}`}
-            disabled={toggleMutation.isPending}
+            disabled={!canManageOrders || toggleMutation.isPending}
             onClick={() =>
               toggleMutation.mutate({
                 couponId: coupon.id,
@@ -375,7 +381,7 @@ export function CouponsManagerPage() {
         <Button
           variant="danger"
           size="sm"
-          disabled={deleteMutation.isPending}
+          disabled={!canManageOrders || deleteMutation.isPending}
           onClick={() => setDeleteTarget(coupon)}
           aria-label={`${copy.deleteAria} ${coupon.code}`}
           title={copy.deleteAria}
@@ -395,6 +401,7 @@ export function CouponsManagerPage() {
         <div className="page-head__actions">
           <Button
             variant="primary"
+            disabled={!canManageOrders}
             leadingIcon={<Plus size={18} />}
             onClick={openCreate}
           >
@@ -454,13 +461,15 @@ export function CouponsManagerPage() {
             emptyDescription={copy.emptyDesc}
             emptyActions={
               coupons.length === 0 ? (
-                <Button
-                  variant="primary"
-                  leadingIcon={<Plus size={16} />}
-                  onClick={openCreate}
-                >
-                  {copy.createCoupon}
-                </Button>
+                canManageOrders ? (
+                  <Button
+                    variant="primary"
+                    leadingIcon={<Plus size={16} />}
+                    onClick={openCreate}
+                  >
+                    {copy.createCoupon}
+                  </Button>
+                ) : undefined
               ) : (
                 <Button
                   variant="secondary"
@@ -491,7 +500,7 @@ export function CouponsManagerPage() {
             </Button>
             <Button
               variant="primary"
-              disabled={createMutation.isPending}
+              disabled={!canManageOrders || createMutation.isPending}
               onClick={handleCreate}
             >
               {createMutation.isPending ? t.common.saving : copy.saveCoupon}
@@ -607,7 +616,7 @@ export function CouponsManagerPage() {
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (deleteTarget) {
+          if (deleteTarget && canManageOrders) {
             deleteMutation.mutate(deleteTarget.id);
             setDeleteTarget(null);
           }

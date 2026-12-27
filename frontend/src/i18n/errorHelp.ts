@@ -1801,6 +1801,40 @@ const ERROR_REGISTRY: Record<string, LocalizedGuidance> = {
       fix: 'Пожалуйста, попробуйте ещё раз через несколько секунд.',
     },
   },
+  'Ai.RateLimited': {
+    az: {
+      title: 'Sorğu limiti müvəqqəti doldu',
+      summary: 'Qısa müddətdə çox sayda sorğu göndərildi.',
+      fix: 'Bir dəqiqə gözləyib yenidən cəhd edin.',
+    },
+    en: {
+      title: 'Too many requests',
+      summary: 'The request limit has been reached temporarily.',
+      fix: 'Please wait a moment and try again.',
+    },
+    ru: {
+      title: 'Слишком много запросов',
+      summary: 'Временно достигнут лимит запросов.',
+      fix: 'Подождите немного и попробуйте снова.',
+    },
+  },
+  'Ai.Overloaded': {
+    az: {
+      title: 'Memar hazırda yüklüdür',
+      summary: 'Köməkçi yüksək yüklənmə səbəbilə sorğunu indi emal edə bilmədi.',
+      fix: 'Bir neçə saniyə sonra yenidən cəhd edin.',
+    },
+    en: {
+      title: 'Memar is currently busy',
+      summary: 'The assistant is handling high demand right now.',
+      fix: 'Please try again in a few seconds.',
+    },
+    ru: {
+      title: 'Мемар сейчас перегружен',
+      summary: 'Ассистент испытывает высокую нагрузку и не смог обработать запрос.',
+      fix: 'Пожалуйста, попробуйте ещё раз через несколько секунд.',
+    },
+  },
   'Ai.EngineInvalidResponse': {
     az: {
       title: 'Cavab hazırlana bilmədi',

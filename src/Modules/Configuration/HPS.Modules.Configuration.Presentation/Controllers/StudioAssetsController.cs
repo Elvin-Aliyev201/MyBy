@@ -77,4 +77,16 @@ public sealed class StudioAssetsController(ISender sender) : ApiControllerBase(s
         var result = await Sender.SendAsync(query, cancellationToken);
         return ToActionResult(result, Ok);
     }
+
+    [HttpGet("dividers")]
+    [ProducesResponseType(typeof(IReadOnlyList<DividerCatalogItem>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SearchDividers(
+        [FromQuery] string? search,
+        [FromQuery] string? category,
+        CancellationToken cancellationToken)
+    {
+        var query = new SearchDividersQuery(search, category);
+        var result = await Sender.SendAsync(query, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
 }

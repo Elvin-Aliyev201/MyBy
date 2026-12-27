@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   ArrowRight,
   Award,
   CheckCircle2,
@@ -10,6 +11,8 @@ import {
   Flame,
   Layers,
   Mail,
+  MoveLeft,
+  MoveRight,
   Package,
   Quote,
   RotateCcw,
@@ -20,7 +23,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
-import { colorSchemeToCssVars, findColorScheme } from '@/lib/colorSchemes';
+import { resolveSectionStyleVars } from '@/lib/themeVars';
+import { DynamicDividerSvg, findDividerById } from '@/lib/dividerCatalog';
+import { ensureGoogleFontLoaded } from '@/lib/googleFontLoader';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import { getRecentlyViewed } from '@/lib/recentlyViewed';
 import { sanitizeHref } from '@/lib/safeUrl';
@@ -153,25 +158,25 @@ function normalizeOverlayOpacity(raw?: number | null): number {
 function SectionDividerSvg({
   kind,
   position,
+  color,
+  heightPx,
+  strokeWidth,
 }: {
-  kind: 'wave' | 'slant' | 'curve';
+  kind: string;
   position: 'top' | 'bottom';
+  color?: string | null;
+  heightPx?: number | null;
+  strokeWidth?: number | null;
 }) {
-  const path =
-    kind === 'wave'
-      ? 'M0,32 C240,72 480,0 720,32 C960,64 1200,4 1440,32 L1440,64 L0,64 Z'
-      : kind === 'slant'
-        ? 'M0,64 L1440,0 L1440,64 Z'
-        : 'M0,0 Q720,68 1440,0 L1440,64 L0,64 Z';
   return (
-    <svg
+    <DynamicDividerSvg
+      dividerId={kind}
+      position={position}
+      color={color}
+      heightPx={heightPx}
+      strokeWidth={strokeWidth}
       className={cn('sf-divider', position === 'top' ? 'sf-divider--top' : 'sf-divider--bottom')}
-      viewBox="0 0 1440 64"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <path d={path} fill="currentColor" />
-    </svg>
+    />
   );
 }
 
@@ -200,9 +205,7 @@ function wrapWithSectionStyle(
   const hasBgMedia = Boolean(
     styleCfg.backgroundImageUrl?.trim() || styleCfg.backgroundVideoUrl?.trim(),
   );
-  const scheme = styleCfg.colorSchemeId
-    ? findColorScheme(theme, styleCfg.colorSchemeId)
-    : undefined;
+  const sectionVars = resolveSectionStyleVars(theme, styleCfg);
   const overlayOpacity =
     block.type === 'hero_banner' ||
     block.type === 'hero_slider' ||
@@ -214,18 +217,12 @@ function wrapWithSectionStyle(
 
   const showExtraOverlay = !hasBgMedia && overlayOpacity > 0;
 
-  if (!widthClass && !padClass && !scheme && !patternClass && !dividerTop && !dividerBottom && !hasBgMedia && !showExtraOverlay) {
+  if (!widthClass && !padClass && !sectionVars && !patternClass && !dividerTop && !dividerBottom && !hasBgMedia && !showExtraOverlay) {
     return node;
   }
 
   const inlineStyle: CSSProperties = {
-    ...(scheme
-      ? {
-          ...colorSchemeToCssVars(scheme),
-          backgroundColor: 'var(--sf-bg)',
-          color: 'var(--sf-text)',
-        }
-      : {}),
+    ...(sectionVars ?? {}),
     ...(showExtraOverlay ? { position: 'relative' } : {}),
   };
 
@@ -247,7 +244,15 @@ function wrapWithSectionStyle(
           overlayOpacity={styleCfg.overlayOpacity}
         />
       ) : null}
-      {dividerTop ? <SectionDividerSvg kind={dividerTop} position="top" /> : null}
+      {dividerTop ? (
+        <SectionDividerSvg
+          kind={dividerTop}
+          position="top"
+          color={styleCfg.dividerTopColor}
+          heightPx={styleCfg.dividerHeightPx}
+          strokeWidth={styleCfg.dividerStrokeWidth}
+        />
+      ) : null}
       {showExtraOverlay ? (
         <div
           aria-hidden="true"
@@ -264,7 +269,15 @@ function wrapWithSectionStyle(
       <div style={showExtraOverlay ? { position: 'relative', zIndex: 2 } : undefined}>
         {node}
       </div>
-      {dividerBottom ? <SectionDividerSvg kind={dividerBottom} position="bottom" /> : null}
+      {dividerBottom ? (
+        <SectionDividerSvg
+          kind={dividerBottom}
+          position="bottom"
+          color={styleCfg.dividerBottomColor}
+          heightPx={styleCfg.dividerHeightPx}
+          strokeWidth={styleCfg.dividerStrokeWidth}
+        />
+      ) : null}
     </div>
   );
 }
@@ -451,12 +464,49 @@ function HorizontalRailSection({
   );
 }
 
+function SliderArrowIcon({
+  direction,
+  icon,
+}: {
+  direction: 'prev' | 'next';
+  icon?: 'chevron' | 'arrow' | 'thin_arrow' | 'caret' | null;
+}) {
+  if (icon === 'arrow') {
+    return direction === 'prev' ? (
+      <ArrowLeft size={17} aria-hidden="true" />
+    ) : (
+      <ArrowRight size={17} aria-hidden="true" />
+    );
+  }
+  if (icon === 'thin_arrow') {
+    return direction === 'prev' ? (
+      <MoveLeft size={18} strokeWidth={1.6} aria-hidden="true" />
+    ) : (
+      <MoveRight size={18} strokeWidth={1.6} aria-hidden="true" />
+    );
+  }
+  if (icon === 'caret') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+        {direction === 'prev' ? <path d="M9.5 2.5L4.5 7l5 4.5V2.5z" /> : <path d="M4.5 2.5L9.5 7l-5 4.5V2.5z" />}
+      </svg>
+    );
+  }
+  return direction === 'prev' ? (
+    <ChevronLeft size={18} aria-hidden="true" />
+  ) : (
+    <ChevronRight size={18} aria-hidden="true" />
+  );
+}
+
 function HeroSliderSection({
   block,
+  theme,
   vis,
   trDyn,
 }: {
   block: SemanticBlockConfig;
+  theme?: ThemeConfig | null;
   vis: string;
   trDyn: DynamicTranslateFn;
 }) {
@@ -599,7 +649,7 @@ function HeroSliderSection({
               onClick={goPrev}
               aria-label={tr(locale, 'Əvvəlki slayd', 'Previous slide', 'Предыдущий слайд')}
             >
-              <ChevronLeft size={18} aria-hidden="true" />
+              <SliderArrowIcon direction="prev" icon={theme?.atoms?.carouselArrowIcon} />
             </button>
             <button
               type="button"
@@ -607,7 +657,7 @@ function HeroSliderSection({
               onClick={goNext}
               aria-label={tr(locale, 'Növbəti slayd', 'Next slide', 'Следующий слайд')}
             >
-              <ChevronRight size={18} aria-hidden="true" />
+              <SliderArrowIcon direction="next" icon={theme?.atoms?.carouselArrowIcon} />
             </button>
           </div>
         </div>
@@ -985,7 +1035,7 @@ export function StorefrontMainSection({
     }
 
     case 'hero_slider':
-      return <HeroSliderSection block={block} vis={vis} trDyn={trDyn} />;
+      return <HeroSliderSection block={block} theme={theme} vis={vis} trDyn={trDyn} />;
 
     case 'story_strip': {
       if (!categoriesEnabled || categories.length === 0) return null;
@@ -1198,7 +1248,7 @@ export function StorefrontMainSection({
 
       if (variant === 'editorial_fullbleed') {
         return (
-          <section className={cn('sf-hero--fullbleed', vis)}>
+          <section className={cn('sf-hero--fullbleed', vis)} data-sf-hero-arch="editorial_fullbleed">
             {imageSrc ? (
               <img src={imageSrc} alt={heroTitle || ''} className="sf-hero__bg-img" />
             ) : null}
@@ -1233,7 +1283,7 @@ export function StorefrontMainSection({
           ? resolveMediaUrl(dealProduct.imageUrls[0])
           : null;
         return (
-          <section className={cn('sf-hero--triad', vis)}>
+          <section className={cn('sf-hero--triad', vis)} data-sf-hero-arch="marketplace_triad">
             <aside className="sf-triad__cats" aria-label={tr(locale, 'Kateqoriyalar', 'Categories', 'Категории')}>
               <span className="sf-triad__cats-title">
                 {tr(locale, 'Kateqoriyalar', 'Categories', 'Категории')}
@@ -1325,7 +1375,7 @@ export function StorefrontMainSection({
       if (variant === 'promo_mosaic') {
         const sideCards = categories.slice(0, 2);
         return (
-          <section className={cn('sf-hero--mosaic', vis)}>
+          <section className={cn('sf-hero--mosaic', vis)} data-sf-hero-arch="promo_mosaic">
             <div className="sf-triad__main">
               {imageSrc ? (
                 <img src={imageSrc} alt={heroTitle || ''} className="sf-triad__main-bg" />
@@ -1369,8 +1419,285 @@ export function StorefrontMainSection({
         );
       }
 
+      if (variant === 'split_magazine') {
+        const slideItems = (block.slides ?? []).filter((s) => s.title?.trim() || s.imageUrl?.trim());
+        const sideCards: Array<{
+          key: string;
+          eyebrow: string;
+          title: string;
+          imageUrl: string | null;
+          onClick: () => void;
+        }> =
+          slideItems.length > 0
+            ? slideItems.slice(0, 2).map((s, idx) => ({
+                key: s.id,
+                eyebrow: s.badgeText?.trim()
+                  ? trDyn(s.badgeText)
+                  : tr(locale, `Bölmə 0${idx + 1}`, `Feature 0${idx + 1}`, `Выпуск 0${idx + 1}`),
+                title: s.title?.trim()
+                  ? trDyn(s.title)
+                  : tr(locale, 'Seçilmiş kolleksiya', 'Curated collection', 'Избранная коллекция'),
+                imageUrl: s.imageUrl ? resolveMediaUrl(s.imageUrl) : null,
+                onClick: () => {
+                  const safe = resolveSafeCta(s.ctaUrl || '#catalog');
+                  if (!safe) return;
+                  if (safe.kind === 'hash') scrollToTarget(safe.href);
+                  else if (safe.kind === 'internal') navigate(safe.href);
+                  else window.open(safe.href, '_blank', 'noopener,noreferrer');
+                },
+              }))
+            : featuredProducts.length > 0
+              ? featuredProducts.slice(0, 2).map((p) => ({
+                  key: p.id,
+                  eyebrow: formatCurrency(p.price, p.currency),
+                  title: trDyn(p.title),
+                  imageUrl: p.imageUrls[0] ? resolveMediaUrl(p.imageUrls[0]) : null,
+                  onClick: () => navigate(`/s/${slug}/p/${p.slug}`),
+                }))
+              : categories.slice(0, 2).map((c) => ({
+                  key: c.id,
+                  eyebrow: tr(locale, 'Kateqoriya', 'Category', 'Категория'),
+                  title: trDyn(c.displayName),
+                  imageUrl: null,
+                  onClick: () => {
+                    onSelectCategory(c.slug);
+                    scrollToTarget('#catalog');
+                  },
+                }));
+
+        const primaryImage =
+          imageSrc ||
+          (featuredProducts[0]?.imageUrls[0]
+            ? resolveMediaUrl(featuredProducts[0].imageUrls[0])
+            : null);
+
+        const metaParts: string[] = [];
+        if (categories.length > 0) {
+          metaParts.push(
+            tr(
+              locale,
+              `${categories.length} kateqoriya`,
+              `${categories.length} categories`,
+              `${categories.length} категорий`,
+            ),
+          );
+        }
+        if (featuredProducts.length > 0) {
+          metaParts.push(
+            tr(
+              locale,
+              `${featuredProducts.length} seçilmiş məhsul`,
+              `${featuredProducts.length} curated items`,
+              `${featuredProducts.length} избранных позиций`,
+            ),
+          );
+        }
+
+        return (
+          <section className={cn('sf-hero-mag', vis)} data-sf-hero-arch="split_magazine">
+            <article className="sf-hero-mag__primary">
+              <div className="sf-hero-mag__content">
+                {block.badgeText?.trim() || block.iconId ? (
+                  <span className="sf-chip sf-hero__badge">
+                    {block.iconId ? (
+                      <ExternalIcon iconId={block.iconId} size={16} />
+                    ) : (
+                      <Sparkles size={12} aria-hidden="true" />
+                    )}
+                    {block.badgeText?.trim() ? <span>{trDyn(block.badgeText)}</span> : null}
+                  </span>
+                ) : null}
+                {block.title?.trim() ? <h1 className="sf-hero__title">{heroTitle}</h1> : null}
+                {block.subtitle?.trim() ? <p className="sf-hero__text">{trDyn(block.subtitle)}</p> : null}
+                {block.bodyText?.trim() ? <p className="sf-hero__text">{trDyn(block.bodyText)}</p> : null}
+                <CtaButton
+                  label={block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : block.ctaLabel}
+                  url={block.ctaUrl}
+                />
+                {metaParts.length > 0 ? (
+                  <div className="sf-hero-mag__meta">
+                    <span>{metaParts.join(' · ')}</span>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="sf-hero-mag__media">
+                {block.lottieUrl ? (
+                  <LottiePlayer src={block.lottieUrl} height={220} />
+                ) : primaryImage ? (
+                  <img
+                    src={primaryImage}
+                    alt={heroTitle || ''}
+                    className="sf-visual sf-visual--image"
+                  />
+                ) : (
+                  <div className="sf-visual sf-visual--tile" aria-hidden="true">
+                    <Sparkles className="sf-visual__icon" />
+                  </div>
+                )}
+              </div>
+            </article>
+
+            {sideCards.length > 0 ? (
+              <div className="sf-hero-mag__side">
+                {sideCards.map((card) => (
+                  <button
+                    key={card.key}
+                    type="button"
+                    className="sf-hero-mag__side-card"
+                    onClick={card.onClick}
+                  >
+                    <div className="sf-hero-mag__media">
+                      {card.imageUrl ? (
+                        <img src={card.imageUrl} alt={card.title} className="sf-visual sf-visual--image" />
+                      ) : (
+                        <div className="sf-visual sf-visual--tile" aria-hidden="true">
+                          <Layers className="sf-visual__icon" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="sf-hero-mag__content">
+                      <span className="sf-hero-mag__eyebrow">{card.eyebrow}</span>
+                      <span className="sf-hero-mag__card-title">{card.title}</span>
+                      <span className="sf-hero-mag__card-link">
+                        {tr(locale, 'Ətraflı', 'Explore', 'Подробнее')}
+                        <ArrowRight size={13} aria-hidden="true" />
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        );
+      }
+
+      if (variant === 'bento_showcase') {
+        const slideItems = (block.slides ?? []).filter((s) => s.title?.trim() || s.imageUrl?.trim());
+        const supportingTiles: Array<{
+          key: string;
+          eyebrow: string;
+          title: string;
+          imageUrl: string | null;
+          onClick: () => void;
+        }> = [];
+
+        if (slideItems.length > 0) {
+          for (const s of slideItems.slice(0, 3)) {
+            supportingTiles.push({
+              key: s.id,
+              eyebrow: s.badgeText?.trim()
+                ? trDyn(s.badgeText)
+                : tr(locale, 'Seçim', 'Spotlight', 'Выбор'),
+              title: s.title?.trim()
+                ? trDyn(s.title)
+                : tr(locale, 'Kolleksiyaya bax', 'View collection', 'Смотреть'),
+              imageUrl: s.imageUrl ? resolveMediaUrl(s.imageUrl) : null,
+              onClick: () => {
+                const safe = resolveSafeCta(s.ctaUrl || '#catalog');
+                if (!safe) return;
+                if (safe.kind === 'hash') scrollToTarget(safe.href);
+                else if (safe.kind === 'internal') navigate(safe.href);
+                else window.open(safe.href, '_blank', 'noopener,noreferrer');
+              },
+            });
+          }
+        } else {
+          for (const p of featuredProducts.slice(0, 2)) {
+            supportingTiles.push({
+              key: p.id,
+              eyebrow: formatCurrency(p.price, p.currency),
+              title: trDyn(p.title),
+              imageUrl: p.imageUrls[0] ? resolveMediaUrl(p.imageUrls[0]) : null,
+              onClick: () => navigate(`/s/${slug}/p/${p.slug}`),
+            });
+          }
+          for (const c of categories) {
+            if (supportingTiles.length >= 3) break;
+            supportingTiles.push({
+              key: c.id,
+              eyebrow: tr(locale, 'Kateqoriya', 'Category', 'Категория'),
+              title: trDyn(c.displayName),
+              imageUrl: null,
+              onClick: () => {
+                onSelectCategory(c.slug);
+                scrollToTarget('#catalog');
+              },
+            });
+          }
+        }
+
+        const leadImage =
+          imageSrc ||
+          (featuredProducts[0]?.imageUrls[0]
+            ? resolveMediaUrl(featuredProducts[0].imageUrls[0])
+            : null);
+
+        return (
+          <section className={cn('sf-hero-bento', vis)} data-sf-hero-arch="bento_showcase">
+            <article className="sf-hero-bento__lead">
+              <div className="sf-hero-bento__tile-media">
+                {block.lottieUrl ? (
+                  <LottiePlayer src={block.lottieUrl} height={240} />
+                ) : leadImage ? (
+                  <img src={leadImage} alt={heroTitle || ''} className="sf-visual sf-visual--image" />
+                ) : (
+                  <div className="sf-visual sf-visual--tile" aria-hidden="true">
+                    <Sparkles className="sf-visual__icon" />
+                  </div>
+                )}
+              </div>
+              <div className="sf-hero-bento__tile-body">
+                {block.badgeText?.trim() || block.iconId ? (
+                  <span className="sf-chip sf-hero__badge">
+                    {block.iconId ? (
+                      <ExternalIcon iconId={block.iconId} size={16} />
+                    ) : (
+                      <Sparkles size={12} aria-hidden="true" />
+                    )}
+                    {block.badgeText?.trim() ? <span>{trDyn(block.badgeText)}</span> : null}
+                  </span>
+                ) : null}
+                {block.title?.trim() ? <h1 className="sf-hero__title">{heroTitle}</h1> : null}
+                {block.subtitle?.trim() ? <p className="sf-hero__text">{trDyn(block.subtitle)}</p> : null}
+                <CtaButton
+                  label={block.ctaLabel?.trim() ? trDyn(block.ctaLabel) : block.ctaLabel}
+                  url={block.ctaUrl}
+                />
+              </div>
+            </article>
+
+            {supportingTiles.map((tile) => (
+              <button
+                key={tile.key}
+                type="button"
+                className="sf-hero-bento__tile"
+                onClick={tile.onClick}
+              >
+                <div className="sf-hero-bento__tile-media">
+                  {tile.imageUrl ? (
+                    <img src={tile.imageUrl} alt={tile.title} className="sf-visual sf-visual--image" />
+                  ) : (
+                    <div className="sf-visual sf-visual--tile" aria-hidden="true">
+                      <Package className="sf-visual__icon" />
+                    </div>
+                  )}
+                </div>
+                <div className="sf-hero-bento__tile-body">
+                  <span className="sf-hero-bento__eyebrow">{tile.eyebrow}</span>
+                  <span className="sf-hero-bento__title">{tile.title}</span>
+                  <span className="sf-hero-bento__arrow" aria-hidden="true">
+                    <ArrowRight size={14} />
+                  </span>
+                </div>
+              </button>
+            ))}
+          </section>
+        );
+      }
+
       return (
-        <section className={cn('sf-hero', vis)}>
+        <section className={cn('sf-hero', vis)} data-sf-hero-arch={variant}>
           <div className="sf-hero__copy">
             {block.badgeText?.trim() || block.iconId ? (
               <span className="sf-chip sf-hero__badge">
@@ -1477,25 +1804,128 @@ export function StorefrontMainSection({
 
     case 'category_bento': {
       if (!categoriesEnabled || categories.length === 0) return null;
+      const catVariant = block.variantStyle ?? 'bento_mosaic';
+      const headerNode =
+        block.title?.trim() || block.subtitle?.trim() || block.iconId ? (
+          <header className="sf-section__head">
+            {block.title?.trim() ? (
+              <h2 className="sf-section__title">
+                {block.iconId ? (
+                  <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1.5 align-middle" />
+                ) : null}
+                {trDyn(block.title)}
+              </h2>
+            ) : block.iconId ? (
+              <ExternalIcon iconId={block.iconId} size={16} />
+            ) : null}
+            {block.subtitle?.trim() ? (
+              <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
+            ) : null}
+          </header>
+        ) : null;
+
+      const resolveCategoryMeta = (cat: CategoryResponse) => {
+        const matches = featuredProducts.filter(
+          (p) => p.categoryId === cat.id || p.categorySlug === cat.slug,
+        );
+        const firstImg = matches.find((p) => p.imageUrls[0])?.imageUrls[0] ?? null;
+        return {
+          thumb: firstImg ? resolveMediaUrl(firstImg) : null,
+          count: matches.length,
+        };
+      };
+
+      if (catVariant === 'circle_strip') {
+        return (
+          <section className={cn('sf-section', vis)} data-sf-cat-arch="circle_strip">
+            {headerNode}
+            {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={160} /> : null}
+            <div className="sf-cat-circle-strip">
+              {categories.map((cat) => {
+                const label = trDyn(cat.displayName);
+                const { thumb, count } = resolveCategoryMeta(cat);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    className="sf-cat-circle-item"
+                    onClick={() => {
+                      onSelectCategory(cat.slug);
+                      scrollToTarget('#catalog');
+                    }}
+                  >
+                    <span className="sf-cat-circle-avatar">
+                      {thumb ? (
+                        <img src={thumb} alt={label} loading="lazy" />
+                      ) : (
+                        <Layers size={22} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span className="sf-cat-circle-label">{label}</span>
+                    {count > 0 ? (
+                      <span className="sf-cat-circle-count tabular">
+                        {tr(locale, `${count} məhsul`, `${count} items`, `${count} шт.`)}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      }
+
+      if (catVariant === 'editorial_cards') {
+        return (
+          <section className={cn('sf-section', vis)} data-sf-cat-arch="editorial_cards">
+            {headerNode}
+            {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={160} /> : null}
+            <div className="sf-cat-editorial-grid" style={gridColsVars(block)}>
+              {categories.map((cat) => {
+                const label = trDyn(cat.displayName);
+                const { thumb, count } = resolveCategoryMeta(cat);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    className="sf-cat-editorial-card aspect-[3/4]"
+                    onClick={() => {
+                      onSelectCategory(cat.slug);
+                      scrollToTarget('#catalog');
+                    }}
+                  >
+                    <div className="sf-cat-editorial-media">
+                      {thumb ? (
+                        <img src={thumb} alt={label} loading="lazy" />
+                      ) : (
+                        <div className="sf-visual sf-visual--tile" aria-hidden="true">
+                          <Layers className="sf-visual__icon" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="sf-cat-editorial-overlay">
+                      <span className="sf-cat-editorial-title">{label}</span>
+                      {count > 0 ? (
+                        <span className="sf-cat-editorial-count tabular">
+                          {tr(locale, `${count} məhsul`, `${count} items`, `${count} шт.`)}
+                        </span>
+                      ) : null}
+                      <span className="sf-cat-editorial-cta">
+                        <span>{tr(locale, 'Kəşf et', 'Explore', 'Смотреть')}</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      }
+
       return (
-        <section className={cn('sf-section', vis)}>
-          {block.title?.trim() || block.subtitle?.trim() || block.iconId ? (
-            <header className="sf-section__head">
-              {block.title?.trim() ? (
-                <h2 className="sf-section__title">
-                  {block.iconId ? (
-                    <ExternalIcon iconId={block.iconId} size={16} className="inline-block mr-1.5 align-middle" />
-                  ) : null}
-                  {trDyn(block.title)}
-                </h2>
-              ) : block.iconId ? (
-                <ExternalIcon iconId={block.iconId} size={16} />
-              ) : null}
-              {block.subtitle?.trim() ? (
-                <p className="sf-section__subtitle">{trDyn(block.subtitle)}</p>
-              ) : null}
-            </header>
-          ) : null}
+        <section className={cn('sf-section', vis)} data-sf-cat-arch={catVariant}>
+          {headerNode}
           {block.lottieUrl ? <LottiePlayer src={block.lottieUrl} height={160} /> : null}
           <div className="sf-semantic-grid" style={gridColsVars(block)}>
             {categories.map((cat) => (
@@ -1903,10 +2333,97 @@ export function StorefrontMainSection({
       );
     }
 
+    case 'section_divider': {
+      const dividerId = block.variantStyle || theme?.atoms?.dividerAssetId || theme?.atoms?.dividerStyle || 'hairline';
+      const label = block.badgeText?.trim() ? trDyn(block.badgeText) : null;
+      const customColor = block.sectionStyle?.borderColor || theme?.atoms?.dividerColor || null;
+      const customStroke = block.sectionStyle?.dividerStrokeWidth ?? theme?.atoms?.dividerThicknessPx ?? null;
+      const customHeight = block.sectionStyle?.dividerHeightPx ?? null;
+      const svgAsset = findDividerById(dividerId);
+
+      if (svgAsset) {
+        return (
+          <div
+            className={cn('sf-divider', 'sf-divider--asset', vis)}
+            role="separator"
+            aria-hidden={!label}
+          >
+            {label ? (
+              <>
+                <DynamicDividerSvg
+                  dividerId={dividerId}
+                  position="inline"
+                  color={customColor}
+                  heightPx={customHeight}
+                  strokeWidth={customStroke}
+                  style={{ flex: 1, minWidth: 0 }}
+                />
+                <span className="sf-divider__label">{label}</span>
+                <DynamicDividerSvg
+                  dividerId={dividerId}
+                  position="inline"
+                  color={customColor}
+                  heightPx={customHeight}
+                  strokeWidth={customStroke}
+                  style={{ flex: 1, minWidth: 0 }}
+                />
+              </>
+            ) : (
+              <DynamicDividerSvg
+                dividerId={dividerId}
+                position="inline"
+                color={customColor}
+                heightPx={customHeight}
+                strokeWidth={customStroke}
+              />
+            )}
+          </div>
+        );
+      }
+
+      return (
+        <div
+          className={cn('sf-divider', vis)}
+          data-sf-divider-style={dividerId}
+          role="separator"
+          aria-hidden={!label}
+        >
+          <span className="sf-divider__line" />
+          {label ? <span className="sf-divider__label">{label}</span> : null}
+          {label ? <span className="sf-divider__line" /> : null}
+        </div>
+      );
+    }
+
+    case 'section_spacer': {
+      const size =
+        block.variantStyle === 'xs' ||
+        block.variantStyle === 'sm' ||
+        block.variantStyle === 'md' ||
+        block.variantStyle === 'lg' ||
+        block.variantStyle === 'xl'
+          ? block.variantStyle
+          : 'md';
+      return (
+        <div
+          className={cn('sf-spacer', vis)}
+          data-sf-spacer-size={size}
+          aria-hidden="true"
+        />
+      );
+    }
+
     default:
       return null;
   }
   };
+
+  if (block.sectionStyle?.headingFont) {
+    ensureGoogleFontLoaded(block.sectionStyle.headingFont);
+  }
+  if (block.sectionStyle?.bodyFont) {
+    ensureGoogleFontLoaded(block.sectionStyle.bodyFont);
+  }
 
   return wrapWithSectionStyle(renderSection(), block, theme);
 }

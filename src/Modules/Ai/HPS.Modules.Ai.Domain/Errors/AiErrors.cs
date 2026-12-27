@@ -23,4 +23,20 @@ public static class AiErrors
     public static readonly Error ValidationFailedAfterRepair = Error.Validation(
         "Ai.ValidationFailedAfterRepair",
         "The generated store configuration failed validation after automatic repair attempts.");
+
+    public static readonly Error Disabled = Error.Forbidden(
+        "Ai.Disabled",
+        "AI features are currently disabled by the platform administrator.");
+
+    public static readonly Error DailyQuotaExceeded = Error.Conflict(
+        "Ai.DailyQuotaExceeded",
+        "The daily AI request quota for this store has been exceeded.");
+
+    public static readonly Error RateLimited = Error.Failure(
+        "Ai.RateLimited",
+        "The AI service is temporarily rate-limited. Please try again in a moment.");
+
+    public static readonly Error Overloaded = Error.Failure(
+        "Ai.Overloaded",
+        "The AI service is temporarily overloaded. Please try again shortly.");
 }

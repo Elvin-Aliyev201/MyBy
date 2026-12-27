@@ -33,6 +33,9 @@ function isNavItemActive(
   pathname: string,
   search: string,
 ): boolean {
+  if (item.matchFn) {
+    return item.matchFn(pathname);
+  }
   const [itemPath, itemSearch] = item.to.split('?');
   if (itemSearch) {
     const currentParams = new URLSearchParams(search);

@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Search, Star, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { reviewsApi } from '@/api/reviewsApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -16,7 +18,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, formatDateTime } from '@/lib/format';
-import type { ProductReviewResponse } from '@/types/api';
+import { TENANT_PERMISSIONS, type ProductReviewResponse } from '@/types/api';
 
 type ApprovalFilter = 'all' | 'pending' | 'approved';
 
@@ -24,10 +26,14 @@ export function ReviewsManagementPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
+  const canManageCatalog = !accessLoading && !accessError && can(TENANT_PERMISSIONS.CatalogManage);
 
   const [filter, setFilter] = useState<ApprovalFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedReview, setSelectedReview] = useState<ProductReviewResponse | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmBulkDeleteOpen, setConfirmBulkDeleteOpen] = useState(false);
 
   const copy = {
     title: tr(locale, 'Müştəri rəyləri', 'Product Reviews', 'Отзывы покупателей'),
@@ -101,6 +107,7 @@ export function ReviewsManagementPage() {
     mutationFn: (reviewId: string) => reviewsApi.deleteReview(tenantId!, reviewId),
     onSuccess: (_, reviewId) => {
       toast.success(copy.deletedToast);
+      setSelectedIds((prev) => prev.filter((id) => id !== reviewId));
       if (selectedReview?.id === reviewId) {
         setSelectedReview(null);
       }
@@ -109,6 +116,106 @@ export function ReviewsManagementPage() {
     },
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
+
+  const bulkApprovalMutation = useMutation({
+    mutationFn: async ({
+      reviewIds,
+      isApproved,
+    }: {
+      reviewIds: string[];
+      isApproved: boolean;
+    }) => {
+      const results = await Promise.allSettled(
+        reviewIds.map((id) => reviewsApi.setReviewApproval(tenantId!, id, isApproved)),
+      );
+      const succeeded = results.filter((r) => r.status === 'fulfilled').length;
+      const failed = results.length - succeeded;
+      return { succeeded, failed, isApproved };
+    },
+    onSuccess: ({ succeeded, failed, isApproved }) => {
+      setSelectedIds([]);
+      if (succeeded > 0) {
+        toast.success(
+          isApproved
+            ? tr(
+                locale,
+                `${succeeded} rəy təsdiqləndi`,
+                `${succeeded} review(s) approved`,
+                `Одобрено отзывов: ${succeeded}`,
+              )
+            : tr(
+                locale,
+                `${succeeded} rəy gizlədildi`,
+                `${succeeded} review(s) hidden`,
+                `Скрыто отзывов: ${succeeded}`,
+              ),
+        );
+      }
+      if (failed > 0) {
+        toast.error(
+          tr(
+            locale,
+            `${failed} rəy yenilənə bilmədi`,
+            `Failed to update ${failed} review(s)`,
+            `Не удалось обновить отзывов: ${failed}`,
+          ),
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['admin-reviews', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
+    },
+    onError: (err) => {
+      setSelectedIds([]);
+      toast.error(extractProblemMessage(err));
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (reviewIds: string[]) => {
+      const results = await Promise.allSettled(
+        reviewIds.map((id) => reviewsApi.deleteReview(tenantId!, id)),
+      );
+      const deletedIds = reviewIds.filter((_, index) => results[index].status === 'fulfilled');
+      const failed = results.length - deletedIds.length;
+      return { deletedIds, failed };
+    },
+    onSuccess: ({ deletedIds, failed }) => {
+      setConfirmBulkDeleteOpen(false);
+      setSelectedIds([]);
+      if (selectedReview && deletedIds.includes(selectedReview.id)) {
+        setSelectedReview(null);
+      }
+      if (deletedIds.length > 0) {
+        toast.success(
+          tr(
+            locale,
+            `${deletedIds.length} rəy silindi`,
+            `${deletedIds.length} review(s) deleted`,
+            `Удалено отзывов: ${deletedIds.length}`,
+          ),
+        );
+      }
+      if (failed > 0) {
+        toast.error(
+          tr(
+            locale,
+            `${failed} rəy silinə bilmədi`,
+            `Failed to delete ${failed} review(s)`,
+            `Не удалось удалить отзывов: ${failed}`,
+          ),
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['admin-reviews', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['analytics', 'overview', tenantId] });
+    },
+    onError: (err) => {
+      setConfirmBulkDeleteOpen(false);
+      setSelectedIds([]);
+      toast.error(extractProblemMessage(err));
+    },
+  });
+
+  const isBulkPending = bulkApprovalMutation.isPending || bulkDeleteMutation.isPending;
 
   const allReviews = reviewsQuery.data ?? [];
 
@@ -142,7 +249,61 @@ export function ReviewsManagementPage() {
     },
   ];
 
+  const visibleReviewIds = useMemo(() => filteredReviews.map((review) => review.id), [filteredReviews]);
+  const allVisibleSelected =
+    visibleReviewIds.length > 0 && visibleReviewIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleReviewIds.includes(id)));
+      return;
+    }
+    setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleReviewIds])));
+  };
+
+  const toggleReviewSelection = (reviewId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(reviewId) ? prev.filter((id) => id !== reviewId) : [...prev, reviewId],
+    );
+  };
+
   const columns: TableColumn<ProductReviewResponse>[] = [
+    ...(canManageCatalog
+      ? [
+          {
+            key: 'select',
+            header: (
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                disabled={isBulkPending || visibleReviewIds.length === 0}
+                onChange={toggleSelectAllVisible}
+                aria-label={tr(
+                  locale,
+                  'Bütün görünən rəyləri seç',
+                  'Select all visible reviews',
+                  'Выбрать все видимые отзывы',
+                )}
+              />
+            ),
+            render: (review: ProductReviewResponse) => (
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(review.id)}
+                disabled={isBulkPending}
+                onClick={(e) => e.stopPropagation()}
+                onChange={() => toggleReviewSelection(review.id)}
+                aria-label={tr(
+                  locale,
+                  `${review.authorName} rəyini seç`,
+                  `Select review by ${review.authorName}`,
+                  `Выбрать отзыв от ${review.authorName}`,
+                )}
+              />
+            ),
+          } satisfies TableColumn<ProductReviewResponse>,
+        ]
+      : []),
     {
       key: 'product',
       header: copy.colProduct,
@@ -258,7 +419,7 @@ export function ReviewsManagementPage() {
           <Button
             size="sm"
             variant={review.isApproved ? 'secondary' : 'soft'}
-            disabled={approvalMutation.isPending}
+            disabled={!canManageCatalog || approvalMutation.isPending}
             onClick={() =>
               approvalMutation.mutate({
                 reviewId: review.id,
@@ -275,7 +436,7 @@ export function ReviewsManagementPage() {
           <Button
             size="sm"
             variant="danger"
-            disabled={deleteMutation.isPending}
+            disabled={!canManageCatalog || deleteMutation.isPending}
             onClick={() => setDeleteTarget(review)}
             aria-label={copy.deleteLabel}
             leadingIcon={<Trash2 size={16} />}
@@ -312,6 +473,70 @@ export function ReviewsManagementPage() {
           options={filterTabs}
         />
       </div>
+
+      {canManageCatalog && selectedIds.length > 0 ? (
+        <Panel>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <Badge tone="info">
+              {tr(
+                locale,
+                `${selectedIds.length} rəy seçilib`,
+                `${selectedIds.length} selected`,
+                `Выбрано: ${selectedIds.length}`,
+              )}
+            </Badge>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              <Button
+                variant="soft"
+                size="sm"
+                leadingIcon={<CheckCircle2 size={15} />}
+                disabled={isBulkPending}
+                onClick={() =>
+                  bulkApprovalMutation.mutate({ reviewIds: selectedIds, isApproved: true })
+                }
+              >
+                {tr(locale, 'Hamısını təsdiqlə', 'Bulk Approve', 'Одобрить выбранные')}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                leadingIcon={<XCircle size={15} />}
+                disabled={isBulkPending}
+                onClick={() =>
+                  bulkApprovalMutation.mutate({ reviewIds: selectedIds, isApproved: false })
+                }
+              >
+                {tr(locale, 'Hamısını gizlət', 'Bulk Hide', 'Скрыть выбранные')}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                leadingIcon={<Trash2 size={15} />}
+                disabled={isBulkPending}
+                onClick={() => setConfirmBulkDeleteOpen(true)}
+              >
+                {tr(locale, 'Hamısını sil', 'Bulk Delete', 'Удалить выбранные')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isBulkPending}
+                onClick={() => setSelectedIds([])}
+              >
+                {tr(locale, 'Təmizlə', 'Clear', 'Очистить')}
+              </Button>
+            </div>
+          </div>
+        </Panel>
+      ) : null}
 
       {reviewsQuery.isLoading ? (
         <Panel flush>
@@ -388,7 +613,7 @@ export function ReviewsManagementPage() {
                 <Button
                   variant="danger"
                   size="sm"
-                  disabled={deleteMutation.isPending}
+                  disabled={!canManageCatalog || deleteMutation.isPending}
                   onClick={() => setDeleteTarget(selectedReview)}
                 >
                   {copy.deleteLabel}
@@ -396,7 +621,7 @@ export function ReviewsManagementPage() {
                 <Button
                   variant="primary"
                   size="sm"
-                  disabled={approvalMutation.isPending}
+                  disabled={!canManageCatalog || approvalMutation.isPending}
                   onClick={() =>
                     approvalMutation.mutate({
                       reviewId: selectedReview.id,
@@ -473,7 +698,7 @@ export function ReviewsManagementPage() {
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (deleteTarget) {
+          if (deleteTarget && canManageCatalog) {
             deleteMutation.mutate(deleteTarget.id);
             setDeleteTarget(null);
           }
@@ -486,6 +711,30 @@ export function ReviewsManagementPage() {
           'Bu rəyi tamamilə silmək istədiyinizə əminsiniz?',
           'Are you sure you want to permanently delete this review?',
           'Вы уверены, что хотите навсегда удалить этот отзыв?',
+        )}
+        confirmLabel={copy.deleteLabel}
+      />
+      <ConfirmDialog
+        open={confirmBulkDeleteOpen}
+        onClose={() => setConfirmBulkDeleteOpen(false)}
+        onConfirm={() => {
+          if (selectedIds.length > 0 && canManageCatalog) {
+            bulkDeleteMutation.mutate(selectedIds);
+          }
+        }}
+        tone="danger"
+        loading={bulkDeleteMutation.isPending}
+        title={tr(
+          locale,
+          'Seçilmiş rəylər silinsin?',
+          'Delete selected reviews?',
+          'Удалить выбранные отзывы?',
+        )}
+        description={tr(
+          locale,
+          `${selectedIds.length} rəy tamamilə silinəcək. Davam etmək istədiyinizə əminsiniz?`,
+          `${selectedIds.length} selected review(s) will be permanently deleted. Are you sure?`,
+          `${selectedIds.length} выбранных отзывов будут навсегда удалены. Вы уверены?`,
         )}
         confirmLabel={copy.deleteLabel}
       />

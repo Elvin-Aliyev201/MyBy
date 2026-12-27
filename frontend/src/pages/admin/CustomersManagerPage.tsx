@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
+  Download,
   Plus,
   Search,
   ShoppingBag,
@@ -29,6 +30,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { tr, useTranslation } from '@/i18n/useTranslation';
+import { downloadCsv } from '@/lib/csvExport';
 import {
   extractProblemMessage,
   formatCurrency,
@@ -202,6 +204,28 @@ export function CustomersManagerPage() {
       return true;
     });
   }, [customers, searchTerm, segment]);
+
+  const handleExportCustomersCsv = () => {
+    const headers = [
+      tr(locale, 'Ad', 'Name', 'Имя'),
+      tr(locale, 'E-poçt', 'Email', 'Email'),
+      tr(locale, 'Telefon', 'Phone', 'Телефон'),
+      tr(locale, 'Sifariş sayı', 'Orders Count', 'Кол-во заказов'),
+      tr(locale, 'Ümumi xərc', 'Total Spent', 'Всего потрачено'),
+      tr(locale, 'Son sifariş tarixi', 'Last Order Date', 'Дата последнего заказа'),
+    ];
+    const rows = filtered.map((customer) => [
+      customer.fullName,
+      customer.email,
+      customer.phone,
+      customer.ordersCount,
+      customer.totalSpent,
+      customer.lastOrderAtUtc
+        ? formatDateTime(customer.lastOrderAtUtc)
+        : formatDateTime(customer.createdAtUtc),
+    ]);
+    downloadCsv(`customers-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+  };
 
   function toggleQuickTag(tag: string) {
     if (!canManageCustomers) return;
@@ -410,6 +434,15 @@ export function CustomersManagerPage() {
           <h1 className="page-head__title">{copy.title}</h1>
           <p className="page-head__desc">{copy.subtitle}</p>
         </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          leadingIcon={<Download size={16} />}
+          disabled={filtered.length === 0}
+          onClick={handleExportCustomersCsv}
+        >
+          {tr(locale, 'CSV ixrac et', 'Export CSV', 'Экспорт CSV')}
+        </Button>
       </div>
 
       <div className="filter-bar">

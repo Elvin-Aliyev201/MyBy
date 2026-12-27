@@ -47,6 +47,7 @@ public static class BuildingBlocksInfrastructureExtensions
         }
 
         services.TryAddSingleton<ICacheService, ResilientCacheService>();
+        services.TryAddSingleton<IIdempotencyStore, CacheIdempotencyStore>();
         services.TryAddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.TryAddSingleton<AuditableEntityInterceptor>();
         services.TryAddScoped<SharedDbConnectionScope>();

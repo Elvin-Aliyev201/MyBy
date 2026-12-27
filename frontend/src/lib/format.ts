@@ -102,10 +102,66 @@ export function resolveMediaUrl(url: string | null | undefined): string {
   return `${base}${sanitized}`;
 }
 
+const TRANSLITERATION_MAP: Record<string, string> = {
+  ə: 'e',
+  ö: 'o',
+  ü: 'u',
+  ğ: 'g',
+  ş: 's',
+  ç: 'c',
+  ı: 'i',
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'g',
+  д: 'd',
+  е: 'e',
+  ё: 'e',
+  ж: 'zh',
+  з: 'z',
+  и: 'i',
+  й: 'y',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'h',
+  ц: 'ts',
+  ч: 'ch',
+  ш: 'sh',
+  щ: 'sch',
+  ъ: '',
+  ы: 'y',
+  ь: '',
+  э: 'e',
+  ю: 'yu',
+  я: 'ya',
+};
+
 export function slugify(value: string): string {
   return value
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'i')
+    .replace(/Ə/g, 'e')
+    .replace(/Ö/g, 'o')
+    .replace(/Ü/g, 'u')
+    .replace(/Ğ/g, 'g')
+    .replace(/Ş/g, 's')
+    .replace(/Ç/g, 'c')
     .toLowerCase()
     .trim()
+    .split('')
+    .map((ch) => TRANSLITERATION_MAP[ch] ?? ch)
+    .join('')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
@@ -395,7 +451,17 @@ export function orderStatusLabel(status: OrderStatusValue): string {
 
 export function paymentMethodLabel(method: PaymentMethodValue): string {
   const s = getDictionary().statuses;
-  return method === PaymentMethod.CashOnDelivery ? s.cashOnDelivery : s.manualTransfer;
+  switch (method) {
+    case PaymentMethod.CashOnDelivery:
+      return s.cashOnDelivery;
+    case PaymentMethod.OnlineCard: {
+      const locale = useLocaleStore.getState().locale;
+      return tr(locale, 'Onlayn kart', 'Online card', 'Онлайн-карта');
+    }
+    case PaymentMethod.ManualTransfer:
+    default:
+      return s.manualTransfer;
+  }
 }
 
 export function catalogDataTypeLabel(dataType: number): string {

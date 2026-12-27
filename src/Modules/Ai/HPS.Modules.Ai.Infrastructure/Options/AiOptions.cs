@@ -3,7 +3,7 @@ namespace HPS.Modules.Ai.Infrastructure.Options;
 public sealed class AiOptions
 {
     public const string SectionName = "Ai";
-    private const string DefaultBaseUrl = "http://localhost:4567";
+    private const string DefaultBaseUrl = "http://127.0.0.1:4567";
 
     public string? EngineBaseUrl { get; set; }
     public string RubyBaseUrl { get; set; } = DefaultBaseUrl;

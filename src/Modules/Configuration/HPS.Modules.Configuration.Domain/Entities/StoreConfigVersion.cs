@@ -109,4 +109,17 @@ public sealed class StoreConfigVersion : AggregateRoot, IAuditableEntity
     {
         Status = ConfigVersionStatus.Archived;
     }
+
+    public Result RestoreFromArchive(DateTime utcNow)
+    {
+        if (Status != ConfigVersionStatus.Archived)
+        {
+            return ConfigurationErrors.ConfigVersionNotArchived;
+        }
+
+        Status = ConfigVersionStatus.Published;
+        PublishedAtUtc = utcNow;
+        ValidationErrorsJson = null;
+        return Result.Success();
+    }
 }

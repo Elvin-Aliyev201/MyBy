@@ -98,4 +98,81 @@ public sealed class AiStoreBuilderController(ISender sender) : ApiControllerBase
 
         return ToActionResult(result, Ok);
     }
+
+    [HttpPost("catalog/enrich")]
+    [ProducesResponseType(typeof(EnrichProductResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> EnrichProduct(
+        Guid tenantId,
+        [FromBody] EnrichProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new EnrichProductCommand(
+                tenantId,
+                request.Title,
+                request.CategoryName,
+                request.Sku,
+                request.Price,
+                request.PreferredLocale,
+                request.Attributes ?? []),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost("audit")]
+    [ProducesResponseType(typeof(RunStoreAuditResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RunStoreAudit(
+        Guid tenantId,
+        [FromBody] RunStoreAuditRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new RunStoreAuditCommand(tenantId, request?.PreferredLocale),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost("copilot/propose")]
+    [ProducesResponseType(typeof(ProposeCopilotActionsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ProposeCopilotActions(
+        Guid tenantId,
+        [FromBody] ProposeCopilotActionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new ProposeCopilotActionsCommand(tenantId, request.Prompt, request.PreferredLocale),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost("copilot/execute")]
+    [ProducesResponseType(typeof(ExecuteCopilotActionResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExecuteCopilotAction(
+        Guid tenantId,
+        [FromBody] ExecuteCopilotActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new ExecuteCopilotActionCommand(tenantId, request.ActionType, request.Payload),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost("insights")]
+    [ProducesResponseType(typeof(StoreInsightsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStoreInsights(
+        Guid tenantId,
+        [FromBody] GetStoreInsightsRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new GetStoreInsightsCommand(tenantId, request?.PreferredLocale),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { AxiosError } from 'axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, RotateCcw, Search } from 'lucide-react';
+import { Download, FileText, RotateCcw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
 import { useTenantAccess } from '@/hooks/useTenantAccess';
@@ -21,6 +21,7 @@ import { Segmented, type SegmentOption } from '@/components/ui/Segmented';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { Tabs, type TabOption } from '@/components/ui/Tabs';
+import { downloadCsv } from '@/lib/csvExport';
 import {
   extractProblemMessage,
   extractProblemMessageAsync,
@@ -426,6 +427,30 @@ export function OrdersManagementPage() {
       restockItems,
       items,
     });
+  };
+
+  const handleExportOrdersCsv = () => {
+    const headers = [
+      tr(locale, 'Sifariş №', 'Order #', '№ заказа'),
+      tr(locale, 'Müştəri', 'Customer', 'Клиент'),
+      tr(locale, 'Telefon', 'Phone', 'Телефон'),
+      tr(locale, 'Status', 'Status', 'Статус'),
+      tr(locale, 'Ödəniş üsulu', 'Payment Method', 'Способ оплаты'),
+      tr(locale, 'Cəmi', 'Total', 'Итого'),
+      tr(locale, 'Valyuta', 'Currency', 'Валюта'),
+      tr(locale, 'Tarix', 'Date', 'Дата'),
+    ];
+    const rows = filteredOrders.map((order) => [
+      order.orderNumber,
+      order.customerName,
+      order.customerPhone,
+      orderStatusLabel(order.status),
+      paymentMethodLabel(order.paymentMethod),
+      order.totalAmount,
+      order.currency,
+      formatDateTime(order.createdAtUtc),
+    ]);
+    downloadCsv(`orders-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
   const pageOrderIds = useMemo(() => pagedOrders.map((order) => order.id), [pagedOrders]);
@@ -857,6 +882,17 @@ export function OrdersManagementPage() {
           <h1 className="page-head__title">{t.orders.title}</h1>
           <p className="page-head__desc">{t.orders.subtitle}</p>
         </div>
+        {activeTab === 'orders' ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<Download size={16} />}
+            disabled={filteredOrders.length === 0}
+            onClick={handleExportOrdersCsv}
+          >
+            {tr(locale, 'CSV ixrac et', 'Export CSV', 'Экспорт CSV')}
+          </Button>
+        ) : null}
       </div>
 
       <Tabs

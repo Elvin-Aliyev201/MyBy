@@ -1,4 +1,5 @@
 using HPS.Modules.Identity.Domain.Entities;
+using HPS.Modules.Identity.Domain.Enums;
 using HPS.Modules.Identity.Infrastructure.Constants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -41,6 +42,12 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(32)
             .IsRequired();
 
+        builder.Property(u => u.PlatformRole)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .HasDefaultValue(PlatformRole.User)
+            .IsRequired();
+
         builder.Property(u => u.PrimaryProvider)
             .HasConversion<string>()
             .HasMaxLength(32)
@@ -54,6 +61,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.UpdatedAtUtc);
 
         builder.Ignore(u => u.IsActive);
+        builder.Ignore(u => u.IsSuperAdmin);
         builder.Ignore(u => u.DomainEvents);
 
         builder.HasMany(u => u.RefreshTokens)

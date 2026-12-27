@@ -33,6 +33,7 @@ export type ProductStatusValue = (typeof ProductStatus)[keyof typeof ProductStat
 export const PaymentMethod = {
   CashOnDelivery: 1,
   ManualTransfer: 2,
+  OnlineCard: 3,
 } as const;
 export type PaymentMethodValue = (typeof PaymentMethod)[keyof typeof PaymentMethod];
 
@@ -105,11 +106,22 @@ export type ConfigMatchStrategy = 'contains' | 'prefix';
 
 export type NavigationTargetType = 'home' | 'track_order' | 'page' | 'category' | 'url';
 
+export const PlatformRole = {
+  User: 1,
+  SuperAdmin: 2,
+} as const;
+export type PlatformRoleValue = (typeof PlatformRole)[keyof typeof PlatformRole];
+
+export function isSuperAdminRole(role?: number | string | null): boolean {
+  return role === 2 || String(role ?? '').toLowerCase() === 'superadmin';
+}
+
 export interface AuthResponse {
   userId: string;
   email: string;
   fullName: string;
   avatarUrl?: string | null;
+  platformRole?: number | string | null;
   accessToken: string;
   accessTokenExpiresAtUtc: string;
   refreshToken: string;
@@ -121,6 +133,7 @@ export interface UserProfileResponse {
   email: string;
   fullName: string;
   avatarUrl?: string | null;
+  platformRole?: number | string | null;
   status: number;
   primaryProvider: number;
   defaultTenantId: string | null;
@@ -290,7 +303,7 @@ export type ThemeImageRatio = '1:1' | '4:5' | '4:3' | '2:3';
 
 export type ProductCardImageFit = 'cover' | 'contain';
 
-export type ProductCardHoverEffect = 'none' | 'zoom' | 'second_image';
+export type ProductCardHoverEffect = 'none' | 'zoom' | 'second_image' | 'swap_image' | 'lift';
 
 export type ProductCardTextAlign = 'left' | 'center';
 
@@ -300,9 +313,20 @@ export type HeaderLayoutVariant =
   | 'classic'
   | 'centered_logo'
   | 'retail_two_row'
-  | 'minimal';
+  | 'minimal'
+  | 'retail_marketplace'
+  | 'luxury_editorial'
+  | 'floating_pill'
+  | 'double_deck';
+
+export type ProductCardArchitecture =
+  | 'tech_spec_card'
+  | 'editorial_poster'
+  | 'minimal_gallery'
+  | 'compact_deal_tile';
 
 export interface ThemeProductCardConfig {
+  architecture?: ProductCardArchitecture | null;
   imageFit?: ProductCardImageFit | null;
   imagePaddingPx?: number | null;
   hoverEffect?: ProductCardHoverEffect | null;
@@ -324,6 +348,8 @@ export interface ThemeProductCardConfig {
   showFreeShippingBadge?: boolean | null;
   freeShippingThreshold?: number | null;
   showQuickView?: boolean | null;
+  showKeySpecs?: boolean | null;
+  showStockBadge?: boolean | null;
 }
 
 export type ThemeButtonVariant =
@@ -403,6 +429,77 @@ export interface ThemeEffectsConfig {
   enableGlassmorphism: boolean;
 }
 
+export interface ThemeAtomsConfig {
+  headerBorderStyle?:
+    | 'none'
+    | 'hairline'
+    | 'solid'
+    | 'dashed'
+    | 'double'
+    | 'gradient_glow'
+    | 'glass_shadow'
+    | null;
+  dividerStyle?:
+    | 'none'
+    | 'hairline'
+    | 'solid'
+    | 'dashed'
+    | 'double'
+    | 'gradient_fade'
+    | 'glow_accent'
+    | null;
+  dividerThicknessPx?: number | null;
+  carouselArrowIcon?: 'chevron' | 'arrow' | 'thin_arrow' | 'caret' | null;
+  carouselArrowShape?:
+    | 'circle_solid'
+    | 'circle_glass'
+    | 'square_sharp'
+    | 'pill_floating'
+    | 'bare_icon'
+    | null;
+  carouselPagination?: 'dots' | 'progress_bar' | 'pill_expand' | 'fraction' | null;
+  buttonHoverEffect?: 'none' | 'lift' | 'fill_sweep' | 'glow' | 'scale' | null;
+  checkboxStyle?:
+    | 'square_sharp'
+    | 'rounded_soft'
+    | 'filled_check'
+    | 'pill_toggle'
+    | 'minimal_dot'
+    | null;
+  inputStyle?: 'outlined' | 'filled_surface' | 'bottom_border_editorial' | 'glass' | null;
+  footerBorderStyle?:
+    | 'none'
+    | 'hairline'
+    | 'solid'
+    | 'dashed'
+    | 'double'
+    | 'gradient_glow'
+    | null;
+  navLinkHoverStyle?:
+    | 'color_shift'
+    | 'underline_slide'
+    | 'pill_bg'
+    | 'dot_indicator'
+    | 'overline'
+    | null;
+  sectionSurfaceStyle?:
+    | 'flat'
+    | 'elevated_card'
+    | 'bordered_frame'
+    | 'subtle_tint'
+    | 'glass_panel'
+    | null;
+  badgeShape?: 'pill' | 'rounded' | 'sharp' | 'outline_tag' | null;
+  priceStyle?: 'bold_clean' | 'accent_highlight' | 'editorial_serif' | 'mono_tabular' | null;
+  overlayBackdropStyle?: 'dim' | 'blur_light' | 'blur_dark' | 'vignette' | null;
+  dividerAssetId?: string | null;
+  dividerColor?: string | null;
+  headerBorderColor?: string | null;
+  headerDividerAssetId?: string | null;
+  footerBorderColor?: string | null;
+  footerDividerAssetId?: string | null;
+}
+
 export interface ThemeConfig {
   presetId?: string | null;
   colors: ThemeColorsConfig;
@@ -414,6 +511,7 @@ export interface ThemeConfig {
   density?: ThemeDensity | null;
   motionPreset?: ThemeMotionPreset | null;
   productCard?: ThemeProductCardConfig | null;
+  atoms?: ThemeAtomsConfig | null;
 }
 
 export type SemanticZoneKey = 'header' | 'main' | 'pdp' | 'sidebar' | 'cart_drawer' | 'footer';
@@ -421,6 +519,9 @@ export type HeaderHeightOption = 'compact' | 'standard' | 'tall';
 export type PdpGalleryLayout = 'thumbnails_bottom' | 'thumbnails_left' | 'stack';
 export type SidebarPositionOption = 'left' | 'right' | 'both' | 'none';
 export type FooterToneOption = 'surface' | 'dark' | 'glass';
+export type FooterLayoutArchetype = 'multi_column_retail' | 'minimal_editorial' | 'newsletter_split';
+export type FilterLayoutArchetype = 'left_sidebar' | 'top_drawer' | 'inline_pills';
+export type PdpLayoutArchetype = 'retail_classic' | 'luxury_sticky_stack' | 'centered_showcase';
 
 export interface SemanticSlideConfig {
   id: string;
@@ -436,12 +537,29 @@ export interface SemanticBlockStyleConfig {
   colorSchemeId?: string | null;
   width?: 'full' | 'boxed' | 'narrow' | null;
   paddingY?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | null;
+  paddingYCustomPx?: number | null;
   overlayOpacity?: number | null;
-  dividerTop?: 'none' | 'wave' | 'slant' | 'curve' | null;
-  dividerBottom?: 'none' | 'wave' | 'slant' | 'curve' | null;
+  dividerTop?: string | null;
+  dividerBottom?: string | null;
+  dividerTopColor?: string | null;
+  dividerBottomColor?: string | null;
+  dividerHeightPx?: number | null;
+  dividerStrokeWidth?: number | null;
+  borderWidthPx?: number | null;
+  borderStyle?: 'none' | 'solid' | 'dashed' | 'dotted' | 'double' | null;
+  borderRadiusPx?: number | null;
+  shadowPreset?: 'none' | 'soft' | 'medium' | 'hard' | null;
+  headingFont?: string | null;
+  bodyFont?: string | null;
   backgroundPattern?: 'none' | 'mesh_glow' | 'dots' | 'grid_subtle' | null;
   backgroundImageUrl?: string | null;
   backgroundVideoUrl?: string | null;
+  backgroundColor?: string | null;
+  surfaceColor?: string | null;
+  textColor?: string | null;
+  accentColor?: string | null;
+  borderColor?: string | null;
+  backgroundGradient?: string | null;
 }
 
 export interface SemanticBlockConfig {
@@ -483,6 +601,7 @@ export interface HeaderZoneConfig {
   utilityBarEnabled?: boolean | null;
   utilityPhone?: string | null;
   utilityLocation?: string | null;
+  utilityHours?: string | null;
   utilityLinks?: HeaderUtilityLinkConfig[] | null;
   height: HeaderHeightOption;
   heightPx?: number | null;
@@ -503,6 +622,14 @@ export interface HeaderZoneConfig {
   backgroundImageUrl?: string | null;
   backgroundVideoUrl?: string | null;
   backgroundOverlayOpacity?: number | null;
+  backgroundColor?: string | null;
+  textColor?: string | null;
+  accentColor?: string | null;
+  borderColor?: string | null;
+  backgroundGradient?: string | null;
+  dividerBottom?: string | null;
+  dividerColor?: string | null;
+  dividerHeightPx?: number | null;
   leftBlocks: SemanticBlockConfig[];
   centerBlocks: SemanticBlockConfig[];
   rightBlocks: SemanticBlockConfig[];
@@ -517,6 +644,7 @@ export interface MainZoneConfig {
 
 export interface PdpZoneConfig {
   galleryLayout: PdpGalleryLayout;
+  layoutVariant?: PdpLayoutArchetype | null;
   maxWidthPx?: number | null;
   galleryWidthPercent?: number | null;
   blocks: SemanticBlockConfig[];
@@ -524,6 +652,7 @@ export interface PdpZoneConfig {
 
 export interface AsideZoneConfig {
   sidebarPosition: SidebarPositionOption;
+  filterLayoutVariant?: FilterLayoutArchetype | null;
   sidebarWidthPx?: number | null;
   cartDrawerWidthPx?: number | null;
   sidebarBlocks: SemanticBlockConfig[];
@@ -533,6 +662,7 @@ export interface AsideZoneConfig {
 export interface FooterZoneConfig {
   columnsDesktop: number;
   tone: FooterToneOption;
+  layoutVariant?: FooterLayoutArchetype | null;
   maxWidthPx?: number | null;
   paddingY?: number | null;
   copyrightText?: string | null;
@@ -540,6 +670,14 @@ export interface FooterZoneConfig {
   backgroundImageUrl?: string | null;
   backgroundVideoUrl?: string | null;
   backgroundOverlayOpacity?: number | null;
+  backgroundColor?: string | null;
+  textColor?: string | null;
+  accentColor?: string | null;
+  borderColor?: string | null;
+  backgroundGradient?: string | null;
+  dividerTop?: string | null;
+  dividerColor?: string | null;
+  dividerHeightPx?: number | null;
   blocks: SemanticBlockConfig[];
 }
 

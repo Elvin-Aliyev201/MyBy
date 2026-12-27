@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { brandsApi } from '@/api/brandsApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Switch } from '@/components/ui/Controls';
@@ -16,12 +17,14 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Table, type TableColumn } from '@/components/ui/Table';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { extractProblemMessage, resolveMediaUrl, slugify } from '@/lib/format';
-import type { BrandResponse } from '@/types/api';
+import { TENANT_PERMISSIONS, type BrandResponse } from '@/types/api';
 
 export function BrandsManagerPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
+  const canManageCatalog = !accessLoading && !accessError && can(TENANT_PERMISSIONS.CatalogManage);
 
   const copy = {
     title: tr(locale, 'Brendlər', 'Brands', 'Бренды'),
@@ -123,6 +126,7 @@ export function BrandsManagerPage() {
   });
 
   function openCreate() {
+    if (!canManageCatalog) return;
     setEditing(null);
     setName('');
     setSlug('');
@@ -133,6 +137,7 @@ export function BrandsManagerPage() {
   }
 
   function openEdit(brand: BrandResponse) {
+    if (!canManageCatalog) return;
     setEditing(brand);
     setName(brand.name);
     setSlug(brand.slug);
@@ -148,6 +153,7 @@ export function BrandsManagerPage() {
   }
 
   function handleSave() {
+    if (!canManageCatalog) return;
     if (!name.trim() || !slug.trim()) {
       toast.error(copy.nameRequired);
       return;
@@ -236,6 +242,7 @@ export function BrandsManagerPage() {
           <Button
             size="sm"
             variant="secondary"
+            disabled={!canManageCatalog}
             onClick={() => openEdit(brand)}
             aria-label={`${t.common.edit} ${brand.name}`}
             title={t.common.edit}
@@ -244,7 +251,7 @@ export function BrandsManagerPage() {
           <Button
             size="sm"
             variant="danger"
-            disabled={deleteMutation.isPending}
+            disabled={!canManageCatalog || deleteMutation.isPending}
             onClick={() => setDeleteTarget(brand)}
             aria-label={`${copy.deleteAria} ${brand.name}`}
             title={copy.deleteAria}
@@ -265,6 +272,7 @@ export function BrandsManagerPage() {
         <div className="page-head__actions">
           <Button
             variant="primary"
+            disabled={!canManageCatalog}
             leadingIcon={<Plus size={18} />}
             onClick={openCreate}
           >
@@ -316,13 +324,15 @@ export function BrandsManagerPage() {
               emptyTitle={copy.emptyTitle}
               emptyDescription={copy.emptyDesc}
               emptyActions={
-                <Button
-                  variant="primary"
-                  leadingIcon={<Plus size={18} />}
-                  onClick={openCreate}
-                >
-                  {copy.createBrand}
-                </Button>
+                canManageCatalog ? (
+                  <Button
+                    variant="primary"
+                    leadingIcon={<Plus size={18} />}
+                    onClick={openCreate}
+                  >
+                    {copy.createBrand}
+                  </Button>
+                ) : undefined
               }
             />
           </Panel>
@@ -340,7 +350,7 @@ export function BrandsManagerPage() {
             </Button>
             <Button
               variant="primary"
-              disabled={saveMutation.isPending}
+              disabled={!canManageCatalog || saveMutation.isPending}
               onClick={handleSave}
             >
               {saveMutation.isPending ? t.common.saving : copy.saveBrand}
@@ -455,7 +465,7 @@ export function BrandsManagerPage() {
         loading={deleteMutation.isPending}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (!deleteTarget) return;
+          if (!deleteTarget || !canManageCatalog) return;
           deleteMutation.mutate(deleteTarget.id, {
             onSettled: () => setDeleteTarget(null),
           });

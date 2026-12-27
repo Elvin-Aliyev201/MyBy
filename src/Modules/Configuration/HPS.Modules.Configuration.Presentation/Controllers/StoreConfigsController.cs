@@ -18,6 +18,8 @@ public sealed class StoreConfigsController(ISender sender) : ApiControllerBase(s
     private const string VersionRoute = "{versionId:guid}";
     private const string ValidateRoute = "{versionId:guid}/validate";
     private const string PublishRoute = "{versionId:guid}/publish";
+    private const string CloneRoute = "{versionId:guid}/clone";
+    private const string DiffRoute = "{fromVersionId:guid}/diff/{toVersionId:guid}";
     private const string ActiveRoute = "active";
 
     [HttpPost]
@@ -71,6 +73,39 @@ public sealed class StoreConfigsController(ISender sender) : ApiControllerBase(s
     {
         var command = new PublishConfigVersionCommand(tenantId, versionId);
         var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost(CloneRoute)]
+    [ProducesResponseType(typeof(StoreConfigVersionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Clone(
+        [FromRoute] Guid tenantId,
+        [FromRoute] Guid versionId,
+        CancellationToken cancellationToken)
+    {
+        var command = new CloneConfigVersionCommand(tenantId, versionId);
+        var result = await Sender.SendAsync(command, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpGet(DiffRoute)]
+    [ProducesResponseType(typeof(ConfigVersionDiffResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Diff(
+        [FromRoute] Guid tenantId,
+        [FromRoute] Guid fromVersionId,
+        [FromRoute] Guid toVersionId,
+        CancellationToken cancellationToken)
+    {
+        var query = new DiffConfigVersionsQuery(tenantId, fromVersionId, toVersionId);
+        var result = await Sender.SendAsync(query, cancellationToken);
         return ToActionResult(result, Ok);
     }
 

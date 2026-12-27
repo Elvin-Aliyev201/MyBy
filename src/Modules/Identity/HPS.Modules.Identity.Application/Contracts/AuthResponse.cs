@@ -1,3 +1,5 @@
+using HPS.Modules.Identity.Domain.Enums;
+
 namespace HPS.Modules.Identity.Application.Contracts;
 
 public sealed record AuthResponse(
@@ -8,4 +10,5 @@ public sealed record AuthResponse(
     DateTime AccessTokenExpiresAtUtc,
     string RefreshToken,
     DateTime RefreshTokenExpiresAtUtc,
-    string? AvatarUrl = null);
+    string? AvatarUrl = null,
+    PlatformRole PlatformRole = PlatformRole.User);

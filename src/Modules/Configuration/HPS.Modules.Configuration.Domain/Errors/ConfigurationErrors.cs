@@ -96,6 +96,10 @@ public static class ConfigurationErrors
         "Configuration.ConfigVersionNotValidated",
         "Configuration version must pass validation before it can be published.");
 
+    public static readonly Error ConfigVersionNotArchived = Error.Conflict(
+        "Configuration.ConfigVersionNotArchived",
+        "Only archived configuration versions can be restored.");
+
     public static readonly Error ConfigPublishConflict = Error.Conflict(
         "Configuration.PublishConflict",
         "Another publish operation is already in progress or this version was modified concurrently.");

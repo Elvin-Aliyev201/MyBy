@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Copy,
@@ -37,6 +37,8 @@ const COVER_GRADIENTS = [
 export function StoresDashboardPage() {
   const { t, locale } = useTranslation();
   const setActiveTenantId = useAuthStore((s) => s.setActiveTenantId);
+  const outletContext = useOutletContext<{ search?: string } | null>();
+  const topBarSearch = outletContext?.search ?? '';
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -49,14 +51,17 @@ export function StoresDashboardPage() {
   const tenants = tenantsQuery.data ?? [];
 
   const filteredTenants = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const localQuery = search.trim().toLowerCase();
+    const globalQuery = topBarSearch.trim().toLowerCase();
     return tenants.filter((tenant) => {
       if (statusFilter === 'active' && tenant.status !== TenantStatus.Active) return false;
       if (statusFilter === 'suspended' && tenant.status !== TenantStatus.Suspended) return false;
-      if (query && !`${tenant.name} ${tenant.slug}`.toLowerCase().includes(query)) return false;
+      const haystack = `${tenant.name} ${tenant.slug}`.toLowerCase();
+      if (localQuery && !haystack.includes(localQuery)) return false;
+      if (globalQuery && !haystack.includes(globalQuery)) return false;
       return true;
     });
-  }, [tenants, search, statusFilter]);
+  }, [tenants, search, topBarSearch, statusFilter]);
 
   const copyStorefrontUrl = async (tenant: TenantResponse) => {
     const path = `/s/${tenant.slug}`;
@@ -118,6 +123,33 @@ export function StoresDashboardPage() {
               aria-label={tr(locale, 'Mağaza axtarışı', 'Search stores', 'Поиск магазинов')}
             />
           </div>
+          {topBarSearch.trim() ? (
+            <span
+              className="chip"
+              role="status"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 500,
+                background: 'var(--blue-50)',
+                color: 'var(--blue-700)',
+                border: '1px solid var(--border)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Search size={12} aria-hidden />
+              {tr(
+                locale,
+                `Ümumi axtarış: "${topBarSearch.trim()}"`,
+                `Global search: "${topBarSearch.trim()}"`,
+                `Общий поиск: «${topBarSearch.trim()}»`,
+              )}
+            </span>
+          ) : null}
           <Segmented
             value={statusFilter}
             onChange={setStatusFilter}
@@ -279,7 +311,7 @@ export function StoresDashboardPage() {
                     rel="noreferrer"
                     className="store-url__link"
                   >
-                    {storefrontPath}
+                    <span className="store-url__path">{storefrontPath}</span>
                     <ExternalLink size={14} aria-hidden />
                   </Link>
                   <button
@@ -345,7 +377,7 @@ export function StoresDashboardPage() {
             );
           })}
 
-          {!search && statusFilter === 'all' && (
+          {!search && !topBarSearch.trim() && statusFilter === 'all' && (
             <button
               type="button"
               className="store-add"
@@ -358,9 +390,9 @@ export function StoresDashboardPage() {
               <span className="store-add__text">
                 {tr(
                   locale,
-                  'Öz kataloqu və Visual Studio-su olan yeni vitrin yaradın.',
-                  'Launch a new storefront with isolated catalog and Visual Studio.',
-                  'Создайте новую витрину с отдельным каталогом и Визуальной студией.',
+                  'Öz kataloqu və Səhifə Redaktoru olan yeni vitrin yaradın.',
+                  'Launch a new storefront with isolated catalog and Store Studio.',
+                  'Создайте новую витрину с отдельным каталогом и Редактором сайта.',
                 )}
               </span>
             </button>

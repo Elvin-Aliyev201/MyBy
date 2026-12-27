@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -31,15 +31,16 @@ import { resolveSemanticLayout } from '@/lib/semanticLayout';
 import { computeProductBadges } from '@/lib/productCardBadges';
 import { sanitizeHref } from '@/lib/safeUrl';
 import {
+  resolveSectionStyleVars,
   themeConfigToTokens,
   themeDataAttributes,
   themeToCssVars,
 } from '@/lib/themeVars';
 import { loadThemeFonts } from '@/lib/googleFontLoader';
-import { colorSchemeToCssVars, findColorScheme } from '@/lib/colorSchemes';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { useDynamicTranslations } from '@/hooks/useDynamicTranslations';
 import { useStorefrontBranding } from '@/hooks/useStorefrontTheme';
+import { useStorefrontSeo } from '@/hooks/useStorefrontSeo';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { WishlistDrawer } from '@/components/storefront/WishlistDrawer';
 import { CompareBarAndModal } from '@/components/storefront/CompareBarAndModal';
@@ -66,6 +67,7 @@ import type {
   DiscoverySearchWidgetResponse,
   DiscoveryProductResponse,
   DiscoverySlotResponse,
+  FilterLayoutArchetype,
   SemanticBlockConfig,
 } from '@/types/api';
 
@@ -98,9 +100,115 @@ function resolveSafeSidebarHref(
   return { href: safe, kind: 'external' };
 }
 
+const FILTER_PARAM_PREFIX = 'f_';
+const DEFAULT_SORT = 'newest';
+
+function serializeFilterInput(input: DiscoveryFilterInput): string | null {
+  if (input.values && input.values.length > 0) {
+    return `v:${input.values.map((v) => encodeURIComponent(v)).join(',')}`;
+  }
+  if (typeof input.boolValue === 'boolean') {
+    return `b:${input.boolValue ? '1' : '0'}`;
+  }
+  const hasMin = typeof input.min === 'number' && Number.isFinite(input.min);
+  const hasMax = typeof input.max === 'number' && Number.isFinite(input.max);
+  if (hasMin || hasMax) {
+    return `r:${hasMin ? input.min : ''}:${hasMax ? input.max : ''}`;
+  }
+  return null;
+}
+
+function parseFilterParam(filterId: string, raw: string): DiscoveryFilterInput | null {
+  if (!raw) return null;
+  if (raw.startsWith('v:')) {
+    const body = raw.slice(2);
+    if (!body) return null;
+    const values = body
+      .split(',')
+      .map((part) => {
+        try {
+          return decodeURIComponent(part);
+        } catch {
+          return part;
+        }
+      })
+      .filter(Boolean);
+    return values.length > 0 ? { filterId, values } : null;
+  }
+  if (raw.startsWith('b:')) {
+    const flag = raw.slice(2);
+    if (flag === '1' || flag === 'true') return { filterId, boolValue: true };
+    if (flag === '0' || flag === 'false') return { filterId, boolValue: false };
+    return null;
+  }
+  if (raw.startsWith('r:')) {
+    const [minStr = '', maxStr = ''] = raw.slice(2).split(':');
+    const min = minStr !== '' && Number.isFinite(Number(minStr)) ? Number(minStr) : null;
+    const max = maxStr !== '' && Number.isFinite(Number(maxStr)) ? Number(maxStr) : null;
+    if (min === null && max === null) return null;
+    return { filterId, min, max };
+  }
+  return null;
+}
+
+function parseFiltersFromSearchParams(params: URLSearchParams): Record<string, DiscoveryFilterInput> {
+  const result: Record<string, DiscoveryFilterInput> = {};
+  params.forEach((value, key) => {
+    if (!key.startsWith(FILTER_PARAM_PREFIX)) return;
+    const filterId = key.slice(FILTER_PARAM_PREFIX.length);
+    if (!filterId) return;
+    const parsed = parseFilterParam(filterId, value);
+    if (parsed) result[filterId] = parsed;
+  });
+  return result;
+}
+
+function parsePageParam(raw: string | null): number {
+  if (!raw) return 1;
+  const num = Number(raw);
+  return Number.isInteger(num) && num >= 1 ? num : 1;
+}
+
+function buildDiscoverySearchParams(
+  current: URLSearchParams,
+  state: {
+    categorySlug: string | null;
+    searchTerm: string;
+    sortBy: string;
+    page: number;
+    filterInputs: Record<string, DiscoveryFilterInput>;
+  },
+): URLSearchParams {
+  const next = new URLSearchParams(current);
+  next.delete('category');
+  next.delete('q');
+  next.delete('sort');
+  next.delete('page');
+  for (const key of Array.from(next.keys())) {
+    if (key.startsWith(FILTER_PARAM_PREFIX)) {
+      next.delete(key);
+    }
+  }
+
+  if (state.categorySlug) next.set('category', state.categorySlug);
+  if (state.searchTerm) next.set('q', state.searchTerm);
+  if (state.sortBy && state.sortBy !== DEFAULT_SORT) next.set('sort', state.sortBy);
+  if (state.page > 1) next.set('page', String(state.page));
+
+  const sortedFilterIds = Object.keys(state.filterInputs).sort();
+  for (const filterId of sortedFilterIds) {
+    const serialized = serializeFilterInput(state.filterInputs[filterId]);
+    if (serialized) {
+      next.set(`${FILTER_PARAM_PREFIX}${filterId}`, serialized);
+    }
+  }
+
+  return next;
+}
+
 export function StorefrontDiscoveryPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
   const openDrawer = useCartUiStore((s) => s.openDrawer);
@@ -110,30 +218,71 @@ export function StorefrontDiscoveryPage() {
   const compareBySlug = useCompareStore((s) => s.bySlug);
   const toggleCompare = useCompareStore((s) => s.toggleItem);
 
-  const queryCategory = searchParams.get('category');
-  const [categorySlug, setCategorySlug] = useState<string | null>(queryCategory);
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [categorySlug, setCategorySlug] = useState<string | null>(
+    () => searchParams.get('category') || null,
+  );
+  const [searchInput, setSearchInput] = useState<string>(() => searchParams.get('q') ?? '');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(
+    () => (searchParams.get('q') ?? '').trim(),
+  );
   const [activeSearchId, setActiveSearchId] = useState<string | null>(null);
-  const [filterInputs, setFilterInputs] = useState<Record<string, DiscoveryFilterInput>>({});
-  const [sortBy, setSortBy] = useState<string>('newest');
+  const [filterInputs, setFilterInputs] = useState<Record<string, DiscoveryFilterInput>>(
+    () => parseFiltersFromSearchParams(searchParams),
+  );
+  const [sortBy, setSortBy] = useState<string>(
+    () => searchParams.get('sort') || DEFAULT_SORT,
+  );
   const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<DiscoveryProductResponse | null>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState<number>(() => parsePageParam(searchParams.get('page')));
+
+  const lastSearchStringRef = useRef<string>(searchParams.toString());
 
   useEffect(() => {
-    setCategorySlug(queryCategory);
-    setPage(1);
-  }, [queryCategory]);
+    const incomingStr = searchParams.toString();
+    if (incomingStr === lastSearchStringRef.current) return;
+    lastSearchStringRef.current = incomingStr;
+
+    const nextCategory = searchParams.get('category') || null;
+    const nextQ = searchParams.get('q') ?? '';
+    const nextSort = searchParams.get('sort') || DEFAULT_SORT;
+    const nextPage = parsePageParam(searchParams.get('page'));
+    const nextFilters = parseFiltersFromSearchParams(searchParams);
+
+    setCategorySlug(nextCategory);
+    setSearchInput(nextQ);
+    setDebouncedSearch(nextQ.trim());
+    setSortBy(nextSort);
+    setPage(nextPage);
+    setFilterInputs(nextFilters);
+  }, [searchParams]);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) return;
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
+      setDebouncedSearch(trimmed);
       setPage(1);
     }, 280);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
+
+  useEffect(() => {
+    const nextParams = buildDiscoverySearchParams(searchParams, {
+      categorySlug,
+      searchTerm: debouncedSearch,
+      sortBy,
+      page,
+      filterInputs,
+    });
+    const nextStr = nextParams.toString();
+    const currentStr = searchParams.toString();
+    if (nextStr === currentStr) return;
+    lastSearchStringRef.current = nextStr;
+    setSearchParams(nextParams, { replace: true });
+  }, [categorySlug, debouncedSearch, sortBy, page, filterInputs, searchParams, setSearchParams]);
 
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
@@ -301,6 +450,17 @@ export function StorefrontDiscoveryPage() {
 
   const themeTokens = themeConfigToTokens(configQuery.data?.config.theme);
   const productCardCfg = configQuery.data?.config.theme?.productCard ?? null;
+  const cardArch = productCardCfg?.architecture ?? 'tech_spec_card';
+  const showCardSpecs =
+    cardArch !== 'editorial_poster' &&
+    cardArch !== 'minimal_gallery' &&
+    productCardCfg?.showKeySpecs !== false;
+  const showCardInstallment =
+    cardArch !== 'editorial_poster' &&
+    cardArch !== 'minimal_gallery' &&
+    productCardCfg?.showInstallmentBadge !== false;
+  const showCardStock =
+    cardArch !== 'editorial_poster' && productCardCfg?.showStockBadge !== false;
   const sfStyle = themeToCssVars(themeTokens, configQuery.data?.config.theme);
   const sfAttrs = themeDataAttributes(themeTokens, configQuery.data?.config.theme);
 
@@ -321,6 +481,8 @@ export function StorefrontDiscoveryPage() {
     () => resolveSemanticLayout(configQuery.data?.config, storeTitle),
     [configQuery.data?.config, storeTitle],
   );
+  const filterArch: FilterLayoutArchetype =
+    semantic.aside.filterLayoutVariant ?? 'left_sidebar';
 
   const hasFeaturedSection = semantic.main.sections.some(
     (s) => s.enabled && (s.type === 'featured_products' || s.type === 'tabbed_products'),
@@ -457,6 +619,57 @@ export function StorefrontDiscoveryPage() {
   const activeCategoryName = matchedCategory
     ? trDyn(matchedCategory.displayName)
     : t.storefront.catalog;
+
+  const seoDescription = useMemo(() => {
+    const firstBanner = translatedBanners[0];
+    const raw =
+      firstBanner?.subtitle?.trim() ||
+      firstBanner?.title?.trim() ||
+      `${storeTitle} - ${activeCategoryName}`;
+    return raw.replace(/\s+/g, ' ').trim().slice(0, 160);
+  }, [translatedBanners, storeTitle, activeCategoryName]);
+
+  const seoImage = useMemo(() => {
+    const raw = translatedBanners[0]?.imageUrl || configQuery.data?.logoUrl || null;
+    return raw ? resolveMediaUrl(raw) : undefined;
+  }, [translatedBanners, configQuery.data?.logoUrl]);
+
+  const discoverySeoJsonLd = useMemo<Record<string, unknown>[] | undefined>(() => {
+    if (!storeTitle || typeof window === 'undefined') return undefined;
+    const origin = window.location.origin;
+    const storeUrl = slug ? `${origin}/s/${slug}` : window.location.href;
+    let absoluteImage: string | undefined;
+    if (seoImage) {
+      try {
+        absoluteImage = new URL(seoImage, origin).href;
+      } catch {
+        absoluteImage = seoImage;
+      }
+    }
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: storeTitle,
+        url: storeUrl,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Store',
+        name: storeTitle,
+        url: storeUrl,
+        ...(absoluteImage ? { image: absoluteImage } : {}),
+      },
+    ];
+  }, [storeTitle, slug, seoImage]);
+
+  useStorefrontSeo({
+    title: storeTitle,
+    description: seoDescription,
+    image: seoImage,
+    type: 'website',
+    jsonLd: discoverySeoJsonLd,
+  });
 
   const hasTopBarExtras = Boolean(
     topBarSlot &&
@@ -691,6 +904,15 @@ export function StorefrontDiscoveryPage() {
   const rightSidebarNode = renderSidebar('right');
   const hasAnySidebar = Boolean(leftSidebarNode || rightSidebarNode);
 
+  const combinedSideFilterWidgets = dedupeById([
+    ...(leftSidebarSlot?.filterWidgets ?? []),
+    ...(rightSidebarSlot?.filterWidgets ?? []),
+  ]);
+  const combinedSideSearchWidgets = dedupeById([
+    ...(leftSidebarSlot?.searchWidgets ?? []),
+    ...(rightSidebarSlot?.searchWidgets ?? []),
+  ]);
+
   function renderResultsSection(catalogBlock: SemanticBlockConfig) {
     const desktopCols = Math.min(
       6,
@@ -773,7 +995,7 @@ export function StorefrontDiscoveryPage() {
           </div>
 
           <div className="sf-toolbar__controls">
-            {hasAnySidebar ? (
+            {filterArch === 'left_sidebar' && hasAnySidebar ? (
               <button
                 type="button"
                 className="sf-btn sf-btn--outline sf-filter-toggle"
@@ -935,7 +1157,7 @@ export function StorefrontDiscoveryPage() {
                   ? product.imageUrls[1]
                   : null;
               const productTitle = trDyn(product.title);
-              const highlights = product.attributes.slice(0, 2);
+              const highlights = product.attributes.slice(0, 3);
               const isWishlisted = wishlistItems.some((item) => item.id === product.id);
               const isCompared = compareItems.some((item) => item.id === product.id);
               const hasDiscount = Boolean(
@@ -1104,7 +1326,7 @@ export function StorefrontDiscoveryPage() {
                     >
                       <Link to={`/s/${slug}/p/${product.slug}`}>{productTitle}</Link>
                     </h3>
-                    {highlights.length > 0 ? (
+                    {showCardSpecs && highlights.length > 0 ? (
                       <ul className="sf-chips" aria-label={t.storefront.specifications}>
                         {highlights.map((a) => (
                           <li key={a.attributeDefinitionId} className="sf-chip">
@@ -1113,8 +1335,8 @@ export function StorefrontDiscoveryPage() {
                         ))}
                       </ul>
                     ) : null}
-                    <div className="sf-card__meta">
-                      <p className="sf-price tabular">
+                    <div className="sf-card__meta flex flex-col items-start gap-1.5">
+                      <p className="sf-price tabular whitespace-nowrap">
                         <span className="sf-price__now">
                           {formatCurrency(product.price, product.currency)}
                         </span>
@@ -1124,30 +1346,48 @@ export function StorefrontDiscoveryPage() {
                           </s>
                         ) : null}
                       </p>
-                      {productCardCfg?.showInstallmentBadge &&
-                      (productCardCfg.installmentMonths ?? 12) >= 2 ? (
-                        <span className="sf-card__installment">
-                          {(() => {
-                            const months = productCardCfg.installmentMonths ?? 12;
-                            const monthly = product.price / months;
-                            return tr(
-                              locale,
-                              `0% · ${months} ay · ${formatCurrency(monthly, product.currency)}/ay`,
-                              `0% · ${months} mo · ${formatCurrency(monthly, product.currency)}/mo`,
-                              `0% · ${months} мес · ${formatCurrency(monthly, product.currency)}/мес`,
-                            );
-                          })()}
-                        </span>
-                      ) : null}
-                      {product.stockQuantity > 0 && product.stockQuantity <= 4 ? (
-                        <span className="sf-stock">
-                          {tr(
-                            locale,
-                            `Son ${product.stockQuantity} ədəd qalıb`,
-                            `Only ${product.stockQuantity} left`,
-                            `Осталось всего ${product.stockQuantity} шт.`,
-                          )}
-                        </span>
+                      {showCardInstallment || showCardStock ? (
+                        <div className="flex flex-wrap items-center gap-1.5 w-full">
+                          {showCardInstallment &&
+                          product.price > 0 &&
+                          (productCardCfg?.installmentMonths ?? 12) >= 2 ? (
+                            <span className="sf-card__installment whitespace-nowrap">
+                              {(() => {
+                                const months = productCardCfg?.installmentMonths ?? 12;
+                                const monthly = product.price / months;
+                                return tr(
+                                  locale,
+                                  `${months} ay × ${formatCurrency(monthly, product.currency)}/ay`,
+                                  `${months} mo × ${formatCurrency(monthly, product.currency)}/mo`,
+                                  `${months} мес × ${formatCurrency(monthly, product.currency)}/мес`,
+                                );
+                              })()}
+                            </span>
+                          ) : null}
+                          {showCardStock ? (
+                            <span
+                              className="sf-stock whitespace-nowrap shrink-0"
+                              style={
+                                product.stockQuantity <= 0
+                                  ? { color: 'var(--danger, #dc2626)' }
+                                  : product.stockQuantity > 4
+                                    ? { color: 'var(--success, #16a34a)' }
+                                    : undefined
+                              }
+                            >
+                              {product.stockQuantity <= 0
+                                ? tr(locale, 'Bitib', 'Out of stock', 'Нет в наличии')
+                                : product.stockQuantity <= 4
+                                  ? tr(
+                                      locale,
+                                      `Son ${product.stockQuantity} ədəd qalıb`,
+                                      `Only ${product.stockQuantity} left`,
+                                      `Осталось всего ${product.stockQuantity} шт.`,
+                                    )
+                                  : tr(locale, 'Stokda var', 'In stock', 'В наличии')}
+                            </span>
+                          ) : null}
+                        </div>
                       ) : null}
                     </div>
                     {cartEnabled && cardShowQuickAdd ? (
@@ -1227,22 +1467,20 @@ export function StorefrontDiscoveryPage() {
     const sectionStyle = section.sectionStyle;
     const widthClass = sectionStyle?.width ? `sf-section--${sectionStyle.width}` : undefined;
     const padClass = sectionStyle?.paddingY ? `sf-section--pad-${sectionStyle.paddingY}` : undefined;
-    const scheme = sectionStyle?.colorSchemeId
-      ? findColorScheme(configQuery.data?.config.theme, sectionStyle.colorSchemeId)
-      : undefined;
-    const schemeVars = scheme
-      ? ({
-          ...colorSchemeToCssVars(scheme),
-          backgroundColor: 'var(--sf-bg)',
-          color: 'var(--sf-text)',
-        } as CSSProperties)
-      : undefined;
+    const schemeVars = resolveSectionStyleVars(configQuery.data?.config.theme, sectionStyle);
+
+    const drawerBlocks = semantic.aside.sidebarBlocks
+      .map((block) =>
+        renderSidebarBlock(block, combinedSideSearchWidgets, combinedSideFilterWidgets),
+      )
+      .filter((node) => node !== null);
 
     return (
       <section
         key={section.id}
         id="catalog"
-        className={cn('sf-catalog-section', vis, widthClass, padClass)}
+        data-sf-filter-arch={filterArch}
+        className={cn('sf-catalog-section scroll-mt-44', vis, widthClass, padClass)}
         style={schemeVars}
       >
         {bannersEnabled ? (
@@ -1303,7 +1541,140 @@ export function StorefrontDiscoveryPage() {
           <StorefrontBannerSlot banners={translatedBanners} slotKey="above_product_grid" />
         ) : null}
 
-        {hasAnySidebar ? (
+        {filterArch === 'top_drawer' ? (
+          <>
+            <div className="sf-filter-bar">
+              <button
+                type="button"
+                className="sf-filter-bar__trigger"
+                aria-expanded={filterDrawerOpen}
+                onClick={() => setFilterDrawerOpen(true)}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                <span>{tr(locale, 'Filtrlər', 'Filters', 'Фильтры')}</span>
+                {filtersArray.length > 0 ? (
+                  <span className="sf-filter-bar__badge tabular">{filtersArray.length}</span>
+                ) : null}
+              </button>
+              {filtersArray.length > 0 ? (
+                <button
+                  type="button"
+                  className="sf-filter-bar__clear"
+                  onClick={() => setFilterInputs({})}
+                >
+                  <X size={14} aria-hidden="true" />
+                  <span>{tr(locale, 'Təmizlə', 'Reset', 'Сбросить')}</span>
+                </button>
+              ) : null}
+            </div>
+
+            <div className="sf-catalog sf-catalog--none">
+              {renderResultsSection(section)}
+            </div>
+
+            {filterDrawerOpen ? (
+              <>
+                <div
+                  className="sf-filter-drawer-backdrop"
+                  aria-hidden="true"
+                  onClick={() => setFilterDrawerOpen(false)}
+                />
+                <aside
+                  className="sf-filter-drawer"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={tr(locale, 'Filtrlər', 'Filters', 'Фильтры')}
+                >
+                  <div className="sf-filter-drawer__head">
+                    <h2>{tr(locale, 'Filtrlər', 'Filters', 'Фильтры')}</h2>
+                    <button
+                      type="button"
+                      aria-label={tr(locale, 'Bağla', 'Close', 'Закрыть')}
+                      onClick={() => setFilterDrawerOpen(false)}
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="sf-filter-drawer__body">
+                    {drawerBlocks.length > 0 ? (
+                      drawerBlocks
+                    ) : combinedSideFilterWidgets.length > 0 ? (
+                      combinedSideFilterWidgets.map((fw) => {
+                        const resolved = resolveWidget(fw.id, fw);
+                        return (
+                          <DynamicFilterWidget
+                            key={fw.id}
+                            widget={{ ...resolved, displayName: trDyn(resolved.displayName) }}
+                            value={filterInputs[fw.id]}
+                            onChange={(next) => updateFilter(fw.id, next)}
+                          />
+                        );
+                      })
+                    ) : (
+                      <p className="sf-text-muted" style={{ margin: '16px 0', fontSize: '13.5px' }}>
+                        {tr(locale, 'Aktiv filtr yoxdur.', 'No filters configured.', 'Активных фильтров нет.')}
+                      </p>
+                    )}
+                  </div>
+                  <div className="sf-filter-drawer__foot">
+                    {filtersArray.length > 0 ? (
+                      <button
+                        type="button"
+                        className="sf-btn sf-btn--outline"
+                        onClick={() => setFilterInputs({})}
+                      >
+                        {tr(locale, 'Təmizlə', 'Clear', 'Очистить')}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="sf-btn sf-btn--primary"
+                      onClick={() => setFilterDrawerOpen(false)}
+                    >
+                      {tr(locale, 'Tətbiq et', 'Apply', 'Применить')}
+                    </button>
+                  </div>
+                </aside>
+              </>
+            ) : null}
+          </>
+        ) : filterArch === 'inline_pills' ? (
+          <>
+            {combinedSideFilterWidgets.length > 0 || filtersArray.length > 0 ? (
+              <div className="sf-filter-pills-bar">
+                <div className="sf-filter-pills-bar__items">
+                  {combinedSideFilterWidgets.map((fw) => {
+                    const resolved = resolveWidget(fw.id, fw);
+                    return (
+                      <div key={fw.id} className="sf-filter-pills-bar__item">
+                        <DynamicFilterWidget
+                          widget={{ ...resolved, displayName: trDyn(resolved.displayName) }}
+                          value={filterInputs[fw.id]}
+                          onChange={(next) => updateFilter(fw.id, next)}
+                          compact
+                        />
+                      </div>
+                    );
+                  })}
+                  {filtersArray.length > 0 ? (
+                    <button
+                      type="button"
+                      className="sf-filter-pills-bar__reset"
+                      onClick={() => setFilterInputs({})}
+                    >
+                      <X size={13} aria-hidden="true" />
+                      <span>{tr(locale, 'Təmizlə', 'Reset', 'Сбросить')}</span>
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="sf-catalog sf-catalog--none">
+              {renderResultsSection(section)}
+            </div>
+          </>
+        ) : hasAnySidebar ? (
           <div
             className={catalogGridClass}
             style={
@@ -1487,7 +1858,13 @@ export function StorefrontDiscoveryPage() {
           cartItemCount={cartItemCount}
           cartEnabled={cartEnabled}
           customersEnabled={customersEnabled}
-          hasAnySidebar={hasAnySidebar}
+          hasAnySidebar={
+            filterArch === 'top_drawer'
+              ? combinedSideFilterWidgets.length > 0
+              : filterArch === 'left_sidebar'
+                ? hasAnySidebar
+                : false
+          }
           onResetHome={() => {
             setCategorySlug(null);
             setSearchInput('');
@@ -1495,7 +1872,18 @@ export function StorefrontDiscoveryPage() {
             setPage(1);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          onOpenFilters={() => setFiltersOpen(true)}
+          onOpenFilters={() => {
+            if (filterArch !== 'left_sidebar') {
+              document
+                .getElementById('catalog')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              if (filterArch === 'top_drawer') {
+                setFilterDrawerOpen(true);
+              }
+            } else {
+              setFiltersOpen(true);
+            }
+          }}
           onFocusSearch={() => {
             const input = document.querySelector<HTMLInputElement>('.sf-search__input');
             input?.focus();

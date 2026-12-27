@@ -66,6 +66,8 @@ const ALLOWED_MAIN_BLOCK_TYPES: &[&str] = &[
     "catalog_explorer",
     "faq_accordion",
     "newsletter_cta",
+    "section_divider",
+    "section_spacer",
 ];
 
 const ALLOWED_PDP_BLOCK_TYPES: &[&str] = &[
@@ -108,7 +110,7 @@ const ALLOWED_CARD_STYLES: &[&str] = &[
     "frosted_glass",
 ];
 const ALLOWED_CARD_RADII: &[&str] = &["sharp", "soft", "rounded", "pill"];
-const ALLOWED_CARD_IMAGE_RATIOS: &[&str] = &["1:1", "4:5", "4:3"];
+const ALLOWED_CARD_IMAGE_RATIOS: &[&str] = &["1:1", "4:5", "4:3", "2:3"];
 const ALLOWED_BUTTON_VARIANTS: &[&str] = &[
     "solid_sharp",
     "solid_rounded",
@@ -122,6 +124,12 @@ const ALLOWED_HEADER_LAYOUT_VARIANTS: &[&str] = &[
     "centered_logo",
     "split_nav",
     "minimal",
+    "classic",
+    "retail_two_row",
+    "retail_marketplace",
+    "luxury_editorial",
+    "floating_pill",
+    "double_deck",
 ];
 const ALLOWED_PDP_GALLERY_LAYOUTS: &[&str] = &["thumbnails_bottom", "thumbnails_left", "stack"];
 const ALLOWED_SIDEBAR_POSITIONS: &[&str] = &["left", "right", "both", "none"];
@@ -434,7 +442,7 @@ pub fn sanitize_and_ground(
         .collect();
     doc.insert("attributes".to_string(), Value::Array(attributes));
 
-    let filters = normalize_filters(doc.remove("filters"), &filterable_types, filters_enabled);
+    let filters = normalize_filters(doc.remove("filters"), &filterable_types, filters_enabled, lang);
     doc.insert("filters".to_string(), Value::Array(filters));
 
     let search = normalize_search_widgets(doc.remove("search"), &searchable_keys, search_enabled);
@@ -475,6 +483,7 @@ pub fn sanitize_and_ground(
 
     let mut semantic = normalize_semantic_layout(
         doc.remove("semanticLayout"),
+        mood_key,
         &palette,
         lang,
         clean_brand,
@@ -803,6 +812,7 @@ fn ensure_allowed_font(typo: &mut Map<String, Value>, key: &str, fallback: &str)
 
 fn normalize_semantic_layout(
     raw: Option<Value>,
+    mood_key: &str,
     palette: &MoodPalette,
     lang: &str,
     brand_name: Option<&str>,
@@ -941,7 +951,7 @@ fn normalize_semantic_layout(
         }));
     }
     ensure_hero_copy(&mut sections, lang, brand_name);
-    ensure_hero_variant_and_wave2(&mut sections, palette, lang);
+    ensure_hero_variant_and_wave2(&mut sections, mood_key, lang);
     assign_fallback_media(&mut sections, palette);
     main.insert("sections".to_string(), Value::Array(sections));
     semantic.insert("main".to_string(), Value::Object(main));
@@ -1093,7 +1103,7 @@ fn sanitize_product_card(pc: &mut Map<String, Value>) {
         enforce_allowed_enum(
             pc,
             "badgePosition",
-            &["top_left", "top_right", "bottom_left", "bottom_right"],
+            &["top_left", "top_right", "bottom_left", "bottom_right", "inline"],
             "top_left",
             |_| None,
         );
@@ -1171,6 +1181,35 @@ fn normalize_zone_blocks(raw: Option<Value>, allowed: &[&str], max_count: usize)
             b.insert("columnsTablet".to_string(), json!(raw_t.clamp(1, 2)));
             let raw_m = b.get("columnsMobile").and_then(Value::as_i64).unwrap_or(default_m);
             b.insert("columnsMobile".to_string(), json!(raw_m.clamp(1, 2)));
+            if let Some(style) = b.get_mut("sectionStyle").and_then(Value::as_object_mut) {
+                if let Some(v) = style.get("paddingYCustomPx").and_then(Value::as_i64) {
+                    style.insert("paddingYCustomPx".to_string(), json!(v.clamp(0, 160)));
+                }
+                if let Some(v) = style.get("borderWidthPx").and_then(Value::as_i64) {
+                    style.insert("borderWidthPx".to_string(), json!(v.clamp(0, 8)));
+                }
+                if let Some(v) = style.get("borderRadiusPx").and_then(Value::as_i64) {
+                    style.insert("borderRadiusPx".to_string(), json!(v.clamp(0, 48)));
+                }
+                if let Some(v) = style.get("dividerHeightPx").and_then(Value::as_i64) {
+                    style.insert("dividerHeightPx".to_string(), json!(v.clamp(4, 120)));
+                }
+                if let Some(v) = style.get("dividerStrokeWidth").and_then(Value::as_i64) {
+                    style.insert("dividerStrokeWidth".to_string(), json!(v.clamp(1, 8)));
+                }
+                if let Some(bs) = style.get("borderStyle").and_then(Value::as_str) {
+                    let allowed_bs = ["none", "solid", "dashed", "dotted", "double"];
+                    if !allowed_bs.contains(&bs) {
+                        style.remove("borderStyle");
+                    }
+                }
+                if let Some(sp) = style.get("shadowPreset").and_then(Value::as_str) {
+                    let allowed_sp = ["none", "soft", "medium", "hard"];
+                    if !allowed_sp.contains(&sp) {
+                        style.remove("shadowPreset");
+                    }
+                }
+            }
             Some(value)
         })
         .take(max_count)
@@ -1354,10 +1393,17 @@ fn normalize_filters(
     raw: Option<Value>,
     filterable_types: &std::collections::HashMap<String, (String, String)>,
     filters_enabled: bool,
+    lang: &str,
 ) -> Vec<Value> {
     if !filters_enabled {
         return Vec::new();
     }
+
+    let (category_label, price_label) = match lang {
+        "az" => ("Kateqoriya", "Qiymət"),
+        "ru" => ("Категория", "Цена"),
+        _ => ("Category", "Price"),
+    };
 
     let mut seen_ids = HashSet::new();
     let mut seen_names = HashSet::new();
@@ -1381,9 +1427,9 @@ fn normalize_filters(
             .map(|s| s.trim())
             .unwrap_or("");
         let (data_type, fallback_name) = if target == "built_in:price" {
-            ("range", "Qiymət")
+            ("range", price_label)
         } else if target == "built_in:category" {
-            ("category", "Kateqoriya")
+            ("category", category_label)
         } else if let Some((dt, dn)) = filterable_types.get(target) {
             (dt.as_str(), dn.as_str())
         } else {
@@ -1452,8 +1498,8 @@ fn normalize_filters(
     }
 
     for (target, default_name, filter_type) in [
-        ("built_in:category", "Kateqoriya", "checkbox"),
-        ("built_in:price", "Qiymət", "range_slider"),
+        ("built_in:category", category_label, "checkbox"),
+        ("built_in:price", price_label, "range_slider"),
     ] {
         if out.len() >= 12 {
             break;
@@ -1511,6 +1557,48 @@ fn normalize_filters(
     }
 
     out
+}
+
+fn pick_best_image<'a>(query: &str, fallback: &[&'a str], idx: usize) -> &'a str {
+    let tokens: Vec<String> = query
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| t.len() >= 3)
+        .map(ToOwned::to_owned)
+        .collect();
+
+    if !tokens.is_empty() {
+        let mut best_score: usize = 0;
+        let mut candidates: Vec<&'static str> = Vec::new();
+
+        for (url, tags) in VERIFIED_STOCK_PHOTOS {
+            let tag_tokens: Vec<&str> = tags.split_whitespace().collect();
+            let score = tokens
+                .iter()
+                .filter(|qt| {
+                    tag_tokens.iter().any(|tt| {
+                        *tt == qt.as_str()
+                            || (qt.len() >= 4 && tt.contains(qt.as_str()))
+                            || (tt.len() >= 4 && qt.contains(*tt))
+                    })
+                })
+                .count();
+
+            if score > best_score {
+                best_score = score;
+                candidates.clear();
+                candidates.push(*url);
+            } else if score > 0 && score == best_score {
+                candidates.push(*url);
+            }
+        }
+
+        if best_score > 0 && !candidates.is_empty() {
+            return candidates[idx % candidates.len()];
+        }
+    }
+
+    fallback[idx % fallback.len()]
 }
 
 pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>, config_doc: &Value) {
@@ -1620,7 +1708,10 @@ pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>, con
             .and_then(Value::as_str)
             .filter(|u| is_safe_https_url(u))
             .map(ToOwned::to_owned)
-            .unwrap_or_else(|| palette.images[idx % palette.images.len()].to_string());
+            .unwrap_or_else(|| {
+                let query = format!("{title} {cat_slug}");
+                pick_best_image(&query, palette.images, idx).to_string()
+            });
 
         let mut item = json!({
             "title": title,
@@ -1667,7 +1758,7 @@ pub fn sanitize_catalog_blueprint(blueprint: &mut Value, mood: Option<&str>, con
                     let chosen = matched.unwrap_or_else(|| options[idx % options.len()]);
                     attrs_out.insert(key.to_string(), json!(chosen));
                 }
-                "multiselect" => {
+                "multi-select" | "multiselect" => {
                     let options: Vec<&str> = def
                         .get("options")
                         .and_then(Value::as_array)
@@ -1930,8 +2021,8 @@ fn ensure_hero_copy(sections: &mut [Value], lang: &str, brand_name: Option<&str>
     }
 }
 
-fn ensure_hero_variant_and_wave2(sections: &mut Vec<Value>, palette: &MoodPalette, lang: &str) {
-    let default_variant = match palette.key {
+fn ensure_hero_variant_and_wave2(sections: &mut Vec<Value>, mood_key: &str, lang: &str) {
+    let default_variant = match mood_key {
         "dark_luxury" => "editorial_fullbleed",
         "modern_clean" | "urban_bold" => "marketplace_triad",
         "editorial_warm" | "botanical_fresh" => "promo_mosaic",
@@ -1951,7 +2042,12 @@ fn ensure_hero_variant_and_wave2(sections: &mut Vec<Value>, palette: &MoodPalett
             .is_some_and(|v| {
                 matches!(
                     v,
-                    "editorial_fullbleed" | "marketplace_triad" | "promo_mosaic" | "split_classic"
+                    "editorial_fullbleed"
+                        | "marketplace_triad"
+                        | "promo_mosaic"
+                        | "split_classic"
+                        | "split_magazine"
+                        | "bento_showcase"
                 )
             });
         if !valid {
@@ -1966,7 +2062,7 @@ fn ensure_hero_variant_and_wave2(sections: &mut Vec<Value>, palette: &MoodPalett
         )
     });
     if !has_rail {
-        let (rail_type, rail_title) = if matches!(palette.key, "modern_clean" | "urban_bold") {
+        let (rail_type, rail_title) = if matches!(mood_key, "modern_clean" | "urban_bold") {
             let t = match lang {
                 "az" => "Günün Fürsətləri",
                 "ru" => "Предложения дня",

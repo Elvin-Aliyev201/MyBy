@@ -45,6 +45,7 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateThemeColorSchemes(theme.ColorSchemes, errors);
         ValidateThemeShape(theme.Shape, errors);
         ValidateThemeProductCard(theme.ProductCard, errors);
+        ValidateThemeAtoms(theme.Atoms, errors);
         ValidateOptionalThemeEnum("density", theme.Density, StoreConfigValidationRules.AllowedThemeDensities, errors);
         ValidateOptionalThemeEnum("motionPreset", theme.MotionPreset, StoreConfigValidationRules.AllowedMotionPresets, errors);
     }
@@ -123,6 +124,12 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             return;
         }
 
+        if (!string.IsNullOrWhiteSpace(productCard.Architecture) &&
+            !StoreConfigValidationRules.IsAllowedProductCardArchitecture(productCard.Architecture))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed("productCard.architecture", productCard.Architecture));
+        }
+
         ValidateOptionalThemeEnum("productCard.imageFit", productCard.ImageFit, StoreConfigValidationRules.AllowedProductCardImageFits, errors);
         ValidateOptionalThemeIntRange("productCard.imagePaddingPx", productCard.ImagePaddingPx, StoreConfigValidationRules.ProductCardMinImagePaddingPx, StoreConfigValidationRules.ProductCardMaxImagePaddingPx, errors);
         ValidateOptionalThemeEnum("productCard.hoverEffect", productCard.HoverEffect, StoreConfigValidationRules.AllowedProductCardHoverEffects, errors);
@@ -133,6 +140,54 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateOptionalThemeIntRange("productCard.mobileColumns", productCard.MobileColumns, StoreConfigValidationRules.ProductCardMinMobileColumns, StoreConfigValidationRules.ProductCardMaxMobileColumns, errors);
         ValidateOptionalThemeIntRange("productCard.gridGapPx", productCard.GridGapPx, StoreConfigValidationRules.ProductCardMinGridGapPx, StoreConfigValidationRules.ProductCardMaxGridGapPx, errors);
         ValidateOptionalThemeIntRange("productCard.installmentMonths", productCard.InstallmentMonths, StoreConfigValidationRules.ProductCardMinInstallmentMonths, StoreConfigValidationRules.ProductCardMaxInstallmentMonths, errors);
+    }
+
+    private static void ValidateThemeAtoms(ThemeAtomsConfig? atoms, List<Error> errors)
+    {
+        if (atoms is null)
+        {
+            return;
+        }
+
+        ValidateOptionalThemeIntRange("atoms.dividerThicknessPx", atoms.DividerThicknessPx, StoreConfigValidationRules.AtomsMinDividerThicknessPx, StoreConfigValidationRules.AtomsMaxDividerThicknessPx, errors);
+        ValidateOptionalThemeHexColor("atoms.dividerColor", atoms.DividerColor, errors);
+        ValidateOptionalThemeHexColor("atoms.headerBorderColor", atoms.HeaderBorderColor, errors);
+        ValidateOptionalThemeHexColor("atoms.footerBorderColor", atoms.FooterBorderColor, errors);
+        ValidateOptionalDividerId("theme", "atoms.dividerAssetId", atoms.DividerAssetId, errors);
+        ValidateOptionalDividerId("theme", "atoms.headerDividerAssetId", atoms.HeaderDividerAssetId, errors);
+        ValidateOptionalDividerId("theme", "atoms.footerDividerAssetId", atoms.FooterDividerAssetId, errors);
+    }
+
+    private static void ValidateOptionalThemeHexColor(string token, string? value, List<Error> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !StoreConfigValidationRules.HexColorRegex().IsMatch(value))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, value));
+        }
+    }
+
+    private static void ValidateOptionalDividerId(string zoneName, string fieldName, string? value, List<Error> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !StoreConfigValidationRules.DividerIdRegex().IsMatch(value))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(zoneName, $"{fieldName} '{value}' is not a valid divider identifier."));
+        }
+    }
+
+    private static bool IsSafeGradient(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return true;
+        }
+
+        if (value.Length > 300 || ContainsUnsafeHtml(value))
+        {
+            return false;
+        }
+
+        return !value.Contains("url(", StringComparison.OrdinalIgnoreCase) &&
+               !value.Contains("javascript:", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void ValidateOptionalThemeEnum(
@@ -331,6 +386,14 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
     private static void ValidateModuleDependencies(StoreConfigDocument document, List<Error> errors)
     {
         var modules = document.Modules;
+        if (modules is null)
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                StoreConfigValidationRules.ValSchema001Code,
+                "Configuration 'modules' section is required and cannot be null."));
+            return;
+        }
+
         if (modules.Orders && (!modules.Cart || !modules.Products))
         {
             errors.Add(ConfigurationErrors.ModuleDependencyOrdersRequiresCartAndProducts());
@@ -637,8 +700,18 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         IReadOnlyList<LayoutSlot> layoutSlots,
         List<Error> errors)
     {
+        if (document.Layout is null)
+        {
+            errors.Add(ConfigurationErrors.ValidationRule(
+                StoreConfigValidationRules.ValSchema001Code,
+                "Configuration 'layout' section is required and cannot be null."));
+            return;
+        }
+
         var slotsByKey = layoutSlots.ToDictionary(s => s.SlotKey, StringComparer.OrdinalIgnoreCase);
-        var activeSlots = new HashSet<string>(document.Layout.ActiveSlots ?? [], StringComparer.OrdinalIgnoreCase);
+        var activeSlots = new HashSet<string>(
+            (document.Layout.ActiveSlots ?? []).Where(s => s is not null),
+            StringComparer.OrdinalIgnoreCase);
         var widgets = CollectWidgetPlacements(document);
 
         ValidateWidgetSlotPlacement(widgets, slotsByKey, activeSlots, errors);
@@ -1123,6 +1196,63 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"Header announcementCtaUrl '{header.AnnouncementCtaUrl}' is unsafe."));
             }
 
+            if (ContainsUnsafeHtml(header.UtilityPhone) ||
+                ContainsUnsafeHtml(header.UtilityLocation) ||
+                ContainsUnsafeHtml(header.UtilityHours))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    "Header utility bar contains unsafe HTML or script content."));
+            }
+
+            if (header.UtilityLinks is not null)
+            {
+                foreach (var link in header.UtilityLinks)
+                {
+                    if (link is null)
+                    {
+                        continue;
+                    }
+
+                    if (ContainsUnsafeHtml(link.Label))
+                    {
+                        errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                            "Header utilityLinks label contains unsafe HTML or script content."));
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(link.Url) && !IsSafeUrl(link.Url))
+                    {
+                        errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                            $"Header utilityLinks url '{link.Url}' is unsafe."));
+                    }
+                }
+            }
+
+            if (ContainsUnsafeHtml(header.MegaMenuPromoTitle) ||
+                ContainsUnsafeHtml(header.MegaMenuPromoSubtitle) ||
+                ContainsUnsafeHtml(header.MegaMenuPromoCtaLabel))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    "Header mega menu promo contains unsafe HTML or script content."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(header.MegaMenuPromoCtaUrl) && !IsSafeUrl(header.MegaMenuPromoCtaUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Header megaMenuPromoCtaUrl '{header.MegaMenuPromoCtaUrl}' is unsafe."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(header.BackgroundImageUrl) && !IsSafeUrl(header.BackgroundImageUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Header backgroundImageUrl '{header.BackgroundImageUrl}' is unsafe."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(header.BackgroundVideoUrl) && !IsSafeUrl(header.BackgroundVideoUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Header backgroundVideoUrl '{header.BackgroundVideoUrl}' is unsafe."));
+            }
+
             if (header.LayoutVariant is not null && !StoreConfigValidationRules.AllowedHeaderLayoutVariants.Contains(header.LayoutVariant))
             {
                 errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
@@ -1157,6 +1287,27 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 StoreConfigValidationRules.HeaderMinAnnouncementIntervalSec,
                 StoreConfigValidationRules.HeaderMaxAnnouncementIntervalSec,
                 errors);
+
+            ValidateOptionalZoneHexColor("header", "backgroundColor", header.BackgroundColor, errors);
+            ValidateOptionalZoneHexColor("header", "textColor", header.TextColor, errors);
+            ValidateOptionalZoneHexColor("header", "accentColor", header.AccentColor, errors);
+            ValidateOptionalZoneHexColor("header", "borderColor", header.BorderColor, errors);
+            ValidateOptionalZoneHexColor("header", "dividerColor", header.DividerColor, errors);
+            ValidateOptionalDividerId("header", "dividerBottom", header.DividerBottom, errors);
+            ValidateOptionalDimensionRange(
+                "header",
+                "dividerHeightPx",
+                header.DividerHeightPx,
+                StoreConfigValidationRules.DividerMinHeightPx,
+                StoreConfigValidationRules.DividerMaxHeightPx,
+                errors);
+
+            if (!IsSafeGradient(header.BackgroundGradient))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "header",
+                    "backgroundGradient must be 300 characters or fewer and must not contain unsafe HTML or url()."));
+            }
         }
 
         if (semanticLayout.Main is { } main)
@@ -1195,6 +1346,13 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"galleryLayout '{pdp.GalleryLayout}' is not an allowed option."));
             }
 
+            if (!StoreConfigValidationRules.IsAllowedPdpLayoutVariant(pdp.LayoutVariant))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "pdp",
+                    $"layoutVariant '{pdp.LayoutVariant}' is not an allowed option."));
+            }
+
             ValidateOptionalDimensionRange(
                 "pdp",
                 "maxWidthPx",
@@ -1221,6 +1379,13 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"sidebarPosition '{aside.SidebarPosition}' is not an allowed option."));
             }
 
+            if (!StoreConfigValidationRules.IsAllowedFilterLayoutVariant(aside.FilterLayoutVariant))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "aside",
+                    $"filterLayoutVariant '{aside.FilterLayoutVariant}' is not an allowed option."));
+            }
+
             ValidateOptionalDimensionRange(
                 "aside",
                 "sidebarWidthPx",
@@ -1245,6 +1410,13 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
                     "footer",
                     $"tone '{footer.Tone}' is not an allowed option."));
+            }
+
+            if (!StoreConfigValidationRules.IsAllowedFooterLayoutVariant(footer.LayoutVariant))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "footer",
+                    $"layoutVariant '{footer.LayoutVariant}' is not an allowed option."));
             }
 
             if (footer.ColumnsDesktop is < StoreConfigValidationRules.FooterMinColumnsDesktop or > StoreConfigValidationRules.FooterMaxColumnsDesktop)
@@ -1275,6 +1447,53 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                     "Footer copyrightText contains unsafe HTML or script content."));
             }
+
+            if (!string.IsNullOrWhiteSpace(footer.BackgroundImageUrl) && !IsSafeUrl(footer.BackgroundImageUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Footer backgroundImageUrl '{footer.BackgroundImageUrl}' is unsafe."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(footer.BackgroundVideoUrl) && !IsSafeUrl(footer.BackgroundVideoUrl))
+            {
+                errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                    $"Footer backgroundVideoUrl '{footer.BackgroundVideoUrl}' is unsafe."));
+            }
+
+            ValidateOptionalZoneHexColor("footer", "backgroundColor", footer.BackgroundColor, errors);
+            ValidateOptionalZoneHexColor("footer", "textColor", footer.TextColor, errors);
+            ValidateOptionalZoneHexColor("footer", "accentColor", footer.AccentColor, errors);
+            ValidateOptionalZoneHexColor("footer", "borderColor", footer.BorderColor, errors);
+            ValidateOptionalZoneHexColor("footer", "dividerColor", footer.DividerColor, errors);
+            ValidateOptionalDividerId("footer", "dividerTop", footer.DividerTop, errors);
+            ValidateOptionalDimensionRange(
+                "footer",
+                "dividerHeightPx",
+                footer.DividerHeightPx,
+                StoreConfigValidationRules.DividerMinHeightPx,
+                StoreConfigValidationRules.DividerMaxHeightPx,
+                errors);
+
+            if (!IsSafeGradient(footer.BackgroundGradient))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "footer",
+                    "backgroundGradient must be 300 characters or fewer and must not contain unsafe HTML or url()."));
+            }
+        }
+    }
+
+    private static void ValidateOptionalZoneHexColor(
+        string zoneName,
+        string propertyName,
+        string? value,
+        List<Error> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !StoreConfigValidationRules.HexColorRegex().IsMatch(value))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"{propertyName} '{value}' must be a valid hex color."));
         }
     }
 
@@ -1388,6 +1607,22 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                     $"Block '{blockId}' allows at most {StoreConfigValidationRules.HeroSliderMaxSlides} slides."));
             }
 
+            if (string.Equals(block.Type, "hero_banner", StringComparison.Ordinal) &&
+                !StoreConfigValidationRules.IsAllowedHeroVariantStyle(block.VariantStyle))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' variantStyle '{block.VariantStyle}' is not an allowed option for hero_banner."));
+            }
+
+            if (string.Equals(block.Type, "category_bento", StringComparison.Ordinal) &&
+                !StoreConfigValidationRules.IsAllowedCategoryVariantStyle(block.VariantStyle))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    zoneName,
+                    $"Block '{blockId}' variantStyle '{block.VariantStyle}' is not an allowed option for category_bento."));
+            }
+
             ValidateSemanticBlockSecurity(zoneName, blockId, block, errors);
             ValidateSemanticSectionStyle(zoneName, blockId, block.SectionStyle, errors);
         }
@@ -1431,6 +1666,123 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         {
             errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                 $"Semantic block '{blockId}' in '{zoneName}' contains unsafe sectionStyle.colorSchemeId."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.BackgroundImageUrl) && !IsSafeUrl(sectionStyle.BackgroundImageUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe sectionStyle.backgroundImageUrl '{sectionStyle.BackgroundImageUrl}'."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.BackgroundVideoUrl) && !IsSafeUrl(sectionStyle.BackgroundVideoUrl))
+        {
+            errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
+                $"Semantic block '{blockId}' in '{zoneName}' has an unsafe sectionStyle.backgroundVideoUrl '{sectionStyle.BackgroundVideoUrl}'."));
+        }
+
+        ValidateOptionalSectionHexColor(zoneName, blockId, "backgroundColor", sectionStyle.BackgroundColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "surfaceColor", sectionStyle.SurfaceColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "textColor", sectionStyle.TextColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "accentColor", sectionStyle.AccentColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "borderColor", sectionStyle.BorderColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "dividerTopColor", sectionStyle.DividerTopColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "dividerBottomColor", sectionStyle.DividerBottomColor, errors);
+
+        if (!IsSafeGradient(sectionStyle.BackgroundGradient))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.backgroundGradient must be 300 characters or fewer and must not contain unsafe HTML or url()."));
+        }
+
+        ValidateOptionalDividerId(zoneName, $"Block '{blockId}' sectionStyle.dividerTop", sectionStyle.DividerTop, errors);
+        ValidateOptionalDividerId(zoneName, $"Block '{blockId}' sectionStyle.dividerBottom", sectionStyle.DividerBottom, errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.paddingYCustomPx",
+            sectionStyle.PaddingYCustomPx,
+            StoreConfigValidationRules.SectionMinPaddingYCustomPx,
+            StoreConfigValidationRules.SectionMaxPaddingYCustomPx,
+            errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.borderWidthPx",
+            sectionStyle.BorderWidthPx,
+            StoreConfigValidationRules.SectionMinBorderWidthPx,
+            StoreConfigValidationRules.SectionMaxBorderWidthPx,
+            errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.borderRadiusPx",
+            sectionStyle.BorderRadiusPx,
+            StoreConfigValidationRules.SectionMinBorderRadiusPx,
+            StoreConfigValidationRules.SectionMaxBorderRadiusPx,
+            errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.dividerHeightPx",
+            sectionStyle.DividerHeightPx,
+            StoreConfigValidationRules.DividerMinHeightPx,
+            StoreConfigValidationRules.DividerMaxHeightPx,
+            errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.dividerStrokeWidth",
+            sectionStyle.DividerStrokeWidth,
+            StoreConfigValidationRules.DividerMinStrokeWidth,
+            StoreConfigValidationRules.DividerMaxStrokeWidth,
+            errors);
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.BorderStyle) &&
+            !StoreConfigValidationRules.AllowedBorderStyles.Contains(sectionStyle.BorderStyle))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.borderStyle '{sectionStyle.BorderStyle}' is not an allowed option."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.ShadowPreset) &&
+            !StoreConfigValidationRules.AllowedShadowPresets.Contains(sectionStyle.ShadowPreset))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.shadowPreset '{sectionStyle.ShadowPreset}' is not an allowed option."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.HeadingFont) &&
+            (ContainsUnsafeHtml(sectionStyle.HeadingFont) || !StoreConfigValidationRules.SafeFontFamilyRegex().IsMatch(sectionStyle.HeadingFont)))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.headingFont '{sectionStyle.HeadingFont}' is not a valid font family."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.BodyFont) &&
+            (ContainsUnsafeHtml(sectionStyle.BodyFont) || !StoreConfigValidationRules.SafeFontFamilyRegex().IsMatch(sectionStyle.BodyFont)))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.bodyFont '{sectionStyle.BodyFont}' is not a valid font family."));
+        }
+    }
+
+    private static void ValidateOptionalSectionHexColor(
+        string zoneName,
+        string blockId,
+        string propertyName,
+        string? value,
+        List<Error> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !StoreConfigValidationRules.HexColorRegex().IsMatch(value))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.{propertyName} '{value}' must be a valid hex color."));
         }
     }
 
@@ -1533,7 +1885,7 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             }
         }
 
-        if (document.Modules.Products && semanticLayout.Main?.Sections is { Count: > 0 } mainSections)
+        if (document.Modules?.Products == true && semanticLayout.Main?.Sections is { Count: > 0 } mainSections)
         {
             RequireEnabledBlockType(mainSections, "main.sections", StoreConfigValidationRules.SemanticBlockCatalogExplorer, errors);
         }

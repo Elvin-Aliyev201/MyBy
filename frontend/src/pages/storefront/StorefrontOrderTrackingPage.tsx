@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Lightbulb, Search, ShieldAlert } from 'lucide-react';
@@ -87,19 +87,37 @@ export function StorefrontOrderTrackingPage() {
   const { t, locale } = useTranslation();
   const helpLabels = getErrorHelpLabels(locale);
 
-  const initialOrder = paramOrderNumber ?? searchParams.get('orderNumber') ?? '';
-  const initialPhone = searchParams.get('phone') ?? '';
+  const urlOrder = paramOrderNumber ?? searchParams.get('orderNumber') ?? '';
+  const urlPhone = searchParams.get('phone') ?? '';
 
-  const [orderNumberInput, setOrderNumberInput] = useState(initialOrder);
-  const [phoneInput, setPhoneInput] = useState(initialPhone);
+  const [orderNumberInput, setOrderNumberInput] = useState(urlOrder);
+  const [phoneInput, setPhoneInput] = useState(urlPhone);
   const [queryTarget, setQueryTarget] = useState<{
     orderNumber: string;
     phone: string;
   } | null>(
-    initialOrder && initialPhone
-      ? { orderNumber: initialOrder, phone: initialPhone }
+    urlOrder && urlPhone
+      ? { orderNumber: urlOrder, phone: urlPhone }
       : null,
   );
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    setOrderNumberInput(urlOrder);
+    setPhoneInput(urlPhone);
+    if (urlOrder && urlPhone) {
+      setQueryTarget((prev) =>
+        prev && prev.orderNumber === urlOrder && prev.phone === urlPhone
+          ? prev
+          : { orderNumber: urlOrder, phone: urlPhone },
+      );
+    } else {
+      setQueryTarget(null);
+    }
+  }, [urlOrder, urlPhone]);
 
   const configQuery = useQuery({
     queryKey: ['storefront', 'config', slug],
@@ -253,6 +271,14 @@ export function StorefrontOrderTrackingPage() {
                 </button>
               </form>
             </section>
+
+            {orderQuery.isLoading ? (
+              <div className="sf-card p-6 border border-[var(--sf-border)] flex flex-col gap-4 animate-pulse">
+                <div className="h-7 w-48 rounded bg-[var(--sf-surface-muted)]" />
+                <div className="h-20 w-full rounded bg-[var(--sf-surface-muted)]" />
+                <div className="h-16 w-full rounded bg-[var(--sf-surface-muted)]" />
+              </div>
+            ) : null}
 
             {orderQuery.isError ? (() => {
               const details = extractProblemDetails(orderQuery.error, t.tracking.notFoundFallback);

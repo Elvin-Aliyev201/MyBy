@@ -64,3 +64,19 @@ public sealed record StockVideoItem(
 public sealed record SearchStockVideosQuery(
     string? Search,
     string? Category) : IQuery<IReadOnlyList<StockVideoItem>>;
+
+public sealed record DividerCatalogItem(
+    string Id,
+    string Name,
+    string Category,
+    string ViewBox,
+    string PathData,
+    string? SecondaryPathData,
+    bool IsStrokeOnly,
+    int DefaultHeightPx,
+    int DefaultStrokeWidth,
+    string? StrokeDashArray);
+
+public sealed record SearchDividersQuery(
+    string? Search,
+    string? Category) : IQuery<IReadOnlyList<DividerCatalogItem>>;

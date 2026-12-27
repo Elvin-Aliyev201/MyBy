@@ -4,7 +4,7 @@ import { catalogApi } from '@/api/catalogApi';
 import { brandsApi } from '@/api/brandsApi';
 import { BuilderImageUploadField } from '@/components/studio/builder/BuilderImageUploadField';
 import { BuilderInlineWidgets } from '@/components/studio/builder/BuilderInlineWidgets';
-import { IconPickerField, LottiePickerField, StockVideoPickerField } from '@/components/studio/builder/StudioAssetPickers';
+import { DividerPickerField, IconPickerField, LottiePickerField, StockVideoPickerField } from '@/components/studio/builder/StudioAssetPickers';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import {
   DndContext,
@@ -75,7 +75,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Switch } from '@/components/ui/Controls';
+import { ColorField, Switch } from '@/components/ui/Controls';
 import { ExternalIcon } from '@/components/ui/ExternalIcon';
 import { Field, Select, TextInput } from '@/components/ui/Field';
 import { LottiePlayer } from '@/components/ui/LottiePlayer';
@@ -95,19 +95,25 @@ import {
   resolveSemanticLayout,
   type SemanticBlockCatalogItem,
 } from '@/lib/semanticLayout';
-import { themeConfigToTokens, themeDataAttributes, themeToCssVars } from '@/lib/themeVars';
-import { loadThemeFonts } from '@/lib/googleFontLoader';
 import {
-  colorSchemeToCssVars,
-  findColorScheme,
-  resolveThemeColorSchemes,
-} from '@/lib/colorSchemes';
+  resolveSectionStyleVars,
+  themeConfigToTokens,
+  themeDataAttributes,
+  themeToCssVars,
+} from '@/lib/themeVars';
+import { loadThemeFonts } from '@/lib/googleFontLoader';
+import { ALLOWED_THEME_FONTS } from '@/lib/themeTokens';
+import { resolveThemeColorSchemes } from '@/lib/colorSchemes';
 import { tr } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import type {
+  FilterLayoutArchetype,
+  FooterLayoutArchetype,
   FooterToneOption,
   HeaderHeightOption,
+  HeaderLayoutVariant,
   PdpGalleryLayout,
+  PdpLayoutArchetype,
   SemanticBlockConfig,
   SemanticLayoutConfig,
   SemanticSlideConfig,
@@ -846,6 +852,8 @@ export function SemanticBuilderSection({
   const [targetHeaderSubZone, setTargetHeaderSubZone] = useState<HeaderSubZone>('centerBlocks');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [gradColor1, setGradColor1] = useState('#0f172a');
+  const [gradColor2, setGradColor2] = useState('#1e3a8a');
 
   const productsQuery = useQuery({
     queryKey: ['builder-preview-products', effectiveTenantId],
@@ -1295,36 +1303,154 @@ export function SemanticBuilderSection({
 
   const renderZoneSettingsContent = () => {
     if (activeZone === 'header') {
+      const headerArchetypes: Array<{
+        id: HeaderLayoutVariant;
+        label: string;
+        desc: string;
+        wire: ReactNode;
+      }> = [
+        {
+          id: 'retail_marketplace',
+          label: tr(locale, 'Retail Marketplace', 'Retail Marketplace', 'Retail Marketplace'),
+          desc: tr(
+            locale,
+            'Kataloq, axtarış və əsas ikonlar',
+            'Catalog trigger, search bar, and utility icons',
+            'Каталог, поиск и основные иконки',
+          ),
+          wire: (
+            <div className="h-8 rounded-sm border border-current/20 p-1 flex flex-col justify-center gap-0.5">
+              <div className="flex items-center gap-1">
+                <div className="h-2 w-4 rounded-sm bg-current opacity-50" />
+                <div className="h-2 w-3 rounded-sm bg-current opacity-30" />
+                <div className="h-2 flex-1 rounded-sm bg-current opacity-20" />
+                <div className="h-2 w-2 rounded-full bg-current opacity-35" />
+                <div className="h-2 w-2 rounded-full bg-current opacity-35" />
+              </div>
+              <div className="h-1 w-full rounded-full bg-current opacity-15" />
+            </div>
+          ),
+        },
+        {
+          id: 'luxury_editorial',
+          label: tr(locale, 'Lüks Editorial', 'Luxury Editorial', 'Люкс Эдиториал'),
+          desc: tr(
+            locale,
+            'Mərkəzdə loqo, yanlarda zərif menyu',
+            'Centered logo with balanced minimal links',
+            'Лого по центру и минималистичные ссылки',
+          ),
+          wire: (
+            <div className="h-8 rounded-sm border border-current/20 p-1 flex items-center justify-between gap-1">
+              <div className="flex gap-0.5">
+                <div className="h-1.5 w-3 rounded-full bg-current opacity-25" />
+                <div className="h-1.5 w-3 rounded-full bg-current opacity-25" />
+              </div>
+              <div className="h-2.5 w-6 rounded-sm bg-current opacity-50" />
+              <div className="flex gap-0.5">
+                <div className="h-2 w-2 rounded-full bg-current opacity-30" />
+                <div className="h-2 w-2 rounded-full bg-current opacity-30" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'floating_pill',
+          label: tr(locale, 'Üzən Kapsul', 'Floating Pill', 'Парящая капсула'),
+          desc: tr(
+            locale,
+            'Şəffaf fon üzərində yuvarlaq panel',
+            'Elevated rounded bar with soft inset spacing',
+            'Приподнятая скруглённая панель с отступами',
+          ),
+          wire: (
+            <div className="h-8 rounded-sm border border-dashed border-current/20 p-1 flex items-center justify-center">
+              <div className="h-5 w-[92%] rounded-full border border-current/30 bg-current/10 px-1.5 flex items-center justify-between gap-1">
+                <div className="h-1.5 w-4 rounded-full bg-current opacity-50" />
+                <div className="h-1.5 w-8 rounded-full bg-current opacity-25" />
+                <div className="h-1.5 w-3 rounded-full bg-current opacity-40" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'double_deck',
+          label: tr(locale, 'İki Mərtəbəli', 'Double Deck', 'Двухуровневая'),
+          desc: tr(
+            locale,
+            'Üst əsas zolaq + alt naviqasiya xətti',
+            'Top utility/search row with bottom nav strip',
+            'Верхняя строка поиска и нижняя навигация',
+          ),
+          wire: (
+            <div className="h-8 rounded-sm border border-current/20 p-1 flex flex-col justify-between gap-0.5">
+              <div className="flex items-center gap-1">
+                <div className="h-2 w-4 rounded-sm bg-current opacity-50" />
+                <div className="h-2 flex-1 rounded-sm bg-current opacity-20" />
+                <div className="h-2 w-3 rounded-sm bg-current opacity-35" />
+              </div>
+              <div className="flex items-center gap-1 pt-0.5 border-t border-current/15">
+                <div className="h-1 w-4 rounded-full bg-current opacity-30" />
+                <div className="h-1 w-4 rounded-full bg-current opacity-30" />
+                <div className="h-1 w-4 rounded-full bg-current opacity-30" />
+                <div className="h-1 w-4 rounded-full bg-current opacity-30" />
+              </div>
+            </div>
+          ),
+        },
+      ];
+      const currentHeaderVariant = semantic.header.layoutVariant ?? 'retail_marketplace';
+      const isLegacyHeaderVariant = !headerArchetypes.some((opt) => opt.id === currentHeaderVariant);
       return (
         <div className="builder-options-stack">
-          <Field label={tr(locale, 'Header düzülüşü', 'Header layout', 'Макет шапки')}>
-            {(id) => (
-              <Select
-                id={id}
-                value={semantic.header.layoutVariant ?? 'classic'}
-                options={[
-                  { value: 'classic', label: tr(locale, 'Klassik', 'Classic', 'Классический') },
-                  { value: 'centered_logo', label: tr(locale, 'Mərkəz loqo', 'Centered logo', 'Лого по центру') },
-                  { value: 'retail_two_row', label: tr(locale, 'İki sətirli (Retail)', 'Two-row retail', 'Двухстрочный (Retail)') },
-                  { value: 'minimal', label: tr(locale, 'Minimal', 'Minimal', 'Минимальный') },
-                ]}
-                onChange={(e) => {
-                  commitSemantic({
-                    ...semantic,
-                    header: {
-                      ...semantic.header,
-                      layoutVariant: e.target.value as
-                        | 'classic'
-                        | 'centered_logo'
-                        | 'retail_two_row'
-                        | 'minimal',
-                    },
-                  });
-                  scrollCanvasToTarget({ zone: 'header' });
-                }}
-              />
-            )}
-          </Field>
+          <div className="space-y-2">
+            <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+              {tr(locale, 'Header arxetipi', 'Header archetype', 'Архетип шапки')}
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {headerArchetypes.map((opt) => {
+                const active = currentHeaderVariant === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      commitSemantic({
+                        ...semantic,
+                        header: {
+                          ...semantic.header,
+                          layoutVariant: opt.id,
+                        },
+                      });
+                      scrollCanvasToTarget({ zone: 'header' });
+                    }}
+                    className={`rounded-lg border p-2 text-left transition-colors ${
+                      active
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                    }`}
+                  >
+                    {opt.wire}
+                    <div className="mt-1.5 text-[11px] font-semibold truncate">{opt.label}</div>
+                    <div className="mt-0.5 text-[10px] leading-tight opacity-75 line-clamp-2">
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {isLegacyHeaderVariant ? (
+              <div className="rounded-md border border-amber-300/70 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-800">
+                {tr(
+                  locale,
+                  `Köhnə düzülüş aktivdir (${currentHeaderVariant}). Yeniləmək üçün yuxarıdakı 4 arxetipdən birini seçin.`,
+                  `Legacy layout active (${currentHeaderVariant}). Pick one of the 4 archetypes above to upgrade.`,
+                  `Активен устаревший макет (${currentHeaderVariant}). Выберите один из 4 архетипов выше для обновления.`,
+                )}
+              </div>
+            ) : null}
+          </div>
 
           <Switch
             checked={Boolean(semantic.header.transparentOverlay)}
@@ -1589,6 +1715,114 @@ export function SemanticBuilderSection({
                     })
                   }
                 />
+              </div>
+            ) : null}
+          </div>
+
+          <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+              {tr(locale, 'Müstəqil Stil və Xətt', 'Independent Style & Divider', 'Независимый стиль и линия')}
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <ColorField
+                label={tr(locale, 'Fon rəngi', 'Background', 'Фон')}
+                value={semantic.header.backgroundColor ?? ''}
+                onChange={(val) =>
+                  commitSemantic({
+                    ...semantic,
+                    header: { ...semantic.header, backgroundColor: val || null },
+                  })
+                }
+              />
+              <ColorField
+                label={tr(locale, 'Mətn rəngi', 'Text', 'Текст')}
+                value={semantic.header.textColor ?? ''}
+                onChange={(val) =>
+                  commitSemantic({
+                    ...semantic,
+                    header: { ...semantic.header, textColor: val || null },
+                  })
+                }
+              />
+              <ColorField
+                label={tr(locale, 'Vurğu rəngi', 'Accent', 'Акцент')}
+                value={semantic.header.accentColor ?? ''}
+                onChange={(val) =>
+                  commitSemantic({
+                    ...semantic,
+                    header: { ...semantic.header, accentColor: val || null },
+                  })
+                }
+              />
+              <ColorField
+                label={tr(locale, 'Çərçivə rəngi', 'Border', 'Рамка')}
+                value={semantic.header.borderColor ?? ''}
+                onChange={(val) =>
+                  commitSemantic({
+                    ...semantic,
+                    header: { ...semantic.header, borderColor: val || null },
+                  })
+                }
+              />
+            </div>
+            <Field label={tr(locale, 'Gradient (CSS)', 'Gradient (CSS)', 'Градиент (CSS)')}>
+              {(id) => (
+                <TextInput
+                  id={id}
+                  placeholder="linear-gradient(90deg, #0f172a 0%, #1e3a8a 100%)"
+                  value={semantic.header.backgroundGradient ?? ''}
+                  onChange={(e) =>
+                    commitSemantic({
+                      ...semantic,
+                      header: { ...semantic.header, backgroundGradient: e.target.value || null },
+                    })
+                  }
+                />
+              )}
+            </Field>
+            <DividerPickerField
+              label={tr(locale, 'Başlıq alt xətti / keçidi', 'Header bottom divider', 'Нижняя линия шапки')}
+              value={semantic.header.dividerBottom}
+              color={semantic.header.dividerColor}
+              locale={locale}
+              onChange={(nextId) =>
+                commitSemantic({
+                  ...semantic,
+                  header: { ...semantic.header, dividerBottom: nextId },
+                })
+              }
+            />
+            {semantic.header.dividerBottom && semantic.header.dividerBottom !== 'none' ? (
+              <div className="grid grid-cols-2 gap-2">
+                <ColorField
+                  label={tr(locale, 'Xətt rəngi', 'Divider color', 'Цвет линии')}
+                  value={semantic.header.dividerColor ?? ''}
+                  onChange={(val) =>
+                    commitSemantic({
+                      ...semantic,
+                      header: { ...semantic.header, dividerColor: val || null },
+                    })
+                  }
+                />
+                <Field label={`${tr(locale, 'Hündürlük', 'Height', 'Высота')} (${semantic.header.dividerHeightPx ?? 24}px)`}>
+                  {(id) => (
+                    <input
+                      id={id}
+                      type="range"
+                      min={4}
+                      max={120}
+                      step={2}
+                      value={semantic.header.dividerHeightPx ?? 24}
+                      className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                      onChange={(e) =>
+                        commitSemantic({
+                          ...semantic,
+                          header: { ...semantic.header, dividerHeightPx: Number(e.target.value) },
+                        })
+                      }
+                    />
+                  )}
+                </Field>
               </div>
             ) : null}
           </div>
@@ -1896,8 +2130,114 @@ export function SemanticBuilderSection({
     }
 
     if (activeZone === 'pdp') {
+      const pdpArchetypes: Array<{
+        id: PdpLayoutArchetype;
+        label: string;
+        desc: string;
+        wire: ReactNode;
+      }> = [
+        {
+          id: 'retail_classic',
+          label: tr(locale, 'Retail Klassik', 'Retail Classic', 'Retail Классика'),
+          desc: tr(
+            locale,
+            'Sol qalereya, sağ məlumat paneli',
+            'Balanced gallery left with buy box right',
+            'Галерея слева и панель покупки справа',
+          ),
+          wire: (
+            <div className="grid grid-cols-[1.1fr_1fr] gap-1 h-7">
+              <div className="rounded-sm bg-current opacity-35" />
+              <div className="flex flex-col gap-0.5 justify-center">
+                <div className="h-1.5 w-full rounded-full bg-current opacity-40" />
+                <div className="h-1 w-3/4 rounded-full bg-current opacity-20" />
+                <div className="h-2 w-full rounded-sm bg-current opacity-35 mt-0.5" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'luxury_sticky_stack',
+          label: tr(locale, 'Yapışqan Stek', 'Sticky Stack', 'Липкий стек'),
+          desc: tr(
+            locale,
+            'Geniş şaquli qalereya + sabit məlumat',
+            'Tall stacked imagery with sticky details',
+            'Вертикальная галерея и липкая карточка',
+          ),
+          wire: (
+            <div className="grid grid-cols-[1.35fr_1fr] gap-1 h-7">
+              <div className="grid grid-rows-2 gap-0.5">
+                <div className="rounded-sm bg-current opacity-40" />
+                <div className="rounded-sm bg-current opacity-25" />
+              </div>
+              <div className="rounded-sm border border-current/25 bg-current/10 p-0.5 flex flex-col justify-center gap-0.5">
+                <div className="h-1 w-full rounded-full bg-current opacity-40" />
+                <div className="h-1.5 w-2/3 rounded-sm bg-current opacity-30" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'centered_showcase',
+          label: tr(locale, 'Mərkəzi Vitrin', 'Centered Showcase', 'Центральная витрина'),
+          desc: tr(
+            locale,
+            'Mərkəzləşdirilmiş böyük şəkil və alt blok',
+            'Full-focus centered media over specs',
+            'Крупный медиаблок по центру над описанием',
+          ),
+          wire: (
+            <div className="flex flex-col items-center justify-center gap-0.5 h-7">
+              <div className="h-4 w-3/4 rounded-sm bg-current opacity-40" />
+              <div className="h-1 w-1/2 rounded-full bg-current opacity-25" />
+              <div className="h-1 w-1/3 rounded-full bg-current opacity-35" />
+            </div>
+          ),
+        },
+      ];
+      const currentPdpVariant = semantic.pdp.layoutVariant ?? 'retail_classic';
       return (
         <div className="builder-options-stack">
+          <div className="space-y-2">
+            <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+              {tr(locale, 'PDP arxetipi', 'PDP archetype', 'Архетип карточки товара')}
+            </span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {pdpArchetypes.map((opt) => {
+                const active = currentPdpVariant === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      commitSemantic({
+                        ...semantic,
+                        pdp: {
+                          ...semantic.pdp,
+                          layoutVariant: opt.id,
+                        },
+                      });
+                    }}
+                    className={`rounded-lg border p-2 text-left transition-colors ${
+                      active
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                    }`}
+                  >
+                    {opt.wire}
+                    <div className="mt-1.5 text-[10px] font-semibold leading-tight">
+                      {opt.label}
+                    </div>
+                    <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <Field label={tr(locale, 'Qalereya düzülüşü', 'Gallery layout', 'Макет галереи')}>
             {(id) => (
               <Select
@@ -1962,8 +2302,120 @@ export function SemanticBuilderSection({
     }
 
     if (activeZone === 'sidebar') {
+      const filterArchetypes: Array<{
+        id: FilterLayoutArchetype;
+        label: string;
+        desc: string;
+        wire: ReactNode;
+      }> = [
+        {
+          id: 'left_sidebar',
+          label: tr(locale, 'Sol Panel', 'Left Sidebar', 'Боковая панель'),
+          desc: tr(
+            locale,
+            'Kataloqun solunda sabit filtr sütunu',
+            'Classic docked filter column beside grid',
+            'Фиксированная колонка фильтров слева',
+          ),
+          wire: (
+            <div className="grid grid-cols-[1fr_2fr] gap-1 h-7">
+              <div className="rounded-sm bg-current opacity-40" />
+              <div className="grid grid-cols-2 gap-0.5">
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'top_drawer',
+          label: tr(locale, 'Üst Çəkməcə', 'Top Drawer', 'Верхняя панель'),
+          desc: tr(
+            locale,
+            'Yuxarıdan açılan yığcam filtr çubuğu',
+            'Collapsible filter toolbar above products',
+            'Раскрывающаяся панель фильтров сверху',
+          ),
+          wire: (
+            <div className="flex flex-col gap-1 h-7">
+              <div className="h-2 w-full rounded-sm bg-current opacity-40" />
+              <div className="grid grid-cols-3 gap-0.5 flex-1">
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'inline_pills',
+          label: tr(locale, 'Sətir Pilləri', 'Inline Pills', 'Строчные пилюли'),
+          desc: tr(
+            locale,
+            'Məhsulların üstündə üfüqi filtr pilləri',
+            'Horizontal quick-filter chips above grid',
+            'Горизонтальные чипы фильтров над сеткой',
+          ),
+          wire: (
+            <div className="flex flex-col gap-1 h-7">
+              <div className="flex gap-0.5">
+                <div className="h-1.5 flex-1 rounded-full bg-current opacity-40" />
+                <div className="h-1.5 flex-1 rounded-full bg-current opacity-30" />
+                <div className="h-1.5 flex-1 rounded-full bg-current opacity-25" />
+              </div>
+              <div className="grid grid-cols-3 gap-0.5 flex-1">
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+                <div className="rounded-sm bg-current opacity-20" />
+              </div>
+            </div>
+          ),
+        },
+      ];
+      const currentFilterVariant = semantic.aside.filterLayoutVariant ?? 'left_sidebar';
       return (
         <div className="builder-options-stack">
+          <div className="space-y-2">
+            <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+              {tr(locale, 'Filtr düzülüşü', 'Filter layout', 'Макет фильтров')}
+            </span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {filterArchetypes.map((opt) => {
+                const active = currentFilterVariant === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      commitSemantic({
+                        ...semantic,
+                        aside: {
+                          ...semantic.aside,
+                          filterLayoutVariant: opt.id,
+                        },
+                      });
+                    }}
+                    className={`rounded-lg border p-2 text-left transition-colors ${
+                      active
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                    }`}
+                  >
+                    {opt.wire}
+                    <div className="mt-1.5 text-[10px] font-semibold leading-tight">
+                      {opt.label}
+                    </div>
+                    <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <Field
             label={tr(locale, 'Yan panel mövqeyi', 'Sidebar position', 'Положение боковой панели')}
           >
@@ -2038,8 +2490,119 @@ export function SemanticBuilderSection({
       );
     }
 
+    const footerArchetypes: Array<{
+      id: FooterLayoutArchetype;
+      label: string;
+      desc: string;
+      wire: ReactNode;
+    }> = [
+      {
+        id: 'multi_column_retail',
+        label: tr(locale, 'Çoxsütunlu', 'Multi-Column', 'Многоколоночный'),
+        desc: tr(
+          locale,
+          'Linklər və kontaktlar üçün klassik şəbəkə',
+          'Structured columns for links and info',
+          'Структурированные колонки ссылок и контактов',
+        ),
+        wire: (
+          <div className="flex flex-col gap-1 h-7 justify-center">
+            <div className="grid grid-cols-4 gap-0.5 h-3.5">
+              <div className="rounded-sm bg-current opacity-40" />
+              <div className="rounded-sm bg-current opacity-25" />
+              <div className="rounded-sm bg-current opacity-25" />
+              <div className="rounded-sm bg-current opacity-25" />
+            </div>
+            <div className="h-1 w-full rounded-full bg-current opacity-15" />
+          </div>
+        ),
+      },
+      {
+        id: 'minimal_editorial',
+        label: tr(locale, 'Minimal Editorial', 'Minimal Editorial', 'Минимал Эдиториал'),
+        desc: tr(
+          locale,
+          'Tək sətirli sadə loqo və linklər',
+          'Clean single-band brand mark and links',
+          'Лаконичная строка с лого и ссылками',
+        ),
+        wire: (
+          <div className="flex flex-col items-center justify-center gap-1 h-7">
+            <div className="h-1.5 w-8 rounded-full bg-current opacity-45" />
+            <div className="flex gap-1">
+              <div className="h-1 w-4 rounded-full bg-current opacity-25" />
+              <div className="h-1 w-4 rounded-full bg-current opacity-25" />
+              <div className="h-1 w-4 rounded-full bg-current opacity-25" />
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'newsletter_split',
+        label: tr(locale, 'Abunə Bölməli', 'Newsletter Split', 'С подпиской'),
+        desc: tr(
+          locale,
+          'Böyük abunə bloku + sağda link sütunları',
+          'Featured newsletter CTA beside link grid',
+          'Блок подписки слева и колонки ссылок справа',
+        ),
+        wire: (
+          <div className="grid grid-cols-[1.3fr_1fr] gap-1 h-7 items-center">
+            <div className="flex flex-col gap-0.5">
+              <div className="h-1.5 w-3/4 rounded-full bg-current opacity-40" />
+              <div className="h-2.5 w-full rounded-sm border border-current/25 bg-current/15" />
+            </div>
+            <div className="grid grid-cols-2 gap-0.5 h-5">
+              <div className="rounded-sm bg-current opacity-25" />
+              <div className="rounded-sm bg-current opacity-25" />
+            </div>
+          </div>
+        ),
+      },
+    ];
+    const currentFooterVariant = semantic.footer.layoutVariant ?? 'multi_column_retail';
+
     return (
       <div className="builder-options-stack">
+        <div className="space-y-2">
+          <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+            {tr(locale, 'Footer arxetipi', 'Footer archetype', 'Архетип подвала')}
+          </span>
+          <div className="grid grid-cols-3 gap-1.5">
+            {footerArchetypes.map((opt) => {
+              const active = currentFooterVariant === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    commitSemantic({
+                      ...semantic,
+                      footer: {
+                        ...semantic.footer,
+                        layoutVariant: opt.id,
+                      },
+                    });
+                  }}
+                  className={`rounded-lg border p-2 text-left transition-colors ${
+                    active
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                  }`}
+                >
+                  {opt.wire}
+                  <div className="mt-1.5 text-[10px] font-semibold leading-tight">
+                    {opt.label}
+                  </div>
+                  <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                    {opt.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <Field label={tr(locale, 'Sütun sayı', 'Columns', 'Колонки')}>
             {(id) => (
@@ -2174,6 +2737,113 @@ export function SemanticBuilderSection({
             </div>
           ) : null}
         </div>
+        <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+          <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+            {tr(locale, 'Müstəqil Stil və Xətt', 'Independent Style & Divider', 'Независимый стиль и линия')}
+          </span>
+          <div className="grid grid-cols-2 gap-2">
+            <ColorField
+              label={tr(locale, 'Fon rəngi', 'Background', 'Фон')}
+              value={semantic.footer.backgroundColor ?? ''}
+              onChange={(val) =>
+                commitSemantic({
+                  ...semantic,
+                  footer: { ...semantic.footer, backgroundColor: val || null },
+                })
+              }
+            />
+            <ColorField
+              label={tr(locale, 'Mətn rəngi', 'Text', 'Текст')}
+              value={semantic.footer.textColor ?? ''}
+              onChange={(val) =>
+                commitSemantic({
+                  ...semantic,
+                  footer: { ...semantic.footer, textColor: val || null },
+                })
+              }
+            />
+            <ColorField
+              label={tr(locale, 'Vurğu rəngi', 'Accent', 'Акцент')}
+              value={semantic.footer.accentColor ?? ''}
+              onChange={(val) =>
+                commitSemantic({
+                  ...semantic,
+                  footer: { ...semantic.footer, accentColor: val || null },
+                })
+              }
+            />
+            <ColorField
+              label={tr(locale, 'Çərçivə rəngi', 'Border', 'Рамка')}
+              value={semantic.footer.borderColor ?? ''}
+              onChange={(val) =>
+                commitSemantic({
+                  ...semantic,
+                  footer: { ...semantic.footer, borderColor: val || null },
+                })
+              }
+            />
+          </div>
+          <Field label={tr(locale, 'Gradient (CSS)', 'Gradient (CSS)', 'Градиент (CSS)')}>
+            {(id) => (
+              <TextInput
+                id={id}
+                placeholder="linear-gradient(135deg, #0f172a 0%, #1e293b 100%)"
+                value={semantic.footer.backgroundGradient ?? ''}
+                onChange={(e) =>
+                  commitSemantic({
+                    ...semantic,
+                    footer: { ...semantic.footer, backgroundGradient: e.target.value || null },
+                  })
+                }
+              />
+            )}
+          </Field>
+          <DividerPickerField
+            label={tr(locale, 'Alt hissə üst xətti / keçidi', 'Footer top divider', 'Верхняя линия подвала')}
+            value={semantic.footer.dividerTop}
+            color={semantic.footer.dividerColor}
+            locale={locale}
+            onChange={(nextId) =>
+              commitSemantic({
+                ...semantic,
+                footer: { ...semantic.footer, dividerTop: nextId },
+              })
+            }
+          />
+          {semantic.footer.dividerTop && semantic.footer.dividerTop !== 'none' ? (
+            <div className="grid grid-cols-2 gap-2">
+              <ColorField
+                label={tr(locale, 'Xətt rəngi', 'Divider color', 'Цвет линии')}
+                value={semantic.footer.dividerColor ?? ''}
+                onChange={(val) =>
+                  commitSemantic({
+                    ...semantic,
+                    footer: { ...semantic.footer, dividerColor: val || null },
+                  })
+                }
+              />
+              <Field label={`${tr(locale, 'Hündürlük', 'Height', 'Высота')} (${semantic.footer.dividerHeightPx ?? 32}px)`}>
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={4}
+                    max={120}
+                    step={2}
+                    value={semantic.footer.dividerHeightPx ?? 32}
+                    className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                    onChange={(e) =>
+                      commitSemantic({
+                        ...semantic,
+                        footer: { ...semantic.footer, dividerHeightPx: Number(e.target.value) },
+                      })
+                    }
+                  />
+                )}
+              </Field>
+            </div>
+          ) : null}
+        </div>
         <div
           className="pt-2 flex flex-col gap-3"
           style={{ borderTop: '1px solid var(--border)' }}
@@ -2241,8 +2911,7 @@ export function SemanticBuilderSection({
     const isSelected = selectedBlockId === block.id;
     const typeName = getCatalogMeta(block.type)?.[locale].title ?? block.type;
     const secStyle = zone === 'main' ? block.sectionStyle : undefined;
-    const secScheme =
-      secStyle?.colorSchemeId ? findColorScheme(doc.theme, secStyle.colorSchemeId) : undefined;
+    const secVars = resolveSectionStyleVars(doc.theme, secStyle);
     const secOverlay =
       secStyle &&
       (block.type === 'hero_banner' ||
@@ -2255,11 +2924,9 @@ export function SemanticBuilderSection({
             : Math.min(0.9, secStyle.overlayOpacity)
           : 0
         : 0;
-    const blockWrapperStyle: CSSProperties | undefined = secScheme
+    const blockWrapperStyle: CSSProperties | undefined = secVars
       ? ({
-          ...colorSchemeToCssVars(secScheme),
-          backgroundColor: 'var(--sf-bg)',
-          color: 'var(--sf-text)',
+          ...secVars,
           position: secOverlay > 0 ? 'relative' : undefined,
         } as CSSProperties)
       : secOverlay > 0
@@ -4075,7 +4742,55 @@ export function SemanticBuilderSection({
                           </Field>
                         ) : null}
 
-                        {fieldVis.variantStyle ? (
+                        {fieldVis.variantStyle && selectedEntry.block.type === 'section_divider' ? (
+                          <div className="space-y-2.5">
+                            <DividerPickerField
+                              label={tr(locale, 'Xətt / Forma seçimi (API)', 'Line / Shape (API)', 'Линия / Форма (API)')}
+                              value={selectedEntry.block.variantStyle}
+                              color={selectedEntry.block.sectionStyle?.borderColor}
+                              locale={locale}
+                              defaultCategory="line"
+                              onChange={(nextId) =>
+                                handleUpdateSelectedBlock({ variantStyle: nextId || 'hairline' })
+                              }
+                            />
+                            <div className="grid grid-cols-2 gap-2">
+                              <ColorField
+                                label={tr(locale, 'Xətt rəngi', 'Line color', 'Цвет линии')}
+                                value={selectedEntry.block.sectionStyle?.borderColor ?? ''}
+                                onChange={(val) =>
+                                  handleUpdateSelectedBlock({
+                                    sectionStyle: {
+                                      ...(selectedEntry.block.sectionStyle ?? {}),
+                                      borderColor: val || null,
+                                    },
+                                  })
+                                }
+                              />
+                              <Field label={`${tr(locale, 'Qalınlıq', 'Stroke', 'Толщина')} (${selectedEntry.block.sectionStyle?.dividerStrokeWidth ?? 2}px)`}>
+                                {(id) => (
+                                  <input
+                                    id={id}
+                                    type="range"
+                                    min={1}
+                                    max={8}
+                                    step={1}
+                                    value={selectedEntry.block.sectionStyle?.dividerStrokeWidth ?? 2}
+                                    className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                                    onChange={(e) =>
+                                      handleUpdateSelectedBlock({
+                                        sectionStyle: {
+                                          ...(selectedEntry.block.sectionStyle ?? {}),
+                                          dividerStrokeWidth: Number(e.target.value),
+                                        },
+                                      })
+                                    }
+                                  />
+                                )}
+                              </Field>
+                            </div>
+                          </div>
+                        ) : fieldVis.variantStyle ? (
                           <Field label={tr(locale, 'Düymə stili', 'Button style', 'Стиль кнопки')}>
                             {(id) => (
                               <Select
@@ -4253,6 +4968,275 @@ export function SemanticBuilderSection({
                               </div>
                             </div>
 
+                            {(() => {
+                              const currentStyle = selectedEntry.block.sectionStyle ?? {};
+                              const colorFields: Array<{
+                                key:
+                                  | 'backgroundColor'
+                                  | 'surfaceColor'
+                                  | 'textColor'
+                                  | 'accentColor'
+                                  | 'borderColor';
+                                label: string;
+                                fallback: string;
+                              }> = [
+                                {
+                                  key: 'backgroundColor',
+                                  label: tr(locale, 'Fon', 'Background', 'Фон'),
+                                  fallback: themeTokens.colors.background,
+                                },
+                                {
+                                  key: 'surfaceColor',
+                                  label: tr(locale, 'Kart / Səth', 'Card / Surface', 'Карточка / Поверхность'),
+                                  fallback: themeTokens.colors.surface,
+                                },
+                                {
+                                  key: 'textColor',
+                                  label: tr(locale, 'Mətn', 'Text', 'Текст'),
+                                  fallback: themeTokens.colors.textPrimary,
+                                },
+                                {
+                                  key: 'accentColor',
+                                  label: tr(locale, 'Düymə / Vurğu', 'Button / Accent', 'Кнопка / Акцент'),
+                                  fallback: themeTokens.colors.primary,
+                                },
+                                {
+                                  key: 'borderColor',
+                                  label: tr(locale, 'Sərhəd', 'Border', 'Граница'),
+                                  fallback: themeTokens.colors.border,
+                                },
+                              ];
+                              const hasCustomColors = Boolean(
+                                currentStyle.backgroundColor ||
+                                  currentStyle.surfaceColor ||
+                                  currentStyle.textColor ||
+                                  currentStyle.accentColor ||
+                                  currentStyle.borderColor ||
+                                  currentStyle.backgroundGradient,
+                              );
+                              const toSafePickerHex = (val: string | null | undefined, fallback: string) => {
+                                const trimmed = val?.trim() ?? '';
+                                if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed;
+                                if (/^#[0-9a-fA-F]{6}$/.test(fallback)) return fallback;
+                                return '#000000';
+                              };
+                              return (
+                                <div
+                                  className="rounded-lg border p-2.5 flex flex-col gap-2.5"
+                                  style={{
+                                    borderColor: 'var(--border)',
+                                    background: 'var(--surface-2, rgba(0, 0, 0, 0.02))',
+                                  }}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span
+                                      style={{
+                                        fontSize: 'var(--fs-11)',
+                                        fontWeight: 700,
+                                        color: 'var(--text)',
+                                      }}
+                                    >
+                                      {tr(
+                                        locale,
+                                        'Müstəqil Rənglər',
+                                        'Independent Colors',
+                                        'Независимые цвета',
+                                      )}
+                                    </span>
+                                    {hasCustomColors ? (
+                                      <button
+                                        type="button"
+                                        className="text-[10.5px] font-medium px-1.5 py-0.5 rounded border transition-colors hover:bg-[var(--surface)]"
+                                        style={{
+                                          borderColor: 'var(--border)',
+                                          color: 'var(--text-2)',
+                                          background: 'transparent',
+                                          cursor: 'pointer',
+                                        }}
+                                        onClick={() =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...currentStyle,
+                                              backgroundColor: null,
+                                              surfaceColor: null,
+                                              textColor: null,
+                                              accentColor: null,
+                                              borderColor: null,
+                                              backgroundGradient: null,
+                                            },
+                                          })
+                                        }
+                                      >
+                                        {tr(
+                                          locale,
+                                          'Fərdi rəngləri sıfırla',
+                                          'Reset custom colors',
+                                          'Сбросить свои цвета',
+                                        )}
+                                      </button>
+                                    ) : null}
+                                  </div>
+
+                                  <div className="flex flex-col gap-1.5">
+                                    {colorFields.map((cf) => {
+                                      const rawVal = currentStyle[cf.key] ?? '';
+                                      return (
+                                        <div
+                                          key={cf.key}
+                                          className="flex items-center justify-between gap-2"
+                                        >
+                                          <span
+                                            className="text-[11px] font-medium truncate"
+                                            style={{ color: 'var(--text-2)' }}
+                                          >
+                                            {cf.label}
+                                          </span>
+                                          <div className="flex items-center gap-1.5 shrink-0">
+                                            <input
+                                              type="color"
+                                              aria-label={cf.label}
+                                              value={toSafePickerHex(rawVal, cf.fallback)}
+                                              onChange={(e) =>
+                                                handleUpdateSelectedBlock({
+                                                  sectionStyle: {
+                                                    ...currentStyle,
+                                                    [cf.key]: e.target.value,
+                                                  },
+                                                })
+                                              }
+                                              className="w-6 h-6 p-0 rounded border cursor-pointer shrink-0"
+                                              style={{ borderColor: 'var(--border)', background: 'transparent' }}
+                                            />
+                                            <input
+                                              type="text"
+                                              aria-label={`${cf.label} hex`}
+                                              placeholder={cf.fallback}
+                                              value={rawVal}
+                                              onChange={(e) =>
+                                                handleUpdateSelectedBlock({
+                                                  sectionStyle: {
+                                                    ...currentStyle,
+                                                    [cf.key]: e.target.value || null,
+                                                  },
+                                                })
+                                              }
+                                              className="w-[84px] h-6 px-1.5 rounded border text-[11px] font-mono bg-[var(--surface)]"
+                                              style={{
+                                                borderColor: 'var(--border)',
+                                                color: 'var(--text)',
+                                              }}
+                                            />
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  <div
+                                    className="flex flex-col gap-1.5 pt-2"
+                                    style={{ borderTop: '1px solid var(--border)' }}
+                                  >
+                                    <span
+                                      style={{
+                                        fontSize: 'var(--fs-11)',
+                                        fontWeight: 600,
+                                        color: 'var(--text-2)',
+                                      }}
+                                    >
+                                      {tr(locale, 'Qradient Fon', 'Gradient Background', 'Градиентный фон')}
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                      <label className="flex items-center gap-1 text-[10.5px]" style={{ color: 'var(--text-2)' }}>
+                                        <input
+                                          type="color"
+                                          aria-label={tr(locale, '1-ci rəng', 'Color 1', 'Цвет 1')}
+                                          value={gradColor1}
+                                          onChange={(e) => setGradColor1(e.target.value)}
+                                          className="w-6 h-6 p-0 rounded border cursor-pointer"
+                                          style={{ borderColor: 'var(--border)', background: 'transparent' }}
+                                        />
+                                        <span>{tr(locale, '1-ci rəng', 'Color 1', 'Цвет 1')}</span>
+                                      </label>
+                                      <label className="flex items-center gap-1 text-[10.5px]" style={{ color: 'var(--text-2)' }}>
+                                        <input
+                                          type="color"
+                                          aria-label={tr(locale, '2-ci rəng', 'Color 2', 'Цвет 2')}
+                                          value={gradColor2}
+                                          onChange={(e) => setGradColor2(e.target.value)}
+                                          className="w-6 h-6 p-0 rounded border cursor-pointer"
+                                          style={{ borderColor: 'var(--border)', background: 'transparent' }}
+                                        />
+                                        <span>{tr(locale, '2-ci rəng', 'Color 2', 'Цвет 2')}</span>
+                                      </label>
+                                      <button
+                                        type="button"
+                                        className="ml-auto px-2 h-6 rounded border text-[10.5px] font-semibold transition-colors"
+                                        style={{
+                                          borderColor: 'var(--border)',
+                                          background: 'var(--surface)',
+                                          color: 'var(--text)',
+                                          cursor: 'pointer',
+                                        }}
+                                        onClick={() =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...currentStyle,
+                                              backgroundGradient: `linear-gradient(135deg, ${gradColor1}, ${gradColor2})`,
+                                            },
+                                          })
+                                        }
+                                      >
+                                        {tr(locale, 'Qradient tətbiq et', 'Apply gradient', 'Применить')}
+                                      </button>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <input
+                                        type="text"
+                                        aria-label={tr(locale, 'CSS qradient', 'CSS gradient', 'CSS градиент')}
+                                        placeholder="linear-gradient(135deg, #0f172a, #1e3a8a)"
+                                        value={currentStyle.backgroundGradient ?? ''}
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...currentStyle,
+                                              backgroundGradient: e.target.value || null,
+                                            },
+                                          })
+                                        }
+                                        className="flex-1 min-w-0 h-7 px-2 rounded border text-[11px] font-mono bg-[var(--surface)]"
+                                        style={{
+                                          borderColor: 'var(--border)',
+                                          color: 'var(--text)',
+                                        }}
+                                      />
+                                      {currentStyle.backgroundGradient ? (
+                                        <button
+                                          type="button"
+                                          className="px-2 h-7 rounded border text-[10.5px] font-medium shrink-0"
+                                          style={{
+                                            borderColor: 'var(--border)',
+                                            background: 'transparent',
+                                            color: 'var(--text-2)',
+                                            cursor: 'pointer',
+                                          }}
+                                          onClick={() =>
+                                            handleUpdateSelectedBlock({
+                                              sectionStyle: {
+                                                ...currentStyle,
+                                                backgroundGradient: null,
+                                              },
+                                            })
+                                          }
+                                        >
+                                          {tr(locale, 'Təmizlə', 'Clear', 'Очистить')}
+                                        </button>
+                                      ) : null}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
+
                             <Field label={tr(locale, 'Bölmə eni', 'Section width', 'Ширина секции')}>
                               {(id) => (
                                 <Select
@@ -4348,12 +5332,43 @@ export function SemanticBuilderSection({
                                     {
                                       id: 'promo_mosaic',
                                       label: tr(locale, 'Promo Mozaika', 'Promo Mosaic', 'Промо мозаика'),
+                                      desc: tr(locale, 'Böyük slayd + 2 yan kart', 'Lead banner + 2 side cards', 'Главный баннер + 2 карточки'),
                                       wire: (
                                         <div className="grid grid-cols-[2fr_1fr] gap-1 h-7">
                                           <div className="rounded-sm bg-current opacity-45" />
                                           <div className="grid grid-rows-2 gap-0.5">
                                             <div className="rounded-sm bg-current opacity-25" />
                                             <div className="rounded-sm bg-current opacity-25" />
+                                          </div>
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'split_magazine',
+                                      label: tr(locale, 'Jurnal 45/55', 'Split Magazine', 'Журнал 45/55'),
+                                      desc: tr(locale, 'Geniş mətn + editorial foto', 'Bold headline + editorial frame', 'Заголовок + журнальное фото'),
+                                      wire: (
+                                        <div className="grid grid-cols-[1fr_1.25fr] gap-1 h-7">
+                                          <div className="flex flex-col justify-center gap-0.5 px-0.5">
+                                            <div className="h-1.5 w-full rounded-full bg-current opacity-45" />
+                                            <div className="h-1 w-3/4 rounded-full bg-current opacity-20" />
+                                            <div className="h-1.5 w-1/2 rounded-sm bg-current opacity-35 mt-0.5" />
+                                          </div>
+                                          <div className="rounded-sm bg-current opacity-40" />
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'bento_showcase',
+                                      label: tr(locale, 'Bento Vitrin', 'Bento Showcase', 'Бенто-витрина'),
+                                      desc: tr(locale, 'Asimmetrik bento kart qutuları', 'Asymmetric showcase tile grid', 'Асимметричная сетка бенто-плиток'),
+                                      wire: (
+                                        <div className="grid grid-cols-[1.6fr_1fr] gap-1 h-7">
+                                          <div className="rounded-sm bg-current opacity-45" />
+                                          <div className="grid grid-cols-2 grid-rows-2 gap-0.5">
+                                            <div className="rounded-sm bg-current opacity-30" />
+                                            <div className="rounded-sm bg-current opacity-20" />
+                                            <div className="col-span-2 rounded-sm bg-current opacity-30" />
                                           </div>
                                         </div>
                                       ),
@@ -4365,6 +5380,7 @@ export function SemanticBuilderSection({
                                       <button
                                         key={opt.id}
                                         type="button"
+                                        aria-pressed={active}
                                         onClick={() =>
                                           updateZoneBlocks(selectedEntry.zone, (blocks) =>
                                             blocks.map((b) =>
@@ -4383,6 +5399,99 @@ export function SemanticBuilderSection({
                                         {opt.wire}
                                         <div className="mt-1.5 text-[11px] font-semibold truncate">
                                           {opt.label}
+                                        </div>
+                                        {'desc' in opt && opt.desc ? (
+                                          <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                                            {opt.desc}
+                                          </div>
+                                        ) : null}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ) : null}
+
+                            {selectedEntry.block.type === 'category_bento' ? (
+                              <div className="space-y-2">
+                                <span className="block text-[12px] font-semibold text-[var(--text-1)]">
+                                  {tr(locale, 'Kateqoriya görünüşü', 'Category style', 'Стиль категорий')}
+                                </span>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {[
+                                    {
+                                      id: 'bento_mosaic',
+                                      label: tr(locale, 'Bento Mozaika', 'Bento Mosaic', 'Бенто-мозаика'),
+                                      desc: tr(locale, 'Fərqli ölçülü kartlar', 'Varied feature tiles', 'Разновеликие плитки'),
+                                      wire: (
+                                        <div className="grid grid-cols-[1.4fr_1fr] gap-0.5 h-7">
+                                          <div className="rounded-sm bg-current opacity-40" />
+                                          <div className="grid grid-rows-2 gap-0.5">
+                                            <div className="rounded-sm bg-current opacity-25" />
+                                            <div className="rounded-sm bg-current opacity-30" />
+                                          </div>
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'circle_strip',
+                                      label: tr(locale, 'Dairəvi Zolaq', 'Circle Strip', 'Круглая лента'),
+                                      desc: tr(locale, 'Sətirdə yumru ikonlar', 'Clean circular row', 'Ряд круглых иконок'),
+                                      wire: (
+                                        <div className="flex items-center justify-around gap-0.5 h-7">
+                                          <div className="h-4 w-4 rounded-full bg-current opacity-35" />
+                                          <div className="h-4 w-4 rounded-full bg-current opacity-25" />
+                                          <div className="h-4 w-4 rounded-full bg-current opacity-35" />
+                                        </div>
+                                      ),
+                                    },
+                                    {
+                                      id: 'editorial_cards',
+                                      label: tr(locale, 'Editorial Kart', 'Editorial Cards', 'Карточки'),
+                                      desc: tr(locale, 'Şaquli başlıqlı kartlar', 'Tall titled posters', 'Высокие карточки'),
+                                      wire: (
+                                        <div className="grid grid-cols-3 gap-0.5 h-7">
+                                          <div className="rounded-sm bg-current opacity-35 flex items-end p-0.5">
+                                            <div className="h-1 w-full rounded-full bg-white/75" />
+                                          </div>
+                                          <div className="rounded-sm bg-current opacity-25 flex items-end p-0.5">
+                                            <div className="h-1 w-full rounded-full bg-white/75" />
+                                          </div>
+                                          <div className="rounded-sm bg-current opacity-35 flex items-end p-0.5">
+                                            <div className="h-1 w-full rounded-full bg-white/75" />
+                                          </div>
+                                        </div>
+                                      ),
+                                    },
+                                  ].map((opt) => {
+                                    const active =
+                                      (selectedEntry.block.variantStyle ?? 'bento_mosaic') === opt.id;
+                                    return (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() =>
+                                          updateZoneBlocks(selectedEntry.zone, (blocks) =>
+                                            blocks.map((b) =>
+                                              b.id === selectedEntry.block.id
+                                                ? { ...b, variantStyle: opt.id }
+                                                : b,
+                                            ),
+                                          )
+                                        }
+                                        className={`rounded-lg border p-2 text-left transition-colors ${
+                                          active
+                                            ? 'border-blue-600 bg-blue-50 text-blue-700'
+                                            : 'border-[var(--border)] bg-transparent text-[var(--text-2)] hover:border-blue-300'
+                                        }`}
+                                      >
+                                        {opt.wire}
+                                        <div className="mt-1.5 text-[10px] font-semibold leading-tight">
+                                          {opt.label}
+                                        </div>
+                                        <div className="mt-0.5 text-[9.5px] leading-tight opacity-75 line-clamp-2">
+                                          {opt.desc}
                                         </div>
                                       </button>
                                     );
@@ -4459,51 +5568,280 @@ export function SemanticBuilderSection({
                                   </select>
                                 )}
                               </Field>
-                              <div className="grid grid-cols-2 gap-2">
-                                <Field label={tr(locale, 'Üst keçid', 'Top divider', 'Верх')}>
+                              <div className="space-y-2.5">
+                                <DividerPickerField
+                                  label={tr(locale, 'Üst keçid / xətt (API)', 'Top divider (API)', 'Верхний разделитель (API)')}
+                                  value={selectedEntry.block.sectionStyle?.dividerTop}
+                                  color={selectedEntry.block.sectionStyle?.dividerTopColor}
+                                  locale={locale}
+                                  onChange={(nextId) =>
+                                    handleUpdateSelectedBlock({
+                                      sectionStyle: {
+                                        ...(selectedEntry.block.sectionStyle ?? {}),
+                                        dividerTop: nextId,
+                                      },
+                                    })
+                                  }
+                                />
+                                {selectedEntry.block.sectionStyle?.dividerTop &&
+                                selectedEntry.block.sectionStyle.dividerTop !== 'none' ? (
+                                  <ColorField
+                                    label={tr(locale, 'Üst keçid rəngi', 'Top divider color', 'Цвет верхнего разделителя')}
+                                    value={selectedEntry.block.sectionStyle?.dividerTopColor ?? ''}
+                                    onChange={(val) =>
+                                      handleUpdateSelectedBlock({
+                                        sectionStyle: {
+                                          ...(selectedEntry.block.sectionStyle ?? {}),
+                                          dividerTopColor: val || null,
+                                        },
+                                      })
+                                    }
+                                  />
+                                ) : null}
+                                <DividerPickerField
+                                  label={tr(locale, 'Alt keçid / xətt (API)', 'Bottom divider (API)', 'Нижний разделитель (API)')}
+                                  value={selectedEntry.block.sectionStyle?.dividerBottom}
+                                  color={selectedEntry.block.sectionStyle?.dividerBottomColor}
+                                  locale={locale}
+                                  onChange={(nextId) =>
+                                    handleUpdateSelectedBlock({
+                                      sectionStyle: {
+                                        ...(selectedEntry.block.sectionStyle ?? {}),
+                                        dividerBottom: nextId,
+                                      },
+                                    })
+                                  }
+                                />
+                                {selectedEntry.block.sectionStyle?.dividerBottom &&
+                                selectedEntry.block.sectionStyle.dividerBottom !== 'none' ? (
+                                  <ColorField
+                                    label={tr(locale, 'Alt keçid rəngi', 'Bottom divider color', 'Цвет нижнего разделителя')}
+                                    value={selectedEntry.block.sectionStyle?.dividerBottomColor ?? ''}
+                                    onChange={(val) =>
+                                      handleUpdateSelectedBlock({
+                                        sectionStyle: {
+                                          ...(selectedEntry.block.sectionStyle ?? {}),
+                                          dividerBottomColor: val || null,
+                                        },
+                                      })
+                                    }
+                                  />
+                                ) : null}
+                                <div className="grid grid-cols-2 gap-2">
+                                  <Field label={`${tr(locale, 'Keçid hündürlüyü', 'Divider height', 'Высота')} (${selectedEntry.block.sectionStyle?.dividerHeightPx ?? 40}px)`}>
+                                    {(id) => (
+                                      <input
+                                        id={id}
+                                        type="range"
+                                        min={4}
+                                        max={120}
+                                        step={2}
+                                        value={selectedEntry.block.sectionStyle?.dividerHeightPx ?? 40}
+                                        className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...(selectedEntry.block.sectionStyle ?? {}),
+                                              dividerHeightPx: Number(e.target.value),
+                                            },
+                                          })
+                                        }
+                                      />
+                                    )}
+                                  </Field>
+                                  <Field label={`${tr(locale, 'Xətt qalınlığı', 'Stroke width', 'Толщина')} (${selectedEntry.block.sectionStyle?.dividerStrokeWidth ?? 2}px)`}>
+                                    {(id) => (
+                                      <input
+                                        id={id}
+                                        type="range"
+                                        min={1}
+                                        max={8}
+                                        step={1}
+                                        value={selectedEntry.block.sectionStyle?.dividerStrokeWidth ?? 2}
+                                        className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...(selectedEntry.block.sectionStyle ?? {}),
+                                              dividerStrokeWidth: Number(e.target.value),
+                                            },
+                                          })
+                                        }
+                                      />
+                                    )}
+                                  </Field>
+                                </div>
+                              </div>
+
+                              <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+                                <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                                  {tr(locale, 'Müstəqil Boşluq və Çərçivə', 'Independent Spacing & Border', 'Отступы и рамка')}
+                                </span>
+                                <Field label={`${tr(locale, 'Şaquli boşluq', 'Custom Padding Y', 'Отступ Y')} (${selectedEntry.block.sectionStyle?.paddingYCustomPx ?? 0}px)`}>
                                   {(id) => (
-                                    <select
+                                    <input
                                       id={id}
-                                      className="w-full h-9 px-2 rounded-md border text-[13px] bg-transparent"
-                                      value={selectedEntry.block.sectionStyle?.dividerTop ?? 'none'}
+                                      type="range"
+                                      min={0}
+                                      max={160}
+                                      step={4}
+                                      value={selectedEntry.block.sectionStyle?.paddingYCustomPx ?? 0}
+                                      className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-1"
                                       onChange={(e) =>
                                         handleUpdateSelectedBlock({
                                           sectionStyle: {
                                             ...(selectedEntry.block.sectionStyle ?? {}),
-                                            dividerTop: e.target.value as 'none' | 'wave' | 'slant' | 'curve',
+                                            paddingYCustomPx: Number(e.target.value) === 0 ? null : Number(e.target.value),
                                           },
                                         })
                                       }
-                                    >
-                                      <option value="none">{tr(locale, 'Düz', 'None', 'Нет')}</option>
-                                      <option value="wave">{tr(locale, 'Dalğa', 'Wave', 'Волна')}</option>
-                                      <option value="slant">{tr(locale, 'Diaqonal', 'Slant', 'Наклон')}</option>
-                                      <option value="curve">{tr(locale, 'Qövs', 'Curve', 'Дуга')}</option>
-                                    </select>
+                                    />
                                   )}
                                 </Field>
-                                <Field label={tr(locale, 'Alt keçid', 'Bottom divider', 'Низ')}>
-                                  {(id) => (
-                                    <select
-                                      id={id}
-                                      className="w-full h-9 px-2 rounded-md border text-[13px] bg-transparent"
-                                      value={selectedEntry.block.sectionStyle?.dividerBottom ?? 'none'}
-                                      onChange={(e) =>
-                                        handleUpdateSelectedBlock({
-                                          sectionStyle: {
-                                            ...(selectedEntry.block.sectionStyle ?? {}),
-                                            dividerBottom: e.target.value as 'none' | 'wave' | 'slant' | 'curve',
-                                          },
-                                        })
-                                      }
-                                    >
-                                      <option value="none">{tr(locale, 'Düz', 'None', 'Нет')}</option>
-                                      <option value="wave">{tr(locale, 'Dalğa', 'Wave', 'Волна')}</option>
-                                      <option value="slant">{tr(locale, 'Diaqonal', 'Slant', 'Наклон')}</option>
-                                      <option value="curve">{tr(locale, 'Qövs', 'Curve', 'Дуга')}</option>
-                                    </select>
-                                  )}
-                                </Field>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <Field label={tr(locale, 'Çərçivə stili', 'Border style', 'Стиль рамки')}>
+                                    {(id) => (
+                                      <select
+                                        id={id}
+                                        className="w-full h-9 px-2 rounded-md border text-[13px] bg-transparent"
+                                        value={selectedEntry.block.sectionStyle?.borderStyle ?? 'none'}
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...(selectedEntry.block.sectionStyle ?? {}),
+                                              borderStyle: e.target.value as 'none' | 'solid' | 'dashed' | 'dotted' | 'double',
+                                            },
+                                          })
+                                        }
+                                      >
+                                        <option value="none">{tr(locale, 'Yox', 'None', 'Нет')}</option>
+                                        <option value="solid">{tr(locale, 'Bütöv', 'Solid', 'Сплошная')}</option>
+                                        <option value="dashed">{tr(locale, 'Qırıq', 'Dashed', 'Пунктир')}</option>
+                                        <option value="dotted">{tr(locale, 'Nöqtəli', 'Dotted', 'Точечная')}</option>
+                                        <option value="double">{tr(locale, 'Cüt', 'Double', 'Двойная')}</option>
+                                      </select>
+                                    )}
+                                  </Field>
+                                  <Field label={tr(locale, 'Kölgə', 'Shadow', 'Тень')}>
+                                    {(id) => (
+                                      <select
+                                        id={id}
+                                        className="w-full h-9 px-2 rounded-md border text-[13px] bg-transparent"
+                                        value={selectedEntry.block.sectionStyle?.shadowPreset ?? ''}
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...(selectedEntry.block.sectionStyle ?? {}),
+                                              shadowPreset: (e.target.value || null) as 'none' | 'soft' | 'medium' | 'hard' | null,
+                                            },
+                                          })
+                                        }
+                                      >
+                                        <option value="">{tr(locale, 'Temadan al', 'Inherit', 'Из темы')}</option>
+                                        <option value="none">{tr(locale, 'Yox', 'None', 'Нет')}</option>
+                                        <option value="soft">{tr(locale, 'Yumşaq', 'Soft', 'Мягкая')}</option>
+                                        <option value="medium">{tr(locale, 'Orta', 'Medium', 'Средняя')}</option>
+                                        <option value="hard">{tr(locale, 'Sərt', 'Hard', 'Жесткая')}</option>
+                                      </select>
+                                    )}
+                                  </Field>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <Field label={`${tr(locale, 'Çərçivə qalınlığı', 'Border width', 'Толщина')} (${selectedEntry.block.sectionStyle?.borderWidthPx ?? 0}px)`}>
+                                    {(id) => (
+                                      <input
+                                        id={id}
+                                        type="range"
+                                        min={0}
+                                        max={8}
+                                        step={1}
+                                        value={selectedEntry.block.sectionStyle?.borderWidthPx ?? 0}
+                                        className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...(selectedEntry.block.sectionStyle ?? {}),
+                                              borderWidthPx: Number(e.target.value),
+                                            },
+                                          })
+                                        }
+                                      />
+                                    )}
+                                  </Field>
+                                  <Field label={`${tr(locale, 'Künc radiusu', 'Border radius', 'Скругление')} (${selectedEntry.block.sectionStyle?.borderRadiusPx ?? 0}px)`}>
+                                    {(id) => (
+                                      <input
+                                        id={id}
+                                        type="range"
+                                        min={0}
+                                        max={48}
+                                        step={2}
+                                        value={selectedEntry.block.sectionStyle?.borderRadiusPx ?? 0}
+                                        className="w-full h-1.5 rounded-full cursor-pointer accent-[var(--blue-600)] mt-2"
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...(selectedEntry.block.sectionStyle ?? {}),
+                                              borderRadiusPx: Number(e.target.value),
+                                            },
+                                          })
+                                        }
+                                      />
+                                    )}
+                                  </Field>
+                                </div>
+                              </div>
+
+                              <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+                                <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                                  {tr(locale, 'Müstəqil Şrift (Tipoqrafiya)', 'Independent Typography', 'Независимые шрифты')}
+                                </span>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <Field label={tr(locale, 'Başlıq şrifti', 'Heading font', 'Шрифт заголовка')}>
+                                    {(id) => (
+                                      <select
+                                        id={id}
+                                        className="w-full h-9 px-2 rounded-md border text-[13px] bg-transparent"
+                                        value={selectedEntry.block.sectionStyle?.headingFont ?? ''}
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...(selectedEntry.block.sectionStyle ?? {}),
+                                              headingFont: e.target.value || null,
+                                            },
+                                          })
+                                        }
+                                      >
+                                        <option value="">{tr(locale, 'Temadan al', 'Inherit', 'Из темы')}</option>
+                                        {ALLOWED_THEME_FONTS.map((f) => (
+                                          <option key={f} value={f}>{f}</option>
+                                        ))}
+                                      </select>
+                                    )}
+                                  </Field>
+                                  <Field label={tr(locale, 'Mətn şrifti', 'Body font', 'Шрифт текста')}>
+                                    {(id) => (
+                                      <select
+                                        id={id}
+                                        className="w-full h-9 px-2 rounded-md border text-[13px] bg-transparent"
+                                        value={selectedEntry.block.sectionStyle?.bodyFont ?? ''}
+                                        onChange={(e) =>
+                                          handleUpdateSelectedBlock({
+                                            sectionStyle: {
+                                              ...(selectedEntry.block.sectionStyle ?? {}),
+                                              bodyFont: e.target.value || null,
+                                            },
+                                          })
+                                        }
+                                      >
+                                        <option value="">{tr(locale, 'Temadan al', 'Inherit', 'Из темы')}</option>
+                                        {ALLOWED_THEME_FONTS.map((f) => (
+                                          <option key={f} value={f}>{f}</option>
+                                        ))}
+                                      </select>
+                                    )}
+                                  </Field>
+                                </div>
                               </div>
                             </div>
 

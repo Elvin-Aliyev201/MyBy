@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { DEFAULT_THEME } from '@/lib/themeTokens';
 import { extractProblemMessage, formatCurrency, safeParseJson } from '@/lib/format';
@@ -27,6 +28,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
   ConfigVersionStatus,
+  TENANT_PERMISSIONS,
   type ShippingMethodConfig,
   type StoreConfigDocument,
   type StoreConfigVersionResponse,
@@ -172,6 +174,8 @@ export function StoreOperationsPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
   const queryClient = useQueryClient();
   const { locale } = useTranslation();
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
+  const canManageStudio = !accessLoading && !accessError && can(TENANT_PERMISSIONS.StudioManage);
 
   const [baseDoc, setBaseDoc] = useState<StoreConfigDocument>(() =>
     buildFallbackConfig(tenantId ?? ''),
@@ -224,6 +228,7 @@ export function StoreOperationsPage() {
   const activeShippingCount = methods.filter((m) => m.enabled).length;
 
   function handleAddMethod() {
+    if (!canManageStudio) return;
     const nextItem: EditableShippingMethod = {
       id: `ship-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: '',
@@ -253,6 +258,7 @@ export function StoreOperationsPage() {
   }
 
   function handleRemoveMethod(id: string) {
+    if (!canManageStudio) return;
     setMethods((prev) => prev.filter((item) => item.id !== id));
     setIsDirty(true);
   }
@@ -265,6 +271,7 @@ export function StoreOperationsPage() {
   }
 
   function handleAddFaq() {
+    if (!canManageStudio) return;
     const nextFaq: SupportFaqItemConfig = {
       id: `faq-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       question: '',
@@ -288,6 +295,7 @@ export function StoreOperationsPage() {
   }
 
   function handleRemoveFaq(id: string) {
+    if (!canManageStudio) return;
     setSupport((prev) => ({
       ...prev,
       faqs: prev.faqs.filter((faq) => faq.id !== id),
@@ -296,7 +304,7 @@ export function StoreOperationsPage() {
   }
 
   async function handleSaveAndApply() {
-    if (!tenantId || isSaving) return;
+    if (!tenantId || isSaving || !canManageStudio) return;
 
     const normalizedMethods: ShippingMethodConfig[] = [];
     const seenMethodIds = new Set<string>();
@@ -581,7 +589,7 @@ export function StoreOperationsPage() {
           <Button
             variant="primary"
             leadingIcon={<Save size={16} />}
-            disabled={isSaving}
+            disabled={!canManageStudio || isSaving}
             onClick={() => void handleSaveAndApply()}
           >
             {isSaving
@@ -681,6 +689,7 @@ export function StoreOperationsPage() {
             <Button
               variant="primary"
               size="sm"
+              disabled={!canManageStudio}
               leadingIcon={<Plus size={16} />}
               onClick={handleAddMethod}
             >
@@ -733,6 +742,7 @@ export function StoreOperationsPage() {
                 <Button
                   variant="secondary"
                   size="sm"
+                  disabled={!canManageStudio}
                   leadingIcon={<Plus size={16} />}
                   onClick={handleAddMethod}
                 >
@@ -797,6 +807,7 @@ export function StoreOperationsPage() {
                           <Button
                             variant="ghost"
                             size="sm"
+                            disabled={!canManageStudio}
                             onClick={() => handleRemoveMethod(method.id)}
                             aria-label={tr(
                               locale,
@@ -1142,6 +1153,7 @@ export function StoreOperationsPage() {
             <Button
               variant="secondary"
               size="sm"
+              disabled={!canManageStudio}
               leadingIcon={<Plus size={16} />}
               onClick={handleAddFaq}
             >
@@ -1165,6 +1177,7 @@ export function StoreOperationsPage() {
               <Button
                 variant="secondary"
                 size="sm"
+                disabled={!canManageStudio}
                 leadingIcon={<Plus size={16} />}
                 onClick={handleAddFaq}
               >
@@ -1187,6 +1200,7 @@ export function StoreOperationsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={!canManageStudio}
                       onClick={() => handleRemoveFaq(faq.id)}
                       aria-label={tr(
                         locale,
@@ -1247,7 +1261,7 @@ export function StoreOperationsPage() {
           <Button
             variant="primary"
             leadingIcon={<Save size={16} />}
-            disabled={isSaving}
+            disabled={!canManageStudio || isSaving}
             onClick={() => void handleSaveAndApply()}
           >
             {isSaving

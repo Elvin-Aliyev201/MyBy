@@ -32,6 +32,7 @@ export interface TopBarProps {
   userAvatarUrl?: string | null;
   onNavigateSecurity: () => void;
   onLogout: () => void;
+  onOpenCommandPalette?: () => void;
   helpItems?: MenuItem[];
   rightExtras?: ReactNode;
 }
@@ -55,12 +56,17 @@ export function TopBar({
   userAvatarUrl,
   onNavigateSecurity,
   onLogout,
+  onOpenCommandPalette,
   helpItems,
   rightExtras,
 }: TopBarProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [imgError, setImgError] = useState(false);
+  const shortcutLabel =
+    typeof navigator !== 'undefined' && /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent)
+      ? '⌘K'
+      : 'Ctrl K';
 
   useEffect(() => {
     setImgError(false);
@@ -136,6 +142,23 @@ export function TopBar({
               value={searchValue}
               onChange={(e) => onSearchChange(e.target.value)}
             />
+            {onOpenCommandPalette ? (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                title={tr(locale, 'Sürətli keçid', 'Quick jump', 'Быстрый переход')}
+                aria-label={tr(locale, 'Əmrlər panelini aç', 'Open command palette', 'Открыть палитру команд')}
+                className="hidden sm:inline-flex items-center shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold leading-none cursor-pointer transition-colors"
+                style={{
+                  background: 'var(--surface-2)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-2)',
+                  fontFamily: 'inherit',
+                }}
+              >
+                {shortcutLabel}
+              </button>
+            ) : null}
           </form>
 
           {rightExtras}

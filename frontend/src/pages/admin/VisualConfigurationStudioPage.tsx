@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   ChevronDown,
   Code2,
+  Copy,
   ExternalLink,
   FileCode2,
+  GitCompareArrows,
   LayoutGrid,
   Lightbulb,
   MoreHorizontal,
@@ -24,12 +26,15 @@ import {
 import { toast } from 'sonner';
 import { configApi } from '@/api/configApi';
 import { tenantsApi } from '@/api/tenantsApi';
+import { useTenantAccess } from '@/hooks/useTenantAccess';
+import { useAuthStore } from '@/stores/authStore';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import type { Locale } from '@/i18n/types';
 import { getErrorGuidance, getErrorHelpLabels } from '@/i18n/errorHelp';
-import { VERTICAL_PRESETS } from '@/data/verticalPresets';
 import { DEFAULT_THEME } from '@/lib/themeTokens';
 import { cn } from '@/lib/cn';
+import { AgencyTemplateGalleryModal } from '@/components/studio/AgencyTemplateGalleryModal';
+import { ConfigVersionDiffModal } from '@/components/studio/ConfigVersionDiffModal';
 import { ThemeEditorSection } from '@/components/studio/ThemeEditorSection';
 import { SemanticBuilderSection } from '@/components/studio/builder/SemanticBuilderSection';
 import { Badge } from '@/components/ui/Badge';
@@ -53,6 +58,7 @@ import {
 } from '@/lib/format';
 import {
   ConfigVersionStatus,
+  TENANT_PERMISSIONS,
   type AttributeDefinitionConfig,
   type ConfigAttributeDataType,
   type ConfigValidationErrorItem,
@@ -218,42 +224,6 @@ const MODULE_GROUPS: {
   },
 ];
 
-const VERTICAL_PRESET_RU: Record<
-  string,
-  { name: string; description: string; strategyLabel: string }
-> = {
-  electronics: {
-    name: 'Электроника и технологии',
-    description:
-      'Технический каталог со слайдером объёма RAM, фильтрами SSD, цветами корпуса и быстрой доставкой.',
-    strategyLabel: 'Левая панель + Верхняя полоса',
-  },
-  fashion: {
-    name: 'Одежда и мода',
-    description:
-      'Витрина одежды с фильтрами по размеру, палитре цветов, материалу, сезону и экспресс-доставке.',
-    strategyLabel: 'Верхняя полоса + Заголовок категории + Правая панель',
-  },
-  barber: {
-    name: 'Барбершоп и мужской уход',
-    description:
-      'Каталог мужского ухода с фильтрами по типу волос, фиксации, финишу, аромату и объёму.',
-    strategyLabel: 'Левая панель + Верхняя полоса',
-  },
-  cosmetics: {
-    name: 'Косметика и парфюмерия',
-    description:
-      'Бьюти-витрина с фильтрами по типу кожи, объёму (мл), уровню защиты SPF и органическому составу.',
-    strategyLabel: 'Верхняя полоса + Левая панель',
-  },
-  furniture: {
-    name: 'Мебель и интерьер',
-    description:
-      'Каталог мебели с диапазоном ширины (см), выбором материалов, цветовой палитрой и сборкой.',
-    strategyLabel: 'Правая панель + Верхняя полоса',
-  },
-};
-
 const DATA_TYPE_OPTIONS: { value: ConfigAttributeDataType; label: string }[] = [
   { value: 'select', label: 'select' },
   { value: 'multi-select', label: 'multi-select' },
@@ -298,6 +268,9 @@ export function VisualConfigurationStudioPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { t, locale } = useTranslation();
+  const setActiveTenantId = useAuthStore((s) => s.setActiveTenantId);
+  const { can, isLoading: accessLoading, isError: accessError } = useTenantAccess(tenantId);
+  const canManageStudio = !accessLoading && !accessError && can(TENANT_PERMISSIONS.StudioManage);
   const helpLabels = getErrorHelpLabels(locale);
   const studioHeadRef = useRef<HTMLDivElement>(null);
 
@@ -342,6 +315,11 @@ export function VisualConfigurationStudioPage() {
   const [liveValidationErrors, setLiveValidationErrors] = useState<ProblemValidationError[]>([]);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [diffModalState, setDiffModalState] = useState<{
+    open: boolean;
+    fromId?: string;
+    toId?: string;
+  }>({ open: false });
 
   useEffect(() => {
     if (!isDirty && !rawJsonDirty) return;
@@ -443,6 +421,30 @@ export function VisualConfigurationStudioPage() {
     onError: (err) => toast.error(extractProblemMessage(err)),
   });
 
+  const cloneMutation = useMutation({
+    mutationFn: (versionId: string) =>
+      configApi.cloneVersion(tenantId!, versionId),
+    onSuccess: (cloned) => {
+      toast.success(
+        tr(
+          locale,
+          `Yeni qaralama yaradıldı: v${cloned.versionNumber}`,
+          `Cloned to new draft: v${cloned.versionNumber}`,
+          `Создан новый черновик: v${cloned.versionNumber}`,
+        ),
+      );
+      setSelectedVersion(cloned);
+      const parsed = safeParseJson<StoreConfigDocument>(
+        cloned.configJson,
+        buildEmptyConfig(tenantId!, locale),
+      );
+      syncDoc(parsed, false);
+      setLiveValidationErrors([]);
+      queryClient.invalidateQueries({ queryKey: ['configs', tenantId] });
+    },
+    onError: (err) => toast.error(extractProblemMessage(err)),
+  });
+
   function parseConfigJson(raw: string): StoreConfigDocument | null {
     try {
       const parsed = JSON.parse(raw) as unknown;
@@ -508,6 +510,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleApplyRawJson() {
+    if (!canManageStudio) return;
     const parsed = parseConfigJson(rawJson);
     if (!parsed) {
       toast.error(t.studio.toastInvalidJson);
@@ -540,14 +543,45 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleSaveDraft(): StoreConfigDocument | null {
+    if (!canManageStudio) return null;
     const payload = resolveCurrentPayload();
     if (!payload) return null;
     upsertMutation.mutate(payload);
     return payload;
   }
 
+  const isBusy = upsertMutation.isPending || isValidating || isPublishing;
+  const saveDraftRef = useRef(handleSaveDraft);
+  saveDraftRef.current = handleSaveDraft;
+  const canManageStudioRef = useRef(canManageStudio);
+  canManageStudioRef.current = canManageStudio;
+  const isBusyRef = useRef(isBusy);
+  isBusyRef.current = isBusy;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 's' && !event.shiftKey) {
+        event.preventDefault();
+        if (canManageStudioRef.current && !isBusyRef.current) {
+          saveDraftRef.current();
+        }
+        return;
+      }
+      if (key === 'p' && event.shiftKey) {
+        event.preventDefault();
+        if (canManageStudioRef.current) {
+          setPublishModalOpen(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   async function handleValidateNow() {
-    if (isValidating || isPublishing) return;
+    if (!canManageStudio || isValidating || isPublishing) return;
     const payload = resolveCurrentPayload();
     if (!payload) return;
     setIsValidating(true);
@@ -578,7 +612,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   async function handlePublishNow(): Promise<boolean> {
-    if (isValidating || isPublishing) return false;
+    if (!canManageStudio || isValidating || isPublishing) return false;
     const payload = resolveCurrentPayload();
     if (!payload) return false;
     setIsPublishing(true);
@@ -622,6 +656,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleToggleModule(key: keyof ModulesConfig) {
+    if (!canManageStudio) return;
     syncDoc({
       ...doc,
       modules: { ...doc.modules, [key]: !Boolean(doc.modules?.[key]) },
@@ -629,6 +664,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleAddAttribute() {
+    if (!canManageStudio) return;
     const cleanKey = newAttrKey
       .trim()
       .toLowerCase()
@@ -680,6 +716,7 @@ export function VisualConfigurationStudioPage() {
   }
 
   function handleRemoveAttribute(key: string) {
+    if (!canManageStudio) return;
     syncDoc({
       ...doc,
       attributes: doc.attributes.filter((a) => a.key !== key),
@@ -701,6 +738,30 @@ export function VisualConfigurationStudioPage() {
   });
   const tenants: TenantResponse[] = tenantsQuery.data ?? [];
   const activeTenant = tenants.find((item) => item.id === tenantId) ?? null;
+
+  useEffect(() => {
+    if (!tenantsQuery.isSuccess || !tenantId || activeTenant) return;
+    if (!versionsQuery.isError) return;
+    if (tenants.length > 0) {
+      const fallbackTenant = tenants[0];
+      setActiveTenantId(fallbackTenant.id);
+      navigate(`/admin/stores/${fallbackTenant.id}/studio?section=${activeSection}`, {
+        replace: true,
+      });
+      return;
+    }
+    setActiveTenantId(null);
+    navigate('/admin/stores', { replace: true });
+  }, [
+    tenantsQuery.isSuccess,
+    tenantId,
+    activeTenant,
+    versionsQuery.isError,
+    tenants,
+    activeSection,
+    navigate,
+    setActiveTenantId,
+  ]);
 
   const publishedVersion = useMemo(
     () =>
@@ -886,42 +947,78 @@ export function VisualConfigurationStudioPage() {
 
   const versionHistoryContent = (
     <div className="flex flex-col gap-2 max-h-96 overflow-y-auto">
-      {(versionsQuery.data ?? []).map((version) => {
+      {(versionsQuery.data ?? []).map((version, idx, allVersions) => {
         const isSelected = selectedVersion?.id === version.id;
+        const compareFromId =
+          (publishedVersion && publishedVersion.id !== version.id
+            ? publishedVersion.id
+            : allVersions[idx + 1]?.id ?? allVersions.find((v) => v.id !== version.id)?.id) ??
+          version.id;
         return (
-          <button
+          <div
             key={version.id}
-            type="button"
-            onClick={() =>
-              runWithDiscardGuard(() => {
-                setSelectedVersion(version);
-                const parsed = safeParseJson<StoreConfigDocument>(
-                  version.configJson,
-                  buildEmptyConfig(tenantId!, locale),
-                );
-                syncDoc(parsed, false);
-              })
-            }
-            className="w-full text-left p-3 rounded-xl border transition-colors flex flex-col gap-1.5"
+            className="w-full p-3 rounded-xl border transition-colors flex flex-col gap-2"
             style={{
               borderColor: isSelected ? 'var(--blue-500)' : 'var(--border)',
               background: isSelected ? 'var(--blue-50)' : 'var(--surface)',
             }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[13px] font-semibold tabular">
-                v{version.versionNumber}
-              </span>
-              <StatusBadge
-                kind="config"
-                value={version.status}
-                label={configStatusLabel(version.status)}
-              />
+            <button
+              type="button"
+              onClick={() =>
+                runWithDiscardGuard(() => {
+                  setSelectedVersion(version);
+                  const parsed = safeParseJson<StoreConfigDocument>(
+                    version.configJson,
+                    buildEmptyConfig(tenantId!, locale),
+                  );
+                  syncDoc(parsed, false);
+                })
+              }
+              className="w-full text-left flex flex-col gap-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[13px] font-semibold tabular">
+                  v{version.versionNumber}
+                </span>
+                <StatusBadge
+                  kind="config"
+                  value={version.status}
+                  label={configStatusLabel(version.status)}
+                />
+              </div>
+              <p className="font-mono text-[11px] truncate" style={{ color: 'var(--text-3)' }}>
+                {formatDateTime(version.publishedAtUtc ?? version.createdAtUtc)}
+              </p>
+            </button>
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t" style={{ borderColor: 'var(--border)' }}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                leadingIcon={<GitCompareArrows size={13} />}
+                onClick={() =>
+                  setDiffModalState({
+                    open: true,
+                    fromId: compareFromId,
+                    toId: version.id,
+                  })
+                }
+              >
+                {tr(locale, 'Fərqlərə bax (Diff)', 'View Diff', 'Сравнить (Diff)')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                leadingIcon={<Copy size={13} />}
+                disabled={!canManageStudio || cloneMutation.isPending}
+                onClick={() => cloneMutation.mutate(version.id)}
+              >
+                {tr(locale, 'Klonla (Draft)', 'Clone (Draft)', 'Клонировать (Draft)')}
+              </Button>
             </div>
-            <p className="font-mono text-[11px] truncate" style={{ color: 'var(--text-3)' }}>
-              {formatDateTime(version.publishedAtUtc ?? version.createdAtUtc)}
-            </p>
-          </button>
+          </div>
         );
       })}
     </div>
@@ -1059,7 +1156,7 @@ export function VisualConfigurationStudioPage() {
             leadingIcon={<Save size={14} />}
             data-help-key="saveDraft"
             onClick={handleSaveDraft}
-            disabled={upsertMutation.isPending}
+            disabled={!canManageStudio || upsertMutation.isPending}
           >
             {tr(locale, 'Qaralama', 'Draft', 'Черновик')}
           </Button>
@@ -1070,7 +1167,7 @@ export function VisualConfigurationStudioPage() {
             leadingIcon={<Rocket size={14} />}
             data-help-key="publishLive"
             onClick={() => setPublishModalOpen(true)}
-            disabled={isPublishing}
+            disabled={!canManageStudio || isPublishing}
           >
             {tr(locale, 'Yayımla', 'Publish', 'Опубликовать')}
           </Button>
@@ -1093,18 +1190,22 @@ export function VisualConfigurationStudioPage() {
               </Button>
             )}
             items={[
-              {
-                id: 'load-sample',
-                icon: <Sparkles size={15} />,
-                label: t.studio.loadSample,
-                onSelect: () => setPresetModalOpen(true),
-              },
-              {
-                id: 'validate',
-                icon: <CheckCircle2 size={15} />,
-                label: isValidating ? t.common.loading : t.studio.validate,
-                onSelect: () => void handleValidateNow(),
-              },
+              ...(canManageStudio
+                ? [
+                    {
+                      id: 'load-sample',
+                      icon: <Sparkles size={15} />,
+                      label: t.studio.loadSample,
+                      onSelect: () => setPresetModalOpen(true),
+                    },
+                    {
+                      id: 'validate',
+                      icon: <CheckCircle2 size={15} />,
+                      label: isValidating ? t.common.loading : t.studio.validate,
+                      onSelect: () => void handleValidateNow(),
+                    },
+                  ]
+                : []),
               {
                 id: 'toggle-json',
                 icon:
@@ -1233,6 +1334,7 @@ export function VisualConfigurationStudioPage() {
                   variant="primary"
                   leadingIcon={<Plus size={16} />}
                   data-help-key="addAttribute"
+                  disabled={!canManageStudio}
                   onClick={() => setAttrModalOpen(true)}
                 >
                   {t.studio.addAttrSubmit}
@@ -1249,13 +1351,15 @@ export function VisualConfigurationStudioPage() {
               <h2 className="empty__title">{t.studio.customAttributes}</h2>
               <p className="empty__text">{t.studio.noAttributesHint}</p>
               <div className="empty__actions">
-                <Button
-                  variant="primary"
-                  leadingIcon={<Plus size={16} />}
-                  onClick={() => setAttrModalOpen(true)}
-                >
-                  {t.studio.addAttrSubmit}
-                </Button>
+                {canManageStudio ? (
+                  <Button
+                    variant="primary"
+                    leadingIcon={<Plus size={16} />}
+                    onClick={() => setAttrModalOpen(true)}
+                  >
+                    {t.studio.addAttrSubmit}
+                  </Button>
+                ) : null}
               </div>
             </Panel>
           ) : (
@@ -1268,6 +1372,7 @@ export function VisualConfigurationStudioPage() {
                   <Button
                     variant="ghost"
                     size="sm"
+                    disabled={!canManageStudio}
                     onClick={() => handleRemoveAttribute(attr.key)}
                     aria-label={tr(
                       locale,
@@ -1360,7 +1465,12 @@ export function VisualConfigurationStudioPage() {
             description={t.studio.liveSchema}
             actions={
               rawJsonDirty ? (
-                <Button variant="primary" size="sm" onClick={handleApplyRawJson}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={!canManageStudio}
+                  onClick={handleApplyRawJson}
+                >
                   {tr(
                     locale,
                     'JSON Dəyişikliklərini Tətbiq Et',
@@ -1431,7 +1541,7 @@ export function VisualConfigurationStudioPage() {
             </Button>
             <Button
               variant="primary"
-              disabled={isPublishing}
+              disabled={!canManageStudio || isPublishing}
               leadingIcon={<Rocket size={15} />}
               onClick={() => void handleConfirmPublish()}
             >
@@ -1555,64 +1665,25 @@ export function VisualConfigurationStudioPage() {
         </div>
       </Modal>
 
-      <Modal
+      <ConfigVersionDiffModal
+        open={diffModalState.open}
+        onClose={() => setDiffModalState({ open: false })}
+        tenantId={tenantId ?? ''}
+        versions={versionsQuery.data ?? []}
+        initialFromId={diffModalState.fromId}
+        initialToId={diffModalState.toId}
+      />
+
+      <AgencyTemplateGalleryModal
         open={presetModalOpen}
         onClose={() => setPresetModalOpen(false)}
-        title={t.studio.presetModalTitle}
-        description={t.studio.presetModalSubtitle}
-        size="lg"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {VERTICAL_PRESETS.map((preset) => {
-            const meta = tr(
-              locale,
-              preset.az,
-              preset.en,
-              VERTICAL_PRESET_RU[preset.id] ?? preset.en,
-            );
-            const previewDoc = preset.build(tenantId ?? '');
-            return (
-              <Panel
-                key={preset.id}
-                title={meta.name}
-                description={meta.strategyLabel}
-                actions={<Badge tone="info">{preset.placementBadge}</Badge>}
-              >
-                <PanelSection>
-                  <div className="flex flex-col gap-4">
-                    <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-2)' }}>
-                      {meta.description}
-                    </p>
-                    <div
-                      className="flex items-center justify-between font-mono text-[12px] tabular pt-3 border-t"
-                      style={{ borderColor: 'var(--border)' }}
-                    >
-                      <span>
-                        {previewDoc.attributes.length} {t.studio.presetAttributesCount}
-                      </span>
-                      <span>
-                        {previewDoc.filters.length} {t.studio.presetFiltersCount}
-                      </span>
-                    </div>
-                    <Button
-                      variant="primary"
-                      block
-                      leadingIcon={<Sparkles size={16} />}
-                      onClick={() => {
-                        syncDoc(preset.build(tenantId!));
-                        setPresetModalOpen(false);
-                        toast.info(`${meta.name} ${t.studio.presetAppliedToast}`);
-                      }}
-                    >
-                      {t.studio.presetApplyBtn}
-                    </Button>
-                  </div>
-                </PanelSection>
-              </Panel>
-            );
-          })}
-        </div>
-      </Modal>
+        currentDoc={doc}
+        onApply={(nextDoc, label) => {
+          syncDoc(nextDoc);
+          setPresetModalOpen(false);
+          toast.info(`${label} ${t.studio.presetAppliedToast}`);
+        }}
+      />
 
       <Modal
         open={attrModalOpen}
@@ -1624,7 +1695,11 @@ export function VisualConfigurationStudioPage() {
             <Button variant="ghost" onClick={() => setAttrModalOpen(false)}>
               {t.common.cancel}
             </Button>
-            <Button variant="primary" onClick={handleAddAttribute}>
+            <Button
+              variant="primary"
+              disabled={!canManageStudio}
+              onClick={handleAddAttribute}
+            >
               {t.studio.addAttrSubmit}
             </Button>
           </>

@@ -97,6 +97,27 @@ internal static partial class StoreConfigValidationRules
     public const int ProductCardMaxGridGapPx = 48;
     public const int ProductCardMinInstallmentMonths = 2;
     public const int ProductCardMaxInstallmentMonths = 36;
+    public const int AtomsMinDividerThicknessPx = 1;
+    public const int AtomsMaxDividerThicknessPx = 8;
+    public const int SectionMinPaddingYCustomPx = 0;
+    public const int SectionMaxPaddingYCustomPx = 160;
+    public const int SectionMinBorderWidthPx = 0;
+    public const int SectionMaxBorderWidthPx = 8;
+    public const int SectionMinBorderRadiusPx = 0;
+    public const int SectionMaxBorderRadiusPx = 48;
+    public const int DividerMinHeightPx = 4;
+    public const int DividerMaxHeightPx = 120;
+    public const int DividerMinStrokeWidth = 1;
+    public const int DividerMaxStrokeWidth = 8;
+
+    public static readonly IReadOnlySet<string> AllowedBorderStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "none",
+        "solid",
+        "dashed",
+        "dotted",
+        "double"
+    };
 
     public const string SemanticBlockLogo = "logo";
     public const string SemanticBlockCartTrigger = "cart_trigger";
@@ -118,7 +139,21 @@ internal static partial class StoreConfigValidationRules
         "default",
         "centered_logo",
         "split_nav",
-        "minimal"
+        "minimal",
+        "classic",
+        "retail_two_row",
+        "retail_marketplace",
+        "luxury_editorial",
+        "floating_pill",
+        "double_deck"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedProductCardArchitectures = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "tech_spec_card",
+        "editorial_poster",
+        "minimal_gallery",
+        "compact_deal_tile"
     };
 
     public static readonly IReadOnlySet<string> AllowedProductCardImageFits = new HashSet<string>(StringComparer.Ordinal)
@@ -132,6 +167,7 @@ internal static partial class StoreConfigValidationRules
         "none",
         "zoom",
         "swap_image",
+        "second_image",
         "lift"
     };
 
@@ -147,7 +183,8 @@ internal static partial class StoreConfigValidationRules
         "top_left",
         "top_right",
         "bottom_left",
-        "bottom_right"
+        "bottom_right",
+        "inline"
     };
 
     public static readonly IReadOnlySet<string> AllowedPdpGalleryLayouts = new HashSet<string>(StringComparer.Ordinal)
@@ -155,6 +192,13 @@ internal static partial class StoreConfigValidationRules
         "thumbnails_bottom",
         "thumbnails_left",
         "stack"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedPdpLayoutVariants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "retail_classic",
+        "luxury_sticky_stack",
+        "centered_showcase"
     };
 
     public static readonly IReadOnlySet<string> AllowedSidebarPositions = new HashSet<string>(StringComparer.Ordinal)
@@ -165,11 +209,42 @@ internal static partial class StoreConfigValidationRules
         "none"
     };
 
+    public static readonly IReadOnlySet<string> AllowedFilterLayoutVariants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "left_sidebar",
+        "top_drawer",
+        "inline_pills"
+    };
+
     public static readonly IReadOnlySet<string> AllowedFooterTones = new HashSet<string>(StringComparer.Ordinal)
     {
         "surface",
         "dark",
         "glass"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedFooterLayoutVariants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "multi_column_retail",
+        "minimal_editorial",
+        "newsletter_split"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedHeroVariantStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "marketplace_triad",
+        "editorial_fullbleed",
+        "promo_mosaic",
+        "split_classic",
+        "split_magazine",
+        "bento_showcase"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedCategoryVariantStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "bento_mosaic",
+        "circle_strip",
+        "editorial_cards"
     };
 
     public static readonly IReadOnlySet<string> AllowedHeaderBlockTypes = new HashSet<string>(StringComparer.Ordinal)
@@ -207,7 +282,9 @@ internal static partial class StoreConfigValidationRules
         "testimonials_strip",
         "catalog_explorer",
         "faq_accordion",
-        "newsletter_cta"
+        "newsletter_cta",
+        "section_divider",
+        "section_spacer"
     };
 
     public static readonly IReadOnlySet<string> AllowedPdpBlockTypes = new HashSet<string>(StringComparer.Ordinal)
@@ -407,7 +484,8 @@ internal static partial class StoreConfigValidationRules
     {
         "1:1",
         "4:5",
-        "4:3"
+        "4:3",
+        "2:3"
     };
 
     public static readonly IReadOnlySet<string> AllowedButtonVariants = new HashSet<string>(StringComparer.Ordinal)
@@ -449,7 +527,28 @@ internal static partial class StoreConfigValidationRules
     [GeneratedRegex("^[a-z0-9-]+:[a-z0-9-]+$", RegexOptions.CultureInvariant)]
     public static partial Regex IconIdRegex();
 
+    [GeneratedRegex("^[a-z0-9_-]{1,48}$", RegexOptions.CultureInvariant)]
+    public static partial Regex DividerIdRegex();
+
     public static bool IsBuiltInTarget(string? target) =>
         string.Equals(target, BuiltInPriceTarget, StringComparison.Ordinal) ||
         string.Equals(target, BuiltInCategoryTarget, StringComparison.Ordinal);
+
+    public static bool IsAllowedHeroVariantStyle(string? variantStyle) =>
+        string.IsNullOrWhiteSpace(variantStyle) || AllowedHeroVariantStyles.Contains(variantStyle);
+
+    public static bool IsAllowedCategoryVariantStyle(string? variantStyle) =>
+        string.IsNullOrWhiteSpace(variantStyle) || AllowedCategoryVariantStyles.Contains(variantStyle);
+
+    public static bool IsAllowedFooterLayoutVariant(string? layoutVariant) =>
+        string.IsNullOrWhiteSpace(layoutVariant) || AllowedFooterLayoutVariants.Contains(layoutVariant);
+
+    public static bool IsAllowedFilterLayoutVariant(string? variant) =>
+        string.IsNullOrWhiteSpace(variant) || AllowedFilterLayoutVariants.Contains(variant);
+
+    public static bool IsAllowedPdpLayoutVariant(string? variant) =>
+        string.IsNullOrWhiteSpace(variant) || AllowedPdpLayoutVariants.Contains(variant);
+
+    public static bool IsAllowedProductCardArchitecture(string? architecture) =>
+        string.IsNullOrWhiteSpace(architecture) || AllowedProductCardArchitectures.Contains(architecture);
 }

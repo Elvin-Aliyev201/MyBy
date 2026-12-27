@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using HPS.BuildingBlocks.Application.Abstractions;
+using HPS.BuildingBlocks.Application.Security;
 using HPS.Modules.Identity.Infrastructure.Security;
 using Microsoft.AspNetCore.Http;
 
@@ -20,6 +21,13 @@ internal sealed class HttpCurrentUserContext(IHttpContextAccessor httpContextAcc
 
     public Guid? TenantId =>
         TryParseGuidClaim(IdentityClaimTypes.TenantId);
+
+    public string? PlatformRole =>
+        FindClaimValue(IdentityClaimTypes.Role)
+        ?? FindClaimValue(ClaimTypes.Role);
+
+    public bool IsSuperAdmin =>
+        string.Equals(PlatformRole, PlatformPolicies.SuperAdminRole, StringComparison.OrdinalIgnoreCase);
 
     private string? FindClaimValue(string claimType) =>
         httpContextAccessor.HttpContext?.User.FindFirst(claimType)?.Value;

@@ -47,11 +47,31 @@ interface ProductVisualProps {
   alt: string;
   className?: string;
   size?: 'card' | 'tile';
+  imageFit?: 'contain' | 'cover';
 }
 
-export function ProductVisual({ visual, imageUrl, alt, className, size = 'card' }: ProductVisualProps) {
+export function ProductVisual({
+  visual,
+  imageUrl,
+  alt,
+  className,
+  size = 'card',
+  imageFit = 'cover',
+}: ProductVisualProps) {
   if (imageUrl) {
-    return <img src={imageUrl} alt={alt} loading="lazy" className={cn('sf-visual', 'sf-visual--image', className)} />;
+    return (
+      <img
+        src={imageUrl}
+        alt={alt}
+        loading="lazy"
+        className={cn(
+          'sf-visual',
+          'sf-visual--image',
+          imageFit === 'contain' && 'sf-visual--contain',
+          className,
+        )}
+      />
+    );
   }
   const Icon = ICONS[visual];
   return (

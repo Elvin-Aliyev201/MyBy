@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Minus, Package, Plus, ShoppingBag, Tag, Trash2, Truck, X } from 'lucide-react';
+import { Minus, Package, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { ordersApi } from '@/api/ordersApi';
 import { storefrontApi } from '@/api/storefrontApi';
@@ -10,6 +10,7 @@ import { tr, useTranslation } from '@/i18n/useTranslation';
 import { resolveSemanticLayout } from '@/lib/semanticLayout';
 import { storefrontProductPath } from '@/lib/routes';
 import { extractProblemMessage, formatCurrency, resolveMediaUrl } from '@/lib/format';
+import { FreeShippingProgressBar } from '@/components/storefront/FreeShippingProgressBar';
 import type { SemanticBlockConfig } from '@/types/api';
 
 interface CartDrawerProps {
@@ -147,6 +148,14 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
     .map((m) => m.freeOverAmount as number)
     .sort((a, b) => a - b)[0];
 
+  const configuredFreeShippingThreshold =
+    configQuery.data?.config.theme?.productCard?.freeShippingThreshold;
+  const freeShippingThreshold =
+    typeof configuredFreeShippingThreshold === 'number' &&
+    configuredFreeShippingThreshold > 0
+      ? configuredFreeShippingThreshold
+      : lowestShippingFreeOver;
+
   const bodyBlocks = cartDrawerBlocks.filter(
     (b) => b.type !== 'cart_summary_footer' && isBlockVisible(b),
   );
@@ -160,70 +169,20 @@ export function CartDrawer({ slug, storeName }: CartDrawerProps) {
 
     switch (block.type) {
       case 'cart_free_shipping_bar': {
-        const threshold = block.thresholdAmount ?? lowestShippingFreeOver ?? 150;
-        const current = cart?.totalAmount ?? 0;
-        const remaining = Math.max(0, threshold - current);
-        const pct =
-          threshold > 0
-            ? Math.min(100, Math.round((current / threshold) * 100))
-            : 100;
-
-        const statusText =
-          remaining <= 0
-            ? tr(
-                locale,
-                'Pulsuz çatdırılma qazandınız!',
-                'You have unlocked free shipping!',
-                'Вы получили бесплатную доставку!',
-              )
-            : tr(
-                locale,
-                `Pulsuz çatdırılma üçün ${formatCurrency(remaining, currency)} qaldı`,
-                `${formatCurrency(remaining, currency)} away from free shipping`,
-                `До бесплатной доставки осталось ${formatCurrency(remaining, currency)}`,
-              );
+        const threshold =
+          typeof block.thresholdAmount === 'number' && block.thresholdAmount > 0
+            ? block.thresholdAmount
+            : freeShippingThreshold;
 
         return (
-          <div
+          <FreeShippingProgressBar
             key={block.id}
-            className={`p-3.5 border flex flex-col gap-2 ${visClass}`.trim()}
-            style={{
-              borderColor: 'var(--sf-border, var(--border))',
-              background: 'var(--sf-surface-muted, var(--surface-2))',
-              borderRadius: 'var(--sf-radius-control, var(--r-control))',
-            }}
-          >
-            <div className="flex items-center justify-between gap-2 text-[12px] font-medium">
-              <span
-                className="inline-flex items-center gap-1.5"
-                style={{ color: 'var(--sf-text, var(--text))' }}
-              >
-                <Truck
-                  className="w-3.5 h-3.5 shrink-0"
-                  style={{ color: 'var(--sf-primary, var(--blue-600))' }}
-                />
-                <span>{statusText}</span>
-              </span>
-              <span
-                className="font-mono text-[11px] tabular-nums shrink-0"
-                style={{ color: 'var(--sf-text-muted, var(--text-2))' }}
-              >
-                {pct}%
-              </span>
-            </div>
-            <div
-              className="w-full h-2 rounded-full overflow-hidden"
-              style={{ background: 'var(--sf-border, var(--border))' }}
-            >
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${pct}%`,
-                  background: 'var(--sf-primary, var(--blue-600))',
-                }}
-              />
-            </div>
-          </div>
+            subtotal={cart?.totalAmount ?? 0}
+            threshold={threshold}
+            currency={currency}
+            locale={locale}
+            className={visClass}
+          />
         );
       }
 

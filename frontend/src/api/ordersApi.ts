@@ -74,10 +74,18 @@ export const ordersApi = {
     tenantId: string,
     params?: { status?: OrderReturnStatusValue; page?: number; pageSize?: number },
   ): Promise<OrdersPagedResponse<OrderReturnResponse>> {
-    const { data } = await apiClient.get<OrdersPagedResponse<OrderReturnResponse>>(
-      `/api/v1/tenants/${tenantId}/orders/returns`,
-      { params },
-    );
+    const { data } = await apiClient.get<
+      OrdersPagedResponse<OrderReturnResponse> | OrderReturnResponse[]
+    >(`/api/v1/tenants/${tenantId}/orders/returns`, { params });
+    if (Array.isArray(data)) {
+      return {
+        items: data,
+        totalCount: data.length,
+        page: 1,
+        pageSize: data.length,
+        totalPages: data.length > 0 ? 1 : 0,
+      };
+    }
     return data;
   },
 
@@ -176,10 +184,12 @@ export const ordersApi = {
       couponCode?: string | null;
       shippingMethodId?: string | null;
     },
+    idempotencyKey?: string,
   ): Promise<OrderResponse> {
     const customerToken = useCustomerAuthStore.getState().bySlug[slug]?.sessionToken;
     const headers: Record<string, string> = {
       ...cartHeaders(slug),
+      'Idempotency-Key': idempotencyKey ?? crypto.randomUUID(),
       ...(customerToken ? { 'X-Customer-Session': customerToken } : {}),
     };
     const { data } = await apiClient.post<OrderResponse>(
