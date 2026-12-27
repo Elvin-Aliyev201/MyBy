@@ -37,3 +37,6 @@ public sealed record ProposeCopilotActionsRequest(
 public sealed record ExecuteCopilotActionRequest(
     string ActionType,
     JsonElement Payload);
+
+public sealed record GetStoreInsightsRequest(
+    string? PreferredLocale = null);

@@ -18,9 +18,29 @@ internal sealed class StoreContextProvider(
             (SELECT COUNT(*) FROM [catalog].[Categories] c WHERE c.[TenantId] = t.[Id]) AS [CategoryCount],
             (SELECT COUNT(*) FROM [orders].[Orders] o WHERE o.[TenantId] = t.[Id]) AS [OrderCount],
             CAST(COALESCE((SELECT SUM(o.[TotalAmount]) FROM [orders].[Orders] o WHERE o.[TenantId] = t.[Id] AND o.[Status] <> N'Cancelled'), 0) AS decimal(18,2)) AS [TotalRevenue],
-            (SELECT COUNT(*) FROM [catalog].[Products] p WHERE p.[TenantId] = t.[Id] AND p.[StockQuantity] <= 5) AS [LowStockCount]
+            (SELECT COUNT(*) FROM [catalog].[Products] p WHERE p.[TenantId] = t.[Id] AND p.[StockQuantity] <= 5) AS [LowStockCount],
+            CAST(COALESCE((SELECT SUM(o.[TotalAmount]) FROM [orders].[Orders] o WHERE o.[TenantId] = t.[Id] AND o.[Status] <> N'Cancelled' AND o.[CreatedAtUtc] >= DATEADD(day, -30, SYSUTCDATETIME())), 0) AS decimal(18,2)) AS [RevenueLast30Days],
+            (SELECT COUNT(*) FROM [orders].[Orders] o WHERE o.[TenantId] = t.[Id] AND o.[CreatedAtUtc] >= DATEADD(day, -30, SYSUTCDATETIME())) AS [OrdersLast30Days],
+            (SELECT COUNT(*) FROM [orders].[Orders] o WHERE o.[TenantId] = t.[Id] AND o.[Status] = N'Pending') AS [PendingOrdersCount],
+            (SELECT COUNT(*) FROM [orders].[Coupons] cp WHERE cp.[TenantId] = t.[Id] AND cp.[IsActive] = 1) AS [ActiveCouponsCount],
+            (SELECT COUNT(*) FROM [orders].[Campaigns] cm WHERE cm.[TenantId] = t.[Id] AND cm.[IsActive] = 1) AS [ActiveCampaignsCount],
+            (SELECT COUNT(*) FROM [catalog].[Products] p WHERE p.[TenantId] = t.[Id] AND p.[Status] = N'Draft') AS [DraftProductsCount]
         FROM [config].[Tenants] t
         WHERE t.[Id] = @tenantId
+        """;
+
+    private const string TopProductsSql = """
+        SELECT TOP (5) p.[Title], p.[Price], p.[StockQuantity]
+        FROM [catalog].[Products] p
+        WHERE p.[TenantId] = @tenantId AND p.[Status] = N'Active'
+        ORDER BY p.[Price] DESC
+        """;
+
+    private const string LowStockProductsSql = """
+        SELECT TOP (5) p.[Title], p.[Price], p.[StockQuantity]
+        FROM [catalog].[Products] p
+        WHERE p.[TenantId] = @tenantId AND p.[StockQuantity] <= 5
+        ORDER BY p.[StockQuantity] ASC
         """;
 
     public async Task<StoreContextSnapshot?> GetSnapshotAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -42,13 +62,34 @@ internal sealed class StoreContextProvider(
                 return null;
             }
 
+            var topProducts = await dbContext.Database
+                .SqlQueryRaw<ProductBriefRow>(TopProductsSql, new SqlParameter("@tenantId", tenantId))
+                .ToListAsync(cancellationToken);
+
+            var lowStockProducts = await dbContext.Database
+                .SqlQueryRaw<ProductBriefRow>(LowStockProductsSql, new SqlParameter("@tenantId", tenantId))
+                .ToListAsync(cancellationToken);
+
+            var averageOrderValue = row.OrderCount > 0
+                ? Math.Round(row.TotalRevenue / row.OrderCount, 2)
+                : 0m;
+
             return new StoreContextSnapshot(
                 row.TenantName,
                 row.ProductCount,
                 row.CategoryCount,
                 row.OrderCount,
                 row.TotalRevenue,
-                row.LowStockCount);
+                row.LowStockCount,
+                row.RevenueLast30Days,
+                row.OrdersLast30Days,
+                row.PendingOrdersCount,
+                averageOrderValue,
+                row.ActiveCouponsCount,
+                row.ActiveCampaignsCount,
+                row.DraftProductsCount,
+                topProducts.Select(p => new StoreContextProductBrief(p.Title, p.Price, p.StockQuantity)).ToList(),
+                lowStockProducts.Select(p => new StoreContextProductBrief(p.Title, p.Price, p.StockQuantity)).ToList());
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -69,5 +110,18 @@ internal sealed class StoreContextProvider(
         public int OrderCount { get; init; }
         public decimal TotalRevenue { get; init; }
         public int LowStockCount { get; init; }
+        public decimal RevenueLast30Days { get; init; }
+        public int OrdersLast30Days { get; init; }
+        public int PendingOrdersCount { get; init; }
+        public int ActiveCouponsCount { get; init; }
+        public int ActiveCampaignsCount { get; init; }
+        public int DraftProductsCount { get; init; }
+    }
+
+    private sealed class ProductBriefRow
+    {
+        public string Title { get; init; } = string.Empty;
+        public decimal Price { get; init; }
+        public int StockQuantity { get; init; }
     }
 }

@@ -11,8 +11,8 @@ use crate::media::MediaResolver;
 use crate::models::{
     AskStreamRequest, AuditFinding, AuditRequest, AuditResponse, CatalogEnrichRequest,
     CatalogEnrichResponse, ConversationMessage, CopilotActionProposal, CopilotProposeRequest,
-    CopilotProposeResponse, EnrichAttributeSpec, PlanRequest, PlanResponse, RepairRequest,
-    RepairResponse,
+    CopilotProposeResponse, EnrichAttributeSpec, InsightsRequest, InsightsResponse, PlanRequest,
+    PlanResponse, RepairRequest, RepairResponse, StoreInsightItem,
 };
 
 const HPS_PLATFORM_KNOWLEDGE: &str = r#"HPS (Configurable Commerce Platform) Knowledge Base:
@@ -1292,6 +1292,9 @@ Allowed actionType values ONLY:
 - "create_category" -> payload: { "displayName": "...", "slug": "lowercase-slug" }
 - "create_brand" -> payload: { "name": "...", "slug": "lowercase-slug" }
 - "create_product" -> payload: { "title": "...", "sku": "SKU-001", "price": 99.0, "stockQuantity": 20, "description": "...", "currency": "AZN" }
+- "publish_draft_products" -> payload: { "maxCount": 50 }
+- "toggle_coupon" -> payload: { "code": "SALE15", "isActive": false }
+- "toggle_campaign" -> payload: { "name": "...", "isActive": false }
 
 Rules:
 - Write assistantReply, title, and summary in the exact requested language ("az", "en", or "ru").
@@ -1391,6 +1394,9 @@ pub async fn handle_copilot_propose(
         "create_category",
         "create_brand",
         "create_product",
+        "publish_draft_products",
+        "toggle_coupon",
+        "toggle_campaign",
     ];
 
     let mut actions = Vec::new();
@@ -1446,6 +1452,129 @@ pub async fn handle_copilot_propose(
         language,
         assistant_reply,
         actions,
+        tokens_used,
+        latency_ms: Some(started.elapsed().as_millis() as i32),
+    })
+}
+
+const INSIGHTS_SYSTEM_INSTRUCTION: &str = r#"You are Memar Business Advisor for the HPS Configurable Commerce Platform.
+Analyze the merchant's live storeContext metrics (revenue, 30-day orders, pending orders, average order value, low stock products, draft products, active coupons/campaigns, top products) and return 3 to 5 prioritized, actionable business insights.
+Rules:
+- Write headline, title, detail, and suggestedCopilotPrompt in the exact requested language ("az", "en", or "ru").
+- Never invent numbers not implied by storeContext.
+- Each suggestedCopilotPrompt must be a concrete one-sentence command that Memar Co-Pilot can propose (e.g., creating a coupon, launching a campaign, adding a category/product, or publishing draft products).
+- Output strict JSON ONLY matching:
+{
+  "healthScore": 78,
+  "headline": "Short executive summary",
+  "insights": [
+    {
+      "id": "ins-1",
+      "severity": "high" | "medium" | "low",
+      "category": "revenue" | "inventory" | "catalog" | "marketing",
+      "title": "Concise finding title",
+      "detail": "1-2 sentence explanation referencing the metrics",
+      "suggestedCopilotPrompt": "Concrete Co-Pilot command"
+    }
+  ]
+}"#;
+
+pub async fn handle_insights(
+    gemini: &GeminiClient,
+    req: &InsightsRequest,
+) -> Result<InsightsResponse, GeminiError> {
+    let started = Instant::now();
+    let language = req
+        .preferred_locale
+        .as_deref()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| matches!(s.as_str(), "az" | "en" | "ru"))
+        .unwrap_or_else(|| "az".to_string());
+
+    let user_payload = json!({
+        "language": language,
+        "storeContext": req.store_context,
+    });
+
+    let user_prompt = serde_json::to_string(&user_payload).unwrap_or_else(|_| "{}".to_string());
+    let (raw, tokens_used) = gemini
+        .generate_json(INSIGHTS_SYSTEM_INSTRUCTION, &user_prompt, 0.25)
+        .await?;
+
+    let health_score = raw
+        .get("healthScore")
+        .and_then(Value::as_u64)
+        .map(|v| v.min(100) as u8)
+        .unwrap_or(70);
+
+    let headline = raw
+        .get("headline")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| match language.as_str() {
+            "en" => "Live store performance analysis is ready.",
+            "ru" => "Анализ показателей магазина готов.",
+            _ => "Mağaza göstəricilərinin canlı analizi hazırdır.",
+        })
+        .to_string();
+
+    let mut insights = Vec::new();
+    if let Some(arr) = raw.get("insights").and_then(Value::as_array) {
+        for (idx, item) in arr.iter().take(5).enumerate() {
+            let id = item
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("ins-{}", idx + 1));
+            let severity = match item.get("severity").and_then(Value::as_str) {
+                Some("high") => "high".to_string(),
+                Some("low") => "low".to_string(),
+                _ => "medium".to_string(),
+            };
+            let category = match item.get("category").and_then(Value::as_str) {
+                Some("revenue") => "revenue".to_string(),
+                Some("inventory") => "inventory".to_string(),
+                Some("marketing") => "marketing".to_string(),
+                _ => "catalog".to_string(),
+            };
+            let title = item
+                .get("title")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Insight")
+                .to_string();
+            let detail = item
+                .get("detail")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("")
+                .to_string();
+            let suggested_copilot_prompt = item
+                .get("suggestedCopilotPrompt")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("")
+                .to_string();
+
+            insights.push(StoreInsightItem {
+                id,
+                severity,
+                category,
+                title,
+                detail,
+                suggested_copilot_prompt,
+            });
+        }
+    }
+
+    Ok(InsightsResponse {
+        health_score,
+        headline,
+        insights,
         tokens_used,
         latency_ms: Some(started.elapsed().as_millis() as i32),
     })
