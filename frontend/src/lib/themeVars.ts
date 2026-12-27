@@ -253,6 +253,15 @@ export function themeToCssVars(theme: ThemeTokens, rawTheme?: ThemeConfig | null
     const clamped = Math.min(8, Math.max(1, Math.round(atoms.dividerThicknessPx)));
     vars['--sf-divider-thickness'] = `${clamped}px`;
   }
+  if (atoms?.dividerColor) {
+    vars['--sf-divider-color'] = atoms.dividerColor;
+  }
+  if (atoms?.headerBorderColor) {
+    vars['--sf-header-border-color'] = atoms.headerBorderColor;
+  }
+  if (atoms?.footerBorderColor) {
+    vars['--sf-footer-border-color'] = atoms.footerBorderColor;
+  }
   return vars as CSSProperties;
 }
 
@@ -319,6 +328,78 @@ export function resolveSectionStyleVars(
     vars.backgroundImage = backgroundGradient;
   }
 
+  if (typeof sectionStyle.paddingYCustomPx === 'number' && Number.isFinite(sectionStyle.paddingYCustomPx)) {
+    const clampedPad = Math.min(160, Math.max(0, Math.round(sectionStyle.paddingYCustomPx)));
+    vars.paddingTop = `${clampedPad}px`;
+    vars.paddingBottom = `${clampedPad}px`;
+  }
+
+  if (typeof sectionStyle.borderWidthPx === 'number' && Number.isFinite(sectionStyle.borderWidthPx)) {
+    const clampedW = Math.min(8, Math.max(0, Math.round(sectionStyle.borderWidthPx)));
+    vars.borderWidth = `${clampedW}px`;
+    if (clampedW > 0 && (!sectionStyle.borderStyle || sectionStyle.borderStyle === 'none')) {
+      vars.borderStyle = 'solid';
+    }
+  }
+
+  if (sectionStyle.borderStyle) {
+    vars.borderStyle = sectionStyle.borderStyle;
+  }
+
+  if (typeof sectionStyle.borderRadiusPx === 'number' && Number.isFinite(sectionStyle.borderRadiusPx)) {
+    const clampedR = Math.min(48, Math.max(0, Math.round(sectionStyle.borderRadiusPx)));
+    vars.borderRadius = `${clampedR}px`;
+  }
+
+  if (sectionStyle.shadowPreset && SHADOW_PRESETS[sectionStyle.shadowPreset]) {
+    vars.boxShadow = SHADOW_PRESETS[sectionStyle.shadowPreset];
+  }
+
+  if (sectionStyle.headingFont?.trim()) {
+    vars['--sf-font-heading'] = fontStack(sectionStyle.headingFont);
+  }
+
+  if (sectionStyle.bodyFont?.trim()) {
+    vars['--sf-font-body'] = fontStack(sectionStyle.bodyFont);
+    vars.fontFamily = fontStack(sectionStyle.bodyFont);
+  }
+
+  return Object.keys(vars).length > 0 ? (vars as CSSProperties) : undefined;
+}
+
+export function resolveZoneStyleVars(zone: {
+  backgroundColor?: string | null;
+  textColor?: string | null;
+  accentColor?: string | null;
+  borderColor?: string | null;
+  backgroundGradient?: string | null;
+}): CSSProperties | undefined {
+  const vars: Record<string, string> = {};
+  const backgroundColor = normalizeSectionColor(zone.backgroundColor);
+  if (backgroundColor) {
+    vars['--sf-bg'] = backgroundColor;
+    vars['--sf-surface'] = backgroundColor;
+    vars.backgroundColor = backgroundColor;
+  }
+  const textColor = normalizeSectionColor(zone.textColor);
+  if (textColor) {
+    vars['--sf-text'] = textColor;
+    vars.color = textColor;
+  }
+  const accentColor = normalizeSectionColor(zone.accentColor);
+  if (accentColor) {
+    vars['--sf-primary'] = accentColor;
+    vars['--sf-accent'] = accentColor;
+  }
+  const borderColor = normalizeSectionColor(zone.borderColor);
+  if (borderColor) {
+    vars['--sf-border'] = borderColor;
+    vars.borderColor = borderColor;
+  }
+  const backgroundGradient = zone.backgroundGradient?.trim();
+  if (backgroundGradient) {
+    vars.backgroundImage = backgroundGradient;
+  }
   return Object.keys(vars).length > 0 ? (vars as CSSProperties) : undefined;
 }
 

@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { ZoneBackgroundMedia } from '@/components/storefront/ZoneBackgroundMedia';
+import { DynamicDividerSvg } from '@/lib/dividerCatalog';
+import { resolveZoneStyleVars } from '@/lib/themeVars';
 import { tr, useTranslation } from '@/i18n/useTranslation';
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
@@ -252,7 +254,18 @@ export function StorefrontSemanticFooter({
     width: '100%',
     ...(footer.maxWidthPx ? { '--sf-footer-max-width': `${footer.maxWidthPx}px` } : {}),
     ...(footer.paddingY ? { '--sf-footer-py': `${footer.paddingY}px` } : {}),
+    ...(resolveZoneStyleVars(footer) ?? {}),
   } as CSSProperties;
+
+  const topDividerNode =
+    footer.dividerTop && footer.dividerTop !== 'none' ? (
+      <DynamicDividerSvg
+        dividerId={footer.dividerTop}
+        color={footer.dividerColor}
+        heightPx={footer.dividerHeightPx}
+        position="top"
+      />
+    ) : null;
 
   const hasBgMedia = Boolean(
     footer.backgroundImageUrl?.trim() || footer.backgroundVideoUrl?.trim(),
@@ -282,6 +295,7 @@ export function StorefrontSemanticFooter({
         data-sf-footer-arch={footerArch}
         style={footerStyle}
       >
+        {topDividerNode}
         {bgMediaNode}
         <div className="sf-footer-editorial">
           <div className="sf-footer-editorial__brand">
@@ -368,6 +382,7 @@ export function StorefrontSemanticFooter({
         data-sf-footer-arch={footerArch}
         style={footerStyle}
       >
+        {topDividerNode}
         {bgMediaNode}
         <div className="sf-footer-split">
           <div className="sf-footer-split__cta">
@@ -480,6 +495,7 @@ export function StorefrontSemanticFooter({
       data-sf-footer-arch={footerArch}
       style={footerStyle}
     >
+      {topDividerNode}
       {bgMediaNode}
       {enabledBlocks.length > 0 ? (
         <div

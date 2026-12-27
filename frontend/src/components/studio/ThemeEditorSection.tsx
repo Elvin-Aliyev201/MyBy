@@ -22,6 +22,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { studioAssetsApi, type FontCatalogItem } from '@/api/studioAssetsApi';
+import { DividerPickerField } from '@/components/studio/builder/StudioAssetPickers';
 import { ensureGoogleFontLoaded, loadThemeFonts } from '@/lib/googleFontLoader';
 import { resolveThemeColorSchemes } from '@/lib/colorSchemes';
 import { contrastRatio } from '@/lib/color';
@@ -2574,6 +2575,50 @@ export function ThemeEditorSection({
                       />
                     )}
                   </Field>
+
+                  <div className="space-y-3 pt-3 border-t border-[var(--border)]">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                      {tr(locale, 'Müstəqil SVG Xətlər & Rənglər (API)', 'Custom SVG Lines & Colors (API)', 'SVG-линии и цвета (API)')}
+                    </span>
+                    <DividerPickerField
+                      label={tr(locale, 'Qlobal ayırıcı xətt / forma', 'Global divider / shape', 'Глобальный разделитель')}
+                      value={resolved.atoms?.dividerAssetId}
+                      color={resolved.atoms?.dividerColor}
+                      locale={locale}
+                      onChange={(nextId) => updateAtoms({ dividerAssetId: nextId })}
+                    />
+                    <DividerPickerField
+                      label={tr(locale, 'Başlıq alt xətti / keçidi', 'Header divider / line', 'Линия шапки')}
+                      value={resolved.atoms?.headerDividerAssetId}
+                      color={resolved.atoms?.headerBorderColor}
+                      locale={locale}
+                      onChange={(nextId) => updateAtoms({ headerDividerAssetId: nextId })}
+                    />
+                    <DividerPickerField
+                      label={tr(locale, 'Alt hissə üst xətti / keçidi', 'Footer divider / line', 'Линия подвала')}
+                      value={resolved.atoms?.footerDividerAssetId}
+                      color={resolved.atoms?.footerBorderColor}
+                      locale={locale}
+                      onChange={(nextId) => updateAtoms({ footerDividerAssetId: nextId })}
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      <ColorField
+                        label={tr(locale, 'Xətt rəngi', 'Divider', 'Разделитель')}
+                        value={resolved.atoms?.dividerColor ?? ''}
+                        onChange={(val) => updateAtoms({ dividerColor: val || null })}
+                      />
+                      <ColorField
+                        label={tr(locale, 'Başlıq xətti', 'Header line', 'Шапка')}
+                        value={resolved.atoms?.headerBorderColor ?? ''}
+                        onChange={(val) => updateAtoms({ headerBorderColor: val || null })}
+                      />
+                      <ColorField
+                        label={tr(locale, 'Alt xətt', 'Footer line', 'Подвал')}
+                        value={resolved.atoms?.footerBorderColor ?? ''}
+                        onChange={(val) => updateAtoms({ footerBorderColor: val || null })}
+                      />
+                    </div>
+                  </div>
                 </div>
               </PanelSection>
 

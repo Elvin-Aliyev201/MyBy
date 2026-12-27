@@ -492,6 +492,12 @@ export interface ThemeAtomsConfig {
   badgeShape?: 'pill' | 'rounded' | 'sharp' | 'outline_tag' | null;
   priceStyle?: 'bold_clean' | 'accent_highlight' | 'editorial_serif' | 'mono_tabular' | null;
   overlayBackdropStyle?: 'dim' | 'blur_light' | 'blur_dark' | 'vignette' | null;
+  dividerAssetId?: string | null;
+  dividerColor?: string | null;
+  headerBorderColor?: string | null;
+  headerDividerAssetId?: string | null;
+  footerBorderColor?: string | null;
+  footerDividerAssetId?: string | null;
 }
 
 export interface ThemeConfig {
@@ -531,9 +537,20 @@ export interface SemanticBlockStyleConfig {
   colorSchemeId?: string | null;
   width?: 'full' | 'boxed' | 'narrow' | null;
   paddingY?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | null;
+  paddingYCustomPx?: number | null;
   overlayOpacity?: number | null;
-  dividerTop?: 'none' | 'wave' | 'slant' | 'curve' | null;
-  dividerBottom?: 'none' | 'wave' | 'slant' | 'curve' | null;
+  dividerTop?: string | null;
+  dividerBottom?: string | null;
+  dividerTopColor?: string | null;
+  dividerBottomColor?: string | null;
+  dividerHeightPx?: number | null;
+  dividerStrokeWidth?: number | null;
+  borderWidthPx?: number | null;
+  borderStyle?: 'none' | 'solid' | 'dashed' | 'dotted' | 'double' | null;
+  borderRadiusPx?: number | null;
+  shadowPreset?: 'none' | 'soft' | 'medium' | 'hard' | null;
+  headingFont?: string | null;
+  bodyFont?: string | null;
   backgroundPattern?: 'none' | 'mesh_glow' | 'dots' | 'grid_subtle' | null;
   backgroundImageUrl?: string | null;
   backgroundVideoUrl?: string | null;
@@ -605,6 +622,14 @@ export interface HeaderZoneConfig {
   backgroundImageUrl?: string | null;
   backgroundVideoUrl?: string | null;
   backgroundOverlayOpacity?: number | null;
+  backgroundColor?: string | null;
+  textColor?: string | null;
+  accentColor?: string | null;
+  borderColor?: string | null;
+  backgroundGradient?: string | null;
+  dividerBottom?: string | null;
+  dividerColor?: string | null;
+  dividerHeightPx?: number | null;
   leftBlocks: SemanticBlockConfig[];
   centerBlocks: SemanticBlockConfig[];
   rightBlocks: SemanticBlockConfig[];
@@ -645,6 +670,14 @@ export interface FooterZoneConfig {
   backgroundImageUrl?: string | null;
   backgroundVideoUrl?: string | null;
   backgroundOverlayOpacity?: number | null;
+  backgroundColor?: string | null;
+  textColor?: string | null;
+  accentColor?: string | null;
+  borderColor?: string | null;
+  backgroundGradient?: string | null;
+  dividerTop?: string | null;
+  dividerColor?: string | null;
+  dividerHeightPx?: number | null;
   blocks: SemanticBlockConfig[];
 }
 

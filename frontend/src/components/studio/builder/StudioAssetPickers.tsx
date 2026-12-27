@@ -1,11 +1,13 @@
 import { useEffect, useState, type JSX } from 'react';
-import { Play, Search, Sparkles, Shapes, Video, X } from 'lucide-react';
+import { Minus, Play, Search, Sparkles, Shapes, Video, X } from 'lucide-react';
 import {
   studioAssetsApi,
+  type DividerCatalogItem,
   type IconCatalogItem,
   type LottieCatalogItem,
   type StockVideoItem,
 } from '@/api/studioAssetsApi';
+import { DynamicDividerSvg, FALLBACK_DIVIDERS } from '@/lib/dividerCatalog';
 import { Button } from '@/components/ui/Button';
 import { ExternalIcon } from '@/components/ui/ExternalIcon';
 import { Field, TextInput } from '@/components/ui/Field';
@@ -782,6 +784,280 @@ export function StockVideoPickerField({
                   </div>
                 </button>
               ))}
+            </div>
+          )}
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+const DIVIDER_CATEGORIES: Array<{ key: string; az: string; en: string; ru: string }> = [
+  { key: '', az: 'Hamısı', en: 'All', ru: 'Все' },
+  { key: 'line', az: 'Xətlər', en: 'Lines', ru: 'Линии' },
+  { key: 'wave', az: 'Dalğalar', en: 'Waves', ru: 'Волны' },
+  { key: 'geometric', az: 'Həndəsi', en: 'Geometric', ru: 'Геометрия' },
+  { key: 'curve', az: 'Qövslər', en: 'Curves', ru: 'Дуги' },
+  { key: 'ornament', az: 'Dekorativ', en: 'Ornament', ru: 'Декор' },
+];
+
+export interface DividerPickerFieldProps {
+  label: string;
+  value?: string | null;
+  color?: string | null;
+  locale: Locale;
+  defaultCategory?: string;
+  onChange: (nextDividerId: string | null) => void;
+}
+
+export function DividerPickerField({
+  label,
+  value,
+  color,
+  locale,
+  defaultCategory = '',
+  onChange,
+}: DividerPickerFieldProps): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState(defaultCategory);
+  const [items, setItems] = useState<DividerCatalogItem[]>(FALLBACK_DIVIDERS);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setLoading(true);
+    studioAssetsApi
+      .searchDividers({
+        search: query.trim() || undefined,
+        category: category || undefined,
+      })
+      .then((res) => {
+        if (!cancelled) setItems(res);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          const term = query.trim().toLowerCase();
+          const filtered = FALLBACK_DIVIDERS.filter((item) => {
+            if (category && item.category !== category) return false;
+            if (!term) return true;
+            return (
+              item.name.toLowerCase().includes(term) ||
+              item.id.toLowerCase().includes(term) ||
+              item.category.toLowerCase().includes(term)
+            );
+          });
+          setItems(filtered);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, query, category]);
+
+  const activeId = value && value !== 'none' ? value : null;
+  const activeItem = activeId ? FALLBACK_DIVIDERS.find((d) => d.id === activeId) : null;
+  const clearLabel = tr(locale, 'Təmizlə', 'Clear', 'Очистить');
+
+  return (
+    <>
+      <Field label={label}>
+        {() => (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '6px 8px',
+              borderRadius: 'var(--r-small)',
+              border: '1px solid var(--border)',
+              background: 'var(--surface-2)',
+              minWidth: 0,
+            }}
+          >
+            <div
+              style={{
+                width: 44,
+                height: 26,
+                borderRadius: 'var(--r-small)',
+                border: '1px solid var(--border)',
+                background: 'var(--surface)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: color || 'var(--text-1)',
+                overflow: 'hidden',
+                flexShrink: 0,
+                padding: '0 2px',
+              }}
+            >
+              {activeId ? (
+                <DynamicDividerSvg
+                  dividerId={activeId}
+                  color={color || 'var(--text-1)'}
+                  heightPx={20}
+                  position="inline"
+                />
+              ) : (
+                <Minus size={14} style={{ color: 'var(--text-2)' }} />
+              )}
+            </div>
+            <span
+              style={{
+                flex: 1,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontSize: 'var(--fs-12)',
+                color: activeId ? 'var(--text-1)' : 'var(--text-2)',
+              }}
+            >
+              {activeItem
+                ? activeItem.name
+                : activeId ?? tr(locale, 'Xətt / Keçid yoxdur', 'No divider selected', 'Не выбрано')}
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setOpen(true)}
+            >
+              {tr(locale, 'Xətt / Keçid Seç', 'Pick divider', 'Выбрать')}
+            </Button>
+            {activeId ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={clearLabel}
+                title={clearLabel}
+                leadingIcon={<X size={13} />}
+                onClick={() => onChange('none')}
+              />
+            ) : null}
+          </div>
+        )}
+      </Field>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={tr(locale, 'SVG Xətlər və Keçidlər', 'SVG Lines & Dividers', 'SVG-линии и разделители')}
+        size="lg"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <TextInput
+            value={query}
+            placeholder={tr(locale, 'Xətt və ya forma axtar...', 'Search lines or shapes...', 'Поиск линий или форм...')}
+            leading={<Search size={15} />}
+            data-autofocus
+            onChange={(e) => setQuery(e.target.value)}
+          />
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {DIVIDER_CATEGORIES.map((cat) => {
+              const active = category === cat.key;
+              return (
+                <button
+                  key={cat.key || 'all'}
+                  type="button"
+                  onClick={() => setCategory(cat.key)}
+                  style={{
+                    padding: '5px 12px',
+                    borderRadius: 'var(--r-pill, 999px)',
+                    border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
+                    background: active ? 'var(--accent)' : 'var(--surface-2)',
+                    color: active ? 'var(--on-accent, var(--surface))' : 'var(--text-2)',
+                    fontSize: 'var(--fs-12)',
+                    fontWeight: active ? 600 : 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {tr(locale, cat.az, cat.en, cat.ru)}
+                </button>
+              );
+            })}
+          </div>
+
+          {loading ? (
+            <div style={{ padding: '28px 0', textAlign: 'center', color: 'var(--text-2)', fontSize: 'var(--fs-13)' }}>
+              {tr(locale, 'Yüklənir...', 'Loading...', 'Загрузка...')}
+            </div>
+          ) : items.length === 0 ? (
+            <div style={{ padding: '28px 0', textAlign: 'center', color: 'var(--text-2)', fontSize: 'var(--fs-13)' }}>
+              {tr(locale, 'Uyğun xətt tapılmadı.', 'No matching dividers found.', 'Подходящие линии не найдены.')}
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: 10,
+                maxHeight: 420,
+                overflowY: 'auto',
+                paddingRight: 2,
+              }}
+            >
+              {items.map((item) => {
+                const selected = activeId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onChange(item.id);
+                      setOpen(false);
+                    }}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      padding: 10,
+                      borderRadius: 'var(--r-small)',
+                      border: selected ? '2px solid var(--accent)' : '1px solid var(--border)',
+                      background: 'var(--surface-2)',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: 44,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: 'var(--r-small)',
+                        background: 'var(--surface)',
+                        border: '1px solid var(--border)',
+                        overflow: 'hidden',
+                        padding: item.isStrokeOnly ? '0 8px' : 0,
+                        color: color || 'var(--accent, #2563eb)',
+                      }}
+                    >
+                      <DynamicDividerSvg
+                        dividerId={item.id}
+                        color={color || 'var(--accent, #2563eb)'}
+                        heightPx={item.isStrokeOnly ? 22 : 34}
+                        position="inline"
+                        catalog={items}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ fontSize: 'var(--fs-12)', fontWeight: 600, color: 'var(--text-1)' }}>
+                        {item.name}
+                      </span>
+                      <span style={{ fontSize: 10, color: 'var(--text-2)', textTransform: 'uppercase' }}>
+                        {item.category}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

@@ -99,6 +99,25 @@ internal static partial class StoreConfigValidationRules
     public const int ProductCardMaxInstallmentMonths = 36;
     public const int AtomsMinDividerThicknessPx = 1;
     public const int AtomsMaxDividerThicknessPx = 8;
+    public const int SectionMinPaddingYCustomPx = 0;
+    public const int SectionMaxPaddingYCustomPx = 160;
+    public const int SectionMinBorderWidthPx = 0;
+    public const int SectionMaxBorderWidthPx = 8;
+    public const int SectionMinBorderRadiusPx = 0;
+    public const int SectionMaxBorderRadiusPx = 48;
+    public const int DividerMinHeightPx = 4;
+    public const int DividerMaxHeightPx = 120;
+    public const int DividerMinStrokeWidth = 1;
+    public const int DividerMaxStrokeWidth = 8;
+
+    public static readonly IReadOnlySet<string> AllowedBorderStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "none",
+        "solid",
+        "dashed",
+        "dotted",
+        "double"
+    };
 
     public const string SemanticBlockLogo = "logo";
     public const string SemanticBlockCartTrigger = "cart_trigger";
@@ -507,6 +526,9 @@ internal static partial class StoreConfigValidationRules
 
     [GeneratedRegex("^[a-z0-9-]+:[a-z0-9-]+$", RegexOptions.CultureInvariant)]
     public static partial Regex IconIdRegex();
+
+    [GeneratedRegex("^[a-z0-9_-]{1,48}$", RegexOptions.CultureInvariant)]
+    public static partial Regex DividerIdRegex();
 
     public static bool IsBuiltInTarget(string? target) =>
         string.Equals(target, BuiltInPriceTarget, StringComparison.Ordinal) ||

@@ -60,6 +60,7 @@ public static class ConfigurationInfrastructureExtensions
         services.AddSingleton<IStockPhotoProvider, StockPhotoCatalogProvider>();
         services.AddSingleton<IStockVideoProvider, StockVideoCatalogProvider>();
         services.AddSingleton<ILottieCatalogProvider, LottieCatalogProvider>();
+        services.AddSingleton<IDividerCatalogProvider, DividerCatalogProvider>();
 
         return services;
     }

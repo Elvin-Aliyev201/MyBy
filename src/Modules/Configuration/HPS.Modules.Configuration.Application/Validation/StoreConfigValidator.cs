@@ -150,6 +150,44 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         }
 
         ValidateOptionalThemeIntRange("atoms.dividerThicknessPx", atoms.DividerThicknessPx, StoreConfigValidationRules.AtomsMinDividerThicknessPx, StoreConfigValidationRules.AtomsMaxDividerThicknessPx, errors);
+        ValidateOptionalThemeHexColor("atoms.dividerColor", atoms.DividerColor, errors);
+        ValidateOptionalThemeHexColor("atoms.headerBorderColor", atoms.HeaderBorderColor, errors);
+        ValidateOptionalThemeHexColor("atoms.footerBorderColor", atoms.FooterBorderColor, errors);
+        ValidateOptionalDividerId("theme", "atoms.dividerAssetId", atoms.DividerAssetId, errors);
+        ValidateOptionalDividerId("theme", "atoms.headerDividerAssetId", atoms.HeaderDividerAssetId, errors);
+        ValidateOptionalDividerId("theme", "atoms.footerDividerAssetId", atoms.FooterDividerAssetId, errors);
+    }
+
+    private static void ValidateOptionalThemeHexColor(string token, string? value, List<Error> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !StoreConfigValidationRules.HexColorRegex().IsMatch(value))
+        {
+            errors.Add(ConfigurationErrors.ThemeComponentStyleNotAllowed(token, value));
+        }
+    }
+
+    private static void ValidateOptionalDividerId(string zoneName, string fieldName, string? value, List<Error> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !StoreConfigValidationRules.DividerIdRegex().IsMatch(value))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(zoneName, $"{fieldName} '{value}' is not a valid divider identifier."));
+        }
+    }
+
+    private static bool IsSafeGradient(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return true;
+        }
+
+        if (value.Length > 300 || ContainsUnsafeHtml(value))
+        {
+            return false;
+        }
+
+        return !value.Contains("url(", StringComparison.OrdinalIgnoreCase) &&
+               !value.Contains("javascript:", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void ValidateOptionalThemeEnum(
@@ -1249,6 +1287,27 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 StoreConfigValidationRules.HeaderMinAnnouncementIntervalSec,
                 StoreConfigValidationRules.HeaderMaxAnnouncementIntervalSec,
                 errors);
+
+            ValidateOptionalZoneHexColor("header", "backgroundColor", header.BackgroundColor, errors);
+            ValidateOptionalZoneHexColor("header", "textColor", header.TextColor, errors);
+            ValidateOptionalZoneHexColor("header", "accentColor", header.AccentColor, errors);
+            ValidateOptionalZoneHexColor("header", "borderColor", header.BorderColor, errors);
+            ValidateOptionalZoneHexColor("header", "dividerColor", header.DividerColor, errors);
+            ValidateOptionalDividerId("header", "dividerBottom", header.DividerBottom, errors);
+            ValidateOptionalDimensionRange(
+                "header",
+                "dividerHeightPx",
+                header.DividerHeightPx,
+                StoreConfigValidationRules.DividerMinHeightPx,
+                StoreConfigValidationRules.DividerMaxHeightPx,
+                errors);
+
+            if (!IsSafeGradient(header.BackgroundGradient))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "header",
+                    "backgroundGradient must be 300 characters or fewer and must not contain unsafe HTML or url()."));
+            }
         }
 
         if (semanticLayout.Main is { } main)
@@ -1400,6 +1459,41 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
                 errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                     $"Footer backgroundVideoUrl '{footer.BackgroundVideoUrl}' is unsafe."));
             }
+
+            ValidateOptionalZoneHexColor("footer", "backgroundColor", footer.BackgroundColor, errors);
+            ValidateOptionalZoneHexColor("footer", "textColor", footer.TextColor, errors);
+            ValidateOptionalZoneHexColor("footer", "accentColor", footer.AccentColor, errors);
+            ValidateOptionalZoneHexColor("footer", "borderColor", footer.BorderColor, errors);
+            ValidateOptionalZoneHexColor("footer", "dividerColor", footer.DividerColor, errors);
+            ValidateOptionalDividerId("footer", "dividerTop", footer.DividerTop, errors);
+            ValidateOptionalDimensionRange(
+                "footer",
+                "dividerHeightPx",
+                footer.DividerHeightPx,
+                StoreConfigValidationRules.DividerMinHeightPx,
+                StoreConfigValidationRules.DividerMaxHeightPx,
+                errors);
+
+            if (!IsSafeGradient(footer.BackgroundGradient))
+            {
+                errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                    "footer",
+                    "backgroundGradient must be 300 characters or fewer and must not contain unsafe HTML or url()."));
+            }
+        }
+    }
+
+    private static void ValidateOptionalZoneHexColor(
+        string zoneName,
+        string propertyName,
+        string? value,
+        List<Error> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !StoreConfigValidationRules.HexColorRegex().IsMatch(value))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"{propertyName} '{value}' must be a valid hex color."));
         }
     }
 
@@ -1591,13 +1685,89 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
         ValidateOptionalSectionHexColor(zoneName, blockId, "textColor", sectionStyle.TextColor, errors);
         ValidateOptionalSectionHexColor(zoneName, blockId, "accentColor", sectionStyle.AccentColor, errors);
         ValidateOptionalSectionHexColor(zoneName, blockId, "borderColor", sectionStyle.BorderColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "dividerTopColor", sectionStyle.DividerTopColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "dividerBottomColor", sectionStyle.DividerBottomColor, errors);
 
-        if (!string.IsNullOrWhiteSpace(sectionStyle.BackgroundGradient) &&
-            (sectionStyle.BackgroundGradient.Length > 300 || ContainsUnsafeHtml(sectionStyle.BackgroundGradient)))
+        if (!IsSafeGradient(sectionStyle.BackgroundGradient))
         {
             errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
                 zoneName,
-                $"Block '{blockId}' sectionStyle.backgroundGradient must be 300 characters or fewer and must not contain unsafe HTML."));
+                $"Block '{blockId}' sectionStyle.backgroundGradient must be 300 characters or fewer and must not contain unsafe HTML or url()."));
+        }
+
+        ValidateOptionalDividerId(zoneName, $"Block '{blockId}' sectionStyle.dividerTop", sectionStyle.DividerTop, errors);
+        ValidateOptionalDividerId(zoneName, $"Block '{blockId}' sectionStyle.dividerBottom", sectionStyle.DividerBottom, errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.paddingYCustomPx",
+            sectionStyle.PaddingYCustomPx,
+            StoreConfigValidationRules.SectionMinPaddingYCustomPx,
+            StoreConfigValidationRules.SectionMaxPaddingYCustomPx,
+            errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.borderWidthPx",
+            sectionStyle.BorderWidthPx,
+            StoreConfigValidationRules.SectionMinBorderWidthPx,
+            StoreConfigValidationRules.SectionMaxBorderWidthPx,
+            errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.borderRadiusPx",
+            sectionStyle.BorderRadiusPx,
+            StoreConfigValidationRules.SectionMinBorderRadiusPx,
+            StoreConfigValidationRules.SectionMaxBorderRadiusPx,
+            errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.dividerHeightPx",
+            sectionStyle.DividerHeightPx,
+            StoreConfigValidationRules.DividerMinHeightPx,
+            StoreConfigValidationRules.DividerMaxHeightPx,
+            errors);
+
+        ValidateOptionalDimensionRange(
+            zoneName,
+            $"Block '{blockId}' sectionStyle.dividerStrokeWidth",
+            sectionStyle.DividerStrokeWidth,
+            StoreConfigValidationRules.DividerMinStrokeWidth,
+            StoreConfigValidationRules.DividerMaxStrokeWidth,
+            errors);
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.BorderStyle) &&
+            !StoreConfigValidationRules.AllowedBorderStyles.Contains(sectionStyle.BorderStyle))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.borderStyle '{sectionStyle.BorderStyle}' is not an allowed option."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.ShadowPreset) &&
+            !StoreConfigValidationRules.AllowedShadowPresets.Contains(sectionStyle.ShadowPreset))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.shadowPreset '{sectionStyle.ShadowPreset}' is not an allowed option."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.HeadingFont) &&
+            (ContainsUnsafeHtml(sectionStyle.HeadingFont) || !StoreConfigValidationRules.SafeFontFamilyRegex().IsMatch(sectionStyle.HeadingFont)))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.headingFont '{sectionStyle.HeadingFont}' is not a valid font family."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.BodyFont) &&
+            (ContainsUnsafeHtml(sectionStyle.BodyFont) || !StoreConfigValidationRules.SafeFontFamilyRegex().IsMatch(sectionStyle.BodyFont)))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.bodyFont '{sectionStyle.BodyFont}' is not a valid font family."));
         }
     }
 
