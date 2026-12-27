@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type {
+  SemanticBlockStyleConfig,
   ThemeCardRadius,
   ThemeConfig,
   ThemeDensity,
@@ -7,7 +8,15 @@ import type {
   ThemeShadowPreset,
 } from '@/types/api';
 import type { ButtonVariant, CardStyle, FontFamilyId, ThemeTokens } from '@/types/theme';
-import { contrastRatio, shade, withAlpha } from './color';
+import {
+  contrastRatio,
+  isValidHex,
+  normalizeHex,
+  relativeLuminance,
+  shade,
+  withAlpha,
+} from './color';
+import { colorSchemeToCssVars, findColorScheme } from './colorSchemes';
 import { isSafeFontFamily } from './googleFontLoader';
 
 const FONT_STACK: Record<string, string> = {
@@ -249,6 +258,68 @@ export function themeToCssVars(theme: ThemeTokens, rawTheme?: ThemeConfig | null
 
 export function themeConfigToCssVars(theme?: ThemeConfig | null): CSSProperties {
   return themeToCssVars(themeConfigToTokens(theme), theme);
+}
+
+function normalizeSectionColor(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  return isValidHex(trimmed) ? normalizeHex(trimmed) : trimmed;
+}
+
+export function resolveSectionStyleVars(
+  theme: ThemeConfig | null | undefined,
+  sectionStyle: SemanticBlockStyleConfig | null | undefined,
+): CSSProperties | undefined {
+  if (!sectionStyle) return undefined;
+
+  const vars: Record<string, string> = {};
+
+  if (sectionStyle.colorSchemeId) {
+    const scheme = findColorScheme(theme, sectionStyle.colorSchemeId);
+    if (scheme) {
+      Object.assign(vars, colorSchemeToCssVars(scheme) as Record<string, string>);
+      vars.backgroundColor = 'var(--sf-bg)';
+      vars.color = 'var(--sf-text)';
+    }
+  }
+
+  const backgroundColor = normalizeSectionColor(sectionStyle.backgroundColor);
+  if (backgroundColor) {
+    vars['--sf-bg'] = backgroundColor;
+    vars.backgroundColor = backgroundColor;
+  }
+
+  const surfaceColor = normalizeSectionColor(sectionStyle.surfaceColor);
+  if (surfaceColor) {
+    vars['--sf-surface'] = surfaceColor;
+  }
+
+  const textColor = normalizeSectionColor(sectionStyle.textColor);
+  if (textColor) {
+    vars['--sf-text'] = textColor;
+    vars.color = textColor;
+  }
+
+  const accentColor = normalizeSectionColor(sectionStyle.accentColor);
+  if (accentColor) {
+    vars['--sf-primary'] = accentColor;
+    vars['--sf-accent'] = accentColor;
+    vars['--sf-on-primary'] =
+      isValidHex(accentColor) && relativeLuminance(accentColor) > 0.45 ? '#0f172a' : '#ffffff';
+  }
+
+  const borderColor = normalizeSectionColor(sectionStyle.borderColor);
+  if (borderColor) {
+    vars['--sf-border'] = borderColor;
+  }
+
+  const backgroundGradient = sectionStyle.backgroundGradient?.trim();
+  if (backgroundGradient) {
+    vars.backgroundImage = backgroundGradient;
+  }
+
+  return Object.keys(vars).length > 0 ? (vars as CSSProperties) : undefined;
 }
 
 export function themeDataAttributes(

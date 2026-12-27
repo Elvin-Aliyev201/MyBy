@@ -1585,6 +1585,35 @@ public sealed class StoreConfigValidator : IStoreConfigValidator
             errors.Add(ConfigurationErrors.UnsafeConfigurationValue(
                 $"Semantic block '{blockId}' in '{zoneName}' has an unsafe sectionStyle.backgroundVideoUrl '{sectionStyle.BackgroundVideoUrl}'."));
         }
+
+        ValidateOptionalSectionHexColor(zoneName, blockId, "backgroundColor", sectionStyle.BackgroundColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "surfaceColor", sectionStyle.SurfaceColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "textColor", sectionStyle.TextColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "accentColor", sectionStyle.AccentColor, errors);
+        ValidateOptionalSectionHexColor(zoneName, blockId, "borderColor", sectionStyle.BorderColor, errors);
+
+        if (!string.IsNullOrWhiteSpace(sectionStyle.BackgroundGradient) &&
+            (sectionStyle.BackgroundGradient.Length > 300 || ContainsUnsafeHtml(sectionStyle.BackgroundGradient)))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.backgroundGradient must be 300 characters or fewer and must not contain unsafe HTML."));
+        }
+    }
+
+    private static void ValidateOptionalSectionHexColor(
+        string zoneName,
+        string blockId,
+        string propertyName,
+        string? value,
+        List<Error> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !StoreConfigValidationRules.HexColorRegex().IsMatch(value))
+        {
+            errors.Add(ConfigurationErrors.SemanticLayoutInvalid(
+                zoneName,
+                $"Block '{blockId}' sectionStyle.{propertyName} '{value}' must be a valid hex color."));
+        }
     }
 
     private static void ValidateSemanticBlockSecurity(
