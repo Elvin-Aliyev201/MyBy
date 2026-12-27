@@ -66,6 +66,104 @@ impl GeminiClient {
         &self.model
     }
 
+    pub async fn generate_with_google_search(
+        &self,
+        system_instruction: &str,
+        user_prompt: &str,
+        temperature: f64,
+    ) -> Result<(Value, Option<i32>), GeminiError> {
+        let api_key = match self.api_key.as_deref() {
+            Some(k) => k,
+            None => return Err(GeminiError::MissingApiKey),
+        };
+
+        let body = json!({
+            "systemInstruction": {
+                "parts": [
+                    { "text": system_instruction }
+                ]
+            },
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        { "text": user_prompt }
+                    ]
+                }
+            ],
+            "tools": [
+                { "google_search": {} }
+            ],
+            "generationConfig": {
+                "temperature": temperature
+            }
+        });
+
+        let url = format!(
+            "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={api_key}",
+            self.model
+        );
+
+        let search_attempt = tokio::time::timeout(
+            Duration::from_secs(12),
+            self.http.post(&url).json(&body).send(),
+        )
+        .await;
+
+        if let Ok(Ok(response)) = search_attempt {
+            if response.status().is_success() {
+                if let Ok(payload) = response.json::<Value>().await {
+                    let tokens = payload
+                        .pointer("/usageMetadata/totalTokenCount")
+                        .and_then(Value::as_i64)
+                        .map(|t| t as i32);
+
+                    let text = payload
+                        .pointer("/candidates/0/content/parts")
+                        .and_then(Value::as_array)
+                        .map(|parts| {
+                            parts
+                                .iter()
+                                .filter_map(|p| p.get("text").and_then(Value::as_str))
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        })
+                        .unwrap_or_default();
+
+                    if !text.trim().is_empty() {
+                        let cleaned = extract_and_repair_json(&text);
+                        if let Ok(mut parsed) = serde_json::from_str::<Value>(&cleaned) {
+                            if let Some(chunks) = payload
+                                .pointer("/candidates/0/groundingMetadata/groundingChunks")
+                                .and_then(Value::as_array)
+                            {
+                                let sources: Vec<Value> = chunks
+                                    .iter()
+                                    .filter_map(|c| {
+                                        let web = c.get("web")?;
+                                        let title = web.get("title").and_then(Value::as_str)?;
+                                        let uri = web.get("uri").and_then(Value::as_str)?;
+                                        Some(json!({ "title": title, "uri": uri }))
+                                    })
+                                    .take(4)
+                                    .collect();
+                                if !sources.is_empty() {
+                                    if let Some(obj) = parsed.as_object_mut() {
+                                        obj.insert("_groundedSources".to_string(), Value::Array(sources));
+                                    }
+                                }
+                            }
+                            return Ok((parsed, tokens));
+                        }
+                    }
+                }
+            }
+        }
+
+        self.generate_json(system_instruction, user_prompt, temperature)
+            .await
+    }
+
     pub async fn generate_text_stream(
         &self,
         system_instruction: &str,

@@ -150,15 +150,16 @@ function BuildProgressIndicator({ locale }: { locale: Locale }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setStep((prev) => (prev < 2 ? prev + 1 : 2));
-    }, 2400);
+      setStep((prev) => (prev < 3 ? prev + 1 : 3));
+    }, 2600);
     return () => window.clearInterval(timer);
   }, []);
 
   const steps = [
-    tr(locale, '1. İstək və brend tonu analiz edilir...', '1. Analyzing intent & brand tone...', '1. Анализ запроса и тона бренда...'),
-    tr(locale, '2. Arxetip, SVG xətlər və rəng sistemi qurulur...', '2. Composing archetypes, SVG dividers & theme...', '2. Подбор архетипов, SVG-линий и темы...'),
-    tr(locale, '3. VAL-* yoxlaması və kataloq hazırlanır...', '3. Validating VAL-* rules & catalog blueprint...', '3. Проверка правил VAL-* и каталога...'),
+    tr(locale, '1. İstək analiz edilir və sektorda canlı araşdırma aparılır...', '1. Analyzing intent & running live web research...', '1. Анализ запроса и живой веб-поиск по нише...'),
+    tr(locale, '2. 26 agentlik şablonundan optimal arxetip seçilir...', '2. Selecting optimal archetypes from 26 agency templates...', '2. Подбор архетипов из 26 агентских шаблонов...'),
+    tr(locale, '3. Fərdiləşdirilmiş bölmələr, SVG keçidlər və media qurulur...', '3. Crafting bespoke sections, SVG dividers & media...', '3. Создание секций, SVG-разделителей и медиа...'),
+    tr(locale, '4. VAL-* yoxlaması və kataloq hazırlanır...', '4. Validating VAL-* rules & catalog blueprint...', '4. Проверка правил VAL-* и каталога...'),
   ];
 
   return (
