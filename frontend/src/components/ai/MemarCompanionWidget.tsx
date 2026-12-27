@@ -26,6 +26,7 @@ import {
   type CopilotActionProposal,
   type StoreAuditFinding,
   type StoreAuditResponse,
+  type StoreInsightsResponse,
 } from '@/api/aiApi';
 import { tenantsApi } from '@/api/tenantsApi';
 import { AICompanion, type AICompanionHandle } from '@/components/ai/companion';
@@ -521,6 +522,7 @@ function StoreCopilotPanel({
   const [promptInput, setPromptInput] = useState('');
   const [reply, setReply] = useState<string | null>(null);
   const [actions, setActions] = useState<CopilotActionProposal[]>([]);
+  const [insights, setInsights] = useState<StoreInsightsResponse | null>(null);
   const [actionStates, setActionStates] = useState<
     Record<string, { status: 'pending' | 'executing' | 'done' | 'dismissed' | 'error'; message?: string }>
   >({});
@@ -528,8 +530,19 @@ function StoreCopilotPanel({
   const starterChips = [
     tr(locale, '15% endirim kuponu yarat (SALE15)', 'Create a 15% discount coupon (SALE15)', 'Создай купон на 15% (SALE15)'),
     tr(locale, '7 günlük Flash Sale kampaniyası hazırla', 'Create a 7-day Flash Sale campaign', 'Создай 7-дневную Flash Sale кампанию'),
+    tr(locale, 'Bütün qaralama məhsulları yayımla', 'Publish all draft products', 'Опубликуй все черновые товары'),
     tr(locale, 'Yeni "Aksesuarlar" kateqoriyası əlavə et', 'Add a new "Accessories" category', 'Добавь категорию «Аксессуары»'),
   ];
+
+  const insightsMutation = useMutation({
+    mutationFn: () => aiApi.getStoreInsights(tenantId, locale),
+    onSuccess: (res) => {
+      setInsights(res);
+    },
+    onError: (err) => {
+      toast.error(extractProblemMessage(err));
+    },
+  });
 
   const proposeMutation = useMutation({
     mutationFn: (prompt: string) =>
@@ -586,6 +599,39 @@ function StoreCopilotPanel({
   return (
     <div className="flex flex-col flex-1 min-h-0 gap-2.5">
       <div
+        className="flex items-center justify-between gap-2 border shrink-0"
+        style={{
+          padding: '8px 10px',
+          borderRadius: 'var(--r-card)',
+          borderColor: 'var(--border)',
+          background: 'var(--surface)',
+        }}
+      >
+        <div className="flex flex-col min-w-0">
+          <span className="text-[12px] font-semibold truncate" style={{ color: 'var(--text)' }}>
+            {tr(locale, 'AI Biznes Məsləhətçisi', 'AI Business Advisor', 'AI Бизнес-советник')}
+          </span>
+          <span className="text-[10.5px] truncate" style={{ color: 'var(--text-2)' }}>
+            {insights
+              ? `${tr(locale, 'Sağlamlıq skoru', 'Health score', 'Индекс')}: ${insights.healthScore}/100`
+              : tr(locale, 'Canlı gəlir və stok analizi', 'Live revenue & stock analysis', 'Анализ выручки и остатков')}
+          </span>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={insightsMutation.isPending}
+          onClick={() => insightsMutation.mutate()}
+        >
+          {insightsMutation.isPending ? (
+            <Loader2 size={13} className="animate-spin" aria-hidden />
+          ) : (
+            tr(locale, 'Analiz Et', 'Analyze', 'Анализ')
+          )}
+        </Button>
+      </div>
+
+      <div
         className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto border"
         style={{
           padding: '12px',
@@ -594,6 +640,60 @@ function StoreCopilotPanel({
           background: 'var(--bg, var(--canvas))',
         }}
       >
+        {insights ? (
+          <div className="flex flex-col gap-2">
+            <div
+              className="flex items-start justify-between gap-2 border text-[12px]"
+              style={{
+                padding: '8px 10px',
+                borderRadius: 'var(--r-card)',
+                borderColor: 'var(--border)',
+                background: 'var(--surface)',
+              }}
+            >
+              <span style={{ color: 'var(--text)' }}>{insights.headline}</span>
+              <Badge tone={insights.healthScore >= 75 ? 'success' : insights.healthScore >= 50 ? 'warning' : 'danger'}>
+                {insights.healthScore}/100
+              </Badge>
+            </div>
+            {insights.insights.map((ins) => (
+              <div
+                key={ins.id}
+                className="flex flex-col gap-1.5 border"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 'var(--r-card)',
+                  borderColor: 'var(--border)',
+                  background: 'var(--surface)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>
+                    {ins.title}
+                  </span>
+                  <Badge tone={ins.severity === 'high' ? 'danger' : ins.severity === 'low' ? 'neutral' : 'warning'}>
+                    {ins.category}
+                  </Badge>
+                </div>
+                <p className="text-[11px] m-0" style={{ color: 'var(--text-2)' }}>
+                  {ins.detail}
+                </p>
+                {ins.suggestedCopilotPrompt ? (
+                  <div className="pt-0.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={proposeMutation.isPending}
+                      onClick={() => handleSend(ins.suggestedCopilotPrompt)}
+                    >
+                      {tr(locale, 'Co-Pilot ilə Həll Et', 'Fix with Co-Pilot', 'Решить через Co-Pilot')}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
         {!reply && actions.length === 0 && !proposeMutation.isPending ? (
           <div className="flex flex-col gap-2">
             <p className="text-[12px] m-0" style={{ color: 'var(--text-2)' }}>

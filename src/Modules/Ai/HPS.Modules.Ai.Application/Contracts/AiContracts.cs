@@ -10,13 +10,27 @@ public sealed record AiEngineHealthResponse(
     string? Model,
     int? LatencyMs = null);
 
+public sealed record StoreContextProductBrief(
+    string Title,
+    decimal Price,
+    int StockQuantity);
+
 public sealed record StoreContextSnapshot(
     string TenantName,
     int ProductCount,
     int CategoryCount,
     int OrderCount,
     decimal TotalRevenue,
-    int LowStockCount);
+    int LowStockCount,
+    decimal RevenueLast30Days = 0m,
+    int OrdersLast30Days = 0,
+    int PendingOrdersCount = 0,
+    decimal AverageOrderValue = 0m,
+    int ActiveCouponsCount = 0,
+    int ActiveCampaignsCount = 0,
+    int DraftProductsCount = 0,
+    IReadOnlyList<StoreContextProductBrief>? TopProducts = null,
+    IReadOnlyList<StoreContextProductBrief>? LowStockProducts = null);
 
 public sealed record AiEnginePlanRequest(
     Guid TenantId,
@@ -319,3 +333,33 @@ public sealed record ExecuteCopilotActionResponse(
     string ActionType,
     string? CreatedEntityId,
     string Message);
+
+public sealed record StoreInsightItemDto(
+    string Id,
+    string Severity,
+    string Category,
+    string Title,
+    string Detail,
+    string SuggestedCopilotPrompt);
+
+public sealed record AiEngineInsightsRequest(
+    StoreContextSnapshot? StoreContext,
+    string? PreferredLocale);
+
+public sealed record AiEngineInsightsResponse(
+    int HealthScore,
+    string Headline,
+    IReadOnlyList<StoreInsightItemDto> Insights,
+    int? TokensUsed,
+    int? LatencyMs);
+
+public sealed record GetStoreInsightsCommand(
+    Guid TenantId,
+    string? PreferredLocale) : ICommand<StoreInsightsResponse>;
+
+public sealed record StoreInsightsResponse(
+    int HealthScore,
+    string Headline,
+    IReadOnlyList<StoreInsightItemDto> Insights,
+    int? TokensUsed,
+    int? LatencyMs);

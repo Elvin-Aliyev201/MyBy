@@ -32,4 +32,8 @@ public interface IAiEngineClient
         AiEngineAskStreamRequest request,
         Func<string, CancellationToken, Task> onSseLine,
         CancellationToken cancellationToken = default);
+
+    Task<Result<AiEngineInsightsResponse>> GenerateInsightsAsync(
+        AiEngineInsightsRequest request,
+        CancellationToken cancellationToken = default);
 }

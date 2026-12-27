@@ -181,3 +181,32 @@ pub struct CopilotProposeResponse {
     pub tokens_used: Option<i32>,
     pub latency_ms: Option<i32>,
 }
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InsightsRequest {
+    #[serde(default)]
+    pub store_context: Option<serde_json::Value>,
+    pub preferred_locale: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreInsightItem {
+    pub id: String,
+    pub severity: String,
+    pub category: String,
+    pub title: String,
+    pub detail: String,
+    pub suggested_copilot_prompt: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InsightsResponse {
+    pub health_score: u8,
+    pub headline: String,
+    pub insights: Vec<StoreInsightItem>,
+    pub tokens_used: Option<i32>,
+    pub latency_ms: Option<i32>,
+}

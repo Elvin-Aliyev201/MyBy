@@ -213,6 +213,23 @@ export interface ExecuteCopilotActionResponse {
   message: string;
 }
 
+export interface StoreInsightItem {
+  id: string;
+  severity: 'high' | 'medium' | 'low' | string;
+  category: 'revenue' | 'inventory' | 'catalog' | 'marketing' | string;
+  title: string;
+  detail: string;
+  suggestedCopilotPrompt: string;
+}
+
+export interface StoreInsightsResponse {
+  healthScore: number;
+  headline: string;
+  insights: StoreInsightItem[];
+  tokensUsed?: number | null;
+  latencyMs?: number | null;
+}
+
 export const aiApi = {
   async getPlatformHealth(): Promise<AiHealthResponse> {
     const { data } = await apiClient.get<AiHealthResponse>('/api/v1/ai/health');
@@ -344,6 +361,17 @@ export const aiApi = {
     const { data } = await apiClient.post<ExecuteCopilotActionResponse>(
       `/api/v1/tenants/${tenantId}/ai/copilot/execute`,
       payload,
+    );
+    return data;
+  },
+
+  async getStoreInsights(
+    tenantId: string,
+    preferredLocale?: string | null,
+  ): Promise<StoreInsightsResponse> {
+    const { data } = await apiClient.post<StoreInsightsResponse>(
+      `/api/v1/tenants/${tenantId}/ai/insights`,
+      { preferredLocale: preferredLocale ?? null },
     );
     return data;
   },

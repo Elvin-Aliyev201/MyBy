@@ -27,6 +27,9 @@ internal sealed class AiCopilotExecutor(ISender sender) : IAiCopilotExecutor
             "create_category" => await ExecuteCreateCategoryAsync(tenantId, payload, cancellationToken),
             "create_brand" => await ExecuteCreateBrandAsync(tenantId, payload, cancellationToken),
             "create_product" => await ExecuteCreateProductAsync(tenantId, payload, cancellationToken),
+            "publish_draft_products" => await ExecutePublishDraftProductsAsync(tenantId, payload, cancellationToken),
+            "toggle_coupon" => await ExecuteToggleCouponAsync(tenantId, payload, cancellationToken),
+            "toggle_campaign" => await ExecuteToggleCampaignAsync(tenantId, payload, cancellationToken),
             _ => Result.Failure<ExecuteCopilotActionResponse>(
                 Error.Validation("Ai.UnsupportedCopilotAction", $"Action type '{actionType}' is not supported."))
         };
@@ -227,6 +230,128 @@ internal sealed class AiCopilotExecutor(ISender sender) : IAiCopilotExecutor
             "create_product",
             result.Value.Id.ToString(),
             $"Product '{result.Value.Title}' created as Draft."));
+    }
+
+    private async Task<Result<ExecuteCopilotActionResponse>> ExecutePublishDraftProductsAsync(
+        Guid tenantId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
+    {
+        var maxCount = Math.Clamp(GetInt(payload, "maxCount") ?? 50, 1, 100);
+        var draftsResult = await sender.SendAsync(
+            new GetProductsQuery(tenantId, Status: ProductStatus.Draft, Page: 1, PageSize: maxCount),
+            cancellationToken);
+
+        if (draftsResult.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(draftsResult.Error);
+        }
+
+        var publishedCount = 0;
+        foreach (var product in draftsResult.Value.Items)
+        {
+            var changeResult = await sender.SendAsync(
+                new ChangeProductStatusCommand(tenantId, product.Id, ProductStatus.Active),
+                cancellationToken);
+            if (changeResult.IsSuccess)
+            {
+                publishedCount++;
+            }
+        }
+
+        return Result.Success(new ExecuteCopilotActionResponse(
+            true,
+            "publish_draft_products",
+            null,
+            $"Published {publishedCount} draft product(s)."));
+    }
+
+    private async Task<Result<ExecuteCopilotActionResponse>> ExecuteToggleCouponAsync(
+        Guid tenantId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
+    {
+        var code = GetString(payload, "code")?.Trim();
+        var isActive = GetBool(payload, "isActive") ?? false;
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(
+                Error.Validation("Ai.CouponCodeRequired", "Coupon code is required."));
+        }
+
+        var listResult = await sender.SendAsync(new GetTenantCouponsQuery(tenantId), cancellationToken);
+        if (listResult.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(listResult.Error);
+        }
+
+        var coupon = listResult.Value.FirstOrDefault(c =>
+            string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase));
+
+        if (coupon is null)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(
+                Error.NotFound("Ai.CouponNotFound", $"Coupon '{code}' was not found."));
+        }
+
+        var toggleResult = await sender.SendAsync(
+            new SetCouponActiveCommand(tenantId, coupon.Id, isActive),
+            cancellationToken);
+
+        if (toggleResult.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(toggleResult.Error);
+        }
+
+        return Result.Success(new ExecuteCopilotActionResponse(
+            true,
+            "toggle_coupon",
+            coupon.Id.ToString(),
+            $"Coupon '{coupon.Code}' {(isActive ? "activated" : "paused")}."));
+    }
+
+    private async Task<Result<ExecuteCopilotActionResponse>> ExecuteToggleCampaignAsync(
+        Guid tenantId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
+    {
+        var name = GetString(payload, "name")?.Trim();
+        var isActive = GetBool(payload, "isActive") ?? false;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(
+                Error.Validation("Ai.CampaignNameRequired", "Campaign name is required."));
+        }
+
+        var listResult = await sender.SendAsync(new GetTenantCampaignsQuery(tenantId), cancellationToken);
+        if (listResult.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(listResult.Error);
+        }
+
+        var campaign = listResult.Value.FirstOrDefault(c =>
+            c.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+
+        if (campaign is null)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(
+                Error.NotFound("Ai.CampaignNotFound", $"Campaign '{name}' was not found."));
+        }
+
+        var toggleResult = await sender.SendAsync(
+            new SetCampaignActiveCommand(tenantId, campaign.Id, isActive),
+            cancellationToken);
+
+        if (toggleResult.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(toggleResult.Error);
+        }
+
+        return Result.Success(new ExecuteCopilotActionResponse(
+            true,
+            "toggle_campaign",
+            campaign.Id.ToString(),
+            $"Campaign '{campaign.Name}' {(isActive ? "activated" : "paused")}."));
     }
 
     private static CouponDiscountType ParseDiscountType(string? raw) =>

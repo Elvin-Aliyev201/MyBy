@@ -32,7 +32,7 @@ use gemini::{GeminiClient, GeminiError};
 use media::MediaResolver;
 use models::{
     AskStreamRequest, AuditRequest, CatalogEnrichRequest, CopilotProposeRequest, HealthResponse,
-    PlanRequest, RepairRequest,
+    InsightsRequest, PlanRequest, RepairRequest,
 };
 
 #[derive(Clone)]
@@ -97,6 +97,8 @@ async fn main() {
         .route("/internal/v1/ask/stream", post(ask_stream_handler))
         .route("/v1/copilot/propose", post(copilot_propose_handler))
         .route("/internal/v1/copilot/propose", post(copilot_propose_handler))
+        .route("/v1/insights", post(insights_handler))
+        .route("/internal/v1/insights", post(insights_handler))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::internal_auth_middleware,
@@ -171,6 +173,16 @@ async fn copilot_propose_handler(
     Json(req): Json<CopilotProposeRequest>,
 ) -> Response {
     match pipeline::handle_copilot_propose(&state.gemini, &req).await {
+        Ok(res) => (StatusCode::OK, Json(res)).into_response(),
+        Err(err) => map_gemini_error(err),
+    }
+}
+
+async fn insights_handler(
+    State(state): State<AppState>,
+    Json(req): Json<InsightsRequest>,
+) -> Response {
+    match pipeline::handle_insights(&state.gemini, &req).await {
         Ok(res) => (StatusCode::OK, Json(res)).into_response(),
         Err(err) => map_gemini_error(err),
     }

@@ -107,9 +107,9 @@ function getStarterPrompts(locale: Locale): string[] {
     ),
     tr(
       locale,
-      'Bakıda premium minimalist elektronika və aksesuar mağazası qur: tünd aksentlər, RAM/yaddaş filtrləri və sürətli çatdırılma zonaları ilə.',
-      'Build a minimalist electronics & accessories store with dark accents, RAM/storage filters, and express delivery zones.',
-      'Создай минималистичный магазин электроники и аксессуаров с тёмными акцентами, фильтрами RAM/памяти и зонами быстрой доставки.',
+      'Bakıda premium minimalist elektronika və aksesuar mağazası qur: tünd aksentlər, dalğalı SVG bölmə keçidləri, RAM/yaddaş filtrləri və sürətli çatdırılma zonaları ilə.',
+      'Build a minimalist electronics & accessories store with dark accents, wave SVG section dividers, RAM/storage filters, and express delivery zones.',
+      'Создай минималистичный магазин электроники с тёмными акцентами, волнистыми SVG-разделителями, фильтрами RAM/памяти и зонами быстрой доставки.',
     ),
     tr(
       locale,
@@ -143,6 +143,55 @@ function countSemanticSections(semanticLayout?: Record<string, unknown>): number
     }
   }
   return total;
+}
+
+function BuildProgressIndicator({ locale }: { locale: Locale }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setStep((prev) => (prev < 2 ? prev + 1 : 2));
+    }, 2400);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const steps = [
+    tr(locale, '1. İstək və brend tonu analiz edilir...', '1. Analyzing intent & brand tone...', '1. Анализ запроса и тона бренда...'),
+    tr(locale, '2. Arxetip, SVG xətlər və rəng sistemi qurulur...', '2. Composing archetypes, SVG dividers & theme...', '2. Подбор архетипов, SVG-линий и темы...'),
+    tr(locale, '3. VAL-* yoxlaması və kataloq hazırlanır...', '3. Validating VAL-* rules & catalog blueprint...', '3. Проверка правил VAL-* и каталога...'),
+  ];
+
+  return (
+    <div
+      className="flex flex-col gap-1.5 border text-[12px]"
+      style={{
+        padding: '10px 12px',
+        borderRadius: 'var(--r-card)',
+        borderColor: 'var(--border)',
+        background: 'var(--surface)',
+      }}
+    >
+      {steps.map((label, idx) => {
+        const done = idx < step;
+        const active = idx === step;
+        return (
+          <div
+            key={label}
+            className="flex items-center gap-2"
+            style={{ color: done ? 'var(--green-600, #16a34a)' : active ? 'var(--text)' : 'var(--text-2)', opacity: idx > step ? 0.55 : 1 }}
+          >
+            {done ? (
+              <CheckCircle2 size={13} aria-hidden />
+            ) : active ? (
+              <Loader2 size={13} className="animate-spin" aria-hidden />
+            ) : (
+              <Sparkles size={13} aria-hidden />
+            )}
+            <span className={active ? 'font-semibold' : undefined}>{label}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export function AiStoreArchitectSection({
@@ -798,17 +847,7 @@ export function AiStoreArchitectSection({
                   ) : null}
 
                   {sendMessageMutation.isPending ? (
-                    <div className="flex items-center gap-2 text-[12px]" style={{ color: 'var(--text-2)' }}>
-                      <Loader2 size={14} className="animate-spin" />
-                      <span>
-                        {tr(
-                          locale,
-                          'Memar cavab hazırlayır...',
-                          'Memar is thinking...',
-                          'Мемар готовит ответ...',
-                        )}
-                      </span>
-                    </div>
+                    <BuildProgressIndicator locale={locale} />
                   ) : null}
 
                   {lastFailedPrompt ? (

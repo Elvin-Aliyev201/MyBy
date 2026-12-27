@@ -161,4 +161,18 @@ public sealed class AiStoreBuilderController(ISender sender) : ApiControllerBase
 
         return ToActionResult(result, Ok);
     }
+
+    [HttpPost("insights")]
+    [ProducesResponseType(typeof(StoreInsightsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStoreInsights(
+        Guid tenantId,
+        [FromBody] GetStoreInsightsRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new GetStoreInsightsCommand(tenantId, request?.PreferredLocale),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
 }

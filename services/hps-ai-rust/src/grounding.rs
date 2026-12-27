@@ -66,6 +66,8 @@ const ALLOWED_MAIN_BLOCK_TYPES: &[&str] = &[
     "catalog_explorer",
     "faq_accordion",
     "newsletter_cta",
+    "section_divider",
+    "section_spacer",
 ];
 
 const ALLOWED_PDP_BLOCK_TYPES: &[&str] = &[
@@ -122,6 +124,12 @@ const ALLOWED_HEADER_LAYOUT_VARIANTS: &[&str] = &[
     "centered_logo",
     "split_nav",
     "minimal",
+    "classic",
+    "retail_two_row",
+    "retail_marketplace",
+    "luxury_editorial",
+    "floating_pill",
+    "double_deck",
 ];
 const ALLOWED_PDP_GALLERY_LAYOUTS: &[&str] = &["thumbnails_bottom", "thumbnails_left", "stack"];
 const ALLOWED_SIDEBAR_POSITIONS: &[&str] = &["left", "right", "both", "none"];
@@ -1173,6 +1181,35 @@ fn normalize_zone_blocks(raw: Option<Value>, allowed: &[&str], max_count: usize)
             b.insert("columnsTablet".to_string(), json!(raw_t.clamp(1, 2)));
             let raw_m = b.get("columnsMobile").and_then(Value::as_i64).unwrap_or(default_m);
             b.insert("columnsMobile".to_string(), json!(raw_m.clamp(1, 2)));
+            if let Some(style) = b.get_mut("sectionStyle").and_then(Value::as_object_mut) {
+                if let Some(v) = style.get("paddingYCustomPx").and_then(Value::as_i64) {
+                    style.insert("paddingYCustomPx".to_string(), json!(v.clamp(0, 160)));
+                }
+                if let Some(v) = style.get("borderWidthPx").and_then(Value::as_i64) {
+                    style.insert("borderWidthPx".to_string(), json!(v.clamp(0, 8)));
+                }
+                if let Some(v) = style.get("borderRadiusPx").and_then(Value::as_i64) {
+                    style.insert("borderRadiusPx".to_string(), json!(v.clamp(0, 48)));
+                }
+                if let Some(v) = style.get("dividerHeightPx").and_then(Value::as_i64) {
+                    style.insert("dividerHeightPx".to_string(), json!(v.clamp(4, 120)));
+                }
+                if let Some(v) = style.get("dividerStrokeWidth").and_then(Value::as_i64) {
+                    style.insert("dividerStrokeWidth".to_string(), json!(v.clamp(1, 8)));
+                }
+                if let Some(bs) = style.get("borderStyle").and_then(Value::as_str) {
+                    let allowed_bs = ["none", "solid", "dashed", "dotted", "double"];
+                    if !allowed_bs.contains(&bs) {
+                        style.remove("borderStyle");
+                    }
+                }
+                if let Some(sp) = style.get("shadowPreset").and_then(Value::as_str) {
+                    let allowed_sp = ["none", "soft", "medium", "hard"];
+                    if !allowed_sp.contains(&sp) {
+                        style.remove("shadowPreset");
+                    }
+                }
+            }
             Some(value)
         })
         .take(max_count)
