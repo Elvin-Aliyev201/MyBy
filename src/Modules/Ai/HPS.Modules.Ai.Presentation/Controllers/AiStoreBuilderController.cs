@@ -133,4 +133,32 @@ public sealed class AiStoreBuilderController(ISender sender) : ApiControllerBase
 
         return ToActionResult(result, Ok);
     }
+
+    [HttpPost("copilot/propose")]
+    [ProducesResponseType(typeof(ProposeCopilotActionsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ProposeCopilotActions(
+        Guid tenantId,
+        [FromBody] ProposeCopilotActionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new ProposeCopilotActionsCommand(tenantId, request.Prompt, request.PreferredLocale),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
+
+    [HttpPost("copilot/execute")]
+    [ProducesResponseType(typeof(ExecuteCopilotActionResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExecuteCopilotAction(
+        Guid tenantId,
+        [FromBody] ExecuteCopilotActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.SendAsync(
+            new ExecuteCopilotActionCommand(tenantId, request.ActionType, request.Payload),
+            cancellationToken);
+
+        return ToActionResult(result, Ok);
+    }
 }

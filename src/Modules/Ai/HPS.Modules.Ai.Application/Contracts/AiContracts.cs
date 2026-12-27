@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HPS.BuildingBlocks.Application.Messaging;
 using HPS.Modules.Ai.Domain.Enums;
 
@@ -266,3 +267,55 @@ public sealed record AiEngineAuditStoreResponse(
     IReadOnlyList<StoreAuditFindingDto> Findings,
     int? TokensUsed,
     int? LatencyMs);
+
+public sealed record AiEngineAskStreamRequest(
+    string Prompt,
+    string? PreferredLocale,
+    StoreContextSnapshot? StoreContext);
+
+public sealed record CopilotActionProposalDto(
+    string Id,
+    string ActionType,
+    string Title,
+    string Summary,
+    string RiskLevel,
+    JsonElement Payload);
+
+public sealed record AiEngineCopilotProposeRequest(
+    Guid TenantId,
+    string? StoreName,
+    string Prompt,
+    string? PreferredLocale,
+    StoreContextSnapshot? StoreContext);
+
+public sealed record AiEngineCopilotProposeResponse(
+    string Status,
+    string Language,
+    string AssistantReply,
+    IReadOnlyList<CopilotActionProposalDto> Actions,
+    int? TokensUsed,
+    int? LatencyMs);
+
+public sealed record ProposeCopilotActionsCommand(
+    Guid TenantId,
+    string Prompt,
+    string? PreferredLocale) : ICommand<ProposeCopilotActionsResponse>;
+
+public sealed record ProposeCopilotActionsResponse(
+    string Status,
+    string Language,
+    string AssistantReply,
+    IReadOnlyList<CopilotActionProposalDto> Actions,
+    int? TokensUsed,
+    int? LatencyMs);
+
+public sealed record ExecuteCopilotActionCommand(
+    Guid TenantId,
+    string ActionType,
+    JsonElement Payload) : ICommand<ExecuteCopilotActionResponse>;
+
+public sealed record ExecuteCopilotActionResponse(
+    bool Success,
+    string ActionType,
+    string? CreatedEntityId,
+    string Message);

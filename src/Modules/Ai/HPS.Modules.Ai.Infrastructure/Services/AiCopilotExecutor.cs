@@ -1,0 +1,330 @@
+using System.Text;
+using System.Text.Json;
+using HPS.BuildingBlocks.Application.Messaging;
+using HPS.BuildingBlocks.Domain.Results;
+using HPS.Modules.Ai.Application.Abstractions;
+using HPS.Modules.Ai.Application.Contracts;
+using HPS.Modules.Catalog.Application.Contracts;
+using HPS.Modules.Catalog.Domain.Enums;
+using HPS.Modules.Orders.Application.Contracts;
+using HPS.Modules.Orders.Domain.Enums;
+
+namespace HPS.Modules.Ai.Infrastructure.Services;
+
+internal sealed class AiCopilotExecutor(ISender sender) : IAiCopilotExecutor
+{
+    public async Task<Result<ExecuteCopilotActionResponse>> ExecuteAsync(
+        Guid tenantId,
+        string actionType,
+        JsonElement payload,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = actionType.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "create_coupon" => await ExecuteCreateCouponAsync(tenantId, payload, cancellationToken),
+            "create_campaign" => await ExecuteCreateCampaignAsync(tenantId, payload, cancellationToken),
+            "create_category" => await ExecuteCreateCategoryAsync(tenantId, payload, cancellationToken),
+            "create_brand" => await ExecuteCreateBrandAsync(tenantId, payload, cancellationToken),
+            "create_product" => await ExecuteCreateProductAsync(tenantId, payload, cancellationToken),
+            _ => Result.Failure<ExecuteCopilotActionResponse>(
+                Error.Validation("Ai.UnsupportedCopilotAction", $"Action type '{actionType}' is not supported."))
+        };
+    }
+
+    private async Task<Result<ExecuteCopilotActionResponse>> ExecuteCreateCouponAsync(
+        Guid tenantId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
+    {
+        var code = GetString(payload, "code")?.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            code = $"PROMO{DateTime.UtcNow:MMdd}";
+        }
+
+        var discountType = ParseDiscountType(GetString(payload, "discountType"));
+        var discountValue = GetDecimal(payload, "discountValue") ?? 10m;
+        var minOrderAmount = GetDecimal(payload, "minOrderAmount");
+        var maxUsageCount = GetInt(payload, "maxUsageCount");
+        var expiresInDays = GetInt(payload, "expiresInDays");
+        DateTime? expiresAtUtc = expiresInDays is > 0 ? DateTime.UtcNow.AddDays(expiresInDays.Value) : null;
+
+        var result = await sender.SendAsync(
+            new CreateCouponCommand(
+                tenantId,
+                code,
+                discountType,
+                Math.Max(1m, discountValue),
+                minOrderAmount,
+                maxUsageCount,
+                expiresAtUtc,
+                IsActive: true),
+            cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(result.Error);
+        }
+
+        return Result.Success(new ExecuteCopilotActionResponse(
+            true,
+            "create_coupon",
+            result.Value.Id.ToString(),
+            $"Coupon '{result.Value.Code}' created."));
+    }
+
+    private async Task<Result<ExecuteCopilotActionResponse>> ExecuteCreateCampaignAsync(
+        Guid tenantId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
+    {
+        var name = GetString(payload, "name") ?? "New Campaign";
+        var description = GetString(payload, "description");
+        var badgeText = GetString(payload, "badgeText");
+        var discountType = ParseDiscountType(GetString(payload, "discountType"));
+        var discountValue = GetDecimal(payload, "discountValue") ?? 15m;
+        var minOrderAmount = GetDecimal(payload, "minOrderAmount");
+        var durationDays = Math.Clamp(GetInt(payload, "durationDays") ?? 7, 1, 365);
+        var isFlashSale = GetBool(payload, "isFlashSale") ?? false;
+        var startsAtUtc = DateTime.UtcNow;
+        var endsAtUtc = startsAtUtc.AddDays(durationDays);
+
+        var result = await sender.SendAsync(
+            new CreateCampaignCommand(
+                tenantId,
+                name,
+                description,
+                badgeText,
+                discountType,
+                Math.Max(1m, discountValue),
+                minOrderAmount,
+                startsAtUtc,
+                endsAtUtc,
+                isFlashSale,
+                IsActive: true,
+                Priority: 10),
+            cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(result.Error);
+        }
+
+        return Result.Success(new ExecuteCopilotActionResponse(
+            true,
+            "create_campaign",
+            result.Value.Id.ToString(),
+            $"Campaign '{result.Value.Name}' created."));
+    }
+
+    private async Task<Result<ExecuteCopilotActionResponse>> ExecuteCreateCategoryAsync(
+        Guid tenantId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
+    {
+        var displayName = GetString(payload, "displayName") ?? GetString(payload, "name") ?? "New Category";
+        var slug = NormalizeSlug(GetString(payload, "slug") ?? displayName);
+
+        var result = await sender.SendAsync(
+            new CreateCategoryCommand(tenantId, null, slug, displayName, 0, true),
+            cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(result.Error);
+        }
+
+        return Result.Success(new ExecuteCopilotActionResponse(
+            true,
+            "create_category",
+            result.Value.Id.ToString(),
+            $"Category '{result.Value.DisplayName}' created."));
+    }
+
+    private async Task<Result<ExecuteCopilotActionResponse>> ExecuteCreateBrandAsync(
+        Guid tenantId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
+    {
+        var name = GetString(payload, "name") ?? "New Brand";
+        var slug = NormalizeSlug(GetString(payload, "slug") ?? name);
+
+        var result = await sender.SendAsync(
+            new CreateBrandCommand(tenantId, name, slug, null, 0, true),
+            cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(result.Error);
+        }
+
+        return Result.Success(new ExecuteCopilotActionResponse(
+            true,
+            "create_brand",
+            result.Value.Id.ToString(),
+            $"Brand '{result.Value.Name}' created."));
+    }
+
+    private async Task<Result<ExecuteCopilotActionResponse>> ExecuteCreateProductAsync(
+        Guid tenantId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
+    {
+        var categoriesResult = await sender.SendAsync(new GetCategoriesQuery(tenantId), cancellationToken);
+        Guid categoryId;
+
+        if (categoriesResult.IsSuccess && categoriesResult.Value.Count > 0)
+        {
+            categoryId = categoriesResult.Value[0].Id;
+        }
+        else
+        {
+            var createdCategory = await sender.SendAsync(
+                new CreateCategoryCommand(tenantId, null, $"general-{Guid.NewGuid():N}"[..13], "General", 0, true),
+                cancellationToken);
+
+            if (createdCategory.IsFailure)
+            {
+                return Result.Failure<ExecuteCopilotActionResponse>(createdCategory.Error);
+            }
+
+            categoryId = createdCategory.Value.Id;
+        }
+
+        var title = GetString(payload, "title") ?? "New Product";
+        var slug = NormalizeSlug(GetString(payload, "slug") ?? title);
+        var sku = GetString(payload, "sku") ?? $"SKU-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+        var price = Math.Max(0.01m, GetDecimal(payload, "price") ?? 10m);
+        var stock = Math.Max(0, GetInt(payload, "stockQuantity") ?? 10);
+        var description = GetString(payload, "description");
+        var currency = GetString(payload, "currency") ?? "AZN";
+
+        var result = await sender.SendAsync(
+            new CreateProductCommand(
+                tenantId,
+                categoryId,
+                sku,
+                title,
+                slug,
+                description,
+                price,
+                currency,
+                stock,
+                null,
+                [],
+                ProductStatus.Draft,
+                null),
+            cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return Result.Failure<ExecuteCopilotActionResponse>(result.Error);
+        }
+
+        return Result.Success(new ExecuteCopilotActionResponse(
+            true,
+            "create_product",
+            result.Value.Id.ToString(),
+            $"Product '{result.Value.Title}' created as Draft."));
+    }
+
+    private static CouponDiscountType ParseDiscountType(string? raw) =>
+        string.Equals(raw?.Trim(), "FixedAmount", StringComparison.OrdinalIgnoreCase)
+            ? CouponDiscountType.FixedAmount
+            : CouponDiscountType.Percentage;
+
+    private static string NormalizeSlug(string raw)
+    {
+        var sb = new StringBuilder(raw.Length);
+        var prevDash = false;
+        foreach (var ch in raw.Trim().ToLowerInvariant())
+        {
+            if (char.IsAsciiLetterOrDigit(ch))
+            {
+                sb.Append(ch);
+                prevDash = false;
+            }
+            else if (!prevDash && sb.Length > 0)
+            {
+                sb.Append('-');
+                prevDash = true;
+            }
+        }
+
+        var result = sb.ToString().Trim('-');
+        return string.IsNullOrEmpty(result) ? $"item-{Guid.NewGuid():N}"[..10] : result;
+    }
+
+    private static string? GetString(JsonElement payload, string key)
+    {
+        if (payload.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var prop in payload.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return prop.Value.ValueKind == JsonValueKind.String ? prop.Value.GetString() : prop.Value.ToString();
+            }
+        }
+
+        return null;
+    }
+
+    private static decimal? GetDecimal(JsonElement payload, string key)
+    {
+        if (payload.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var prop in payload.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, key, StringComparison.OrdinalIgnoreCase))
+            {
+                if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetDecimal(out var dec))
+                {
+                    return dec;
+                }
+
+                if (prop.Value.ValueKind == JsonValueKind.String &&
+                    decimal.TryParse(prop.Value.GetString(), out var parsed))
+                {
+                    return parsed;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static int? GetInt(JsonElement payload, string key)
+    {
+        var dec = GetDecimal(payload, key);
+        return dec.HasValue ? (int)Math.Round(dec.Value) : null;
+    }
+
+    private static bool? GetBool(JsonElement payload, string key)
+    {
+        if (payload.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var prop in payload.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, key, StringComparison.OrdinalIgnoreCase))
+            {
+                if (prop.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    return prop.Value.GetBoolean();
+                }
+            }
+        }
+
+        return null;
+    }
+}

@@ -23,4 +23,13 @@ public interface IAiEngineClient
     Task<Result<AiEngineAuditStoreResponse>> AuditStoreAsync(
         AiEngineAuditStoreRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<Result<AiEngineCopilotProposeResponse>> ProposeCopilotActionsAsync(
+        AiEngineCopilotProposeRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> StreamAskAsync(
+        AiEngineAskStreamRequest request,
+        Func<string, CancellationToken, Task> onSseLine,
+        CancellationToken cancellationToken = default);
 }

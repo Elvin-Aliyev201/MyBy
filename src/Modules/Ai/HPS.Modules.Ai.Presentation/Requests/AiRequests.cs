@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HPS.Modules.Ai.Application.Contracts;
 
 namespace HPS.Modules.Ai.Presentation.Requests;
@@ -28,3 +29,11 @@ public sealed record EnrichProductRequest(
 
 public sealed record RunStoreAuditRequest(
     string? PreferredLocale = null);
+
+public sealed record ProposeCopilotActionsRequest(
+    string Prompt,
+    string? PreferredLocale = null);
+
+public sealed record ExecuteCopilotActionRequest(
+    string ActionType,
+    JsonElement Payload);
