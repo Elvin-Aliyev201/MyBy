@@ -22,6 +22,8 @@ import { toast } from 'sonner';
 import {
   aiApi,
   askPlatformQuestion,
+  askPlatformStream,
+  type CopilotActionProposal,
   type StoreAuditFinding,
   type StoreAuditResponse,
 } from '@/api/aiApi';
@@ -109,19 +111,49 @@ function PlatformGuidePanel({
     retry: 1,
   });
 
+  const [isStreaming, setIsStreaming] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
   const askMutation = useMutation({
-    mutationFn: (prompt: string) =>
-      askPlatformQuestion(prompt, locale, tenantId),
-    onSuccess: (res) => {
-      setLastFailedPrompt(null);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `assistant-${Date.now()}`,
-          role: 'assistant',
-          content: res.assistantMessage,
-        },
-      ]);
+    mutationFn: async (prompt: string) => {
+      const assistantId = `assistant-${Date.now()}`;
+      setIsStreaming(true);
+      setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
+      const controller = new AbortController();
+      abortRef.current = controller;
+      try {
+        let received = false;
+        await askPlatformStream(
+          { prompt, preferredLocale: locale, tenantId },
+          (delta) => {
+            received = true;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, content: `${m.content}${delta}` } : m,
+              ),
+            );
+          },
+          controller.signal,
+        );
+        if (!received) {
+          const fallback = await askPlatformQuestion(prompt, locale, tenantId);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, content: fallback.assistantMessage } : m,
+            ),
+          );
+        }
+        setLastFailedPrompt(null);
+      } catch (err) {
+        if ((err as { name?: string })?.name === 'AbortError') {
+          return;
+        }
+        setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content.trim().length > 0));
+        throw err;
+      } finally {
+        abortRef.current = null;
+        setIsStreaming(false);
+      }
     },
     onError: (err, failedPrompt) => {
       setLastFailedPrompt(failedPrompt);
@@ -134,7 +166,7 @@ function PlatformGuidePanel({
     if (el) {
       el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     }
-  }, [messages.length, askMutation.isPending]);
+  }, [messages, isStreaming]);
 
   const isHealthy =
     healthQuery.isSuccess &&
@@ -383,7 +415,286 @@ function PlatformGuidePanel({
   );
 }
 
-type MemarDrawerTab = 'builder' | 'audit';
+type MemarDrawerTab = 'builder' | 'copilot' | 'audit';
+
+function CopilotActionCard({
+  action,
+  locale,
+  status,
+  statusMessage,
+  onConfirm,
+  onDismiss,
+}: {
+  action: CopilotActionProposal;
+  locale: Locale;
+  status: 'pending' | 'executing' | 'done' | 'dismissed' | 'error';
+  statusMessage?: string;
+  onConfirm: () => void;
+  onDismiss: () => void;
+}) {
+  const payloadEntries = Object.entries(action.payload ?? {}).slice(0, 5);
+  return (
+    <div
+      className="flex flex-col gap-2 border"
+      style={{
+        padding: '10px 12px',
+        borderRadius: 'var(--r-card)',
+        borderColor: status === 'done' ? 'var(--green-500, #22c55e)' : 'var(--border)',
+        background: 'var(--surface)',
+        opacity: status === 'dismissed' ? 0.55 : 1,
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Badge tone={status === 'done' ? 'success' : action.riskLevel === 'medium' ? 'warning' : 'info'}>
+          {action.actionType}
+        </Badge>
+        {status === 'done' ? (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-green-600">
+            <CheckCircle2 size={13} aria-hidden />
+            {tr(locale, 'İcra edildi', 'Executed', 'Выполнено')}
+          </span>
+        ) : null}
+      </div>
+      <div className="text-[12.5px] font-semibold" style={{ color: 'var(--text)' }}>
+        {action.title}
+      </div>
+      {action.summary ? (
+        <p className="text-[11.5px] m-0" style={{ color: 'var(--text-2)' }}>
+          {action.summary}
+        </p>
+      ) : null}
+      {payloadEntries.length > 0 ? (
+        <div
+          className="flex flex-col gap-1 border text-[11px]"
+          style={{
+            padding: '6px 8px',
+            borderRadius: 'var(--r-small)',
+            borderColor: 'var(--border)',
+            background: 'var(--bg, var(--canvas))',
+          }}
+        >
+          {payloadEntries.map(([k, v]) => (
+            <div key={k} className="flex items-center justify-between gap-2">
+              <span style={{ color: 'var(--text-2)' }}>{k}</span>
+              <span className="font-mono truncate" style={{ color: 'var(--text)' }}>
+                {String(v ?? '')}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {statusMessage ? (
+        <p
+          className="text-[11px] m-0"
+          style={{ color: status === 'error' ? 'var(--danger, #dc2626)' : 'var(--green-600, #16a34a)' }}
+        >
+          {statusMessage}
+        </p>
+      ) : null}
+      {status === 'pending' || status === 'error' ? (
+        <div className="flex items-center gap-2 pt-1">
+          <Button variant="primary" size="sm" onClick={onConfirm}>
+            {tr(locale, 'Təsdiqlə və İcra Et', 'Confirm & Execute', 'Подтвердить и выполнить')}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onDismiss}>
+            {tr(locale, 'Ləğv et', 'Dismiss', 'Отмена')}
+          </Button>
+        </div>
+      ) : status === 'executing' ? (
+        <div className="inline-flex items-center gap-1.5 text-[11.5px]" style={{ color: 'var(--text-2)' }}>
+          <Loader2 size={13} className="animate-spin" aria-hidden />
+          {tr(locale, 'İcra edilir...', 'Executing...', 'Выполняется...')}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function StoreCopilotPanel({
+  tenantId,
+  locale,
+}: {
+  tenantId: string;
+  locale: Locale;
+}) {
+  const queryClient = useQueryClient();
+  const [promptInput, setPromptInput] = useState('');
+  const [reply, setReply] = useState<string | null>(null);
+  const [actions, setActions] = useState<CopilotActionProposal[]>([]);
+  const [actionStates, setActionStates] = useState<
+    Record<string, { status: 'pending' | 'executing' | 'done' | 'dismissed' | 'error'; message?: string }>
+  >({});
+
+  const starterChips = [
+    tr(locale, '15% endirim kuponu yarat (SALE15)', 'Create a 15% discount coupon (SALE15)', 'Создай купон на 15% (SALE15)'),
+    tr(locale, '7 günlük Flash Sale kampaniyası hazırla', 'Create a 7-day Flash Sale campaign', 'Создай 7-дневную Flash Sale кампанию'),
+    tr(locale, 'Yeni "Aksesuarlar" kateqoriyası əlavə et', 'Add a new "Accessories" category', 'Добавь категорию «Аксессуары»'),
+  ];
+
+  const proposeMutation = useMutation({
+    mutationFn: (prompt: string) =>
+      aiApi.proposeCopilotActions(tenantId, { prompt, preferredLocale: locale }),
+    onSuccess: (res) => {
+      setReply(res.assistantReply);
+      setActions(res.actions);
+      const nextStates: Record<string, { status: 'pending' }> = {};
+      for (const a of res.actions) {
+        nextStates[a.id] = { status: 'pending' };
+      }
+      setActionStates(nextStates);
+    },
+    onError: (err) => {
+      toast.error(extractProblemMessage(err));
+    },
+  });
+
+  async function handleExecute(action: CopilotActionProposal) {
+    setActionStates((prev) => ({ ...prev, [action.id]: { status: 'executing' } }));
+    try {
+      const res = await aiApi.executeCopilotAction(tenantId, {
+        actionType: action.actionType,
+        payload: action.payload,
+      });
+      setActionStates((prev) => ({
+        ...prev,
+        [action.id]: { status: 'done', message: res.message },
+      }));
+      toast.success(res.message);
+      void queryClient.invalidateQueries({ queryKey: ['catalog'] });
+      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['brands'] });
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['coupons'] });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+    } catch (err) {
+      const msg = extractProblemMessage(err);
+      setActionStates((prev) => ({
+        ...prev,
+        [action.id]: { status: 'error', message: msg },
+      }));
+      toast.error(msg);
+    }
+  }
+
+  function handleSend(raw?: string) {
+    const trimmed = (raw ?? promptInput).trim();
+    if (!trimmed || proposeMutation.isPending) return;
+    setPromptInput('');
+    proposeMutation.mutate(trimmed);
+  }
+
+  return (
+    <div className="flex flex-col flex-1 min-h-0 gap-2.5">
+      <div
+        className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto border"
+        style={{
+          padding: '12px',
+          borderRadius: 'var(--r-card)',
+          borderColor: 'var(--border)',
+          background: 'var(--bg, var(--canvas))',
+        }}
+      >
+        {!reply && actions.length === 0 && !proposeMutation.isPending ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-[12px] m-0" style={{ color: 'var(--text-2)' }}>
+              {tr(
+                locale,
+                'Əmrinizi yazın — Memar əməliyyatı təklif edəcək və yalnız siz təsdiqlədikdən sonra icra edəcək.',
+                'Describe an action — Memar proposes it and executes only after you confirm.',
+                'Опишите действие — Memar предложит его и выполнит только после вашего подтверждения.',
+              )}
+            </p>
+            {starterChips.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => handleSend(chip)}
+                className="text-left text-[12px] border transition-colors"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 'var(--r-card)',
+                  borderColor: 'var(--border)',
+                  background: 'var(--surface)',
+                  color: 'var(--text)',
+                  cursor: 'pointer',
+                }}
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {proposeMutation.isPending ? (
+          <div className="inline-flex items-center gap-2 text-[12px]" style={{ color: 'var(--text-2)' }}>
+            <Loader2 size={14} className="animate-spin" aria-hidden />
+            {tr(locale, 'Memar təklif hazırlayır...', 'Memar is preparing a proposal...', 'Memar готовит предложение...')}
+          </div>
+        ) : null}
+
+        {reply ? (
+          <div
+            className="text-[12.5px] border"
+            style={{
+              padding: '9px 11px',
+              borderRadius: 'var(--r-card)',
+              borderColor: 'var(--border)',
+              background: 'var(--surface)',
+              color: 'var(--text)',
+            }}
+          >
+            {reply}
+          </div>
+        ) : null}
+
+        {actions.map((action) => {
+          const st = actionStates[action.id] ?? { status: 'pending' as const };
+          return (
+            <CopilotActionCard
+              key={action.id}
+              action={action}
+              locale={locale}
+              status={st.status}
+              statusMessage={st.message}
+              onConfirm={() => void handleExecute(action)}
+              onDismiss={() =>
+                setActionStates((prev) => ({
+                  ...prev,
+                  [action.id]: { status: 'dismissed' },
+                }))
+              }
+            />
+          );
+        })}
+      </div>
+
+      <form
+        className="flex items-center gap-2 shrink-0"
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSend();
+        }}
+      >
+        <input
+          type="text"
+          value={promptInput}
+          onChange={(e) => setPromptInput(e.target.value)}
+          placeholder={tr(locale, 'Kupon, kampaniya, kateqoriya...', 'Coupon, campaign, category...', 'Купон, кампания, категория...')}
+          className="flex-1 min-w-0 h-9 px-3 text-[12.5px] border"
+          style={{
+            borderRadius: 'var(--r-control)',
+            borderColor: 'var(--border)',
+            background: 'var(--surface)',
+            color: 'var(--text)',
+          }}
+        />
+        <Button type="submit" variant="primary" size="sm" disabled={proposeMutation.isPending || !promptInput.trim()}>
+          <Send size={13} aria-hidden />
+        </Button>
+      </form>
+    </div>
+  );
+}
 
 function getAuditScoreMeta(score: number): {
   tone: 'success' | 'warning' | 'danger';
@@ -975,6 +1286,26 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
                       <button
                         type="button"
                         role="tab"
+                        aria-selected={activeTab === 'copilot'}
+                        onClick={() => setActiveTab('copilot')}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors"
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: 'var(--r-small)',
+                          border: 0,
+                          cursor: 'pointer',
+                          background: activeTab === 'copilot' ? 'var(--surface)' : 'transparent',
+                          color: activeTab === 'copilot' ? 'var(--text)' : 'var(--text-2)',
+                          boxShadow:
+                            activeTab === 'copilot' ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                        }}
+                      >
+                        <Wrench size={13} aria-hidden />
+                        <span>{tr(locale, 'Co-Pilot', 'Co-Pilot', 'Co-Pilot')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
                         aria-selected={activeTab === 'audit'}
                         onClick={() => setActiveTab('audit')}
                         className="flex-1 inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors"
@@ -999,6 +1330,11 @@ export default function MemarCompanionWidget({ tenantId }: MemarCompanionWidgetP
                         tenantId={activeTenantId}
                         locale={locale}
                         onFixFinding={handleFixFinding}
+                      />
+                    ) : activeTab === 'copilot' ? (
+                      <StoreCopilotPanel
+                        tenantId={activeTenantId}
+                        locale={locale}
                       />
                     ) : (
                       <AiStoreArchitectSection

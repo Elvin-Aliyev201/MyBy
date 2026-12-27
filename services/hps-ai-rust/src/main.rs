@@ -6,6 +6,7 @@ mod media;
 mod models;
 mod pipeline;
 
+use std::convert::Infallible;
 use std::env;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -14,17 +15,25 @@ use axum::{
     extract::State,
     http::StatusCode,
     middleware,
-    response::{IntoResponse, Response},
+    response::{
+        sse::{Event, KeepAlive, Sse},
+        IntoResponse, Response,
+    },
     routing::{get, post},
     Json, Router,
 };
 use serde_json::json;
+use tokio_stream::wrappers::ReceiverStream;
+use tokio_stream::StreamExt;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 use gemini::{GeminiClient, GeminiError};
 use media::MediaResolver;
-use models::{AuditRequest, CatalogEnrichRequest, HealthResponse, PlanRequest, RepairRequest};
+use models::{
+    AskStreamRequest, AuditRequest, CatalogEnrichRequest, CopilotProposeRequest, HealthResponse,
+    PlanRequest, RepairRequest,
+};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -84,6 +93,10 @@ async fn main() {
         .route("/internal/v1/catalog/enrich", post(catalog_enrich_handler))
         .route("/v1/audit", post(audit_handler))
         .route("/internal/v1/audit", post(audit_handler))
+        .route("/v1/ask/stream", post(ask_stream_handler))
+        .route("/internal/v1/ask/stream", post(ask_stream_handler))
+        .route("/v1/copilot/propose", post(copilot_propose_handler))
+        .route("/internal/v1/copilot/propose", post(copilot_propose_handler))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::internal_auth_middleware,
@@ -151,6 +164,49 @@ async fn audit_handler(
         Ok(res) => (StatusCode::OK, Json(res)).into_response(),
         Err(err) => map_gemini_error(err),
     }
+}
+
+async fn copilot_propose_handler(
+    State(state): State<AppState>,
+    Json(req): Json<CopilotProposeRequest>,
+) -> Response {
+    match pipeline::handle_copilot_propose(&state.gemini, &req).await {
+        Ok(res) => (StatusCode::OK, Json(res)).into_response(),
+        Err(err) => map_gemini_error(err),
+    }
+}
+
+async fn ask_stream_handler(
+    State(state): State<AppState>,
+    Json(req): Json<AskStreamRequest>,
+) -> Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>> {
+    let (tx, rx) = tokio::sync::mpsc::channel::<Result<String, String>>(64);
+    let gemini = state.gemini.clone();
+
+    tokio::spawn(async move {
+        match pipeline::build_qa_stream_prompts(&req) {
+            Err(refusal_text) => {
+                let _ = tx.send(Ok(refusal_text)).await;
+            }
+            Ok((system_prompt, user_prompt, _lang)) => {
+                if let Err(err) = gemini
+                    .generate_text_stream(&system_prompt, &user_prompt, 0.3, tx.clone())
+                    .await
+                {
+                    let _ = tx.send(Err(err.to_string())).await;
+                }
+            }
+        }
+    });
+
+    let stream = ReceiverStream::new(rx)
+        .map(|item| match item {
+            Ok(delta) => Ok(Event::default().data(json!({ "delta": delta }).to_string())),
+            Err(err) => Ok(Event::default().data(json!({ "error": err }).to_string())),
+        })
+        .chain(tokio_stream::once(Ok(Event::default().data(json!({ "done": true }).to_string()))));
+
+    Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
 fn map_gemini_error(err: GeminiError) -> Response {
