@@ -45,6 +45,14 @@ public sealed record HeaderZoneConfig
     public string? BackgroundImageUrl { get; init; }
     public string? BackgroundVideoUrl { get; init; }
     public int? BackgroundOverlayOpacity { get; init; }
+    public string? BackgroundColor { get; init; }
+    public string? TextColor { get; init; }
+    public string? AccentColor { get; init; }
+    public string? BorderColor { get; init; }
+    public string? BackgroundGradient { get; init; }
+    public string? DividerBottom { get; init; }
+    public string? DividerColor { get; init; }
+    public int? DividerHeightPx { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? LeftBlocks { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? CenterBlocks { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? RightBlocks { get; init; }
@@ -89,6 +97,14 @@ public sealed record FooterZoneConfig
     public string? BackgroundImageUrl { get; init; }
     public string? BackgroundVideoUrl { get; init; }
     public int? BackgroundOverlayOpacity { get; init; }
+    public string? BackgroundColor { get; init; }
+    public string? TextColor { get; init; }
+    public string? AccentColor { get; init; }
+    public string? BorderColor { get; init; }
+    public string? BackgroundGradient { get; init; }
+    public string? DividerTop { get; init; }
+    public string? DividerColor { get; init; }
+    public int? DividerHeightPx { get; init; }
     public IReadOnlyList<SemanticBlockConfig>? Blocks { get; init; }
 }
 
@@ -120,6 +136,17 @@ public sealed record SemanticBlockStyleConfig
     public string? AccentColor { get; init; }
     public string? BorderColor { get; init; }
     public string? BackgroundGradient { get; init; }
+    public int? PaddingYCustomPx { get; init; }
+    public int? BorderWidthPx { get; init; }
+    public string? BorderStyle { get; init; }
+    public int? BorderRadiusPx { get; init; }
+    public string? ShadowPreset { get; init; }
+    public string? HeadingFont { get; init; }
+    public string? BodyFont { get; init; }
+    public string? DividerTopColor { get; init; }
+    public string? DividerBottomColor { get; init; }
+    public int? DividerHeightPx { get; init; }
+    public int? DividerStrokeWidth { get; init; }
 }
 
 public sealed record SemanticBlockConfig

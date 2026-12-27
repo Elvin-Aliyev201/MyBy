@@ -24,6 +24,8 @@ import {
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { resolveSectionStyleVars } from '@/lib/themeVars';
+import { DynamicDividerSvg, findDividerById } from '@/lib/dividerCatalog';
+import { ensureGoogleFontLoaded } from '@/lib/googleFontLoader';
 import { formatCurrency, resolveMediaUrl } from '@/lib/format';
 import { getRecentlyViewed } from '@/lib/recentlyViewed';
 import { sanitizeHref } from '@/lib/safeUrl';
@@ -156,25 +158,25 @@ function normalizeOverlayOpacity(raw?: number | null): number {
 function SectionDividerSvg({
   kind,
   position,
+  color,
+  heightPx,
+  strokeWidth,
 }: {
-  kind: 'wave' | 'slant' | 'curve';
+  kind: string;
   position: 'top' | 'bottom';
+  color?: string | null;
+  heightPx?: number | null;
+  strokeWidth?: number | null;
 }) {
-  const path =
-    kind === 'wave'
-      ? 'M0,32 C240,72 480,0 720,32 C960,64 1200,4 1440,32 L1440,64 L0,64 Z'
-      : kind === 'slant'
-        ? 'M0,64 L1440,0 L1440,64 Z'
-        : 'M0,0 Q720,68 1440,0 L1440,64 L0,64 Z';
   return (
-    <svg
+    <DynamicDividerSvg
+      dividerId={kind}
+      position={position}
+      color={color}
+      heightPx={heightPx}
+      strokeWidth={strokeWidth}
       className={cn('sf-divider', position === 'top' ? 'sf-divider--top' : 'sf-divider--bottom')}
-      viewBox="0 0 1440 64"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <path d={path} fill="currentColor" />
-    </svg>
+    />
   );
 }
 
@@ -242,7 +244,15 @@ function wrapWithSectionStyle(
           overlayOpacity={styleCfg.overlayOpacity}
         />
       ) : null}
-      {dividerTop ? <SectionDividerSvg kind={dividerTop} position="top" /> : null}
+      {dividerTop ? (
+        <SectionDividerSvg
+          kind={dividerTop}
+          position="top"
+          color={styleCfg.dividerTopColor}
+          heightPx={styleCfg.dividerHeightPx}
+          strokeWidth={styleCfg.dividerStrokeWidth}
+        />
+      ) : null}
       {showExtraOverlay ? (
         <div
           aria-hidden="true"
@@ -259,7 +269,15 @@ function wrapWithSectionStyle(
       <div style={showExtraOverlay ? { position: 'relative', zIndex: 2 } : undefined}>
         {node}
       </div>
-      {dividerBottom ? <SectionDividerSvg kind={dividerBottom} position="bottom" /> : null}
+      {dividerBottom ? (
+        <SectionDividerSvg
+          kind={dividerBottom}
+          position="bottom"
+          color={styleCfg.dividerBottomColor}
+          heightPx={styleCfg.dividerHeightPx}
+          strokeWidth={styleCfg.dividerStrokeWidth}
+        />
+      ) : null}
     </div>
   );
 }
@@ -2316,12 +2334,57 @@ export function StorefrontMainSection({
     }
 
     case 'section_divider': {
-      const dividerStyle = block.variantStyle || theme?.atoms?.dividerStyle || 'hairline';
+      const dividerId = block.variantStyle || theme?.atoms?.dividerAssetId || theme?.atoms?.dividerStyle || 'hairline';
       const label = block.badgeText?.trim() ? trDyn(block.badgeText) : null;
+      const customColor = block.sectionStyle?.borderColor || theme?.atoms?.dividerColor || null;
+      const customStroke = block.sectionStyle?.dividerStrokeWidth ?? theme?.atoms?.dividerThicknessPx ?? null;
+      const customHeight = block.sectionStyle?.dividerHeightPx ?? null;
+      const svgAsset = findDividerById(dividerId);
+
+      if (svgAsset) {
+        return (
+          <div
+            className={cn('sf-divider', 'sf-divider--asset', vis)}
+            role="separator"
+            aria-hidden={!label}
+          >
+            {label ? (
+              <>
+                <DynamicDividerSvg
+                  dividerId={dividerId}
+                  position="inline"
+                  color={customColor}
+                  heightPx={customHeight}
+                  strokeWidth={customStroke}
+                  style={{ flex: 1, minWidth: 0 }}
+                />
+                <span className="sf-divider__label">{label}</span>
+                <DynamicDividerSvg
+                  dividerId={dividerId}
+                  position="inline"
+                  color={customColor}
+                  heightPx={customHeight}
+                  strokeWidth={customStroke}
+                  style={{ flex: 1, minWidth: 0 }}
+                />
+              </>
+            ) : (
+              <DynamicDividerSvg
+                dividerId={dividerId}
+                position="inline"
+                color={customColor}
+                heightPx={customHeight}
+                strokeWidth={customStroke}
+              />
+            )}
+          </div>
+        );
+      }
+
       return (
         <div
           className={cn('sf-divider', vis)}
-          data-sf-divider-style={dividerStyle}
+          data-sf-divider-style={dividerId}
           role="separator"
           aria-hidden={!label}
         >
@@ -2354,6 +2417,13 @@ export function StorefrontMainSection({
       return null;
   }
   };
+
+  if (block.sectionStyle?.headingFont) {
+    ensureGoogleFontLoaded(block.sectionStyle.headingFont);
+  }
+  if (block.sectionStyle?.bodyFont) {
+    ensureGoogleFontLoaded(block.sectionStyle.bodyFont);
+  }
 
   return wrapWithSectionStyle(renderSection(), block, theme);
 }

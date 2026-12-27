@@ -99,6 +99,12 @@ public sealed record ThemeAtomsConfig
     public string? CheckboxStyle { get; init; }
     public string? InputStyle { get; init; }
     public string? OverlayBackdropStyle { get; init; }
+    public string? DividerAssetId { get; init; }
+    public string? DividerColor { get; init; }
+    public string? HeaderBorderColor { get; init; }
+    public string? HeaderDividerAssetId { get; init; }
+    public string? FooterBorderColor { get; init; }
+    public string? FooterDividerAssetId { get; init; }
 }
 
 public sealed record ThemeProductCardConfig

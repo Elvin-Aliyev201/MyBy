@@ -25,6 +25,8 @@ import { DynamicFilterWidget } from '@/components/storefront/DynamicFilterWidget
 import { StorefrontNavItems } from '@/components/storefront/StorefrontNavItems';
 import { StorefrontPredictiveSearch } from '@/components/storefront/StorefrontPredictiveSearch';
 import { ZoneBackgroundMedia } from '@/components/storefront/ZoneBackgroundMedia';
+import { DynamicDividerSvg } from '@/lib/dividerCatalog';
+import { resolveZoneStyleVars } from '@/lib/themeVars';
 import { HelpTriggerButton } from '@/components/ui/HelpTriggerButton';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { identityTranslate, type DynamicTranslateFn } from '@/hooks/useDynamicTranslations';
@@ -949,6 +951,7 @@ export function StorefrontSemanticHeader({
       : {}),
     ...(header.maxWidthPx ? { '--sf-header-max-width': `${header.maxWidthPx}px` } : {}),
     ...(header.paddingX ? { '--sf-header-px': `${header.paddingX}px` } : {}),
+    ...(resolveZoneStyleVars(header) ?? {}),
   } as CSSProperties;
 
   const showCategoryRibbon =
@@ -1299,6 +1302,14 @@ export function StorefrontSemanticHeader({
             {categoryRibbonContent}
           </>
         )}
+        {header.dividerBottom && header.dividerBottom !== 'none' ? (
+          <DynamicDividerSvg
+            dividerId={header.dividerBottom}
+            color={header.dividerColor}
+            heightPx={header.dividerHeightPx}
+            position="bottom"
+          />
+        ) : null}
       </header>
     </>
   );
